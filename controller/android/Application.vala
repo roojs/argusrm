@@ -98,21 +98,25 @@ namespace Argus.Controller
 				}
 				debug_log_in_progress = false;
 			});
-			var dir = GLib.Path.build_filename(
-				GLib.Environment.get_user_config_dir(), "argusrm");
-			if (GLib.DirUtils.create_with_parents(dir, 0700) != 0) {
-				GLib.warning("Could not create the configuration directory");
-			} else {
-				var path = GLib.Path.build_filename(dir, "server.sqlite");
-				this.client_db = new SQ.Database(path, true);
-				Argus.Shared.SQT.Server.init_db(this.client_db);
-			}
 			this.shutdown.connect(() => {
 				if (this.client_db != null) {
 					this.client_db.backup_real();
 				}
 			});
 			this.activate.connect(() => {
+				var dir = GLib.Path.build_filename(
+					GLib.Environment.get_user_config_dir(), "argusrm");
+				if (GLib.DirUtils.create_with_parents(dir, 0700) != 0) {
+					GLib.warning("Could not create the configuration directory");
+				} else {
+					var certs = GLib.Path.build_filename(dir, "certs");
+					if (GLib.DirUtils.create_with_parents(certs, 0700) != 0) {
+						GLib.warning("Could not create the certificate directory");
+					}
+					var path = GLib.Path.build_filename(dir, "server.sqlite");
+					this.client_db = new SQ.Database(path, true);
+					Argus.Shared.SQT.Server.init_db(this.client_db);
+				}
 				OLLMrpc.rpc_register();
 				Argus.Shared.Agent.rpc_register();
 				Argus.Shared.OSQuery.rpc_register();

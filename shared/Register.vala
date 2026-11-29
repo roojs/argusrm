@@ -576,6 +576,10 @@ namespace Argus.Shared
 				}
 				return response.error.code;
 			}
+			if (response.retval.type() == GLib.Type.INVALID) {
+				this.detail = "Invalid registration reply from " + host;
+				return (int) OLLMrpc.RpcErrorCode.INVALID_REQUEST;
+			}
 			var packed = (string[]) response.retval;
 			if (packed.length < 3) {
 				this.detail = "Invalid registration reply from " + host;

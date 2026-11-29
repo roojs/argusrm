@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+if [ "$1" = "configure" ] && [ -n "$2" ]; then
+	if [ -d /run/systemd/system ]; then
+		if systemctl is-enabled --quiet argusrm-server.service; then
+			deb-systemd-invoke restart argusrm-server.service
+		fi
+	else
+		for link in /etc/rc?.d/S??argusrm-server; do
+			if [ -e "$link" ]; then
+				invoke-rc.d argusrm-server restart
+				break
+			fi
+		done
+	fi
+fi
+
+exit 0

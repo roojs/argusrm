@@ -205,7 +205,7 @@ if host_machine.system() == 'linux'
 		is_parallel: false,
 	)
 endif
-offering_registration_sources = files(
+offering_registration_harness_sources = files(
 	'namespace.vala',
 	'Net/namespace.vala',
 	'Net/SslListen.vala',
@@ -226,6 +226,8 @@ offering_registration_sources = files(
 	# Stub Application. Left out of valadoc; the real class is already documented.
 	'tests/offering-test-application.vala',
 	'tests/offering-registration-server.vala',
+)
+offering_registration_sources = offering_registration_harness_sources + files(
 	'tests/offering-registration.vala',
 )
 offering_registration_deps = [
@@ -253,6 +255,24 @@ offering_registration_test = executable(
 test(
 	'offering-registration',
 	offering_registration_test,
+	timeout: 60,
+	is_parallel: false,
+)
+registration_register_tls_sources = offering_registration_harness_sources + files(
+	'tests/registration-register-tls.vala',
+)
+registration_register_tls_test = executable(
+	'argus-registration-register-tls',
+	registration_register_tls_sources,
+	dependencies: offering_registration_deps + [shared_register_dep],
+	c_args: ocsqlite_c_args,
+	export_dynamic: true,
+	vala_args: server_vala_args,
+	install: false,
+)
+test(
+	'registration-register-tls',
+	registration_register_tls_test,
 	timeout: 60,
 	is_parallel: false,
 )

@@ -14,6 +14,8 @@ A call name is `Class.method`. The letters in `OLLMrpc.args` are the argument ty
 
 ℹ️ The full letter list is `OLLMrpc.args` in `libocrpc/namespace.vala`.
 
+ℹ️ How to pack and read `Request.args` / `Response.retval` (empty object lists, `string[]` in Vala, live handles) is in OLLMchat [`docs/bin-rpc-protocol.md`](https://github.com/roojs/OLLMchat/blob/master/docs/bin-rpc-protocol.md). This file is Argus **method** reference only (names, sockets, reply shape).
+
 ---
 
 ## Direction
