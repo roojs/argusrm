@@ -8,7 +8,7 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.70] - 2026-11-29
+## [0.1.71] - 2026-11-29
 
 ### Added
 
@@ -16,10 +16,19 @@ package changelogs.
 
 ### Changed
 
-- Release CI resolves the newest OLLMchat `v*` tag with `git ls-remote` and `actions/checkout` instead of the GitHub Releases API, which could return HTTP 403 during parallel jobs. Optional `packaging/ollmchat.ref` or `OLLMCHAT_RELEASE` overrides that for local work only.
 - Debian `argusrm-server` `postinst` restarts the enabled server after `apt upgrade`, matching `argusrm-agent` (systemd and SysV).
 - Android controller opens `server.sqlite` and creates the `certs` directory in `activate` after GDK config dirs are ready, not in the constructor.
 - `docs/rpc-commands.md` points RPC encoding and `retval` consumer rules at OLLMchat `docs/bin-rpc-protocol.md` (Argus file remains method reference only).
+
+### Fixed
+
+- Remote registration treats an omitted enroll `retval` as failure instead of mis-casting an empty `GValue`.
+
+## [0.1.70] - 2026-11-29
+
+### Changed
+
+- Release CI resolves the newest OLLMchat `v*` tag with `git ls-remote` and `actions/checkout` instead of the GitHub Releases API, which could return HTTP 403 during parallel jobs. Optional `packaging/ollmchat.ref` or `OLLMCHAT_RELEASE` overrides that for local work only.
 
 ### Fixed
 
@@ -27,7 +36,6 @@ package changelogs.
 - `Offering.Network.lookup_ip` accepts the ifconfig.me TLS certificate (hostname mismatch only) so opening registration no longer logs `Unacceptable TLS certificate` when the public-IPv4 lookup fails.
 - Registration-port TLS probes that close before handshake complete log at debug (`registration TCP probe dropped`) instead of warning when `Register` or browse checks port 819 with plain TCP.
 - Controller Debian packages list treats an omitted empty `DebPackages.list` reply (`retval` unset) as zero rows, matching other list stores.
-- Remote registration treats an omitted enroll `retval` as failure instead of mis-casting an empty `GValue`.
 
 ## [0.1.69] - 2026-11-28
 
