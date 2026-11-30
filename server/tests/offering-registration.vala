@@ -330,8 +330,10 @@ namespace Argus.Server
 				"matching pin enrolls");
 			note(instant != null && instant.msg == "ok",
 				"instant enroll msg ok");
-			var packed = instant != null ? (string[]) instant.retval : null;
-			note(packed != null && packed.length >= 3,
+			var enrolled = instant != null ?
+				instant.retval.get_object() as Argus.Shared.SQT.Server : null;
+			note(enrolled != null && enrolled.pem_client_certificate != "" &&
+				enrolled.pem_ca_certificate != "",
 				"instant enroll returns cert bundle");
 
 			var agents = new Gee.ArrayList<Argus.Shared.Agent>();
@@ -427,18 +429,18 @@ namespace Argus.Server
 			note(registration_tls_handshake(reg_port),
 				"registration TLS up in polling");
 
-			var packed_a = prov_a != null ? (string[]) prov_a.retval : null;
-			var signed_a = packed_a != null && packed_a.length > 0 ?
-				packed_a[0] : "";
+			var packed_a = prov_a != null ?
+				prov_a.retval.get_object() as Argus.Shared.SQT.Server : null;
+			var signed_a = packed_a != null ? packed_a.pem_client_certificate : "";
 			var cert_a = provisional_cert(tls_dir, "bulk-a", signed_a);
 			var status_accepted = status_tls(reg_port, cert_a);
 			note(status_accepted != null && status_accepted.error == null &&
 				status_accepted.msg == "accepted",
 				"Offering.status accepted after accept");
 
-			var packed_b = prov_b != null ? (string[]) prov_b.retval : null;
-			var signed_b = packed_b != null && packed_b.length > 0 ?
-				packed_b[0] : "";
+			var packed_b = prov_b != null ?
+				prov_b.retval.get_object() as Argus.Shared.SQT.Server : null;
+			var signed_b = packed_b != null ? packed_b.pem_client_certificate : "";
 			var cert_b = provisional_cert(tls_dir, "bulk-b", signed_b);
 			var status_rejected = status_tls(reg_port, cert_b);
 			note(status_rejected != null && status_rejected.error == null &&

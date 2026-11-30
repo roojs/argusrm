@@ -4,10 +4,12 @@ Android links **ocrpc**, **ocsqlite**, GTK, and the rest from **Pixie pkg-config
 
 ## Hard stop
 
-If an Android build fails because Pixie is missing a package or a `.pc` file:
+The only `ocrpc` and `ocsqlite` version is the newest `v*` tag on `https://github.com/roojs/OLLMchat`. A build that sees any other version stops. Reusing a sysroot does not skip that check.
+
+If an Android build fails because Pixie is missing a package, a `.pc` file, or the version is not that latest tag:
 
 1. **Stop.** Do not continue the build.
-2. **Do not** compile libocrpc or libocsqlite from source, rsync from another tree, or patch dependency trees to work around a missing Pixie drop.
+2. **Do not** compile libocrpc or libocsqlite from source, rsync from another tree, delete the sysroot, set `OLLMCHAT_RELEASE`, or patch the check to let another version through.
 3. **Ask the user** to refresh **Pixie packages** at source.
 
 `packaging/android/check-pixie-only.sh` runs at prebuild, post-init, post-meson, and jnilibs. Respect its banners.

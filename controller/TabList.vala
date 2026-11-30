@@ -54,7 +54,10 @@ namespace Argus.Controller
 			"scripts",
 			"repositories"
 		};
-		private Gtk.ListBox places;
+		/**
+		 * Place rows. The first row is Dashboard.
+		 */
+		internal Gtk.ListBox places;
 		private Gtk.ListBox? settings_list;
 		private Gtk.ListBoxRow? registration_row;
 		private Gtk.ListBoxRow? rdp_row;

@@ -358,29 +358,37 @@ namespace Argus.Server.Offering
 			if (port_text == "") {
 				port_text = Argus.SOCKET_PORT.to_string();
 			}
-			var packed = new Gee.ArrayList<string>();
-			packed.add(signed.crt_pem);
-			packed.add(signed.ca_pem);
-			packed.add(path);
+			var addresses = new Gee.ArrayList<string>();
 			if (mgmt_host == "0.0.0.0") {
 				foreach (var ip in OLLMrpc.Transport.TcpListen.ifaces()) {
-					packed.add(ip + ":" + port_text);
+					var address = ip + ":" + port_text;
+					addresses.add(address);
+					GLib.debug("enroll address %s", address);
 				}
 			}
 			if (mgmt_host != "" && mgmt_host != "0.0.0.0") {
-				packed.add(mgmt_host + ":" + port_text);
-			}
-			var reply = new string[packed.size];
-			for (var i = 0; i < packed.size; i++) {
-				reply[i] = packed.get(i);
+				var address = mgmt_host + ":" + port_text;
+				addresses.add(address);
+				GLib.debug("enroll address %s", address);
 			}
 			var reply_msg = "ok";
 			if (pending_row != null) {
 				reply_msg = "pending";
 			}
-			GLib.debug("enroll reply %s %d", reply_msg, reply.length);
+			var row = new Argus.Shared.SQT.Server() {
+				port = int.parse(port_text),
+				addresses = string.joinv("\n", addresses.to_array()),
+				download_path = path,
+				pem_client_certificate = signed.crt_pem,
+				pem_ca_certificate = signed.ca_pem
+			};
+			GLib.debug("enroll reply %s cert %d ca %d path %d %s",
+				reply_msg, row.pem_client_certificate.length,
+				row.pem_ca_certificate.length, row.download_path.length,
+				row.download_path);
 			request.reply(new OLLMrpc.Response() {
-				retval = OLLMrpc.val("as", reply),
+				id = request.id,
+				retval = OLLMrpc.val("o", row),
 				msg = reply_msg
 			});
 			if (pending_row != null) {

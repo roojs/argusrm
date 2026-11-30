@@ -582,18 +582,10 @@ namespace Argus.Shared
 				return (int) OLLMrpc.RpcErrorCode.INVALID_REQUEST;
 			}
 			GLib.debug("enroll reply %s %s", response.msg, response.retval.type().name());
-			var packed = (string[]) response.retval;
-			if (packed.length < 3) {
+			var row = response.retval.get_object() as Argus.Shared.SQT.Server;
+			if (row == null || row.pem_client_certificate == "") {
 				this.detail = "Invalid registration reply from " + host;
 				return (int) OLLMrpc.RpcErrorCode.INVALID_REQUEST;
-			}
-			var stored_port = port.to_string();
-			if (packed.length > 3) {
-				var listed = packed[3];
-				var listed_mark = listed.last_index_of(":");
-				if (listed_mark > 0 && listed.substring(listed_mark + 1) != "") {
-					stored_port = listed.substring(listed_mark + 1);
-				}
 			}
 			var key_pem = "";
 			try {
@@ -604,20 +596,14 @@ namespace Argus.Shared
 				this.detail = e.message;
 				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
 			}
-			var listen = "";
-			if (packed.length > 3) {
-				listen = string.joinv("\n", packed[3:packed.length]);
+			row.name = device;
+			row.pem_private_key = key_pem.strip();
+			row.pem_client_certificate = row.pem_client_certificate.strip();
+			row.pem_ca_certificate = row.pem_ca_certificate.strip();
+			if (row.download == "") {
+				row.download = host + ":" + Argus.DOWNLOAD_PORT.to_string();
 			}
-			this.server_row = new Argus.Shared.SQT.Server() {
-				name = device,
-				port = int.parse(stored_port),
-				addresses = listen,
-				download = host + ":" + Argus.DOWNLOAD_PORT.to_string(),
-				download_path = packed[2],
-				pem_private_key = key_pem.strip(),
-				pem_client_certificate = packed[0].strip(),
-				pem_ca_certificate = packed[1].strip()
-			};
+			this.server_row = row;
 			if (response.msg == "pending") {
 				this.pending = true;
 			}

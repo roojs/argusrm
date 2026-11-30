@@ -8,7 +8,19 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.71] - Unreleased
+## [0.1.72] - Unreleased
+
+### Changed
+
+- Controller bootstrap shows **Connecting** with **Attempt *n* of 10** for up to ten TCP/TLS tries (six-second probe, eight-second hello) before **Could not connect**.
+- `Offering.enroll` replies with an `Argus.Shared.SQT.Server` object (certificate, CA, download path, listen addresses) instead of a string array.
+- Android and Windows builds use only the newest OLLMchat `v*` tag. Any other tag, including one already unpacked in a Pixie sysroot, stops the build.
+
+### Fixed
+
+- When the controller loses the server, the right-hand page returns to the Dashboard and Reconnect retries immediately instead of leaving the previous page up with only an Offline title.
+
+## [0.1.71] - 2026-11-30
 
 ### Added
 

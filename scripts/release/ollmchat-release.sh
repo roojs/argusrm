@@ -1,17 +1,12 @@
 #!/usr/bin/env bash
-# Resolve the OLLMchat git ref and release tag for CI and Android packaging.
-# Default: newest v* tag on GitHub via git ls-remote (no Releases API).
-# Override: OLLMCHAT_RELEASE, or packaging/ollmchat.ref for a local branch/tag only.
+# Resolve the OLLMchat release tag for CI and packaging.
+# The only allowed value is the newest v* tag on GitHub (git ls-remote).
+# Any other tag stops the build. Do not work around that stop.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 REF_FILE="$ROOT/packaging/ollmchat.ref"
 REPO="${OLLMCHAT_REPO:-https://github.com/roojs/OLLMchat.git}"
-
-meson_version() {
-	local file="$1"
-	awk -F"'" '/^[[:space:]]*version:/ { print $2; exit }' "$file"
-}
 
 latest_release_tag() {
 	local tag
@@ -27,20 +22,35 @@ latest_release_tag() {
 	echo "$tag"
 }
 
+stop_wrong_version() {
+	cat >&2 <<EOF
+==============================================================================
+ILLEGAL OLLMCHAT VERSION — STOP.
+$1
+The only version a build may use is the latest v* tag on
+https://github.com/roojs/OLLMchat
+An LLM must not work around this. Do not pin an older tag, delete a
+sysroot to skip this check, compile libocrpc or libocsqlite from source,
+or edit this script so another version can pass.
+==============================================================================
+EOF
+	exit 1
+}
+
 resolve_ref() {
-	if [ -n "${OLLMCHAT_RELEASE:-}" ]; then
-		echo "$OLLMCHAT_RELEASE"
-		return
+	local latest
+	latest="$(latest_release_tag)"
+	if [ -n "${OLLMCHAT_RELEASE:-}" ] && [ "$OLLMCHAT_RELEASE" != "$latest" ]; then
+		stop_wrong_version "OLLMCHAT_RELEASE=$OLLMCHAT_RELEASE is not $latest."
 	fi
 	if [ -f "$REF_FILE" ]; then
 		local from_file
 		from_file="$(tr -d '[:space:]' < "$REF_FILE" | sed 's/#.*//')"
-		if [ -n "$from_file" ]; then
-			echo "$from_file"
-			return
+		if [ -n "$from_file" ] && [ "$from_file" != "$latest" ]; then
+			stop_wrong_version "packaging/ollmchat.ref=$from_file is not $latest."
 		fi
 	fi
-	latest_release_tag
+	echo "$latest"
 }
 
 ref="$(resolve_ref)"
@@ -50,20 +60,11 @@ if [ -z "$ref" ]; then
 fi
 
 case "${1:-tag}" in
-	ref)
+	tag|ref)
+		if [ "$ref" != "$(latest_release_tag)" ]; then
+			stop_wrong_version "Resolved $ref is not the latest OLLMchat release."
+		fi
 		echo "$ref"
-		;;
-	tag)
-		if [[ "$ref" == v* ]]; then
-			echo "$ref"
-			exit 0
-		fi
-		root="${OLLMCHAT_ROOT:-${OLLMCHAT_META:-}}"
-		if [ -z "$root" ] || [ ! -f "$root/meson.build" ]; then
-			echo "Check out OLLMchat at ref=$ref (set OLLMCHAT_ROOT) to map meson version to v-tag" >&2
-			exit 1
-		fi
-		echo "v$(meson_version "$root/meson.build")"
 		;;
 	*)
 		echo "usage: ollmchat-release.sh [ref|tag]" >&2

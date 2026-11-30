@@ -12,7 +12,6 @@ DEST="${PIXIEWOOD_PIXIE:-$PIXIEWOOD_BASE/pixie}"
 CLONE="$PIXIEWOOD_BASE/pixie-pkg"
 RELEASE_URL="${PIXIE_RELEASE_PINS_URL:-https://roojs.github.io/pixiewood-pkgs/release.pins}"
 SNAPSHOT_URL="${PIXIE_SNAPSHOT_PINS_URL:-https://roojs.github.io/pixiewood-pkgs/snapshot.pins}"
-OLLMCHAT_RELEASE_TAG="${OLLMCHAT_RELEASE:-}"
 GTK_TEMPLATE="$ROOT_DIR/android/pixie-gtk.pins"
 PINS_STAMP="$DEST/share/pixiewood/pixie.pins"
 PKG_DIR="$DEST/lib/arm64-v8a/pkgconfig"
@@ -31,14 +30,11 @@ if [ ! -f "$GTK_TEMPLATE" ]; then
   exit 1
 fi
 
-if [ -z "$OLLMCHAT_RELEASE_TAG" ]; then
-  if [ -x "$ROOT_DIR/scripts/release/ollmchat-release.sh" ]; then
-    OLLMCHAT_RELEASE_TAG="$("$ROOT_DIR/scripts/release/ollmchat-release.sh" tag)"
-  else
-    echo "Set OLLMCHAT_RELEASE or install scripts/release/ollmchat-release.sh" >&2
-    exit 1
-  fi
+if [ ! -x "$ROOT_DIR/scripts/release/ollmchat-release.sh" ]; then
+  echo "Missing scripts/release/ollmchat-release.sh" >&2
+  exit 1
 fi
+OLLMCHAT_RELEASE_TAG="$("$ROOT_DIR/scripts/release/ollmchat-release.sh" tag)"
 if [ -z "$OLLMCHAT_RELEASE_TAG" ]; then
   echo "Could not resolve OLLMchat release tag" >&2
   exit 1
@@ -106,8 +102,41 @@ for req in ocrpc ocsqlite freerdp; do
   fi
 done
 
-# Reuse the sysroot only when the published pin list is the one already
-# unpacked. A new glib, freerdp, ocrpc, or ocsqlite in pins must replace it.
+# The version check always runs before a sysroot is reused. Any other
+# ocrpc or ocsqlite version stops the build. Do not delete the sysroot
+# and fetch again to get past that stop.
+pixie_pc_version() {
+  awk -F': ' '/^Version:/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$1"
+}
+stop_wrong_pixie_version() {
+  cat >&2 <<EOF
+==============================================================================
+ILLEGAL OLLMCHAT VERSION — STOP.
+$1
+The only version a build may use is the latest v* tag on
+https://github.com/roojs/OLLMchat
+An LLM must not work around this. Do not pin an older tag, delete the
+sysroot to skip this check, compile libocrpc or libocsqlite from source,
+or edit this script so another version can pass.
+==============================================================================
+EOF
+  exit 1
+}
+want_version="${OLLMCHAT_RELEASE_TAG#v}"
+ocrpc_version=""
+ocsqlite_version=""
+if [ -f "$PKG_DIR/ocrpc.pc" ]; then
+  ocrpc_version="$(pixie_pc_version "$PKG_DIR/ocrpc.pc")"
+fi
+if [ -f "$PKG_DIR/ocsqlite.pc" ]; then
+  ocsqlite_version="$(pixie_pc_version "$PKG_DIR/ocsqlite.pc")"
+fi
+if [ -n "$ocrpc_version" ] && [ "$ocrpc_version" != "$want_version" ]; then
+  stop_wrong_pixie_version "Pixie ocrpc is $ocrpc_version, latest is $want_version."
+fi
+if [ -n "$ocsqlite_version" ] && [ "$ocsqlite_version" != "$want_version" ]; then
+  stop_wrong_pixie_version "Pixie ocsqlite is $ocsqlite_version, latest is $want_version."
+fi
 if [ -f "$DEST/share/pixiewood/pixie.cross" ] &&
    [ -f "$DEST/share/pixiewood/gtk-android-java/org/gtk/android/ImContext.java" ] &&
    [ -f "$DEST/share/vala/vapi/libadwaita-1.vapi" ] &&
@@ -118,6 +147,8 @@ if [ -f "$DEST/share/pixiewood/pixie.cross" ] &&
    [ -f "$PKG_DIR/winpr3.pc" ] &&
    [ -f "$PINS_STAMP" ] &&
    cmp -s "$PINS_STAMP" "$work/merged.pins" &&
+   [ "$ocrpc_version" = "$want_version" ] &&
+   [ "$ocsqlite_version" = "$want_version" ] &&
    [ "${PIXIEWOOD_REFRESH_SUBPROJECTS:-}" != 1 ]; then
   printf '%s\n' "$DEST"
   exit 0
@@ -150,6 +181,11 @@ for pc in ocrpc.pc ocsqlite.pc freerdp3.pc freerdp-client3.pc winpr3.pc; do
     exit 1
   fi
 done
+ocrpc_version="$(pixie_pc_version "$PKG_DIR/ocrpc.pc")"
+ocsqlite_version="$(pixie_pc_version "$PKG_DIR/ocsqlite.pc")"
+if [ "$ocrpc_version" != "$want_version" ] || [ "$ocsqlite_version" != "$want_version" ]; then
+  stop_wrong_pixie_version "Pixie fetch left ocrpc ${ocrpc_version:-missing} ocsqlite ${ocsqlite_version:-missing}, latest is $want_version."
+fi
 adw_vapi="$DEST/share/vala/vapi/libadwaita-1.vapi"
 if [ ! -f "$adw_vapi" ]; then
   echo "Pixie sysroot is missing libadwaita-1.vapi ($adw_vapi)." >&2

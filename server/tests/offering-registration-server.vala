@@ -42,6 +42,7 @@ namespace Argus.Server
 			this.data_dir = data_dir;
 			Application.opt_data_dir = data_dir;
 			OLLMrpc.rpc_register();
+			Argus.Shared.SQT.Server.rpc_register();
 			Argus.Shared.Agent.rpc_register();
 			Daemon.rpc_register();
 			Offering.rpc_register();

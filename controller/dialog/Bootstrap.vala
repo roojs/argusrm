@@ -21,11 +21,11 @@ namespace Argus.Controller.Dialog
 	/**
 	 * Startup window for saved server connections.
 	 *
-	 * The page starts as ''Checking connections''. One server that
-	 * answers opens {@link Window}. Several answers ask which
-	 * server to use. None offers local deregister, retry, and
-	 * registration. A server that does not answer within five
-	 * seconds can be removed locally while the check continues.
+	 * The page starts as ''Connecting'' with ''Attempt *n* of 10''.
+	 * One server that answers opens {@link Window}. Several answers
+	 * ask which server to use. None offers local deregister, retry,
+	 * and registration. TCP and TLS hello retry up to ten times
+	 * before ''Could not connect''.
 	 * An empty list offers registration only. The header X closes the
 	 * window. With no saved server the page is titled
 	 * ''Argus Remote Manager'' and offers a local login or a
@@ -67,8 +67,9 @@ namespace Argus.Controller.Dialog
 		private int next = 0;
 		private int address_index = 0;
 		private int generation = 0;
-		private uint probe_offer = 0;
 		private bool running = true;
+		private int connect_attempt = 0;
+		private uint connect_retry_id = 0;
 		/**
 		 * Saved server to open. Empty checks every saved server.
 		 *
@@ -135,7 +136,7 @@ namespace Argus.Controller.Dialog
 				valign = Gtk.Align.CENTER,
 				vexpand = true
 			};
-			this.heading = new Gtk.Label("Checking connections") {
+			this.heading = new Gtk.Label("Connecting") {
 				wrap = true,
 				xalign = 0.5f,
 				justify = Gtk.Justification.CENTER,
@@ -183,8 +184,13 @@ namespace Argus.Controller.Dialog
 			this.answered.clear();
 			this.next = 0;
 			this.address_index = 0;
+			if (this.connect_retry_id != 0) {
+				GLib.Source.remove(this.connect_retry_id);
+				this.connect_retry_id = 0;
+			}
+			this.connect_attempt = 0;
 			if (!this.adding) {
-				this.page("Checking connections", "", {}, {});
+				this.page("Connecting", "", {}, {});
 			}
 			try {
 				var store = new Argus.Controller.Store.Server(this.app);
@@ -217,7 +223,8 @@ namespace Argus.Controller.Dialog
 #endif
 				return;
 			}
-			this.arm_local_offer(ticket);
+			this.connect_attempt = 1;
+			this.page("Connecting", "Attempt 1 of 10", {}, {});
 			this.probe(ticket);
 		}
 
@@ -250,7 +257,7 @@ namespace Argus.Controller.Dialog
 					continue;
 				}
 				var client = new GLib.SocketClient();
-				client.set_timeout(3);
+				client.set_timeout(6);
 				var endpoint = hosts[this.address_index];
 				this.address_index++;
 				var connect_host = endpoint;
@@ -305,6 +312,26 @@ namespace Argus.Controller.Dialog
 				this.page("Choose a server", "", labels, responses);
 				return;
 			}
+			if (this.connect_attempt < 10) {
+				this.connect_attempt++;
+				this.next = 0;
+				this.address_index = 0;
+				this.page("Connecting",
+					"Attempt " + this.connect_attempt.to_string() + " of 10",
+					{}, {});
+				if (this.connect_retry_id != 0) {
+					GLib.Source.remove(this.connect_retry_id);
+				}
+				this.connect_retry_id = GLib.Timeout.add_seconds(1, () => {
+					this.connect_retry_id = 0;
+					if (ticket != this.generation || !this.running) {
+						return false;
+					}
+					this.probe(ticket);
+					return false;
+				});
+				return;
+			}
 #if ANDROID
 			this.page("Could not connect", "The saved server did not answer.",
 				{ "Deregister locally", "Retry", "Connect a remote machine" },
@@ -317,26 +344,6 @@ namespace Argus.Controller.Dialog
 		}
 
 		/**
-		 * Show local deregister if this check is still waiting.
-		 *
-		 * The probe keeps going. Choosing the button stops it.
-		 *
-		 * @param ticket {@link check} generation that started this attempt
-		 */
-		private void arm_local_offer(int ticket)
-		{
-			this.probe_offer = GLib.Timeout.add_seconds(5, () => {
-				this.probe_offer = 0;
-				if (ticket != this.generation || !this.running || this.opened) {
-					return false;
-				}
-				this.page("Checking connections", "The server has not answered.",
-					{ "Deregister locally" }, { "local" });
-				return false;
-			});
-		}
-
-		/**
 		 * Replace the heading, body, and action buttons.
 		 *
 		 * @param heading large centred title
@@ -346,9 +353,9 @@ namespace Argus.Controller.Dialog
 		 */
 		private void page(string heading, string body, string[] labels, string[] responses)
 		{
-			if (this.probe_offer != 0) {
-				GLib.Source.remove(this.probe_offer);
-				this.probe_offer = 0;
+			if (this.connect_retry_id != 0) {
+				GLib.Source.remove(this.connect_retry_id);
+				this.connect_retry_id = 0;
 			}
 			this.heading.label = heading;
 			this.body.label = body;
@@ -892,7 +899,7 @@ namespace Argus.Controller.Dialog
 			var rpc = new OLLMrpc.Client("", "",
 				"tcp://" + host + ":" + server.port.to_string()) {
 				live_handles = true,
-				call_timeout_seconds = 5,
+				call_timeout_seconds = 8,
 				force_localhost_tls = true
 			};
 			rpc.debug = false;
@@ -912,6 +919,27 @@ namespace Argus.Controller.Dialog
 					this.opened = false;
 					var mismatch = rpc.connect_error.has_prefix("The server is ") &&
 						rpc.connect_error.contains(". This client is ");
+					if (!mismatch && this.connect_attempt < 10) {
+						this.connect_attempt++;
+						var retry_server = server;
+						var retry_ticket = this.generation;
+						this.page("Connecting",
+							"Attempt " + this.connect_attempt.to_string() + " of 10",
+							{}, {});
+						if (this.connect_retry_id != 0) {
+							GLib.Source.remove(this.connect_retry_id);
+						}
+						this.connect_retry_id = GLib.Timeout.add_seconds(1, () => {
+							this.connect_retry_id = 0;
+							if (retry_ticket != this.generation
+								|| !this.running || this.opened) {
+								return false;
+							}
+							this.use(retry_server);
+							return false;
+						});
+						return;
+					}
 					if (mismatch) {
 						var where = host;
 						if (where == "") {

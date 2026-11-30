@@ -22,8 +22,11 @@ namespace Argus.Controller
 	 * Main controller window for one server.
 	 *
 	 * The sidebar title is ''Argus RM''. While the server connection
-	 * is down that title is ''Offline'' in red, and the connection is
-	 * opened again every thirty seconds. The page on the right is
+	 * is down that title is ''Offline'' in red, the right-hand page
+	 * is the Dashboard, and {@link Tab.Dashboard.reconnect} opens
+	 * the connection again without waiting out the pause. A failed
+	 * open still retries every thirty seconds. While that attempt
+	 * runs the title is ''Reconnecting...''. The page on the right is
 	 * the saved server name, a dash, and the place in front. An
 	 * empty name uses the first saved address. {@link TabList}
 	 * lists places. {@link Tab.Register.Agent} lists registered
@@ -65,6 +68,10 @@ namespace Argus.Controller
 		 */
 		public TabList tabs;
 		private Gtk.Stack pages;
+		/**
+		 * Dashboard page, including the reconnect button.
+		 */
+		private Tab.Dashboard dashboard;
 		/**
 		 * Remote desktop page for this window.
 		 */
@@ -211,10 +218,22 @@ namespace Argus.Controller
 			var pages = this.pages;
 			this.content_bar.content = pages;
 			var repository = new Tab.Repository(this);
+			this.dashboard = new Tab.Dashboard(this);
+			this.dashboard.reconnect.clicked.connect(() => {
+				if (this.reconnecting || this.app.rpc == null
+					|| this.app.rpc.connected) {
+					return;
+				}
+				this.next_reconnect = 0;
+				this.was_connected = true;
+				this.dashboard.reconnect.sensitive = false;
+				this.dashboard.reconnect.label = "Reconnecting...";
+				this.title_label.label = "Reconnecting...";
+			});
 			for (var i = 0; i < tabs.keys.length; i++) {
 				var key = tabs.keys[i];
 				if (key == "dashboard") {
-					pages.add_named(new Tab.Dashboard(this), key);
+					pages.add_named(this.dashboard, key);
 					continue;
 				}
 				if (key == "repositories") {
@@ -295,7 +314,10 @@ namespace Argus.Controller
 		 * again after it drops.
 		 *
 		 * This runs once a second and sets the sidebar title.
-		 * A failed open waits thirty seconds before the next try.
+		 * A dropped connection clears the right-hand page back to
+		 * the Dashboard and shows Reconnect. A failed open waits
+		 * thirty seconds before the next try. Reconnect skips that
+		 * wait.
 		 *
 		 * @return true while this window is open
 		 */
@@ -307,6 +329,15 @@ namespace Argus.Controller
 			}
 			var rpc = this.app.rpc;
 			var connected = rpc != null && rpc.connected;
+			this.dashboard.reconnect.visible = !connected;
+			this.dashboard.reconnect.sensitive = !this.reconnecting;
+			this.dashboard.reconnect.label = this.reconnecting
+				? "Reconnecting..."
+				: "Reconnect";
+			if (!connected && this.was_connected
+				&& this.pages.visible_child_name != "dashboard") {
+				this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
+			}
 			if (connected) {
 				this.title_label.label = "Argus RM " + Argus.VERSION;
 				this.title_label.css_classes = { "title" };
@@ -318,7 +349,9 @@ namespace Argus.Controller
 					this.told_wait = false;
 				}
 			} else {
-				this.title_label.label = "Offline";
+				this.title_label.label = this.reconnecting
+					? "Reconnecting..."
+					: "Offline";
 				this.title_label.css_classes = { "title", "offline-title" };
 				if (!this.told_offline) {
 					foreach (var agent_id in this.rdp.screens.keys) {
@@ -348,6 +381,9 @@ namespace Argus.Controller
 			/* Monotonic time is microseconds. Try the connection again in 30 seconds. */
 			this.next_reconnect = now + (int64) 30 * 1000000;
 			this.reconnecting = true;
+			this.title_label.label = "Reconnecting...";
+			this.dashboard.reconnect.sensitive = false;
+			this.dashboard.reconnect.label = "Reconnecting...";
 			rpc.disconnect();
 			rpc.connect.begin(new OLLMrpc.Request() {
 				method = "RPC-Daemon.hello",

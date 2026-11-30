@@ -25,7 +25,10 @@ namespace Argus.Controller
 	 * starts open so the user picks a section first. Selecting any
 	 * place switches the content stack and hides the drawer. A
 	 * top-left menu button in {@link content_header} re-opens the
-	 * slide-out menu from any screen.
+	 * slide-out menu from any screen. While the server connection
+	 * is down the content page is the Dashboard and
+	 * {@link Tab.Dashboard.reconnect} retries immediately. The
+	 * title is ''Offline'', or ''Reconnecting...'' during that try.
 	 *
 	 * == Example ==
 	 *
@@ -50,6 +53,10 @@ namespace Argus.Controller
 		 */
 		public TabList tabs;
 		private Gtk.Stack pages;
+		/**
+		 * Dashboard page, including the reconnect button.
+		 */
+		private Tab.Dashboard dashboard;
 		/**
 		 * Remote desktop page for this window.
 		 */
@@ -269,10 +276,22 @@ namespace Argus.Controller
 			var pages = this.pages;
 			this.content_bar.content = pages;
 			var repository = new Tab.Repository(this);
+			this.dashboard = new Tab.Dashboard(this);
+			this.dashboard.reconnect.clicked.connect(() => {
+				if (this.reconnecting || this.app.rpc == null
+					|| this.app.rpc.connected) {
+					return;
+				}
+				this.next_reconnect = 0;
+				this.was_connected = true;
+				this.dashboard.reconnect.sensitive = false;
+				this.dashboard.reconnect.label = "Reconnecting...";
+				this.title_label.label = "Reconnecting...";
+			});
 			for (var i = 0; i < tabs.keys.length; i++) {
 				var key = tabs.keys[i];
 				if (key == "dashboard") {
-					pages.add_named(new Tab.Dashboard(this), key);
+					pages.add_named(this.dashboard, key);
 					continue;
 				}
 				if (key == "repositories") {
@@ -347,6 +366,10 @@ namespace Argus.Controller
 		 * Show whether the server connection is open, and open it
 		 * again after it drops.
 		 *
+		 * A dropped connection clears the content page back to the
+		 * Dashboard and shows Reconnect. Reconnect skips the
+		 * five-second pause.
+		 *
 		 * @return true while this window is open
 		 */
 		private bool check_connection()
@@ -357,13 +380,22 @@ namespace Argus.Controller
 			}
 			var rpc = this.app.rpc;
 			var connected = rpc != null && rpc.connected;
+			this.dashboard.reconnect.visible = !connected;
+			this.dashboard.reconnect.sensitive = !this.reconnecting;
+			this.dashboard.reconnect.label = this.reconnecting
+				? "Reconnecting..."
+				: "Reconnect";
+			if (!connected && this.was_connected
+				&& this.pages.visible_child_name != "dashboard") {
+				this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
+			}
 			if (connected) {
 				this.title_label.label = "Argus RM " + Argus.VERSION;
 				this.title_label.css_classes = { "title" };
 			}
 			if (!connected) {
 				this.title_label.label = this.reconnecting
-					? "Reconnecting…"
+					? "Reconnecting..."
 					: "Offline";
 				this.title_label.css_classes = { "title", "offline-title" };
 			}
@@ -381,7 +413,9 @@ namespace Argus.Controller
 			/* Monotonic time is microseconds. Retry every 5 seconds on Android. */
 			this.next_reconnect = now + (int64) 5 * 1000000;
 			this.reconnecting = true;
-			this.title_label.label = "Reconnecting…";
+			this.title_label.label = "Reconnecting...";
+			this.dashboard.reconnect.sensitive = false;
+			this.dashboard.reconnect.label = "Reconnecting...";
 			rpc.disconnect();
 			rpc.connect.begin(new OLLMrpc.Request() {
 				method = "RPC-Daemon.hello",

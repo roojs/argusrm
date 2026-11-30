@@ -22,6 +22,9 @@ namespace Argus.Controller.Tab
 	 * Dashboard page.
 	 *
 	 * Shows the application logo centred at half the pane width.
+	 * While the server connection is down, {@link reconnect} sits
+	 * under the logo. {@link Argus.Controller.Window} switches the
+	 * right-hand page here so that button is the way back on.
 	 *
 	 * == Example ==
 	 *
@@ -36,6 +39,13 @@ namespace Argus.Controller.Tab
 		 * Controller window this page belongs to.
 		 */
 		public Argus.Controller.Window window;
+		/**
+		 * Opens the server connection again.
+		 *
+		 * Hidden while the connection is up. The window shows it
+		 * when the connection drops and starts the retry on click.
+		 */
+		public Gtk.Button reconnect;
 
 		/**
 		 * Build the dashboard with the centred logo.
@@ -59,6 +69,19 @@ namespace Argus.Controller.Tab
 				vexpand = true,
 				alternative_text = "Argus Remote Manager"
 			};
+			var centre = new Gtk.Overlay() {
+				hexpand = true,
+				vexpand = true
+			};
+			centre.child = picture;
+			this.reconnect = new Gtk.Button.with_label("Reconnect") {
+				halign = Gtk.Align.CENTER,
+				valign = Gtk.Align.END,
+				margin_bottom = 48,
+				visible = false,
+				css_classes = { "suggested-action" }
+			};
+			centre.add_overlay(this.reconnect);
 			var grid = new Gtk.Grid() {
 				hexpand = true,
 				vexpand = true,
@@ -67,7 +90,7 @@ namespace Argus.Controller.Tab
 			grid.attach(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 				hexpand = true
 			}, 0, 0, 1, 1);
-			grid.attach(picture, 1, 0, 2, 1);
+			grid.attach(centre, 1, 0, 2, 1);
 			grid.attach(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 				hexpand = true
 			}, 3, 0, 1, 1);

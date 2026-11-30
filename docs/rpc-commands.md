@@ -34,15 +34,16 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: the registration socket. The client certificate does not exist yet. The app socket stays on its certificate check.
 - Direction: agent calls the server.
 - Arguments `ssssbbss`: the pin, certificate request PEM, requester, OS family, controller flag, batch flag, username, and hostname.
-  - The batch flag with pin `0000`, while the registration window is open, appends `agent_pending` and replies `msg` `pending`. The reply array is the same as a finished registration. The first of those clears the issued number and broadcasts `event.pair` with action `pending`. The registration socket stays open, and a later flagged `0000` still queues. A typed pin after that is `number rejected`. The app firewall is not changed. `0000` without the flag is `number rejected`.
+  - The batch flag with pin `0000`, while the registration window is open, appends `agent_pending` and replies `msg` `pending`. The reply object is the same as a finished registration. The first of those clears the issued number and broadcasts `event.pair` with action `pending`. The registration socket stays open, and a later flagged `0000` still queues. A typed pin after that is `number rejected`. The app firewall is not changed. `0000` without the flag is `number rejected`.
   - Windows sends `windows`. Android sends `android`.
   - Linux reads `/etc/os-release` before the call, through `GLib.Environment.get_os_info` for `ID` and `ID_LIKE`. Debian and Ubuntu send `debian`. Fedora, RHEL, CentOS, and SUSE send `rpm`.
   - When that file does not decide, `dpkg` on `PATH` sends `debian` and `rpm` on `PATH` sends `rpm`.
-- Reply `retval`: a string array.
-  - Index 0 is the client certificate PEM.
-  - Index 1 is the CA PEM.
-  - Index 2 is the download URL path, including the extension. The agent writes that as `download-path`. The server chooses it from the OS family.
-  - Later entries are app-socket listen addresses. The client stores that port as `server`, not the registration port it dialed.
+- Reply `retval`: one `Argus.Shared.SQT.Server` object. Both sides register that type before the call.
+  - `pem_client_certificate` is the client certificate PEM.
+  - `pem_ca_certificate` is the CA PEM.
+  - `download_path` is the download URL path, including the extension. The server chooses it from the OS family.
+  - `addresses` is the app-socket listen list, one `host:port` per line. `port` is that app-socket port, not the registration port the client dialed.
+  - The private key is not in the reply. The client already has it and stores it on the row.
   - The download address is not in the reply. The agent writes `download` as the host it connected to and `Argus.DOWNLOAD_PORT`.
 - A matching pin replaces an active controller row for that username and hostname. The old row is removed, a live connection for it is closed, and the new certificate is saved. The server log says `replaced registration` with the login and machine name.
 - ℹ️ The method is `server/Offering/Rpc.vala`. The agent calls it from `shared/Register.vala`.

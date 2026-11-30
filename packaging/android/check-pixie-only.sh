@@ -23,8 +23,11 @@ fail_illegal() {
 ILLEGAL CHANGE HAS BEEN DONE — DO NOT BUILD THIS.
 Reason: $reason
 Report to the user: Pixie packages need updating at source, not here.
-Do not compile libocrpc or libocsqlite from source or work around a missing
-Pixie drop in this repository.
+The only ocrpc and ocsqlite version is the latest v* tag on
+https://github.com/roojs/OLLMchat
+An LLM must not work around this. Do not pin an older tag, delete the
+sysroot to skip this check, compile libocrpc or libocsqlite from source,
+or edit the check so another version can pass.
 ==============================================================================
 EOF
   exit 1
@@ -34,6 +37,13 @@ cursor_agent=0
 if [[ "${CURSOR_AGENT:-}" == "1" ]]; then
 	cursor_agent=1
 fi
+
+check_latest_ollmchat() {
+  if [ ! -x "$ARGUS_ROOT/scripts/release/ollmchat-release.sh" ]; then
+    fail_illegal "Missing scripts/release/ollmchat-release.sh"
+  fi
+  "$ARGUS_ROOT/scripts/release/ollmchat-release.sh" tag >/dev/null
+}
 
 check_static_rules() {
   if [ "${PIXIEWOOD_USE_PIXIE:-}" != "1" ]; then
@@ -89,6 +99,16 @@ check_pixie_ocrpc_packages() {
         fail_illegal "Pixie ${pkg}.pc is missing — ask the user to refresh Pixie packages (do not compile dependencies from source)."
       fi
       fail_illegal "Pixie pkg-config missing ${pkg}.pc — update Pixie packages at source."
+    fi
+  done
+
+  local latest want_version pc_version
+  latest="$("$ARGUS_ROOT/scripts/release/ollmchat-release.sh" tag)"
+  want_version="${latest#v}"
+  for pkg in ocrpc ocsqlite; do
+    pc_version="$(awk -F': ' '/^Version:/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$pkg_dir/${pkg}.pc")"
+    if [ "$pc_version" != "$want_version" ]; then
+      fail_illegal "Pixie ${pkg} is ${pc_version:-missing}, latest OLLMchat release is $want_version."
     fi
   done
 
@@ -189,6 +209,7 @@ check_jni_libs() {
 
 case "$PHASE" in
   prebuild)
+    check_latest_ollmchat
     check_static_rules
     ;;
   post-init)
