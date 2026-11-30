@@ -1,88 +1,122 @@
-# Android controller registration: `root parse does not accept object arrays`
+# Android registration reply is rejected as an object array
 
-**Status:** ⏳ open — `root parse` not reproduced in tree; enroll consumer path passes
+**Status:** ⏳
 
-**Debugging:** `docs/bug-fix-process.md`
+### User decisions required
 
----
+None.
 
-## User reported
+### User reported
 
-- Samsung phone (USB debug, `org.roojs.argus`), registration with six-digit PIN fails.
-- UI: **`root parse does not accept object arrays`** (or similar).
-- 2026-11-30: the UI is **`expected object type byte, got 0x08`**.
-- Management server is **remote** (not on the dev machine used for adb).
-- Desktop/controller on LAN may work; Android build **0.1.69** era APK was on device during adb sessions (2026-11-28).
+- 🔷 Six-digit PIN registration on the phone fails.
+- 🔷 The UI shows `root parse does not accept object arrays`.
+- 🔷 After the server was rebuilt and restarted, the same PIN attempt still shows that error.
 
-## What the error means
+### Success scenario
 
-- Message text comes from **`OLLMrpc.Bin.Stream.parse`** when the **next root read** sees an object-array marker (`0xD0`). That is illegal at message root — the stream is out of sync or not bin RPC (wrong port, proxy, truncated TLS, version skew).
-- Surfaces in **`Register.try_connection`** via **`TlsClient.call`** (`shared/Register.vala`) as **`detail`**; **`RegisterWindow`** shows that text instead of a generic failure.
-- **`Offering.enroll`** success is **`retval = OLLMrpc.val("as", …)`** inside a normal **`Response`** object — not an empty object list. Empty-list server fixes (**0.1.70**) apply to **management** `.list` RPCs on port **817**, not this one-shot TLS enroll on **819**.
+- A six-digit PIN on the phone finishes registration.
+- The phone log has `enroll reply` for that attempt.
+- The phone log does not have `root parse does not accept object arrays`.
+- The server log for that attempt has `enroll reply ok` and does not then log `Unexpected early end-of-stream` on that connection.
 
-## Reproduced in tree (2026-11-29)
+### Current behavior
 
-| Case | Result |
-| ---- | ------ |
-| `registration-register-tls` — `Register.try_connection` on **registration** port, worker thread + main-context pump | ✔️ passes; **no** `root parse` in `detail` |
-| Same harness, enroll on **app** socket port (817 class) | ✔️ **`Server required TLS certificate`** (handshake), **not** `root parse` |
-| Same harness, enroll on **registration** port from **main thread** with **no** pump (in-process test server) | ✔️ **`Socket I/O timed out`** (~10s), **not** `root parse` |
-| User server log (2026-11-28) | ✔️ **`Offering.enroll` → `number rejected`** for at least one attempt — normal **`Response.error`**, not parse failure |
-| Samsung adb (2026-11-28) | ⏳ **no** `root parse` in logcat; **`controller.log` missing** on device; cert **SIGABRT** before enroll on debug APK |
+- What you said
+  - The server was rebuilt and restarted, and the phone still got the root-parse error.
+- On the phone
+  - The PIN attempt reached `10.9.188.16:819`.
+  - The UI and the controller log show `root parse does not accept object arrays`.
+- On the server
+  - The same attempt was accepted.
+  - The server sent `ok` with 7 strings, then logged `Unexpected early end-of-stream`.
 
-**Conclusion so far:** The in-tree consumer path with current OLLMchat **does not** produce `root parse` against the registration test stub. The phone message is still **unreproduced** here — likely needs **0.1.71 APK + correlated server log** on a failing attempt, or wire capture on **819**.
+### Codebase observed behavior
 
-## Crash (adb — cert path, blocks `root parse` repro)
+- [`shared/Register.vala`](../../shared/Register.vala) `try_connection` sends `Offering.enroll` and stores a thrown parse error on `detail`.
 
-- After sixth PIN digit: **SIGABRT** on GTK thread in `OLLMrpc.Transport.Cert.ensure` via `Register.try_connection` / `submit_pin` (`GLib.error` → `abort`).
-- Reproduced again **2026-11-30 ~08:47** on wireless adb after PIN (tombstone: `oll_mrpc_transport_cert_ensure` before any `Offering.enroll` log).
-- **0.1.71 `activate` timing** — DB/`certs` mkdir moved out of constructor; **does not** clear the crash by itself.
-- **Storage:** Android config (`etc/argusrm`): sqlite, credentials, enroll certs, `argusrm-ca.pem` (`2026-11-16-FIXED-android-runtime-dir`). Debug log: `files/cache/argusrm/controller.log` (not config; `get_user_cache_dir()` is unusable on Gdk Android).
+```vala
+response = connection.call(new OLLMrpc.Request() {
+	method = "Offering.enroll",
+	args = OLLMrpc.args("ssssbbss", pin, csr, device,
+		family, this.is_controller, this.batch, this.username, this.hostname)
+});
+} catch (GLib.Error e) {
+	GLib.warning("%s", e.message);
+	this.detail = e.message;
+```
 
-## Debug code added (temporary)
+- [`shared/RegisterWindow.vala`](../../shared/RegisterWindow.vala) shows that `detail` text and warns with the same string.
+- [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `enroll_success` replies with `msg` `ok` or `pending` and one `string[]`.
+  - Documented pack for that return is `OLLMrpc.val("as", array)` (`OLLMchat/docs/bin-rpc-protocol.md`, `string[]` on `retval`). `Offering.enroll` uses that.
+  - `S` is the same `string[]` on the wire. It is the letter for a method parameter that also takes a length. It is not this return.
 
-Remove when the report is **✅** in `docs/bugs/done/`. Grep: `enroll %s:%u`, `enroll reply`, `enroll %s controller`.
+```vala
+request.reply(new OLLMrpc.Response() {
+	retval = OLLMrpc.val("as", reply),
+	msg = reply_msg
+});
+```
 
-The earlier `enroll cert dir` / `enroll xdg data` / `enroll before cert ensure` / `enroll after cert ensure` / `enroll tls call failed` / `enroll retval` lines are gone from the tree. They are not put back.
+- [`shared/Register.vala`](../../shared/Register.vala) reads that array only after `call()` returns.
 
-| File | Where | Output |
-| ---- | ----- | ------ |
-| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` before the TLS call | `enroll %s:%u %s csr %d` — host, port, family, CSR length |
-| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` after a decoded reply with a retval | `enroll reply %s %s` — `msg` and retval type name |
-| [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) | `enroll` entry | `enroll %s controller %s pin %d` — family, controller flag, PIN length |
-| [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) | `enroll_success` before `request.reply` | `enroll reply %s %d` — `ok` or `pending`, and the string count |
+```vala
+var packed = (string[]) response.retval;
+```
 
-`try_connection` already warns with the caught message (`expected object type byte, got 0x08` lands there). `registering %s:%u` is still the line before certificate setup.
+- `call()` throws before that line. `OLLMchat/libocrpc/Bin/Stream.vala` `parse` is where the UI text is thrown.
 
-## Hypotheses (ordered, after tree runs)
+```vala
+if ((b & 0x80) != 0) {
+	throw new StreamError.PROTOCOL(
+		"root parse does not accept object arrays"
+	);
+}
+```
 
-1. **Stale APK / ocrpc pin** — phone not on same libocrpc as tree; decode throws `root parse` on a reply the host test accepts.
-2. **Wrong endpoint or middlebox** — manual **`host:817`**, VPN, or non-RPC bytes on **819** (not reproduced as `root parse` on app port here — TLS fails first).
-3. **PIN / policy** — server **`number rejected`**; UI may still say “registration failed” unless `detail` is read (log showed this; distinct from `root parse`).
-4. ~~Empty `.list` `retval` on same socket~~ — enroll uses **dedicated** `TlsClient`; registration socket does **not** receive `Application.broadcast` notifications.
+### Debugging
 
-## Prove next (not yet done)
+#### Current debug output
 
-1. **Phone** — controller log around the PIN. Expect `enroll host:port`, then either `enroll reply` or the warning `expected object type byte, got 0x08`.
-2. **Server** — same time. Expect `enroll` at entry, then `enroll reply` or an existing refusal warning such as `number rejected`.
-3. **Throwaway** — if the phone still shows `0x08` after those lines match a server success reply, the next capture is the response bytes on **819**. That capture is not in this tree.
+- Source: phone `/data/user/0/org.roojs.argus/cache/argusrm/controller.log`, file mtime 2026-11-30 10:51, `adb exec-out run-as`. Stamps in the file are 02:51.
+  - Takeaway: the phone sent the enroll and rejected the reply. No `enroll reply` line.
 
-## Harness
+```text
+02:51:19.660568: G_LOG_LEVEL_DEBUG : Register.vala:496: registering 10.9.188.16:819
+02:51:19.664932: G_LOG_LEVEL_DEBUG : Register.vala:556: enroll 10.9.188.16:819 android csr 895
+02:51:20.310961: G_LOG_LEVEL_WARNING : Register.vala:568: root parse does not accept object arrays
+02:51:20.311393: G_LOG_LEVEL_WARNING : RegisterWindow.vala:404: root parse does not accept object arrays
+```
 
-| Harness | What it tests |
-| ------- | ------------- |
-| `meson test -C build registration-register-tls` | Full **`Register.try_connection`** (controller, android-shaped fields); asserts **no** `root parse` on **registration** port |
-| `meson test -C build offering-registration` | Raw **`TlsClient` `Offering.enroll`** |
-| `/tmp/argus-emulator-registration.sh` (throwaway) | Dev server + emulator **`10.0.2.2:819`** + APK |
+- Source: `/var/log/argusrm/server.log` after `argusrm-server` pid 193611 started 2026-11-30 10:51:06.
+  - Takeaway: the server sent `ok` with 7 strings, and the phone closed the connection.
 
-## LLM
+```text
+10:51:20.290391: G_LOG_LEVEL_DEBUG : Connection.vala:389: recv id=0 method=Offering.enroll conn=0x597215bc9e70
+10:51:20.290587: G_LOG_LEVEL_DEBUG : Rpc.vala:191: enroll android controller true pin 6
+10:51:20.297711: G_LOG_LEVEL_WARNING : Rpc.vala:305: replaced registration u0_a608 Android SM-S9380 Samsung Galaxy S25 Ultra
+10:51:20.302188: G_LOG_LEVEL_DEBUG : Rpc.vala:381: enroll reply ok 7
+10:51:20.481072: G_LOG_LEVEL_WARNING : Connection.vala:381: Unexpected early end-of-stream
+```
 
-- ℹ️ 2026-11-30: phone UI is `expected object type byte, got 0x08`. That throw is `OLLMrpc.Bin.Stream.parse` when the root byte is not `GLib.Type.OBJECT`. Not edited. Library code stays as it is.
-- ℹ️ `0x08` is the alias-length byte in a type registration for an 8-character name such as `Response` (`FF FE`, id, `08`, name, then `50`). The new lines do not print that byte. They show whether this process reached the call, whether a reply decoded, and whether the server sent the success array.
-- ℹ️ A client `enroll host:port` line followed by the existing warning, and no client `enroll reply`, means parse threw. A server `enroll` line plus `enroll reply ok` at the same time means the server sent the string array.
-- 🚫 Do not add debug in `libocrpc`.
+#### Debug code added (remove when complete)
 
-## Related
+Remove these when the report is done. The server process must be the binary that contains them. The phone build must be the APK that contains them.
 
-- Empty-list noise: [`2026-11-28-ISSUE-empty-list-rpc-reply.md`](2026-11-28-ISSUE-empty-list-rpc-reply.md)
-- Vala `string[]` `retval`: OLLMchat `docs/bin-rpc-protocol.md`
+- [`shared/Register.vala`](../../shared/Register.vala) before the TLS call: `enroll %s:%u %s csr %d` (host, port, family, CSR length).
+- [`shared/Register.vala`](../../shared/Register.vala) after a decoded retval: `enroll reply %s %s` (`msg`, retval type name).
+- [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) at `enroll` entry: `enroll %s controller %s pin %d` (family, controller flag, PIN length).
+- [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) before the success reply: `enroll reply %s %d` (`ok` or `pending`, string count).
+
+`try_connection` already warns with the caught message. `registering %s:%u` is the line before certificate setup.
+
+### LLM
+
+- ℹ️ Phone package `org.roojs.argus`. Controller log path above. Server log `/var/log/argusrm/server.log`. Enrollment target `10.9.188.16:819`.
+- ℹ️ `Offering.enroll` arguments are `ssssbbss`. The 10:51 server line `enroll android controller true pin 6` is those arguments accepted.
+- ℹ️ The return is `val("as", reply)`. The phone log has no `enroll reply` line, so `(string[]) response.retval` did not run.
+- ℹ️ Server `libocrpc` is `1.4.20`. The Android build that produced this APK resolved `ocrpc` `1.4.15`. `Stream.vala`, `StreamValue.vala`, and `Response.vala` are unchanged from `v1.4.15` to the server's tree.
+- ℹ️ Same morning, before this pair: phone `expected object type byte, got 0x72` at 10:48, then `root parse does not accept object arrays` at 10:50 against the server process started 29 Nov. The 10:51 pair is the one that matches a restarted server.
+- 🚫 Certificate `SIGABRT` on `Cert.ensure` is not this failure. The 10:51 line `csr 895` is after that step.
+- 🚫 Empty `.list` replies on the management socket are not this path. Enroll uses its own `TlsClient` on the registration port.
+- ℹ️ `meson test -C build registration-register-tls` and `offering-registration` pass in tree and do not throw `root parse`.
+- ⏳ The phone still has no capture of the reply bytes. The server log names the reply shape and not the bytes on the wire.
