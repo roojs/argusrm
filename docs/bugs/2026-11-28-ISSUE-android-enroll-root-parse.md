@@ -10,6 +10,7 @@
 
 - Samsung phone (USB debug, `org.roojs.argus`), registration with six-digit PIN fails.
 - UI: **`root parse does not accept object arrays`** (or similar).
+- 2026-11-30: the UI is **`expected object type byte, got 0x08`**.
 - Management server is **remote** (not on the dev machine used for adb).
 - Desktop/controller on LAN may work; Android build **0.1.69** era APK was on device during adb sessions (2026-11-28).
 
@@ -40,18 +41,18 @@
 
 ## Debug code added (temporary)
 
-Remove all of this when the report is **✅** in `docs/bugs/done/` (cert crash + `root parse` understood/fixed). Grep: `enroll cert dir`, `enroll after cert ensure`, `android argusrm root`.
+Remove when the report is **✅** in `docs/bugs/done/`. Grep: `enroll %s:%u`, `enroll reply`, `enroll %s controller`.
 
-| File | Where | Greps / output | Remove |
-| ---- | ----- | -------------- | ------ |
-| [`controller/android/Application.vala`](../../controller/android/Application.vala) | constructor after log handler | `controller starting` | With other rows below |
-| [`controller/android/Application.vala`](../../controller/android/Application.vala) | `activate` | `controller activate config_dir=` | With other rows below |
-| [`controller/android/Application.vala`](../../controller/android/Application.vala) | Android `Application.debug_log` | `files/cache/argusrm/controller.log` | With other rows below |
-| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` (existing) | `registering %s:%u` | Only if enroll tracing no longer needed |
-| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` before `Cert.ensure` | `enroll cert dir`, `enroll xdg data`, `enroll before cert ensure` | With other rows below |
-| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` after `tls_files.ensure()` | `enroll after cert ensure` | With other rows below |
-| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` `TlsClient.call` catch | `enroll tls call failed detail` | With other rows below |
-| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` after enroll reply | `enroll retval invalid`, `enroll retval type` | With other rows below |
+The earlier `enroll cert dir` / `enroll xdg data` / `enroll before cert ensure` / `enroll after cert ensure` / `enroll tls call failed` / `enroll retval` lines are gone from the tree. They are not put back.
+
+| File | Where | Output |
+| ---- | ----- | ------ |
+| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` before the TLS call | `enroll %s:%u %s csr %d` — host, port, family, CSR length |
+| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` after a decoded reply with a retval | `enroll reply %s %s` — `msg` and retval type name |
+| [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) | `enroll` entry | `enroll %s controller %s pin %d` — family, controller flag, PIN length |
+| [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) | `enroll_success` before `request.reply` | `enroll reply %s %d` — `ok` or `pending`, and the string count |
+
+`try_connection` already warns with the caught message (`expected object type byte, got 0x08` lands there). `registering %s:%u` is still the line before certificate setup.
 
 ## Hypotheses (ordered, after tree runs)
 
@@ -62,9 +63,9 @@ Remove all of this when the report is **✅** in `docs/bugs/done/` (cert crash +
 
 ## Prove next (not yet done)
 
-1. **Phone** — **logcat** (`enroll cert dir`, `enroll xdg data`). **Config:** external `…/files/etc/argusrm/`. **Debug log:** `…/files/cache/argusrm/controller.log` (not `etc/`).
-2. **Server** — same timestamp: **`Offering.enroll`** vs no line (crash before RPC) vs **`number rejected`** vs success.
-3. **Throwaway** — if `root parse` returns on phone after cert path clears, capture response bytes on **819**.
+1. **Phone** — controller log around the PIN. Expect `enroll host:port`, then either `enroll reply` or the warning `expected object type byte, got 0x08`.
+2. **Server** — same time. Expect `enroll` at entry, then `enroll reply` or an existing refusal warning such as `number rejected`.
+3. **Throwaway** — if the phone still shows `0x08` after those lines match a server success reply, the next capture is the response bytes on **819**. That capture is not in this tree.
 
 ## Harness
 
@@ -73,6 +74,13 @@ Remove all of this when the report is **✅** in `docs/bugs/done/` (cert crash +
 | `meson test -C build registration-register-tls` | Full **`Register.try_connection`** (controller, android-shaped fields); asserts **no** `root parse` on **registration** port |
 | `meson test -C build offering-registration` | Raw **`TlsClient` `Offering.enroll`** |
 | `/tmp/argus-emulator-registration.sh` (throwaway) | Dev server + emulator **`10.0.2.2:819`** + APK |
+
+## LLM
+
+- ℹ️ 2026-11-30: phone UI is `expected object type byte, got 0x08`. That throw is `OLLMrpc.Bin.Stream.parse` when the root byte is not `GLib.Type.OBJECT`. Not edited. Library code stays as it is.
+- ℹ️ `0x08` is the alias-length byte in a type registration for an 8-character name such as `Response` (`FF FE`, id, `08`, name, then `50`). The new lines do not print that byte. They show whether this process reached the call, whether a reply decoded, and whether the server sent the success array.
+- ℹ️ A client `enroll host:port` line followed by the existing warning, and no client `enroll reply`, means parse threw. A server `enroll` line plus `enroll reply ok` at the same time means the server sent the string array.
+- 🚫 Do not add debug in `libocrpc`.
 
 ## Related
 

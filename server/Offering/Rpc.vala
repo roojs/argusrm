@@ -188,6 +188,8 @@ namespace Argus.Server.Offering
 			string username,
 			string hostname
 		) {
+			GLib.debug("enroll %s controller %s pin %d",
+				family, is_controller.to_string(), pin.length);
 			var rpc = request.connection as Net.SslConnection;
 			if (rpc == null) {
 				GLib.warning("socket registration only");
@@ -376,6 +378,7 @@ namespace Argus.Server.Offering
 			if (pending_row != null) {
 				reply_msg = "pending";
 			}
+			GLib.debug("enroll reply %s %d", reply_msg, reply.length);
 			request.reply(new OLLMrpc.Response() {
 				retval = OLLMrpc.val("as", reply),
 				msg = reply_msg
