@@ -20,7 +20,7 @@
 | `SslListen.vala:194: ssl handshake failed … non-properly terminated` | TCP port check on 819 without TLS (browse / `Register.probe`) | ✔️ Registration listener logs probe at **debug** |
 | `Connection.vala:381: Unexpected early end-of-stream` after `Offering.enroll` | `TlsClient` closes after one reply; server read loop treats EOF as warning | ⏳ **OLLMchat** `Connection.vala` — demote that message to debug (user skipped cross-repo edit this session) |
 | `Rpc.vala:213: number rejected` | Wrong or stale PIN | Operational — not a code defect |
-| Android `root parse does not accept object arrays` | Consumer decode / enroll `retval` handling (same family as empty lists) | ⏳ [`2026-11-28-ISSUE-android-enroll-root-parse.md`](2026-11-28-ISSUE-android-enroll-root-parse.md) |
+| Android `root parse does not accept object arrays` | Enroll **TLS** parse (`819`); **not** the same fix as empty `.list` on **817** — see [`2026-11-28-ISSUE-android-enroll-root-parse.md`](2026-11-28-ISSUE-android-enroll-root-parse.md) | ⏳ open |
 
 ## Root cause (lists)
 

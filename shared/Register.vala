@@ -553,6 +553,7 @@ namespace Argus.Shared
 				GLib.warning("os-release did not name debian or rpm");
 				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
 			}
+			GLib.debug("enroll %s:%u %s csr %d", host, (uint) port, family, csr.length);
 			OLLMrpc.Response response;
 			try {
 				var connection = new OLLMrpc.Transport.TlsClient(host, port) {
@@ -580,6 +581,7 @@ namespace Argus.Shared
 				this.detail = "Invalid registration reply from " + host;
 				return (int) OLLMrpc.RpcErrorCode.INVALID_REQUEST;
 			}
+			GLib.debug("enroll reply %s %s", response.msg, response.retval.type().name());
 			var packed = (string[]) response.retval;
 			if (packed.length < 3) {
 				this.detail = "Invalid registration reply from " + host;

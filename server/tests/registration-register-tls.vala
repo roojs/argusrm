@@ -213,6 +213,8 @@ namespace Argus.Server
 			}
 			note(pin.length == 6, "Offering.open returns six-digit pin");
 
+			var pump = GLib.MainContext.default();
+
 			var cert_dir = GLib.Path.build_filename(data_dir, "controller-certs");
 			GLib.DirUtils.create_with_parents(cert_dir, 0700);
 			var reg = new Argus.Shared.Register() {
@@ -226,7 +228,6 @@ namespace Argus.Server
 			var enroll_thread = new GLib.Thread<void>("register-enroll", () => {
 				enroll_job.run();
 			});
-			var pump = GLib.MainContext.default();
 			while (!enroll_job.done) {
 				while (pump.iteration(false)) {
 				}

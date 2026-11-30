@@ -69,8 +69,9 @@ namespace Argus.Controller.SQT
 				return;
 			}
 #elif ANDROID
-			var cred_path = GLib.Path.build_filename(GLib.Environment.get_user_config_dir(), 
-				"argusrm", "credentials", this.name + ".json");
+			var app = (Argus.Controller.Application) GLib.Application.get_default();
+			var cred_path = GLib.Path.build_filename(
+				app.config_dir, "credentials", this.name + ".json");
 				
 			if (!GLib.FileUtils.test(cred_path, GLib.FileTest.EXISTS)) {
 				return;
@@ -118,9 +119,9 @@ namespace Argus.Controller.SQT
 			}
 #elif ANDROID
 			if (this.name != "") {
+				var app = (Argus.Controller.Application) GLib.Application.get_default();
 				var cred_path = GLib.Path.build_filename(
-					GLib.Environment.get_user_config_dir(), "argusrm", "credentials",
-					this.name + ".json");
+					app.config_dir, "credentials", this.name + ".json");
 				if (GLib.FileUtils.test(cred_path, GLib.FileTest.EXISTS)) {
 					GLib.FileUtils.remove(cred_path);
 				}
@@ -158,8 +159,8 @@ namespace Argus.Controller.SQT
 				json,
 				null);
 #elif ANDROID
-			var cred_dir = GLib.Path.build_filename(
-				GLib.Environment.get_user_config_dir(), "argusrm", "credentials");
+			var app = (Argus.Controller.Application) GLib.Application.get_default();
+			var cred_dir = GLib.Path.build_filename(app.config_dir, "credentials");
 			if (GLib.DirUtils.create_with_parents(cred_dir, 0700) != 0) {
 				throw new GLib.FileError.FAILED("Could not create the credentials directory");
 			}

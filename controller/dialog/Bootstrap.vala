@@ -775,8 +775,7 @@ namespace Argus.Controller.Dialog
 		private void connect_remote()
 		{
 #if ANDROID
-			var data_dir = GLib.Path.build_filename(
-				GLib.Environment.get_user_config_dir(), "argusrm", "certs");
+			var data_dir = this.app.config_dir;
 #else
 			var data_dir = GLib.Path.build_filename(
 				GLib.Environment.get_user_data_dir(), "argusrm");
@@ -867,8 +866,7 @@ namespace Argus.Controller.Dialog
 			try {
 				certificate = server.tls_certificate();
 #if ANDROID
-				var dir = GLib.Path.build_filename(
-					GLib.Environment.get_user_config_dir(), "argusrm");
+				var dir = this.app.config_dir;
 #else
 				var dir = GLib.Environment.get_user_runtime_dir();
 #endif

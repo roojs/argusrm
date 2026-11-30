@@ -78,6 +78,10 @@ namespace Argus.Controller
 		 */
 		public SQ.Database client_db { get; private set; }
 		/**
+		 * {@link GLib.Environment.get_user_config_dir}/argusrm.
+		 */
+		public string config_dir { get; private set; }
+		/**
 		 * Main window opened after a connection answers.
 		 */
 		public Window window { get; set; }
@@ -114,12 +118,12 @@ namespace Argus.Controller
 			GLib.Log.set_default_handler((dom, lvl, msg) => {
 				Application.debug_log(dom, lvl, msg);
 			});
-			var dir = GLib.Path.build_filename(
+			this.config_dir = GLib.Path.build_filename(
 				GLib.Environment.get_user_config_dir(), "argusrm");
-			if (GLib.DirUtils.create_with_parents(dir, 0700) != 0) {
+			if (GLib.DirUtils.create_with_parents(this.config_dir, 0700) != 0) {
 				GLib.warning("Could not create the configuration directory");
 			} else {
-				var path = GLib.Path.build_filename(dir, "server.sqlite");
+				var path = GLib.Path.build_filename(this.config_dir, "server.sqlite");
 				this.client_db = new SQ.Database(path, true);
 				Argus.Shared.SQT.Server.init_db(this.client_db);
 				if (!GLib.FileUtils.test(path, GLib.FileTest.EXISTS)) {

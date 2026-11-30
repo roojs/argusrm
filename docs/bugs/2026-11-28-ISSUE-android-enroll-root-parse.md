@@ -1,6 +1,6 @@
 # Android controller registration: `root parse does not accept object arrays`
 
-**Status:** ⏳ open — reproduce and correlate with remote server
+**Status:** ⏳ open — `root parse` not reproduced in tree; enroll consumer path passes
 
 **Debugging:** `docs/bug-fix-process.md`
 
@@ -15,61 +15,66 @@
 
 ## What the error means
 
-- Message text comes from **`OLLMrpc.Bin.Stream.parse`** when the **next root read** sees an object-array marker (`0xD0`). That is the decoder complaining after it is already out of sync — same family as the empty-list GObject criticals (`type id '0' is invalid`), not “the protocol forbids this on purpose.”
-- Surfaces in **`Register.try_connection`** via **`TlsClient.call`** (`shared/Register.vala`). **`Register` must treat enroll `retval` like list stores treat `.list`** (check `GLib.Type.INVALID`, unpack `string[]` with `get_boxed()`, not a blind cast).
-- Server **`Offering.enroll`** success is still `retval = OLLMrpc.val("as", …)` (utf8 string array). Empty object-list noise is from **other** RPCs on the management connection and from stores that do not accept omitted `retval`.
+- Message text comes from **`OLLMrpc.Bin.Stream.parse`** when the **next root read** sees an object-array marker (`0xD0`). That is illegal at message root — the stream is out of sync or not bin RPC (wrong port, proxy, truncated TLS, version skew).
+- Surfaces in **`Register.try_connection`** via **`TlsClient.call`** (`shared/Register.vala`) as **`detail`**; **`RegisterWindow`** shows that text instead of a generic failure.
+- **`Offering.enroll`** success is **`retval = OLLMrpc.val("as", …)`** inside a normal **`Response`** object — not an empty object list. Empty-list server fixes (**0.1.70**) apply to **management** `.list` RPCs on port **817**, not this one-shot TLS enroll on **819**.
 
-## Crash (adb, 2026-11-28 ~16:43, debug APK)
+## Reproduced in tree (2026-11-29)
 
-- After sixth PIN digit: **SIGABRT** on GTK thread in `OLLMrpc.Transport.Cert.ensure` via `Register.try_connection` / `submit_pin` (`g_log` → `abort`).
-- Distinct from `root parse` on wire (may not reach TLS enroll if `ensure` aborts first).
-- ✔️ **adb 16:50** Same `cert_ensure+308`; no `files/etc/argusrm` on device → cert path under `/.config/...` (GDK dirs not usable) makes `Cert.ensure` `mkdir` abort.
-- ✔️ **adb 17:17** Log `android cert dir fallback /data/files/...` — bogus `$HOME=/data`.
-- ✔️ **adb 17:22** GDK XDG: `config=.../files/etc`, `data=.../files/share`; cert `ensure` OK under scoped storage (not `run-as …/files`).
-- ✔️ Cert path: same as [`2026-11-16-FIXED-android-runtime-dir`](/docs/bugs/done/2026-11-16-FIXED-android-runtime-dir-and-close-countdown.md) — `get_user_config_dir()/argusrm` (+ `certs/` for enroll); removed temporary Android path helpers from `Register`.
+| Case | Result |
+| ---- | ------ |
+| `registration-register-tls` — `Register.try_connection` on **registration** port, worker thread + main-context pump | ✔️ passes; **no** `root parse` in `detail` |
+| Same harness, enroll on **app** socket port (817 class) | ✔️ **`Server required TLS certificate`** (handshake), **not** `root parse` |
+| Same harness, enroll on **registration** port from **main thread** with **no** pump (in-process test server) | ✔️ **`Socket I/O timed out`** (~10s), **not** `root parse` |
+| User server log (2026-11-28) | ✔️ **`Offering.enroll` → `number rejected`** for at least one attempt — normal **`Response.error`**, not parse failure |
+| Samsung adb (2026-11-28) | ⏳ **no** `root parse` in logcat; **`controller.log` missing** on device; cert **SIGABRT** before enroll on debug APK |
 
-## Confirmed (adb, 2026-11-28)
+**Conclusion so far:** The in-tree consumer path with current OLLMchat **does not** produce `root parse` against the registration test stub. The phone message is still **unreproduced** here — likely needs **0.1.71 APK + correlated server log** on a failing attempt, or wire capture on **819**.
 
-| Observation | Detail |
-| ----------- | ------ |
-| adb | `R5CY134DA0W` SM-S9380, `run-as org.roojs.argus` OK |
-| mDNS | `ArgusPair: discovery started/stopped _rpc._tcp` when opening registration |
-| PIN | six digits entered (~16:39 local) |
-| logcat | **No** `root parse`, **no** `registering` — current APK does not mirror `GLib.warning` to logcat |
-| `controller.log` | **Missing** under app data (`find` / `files/argusrm/controller.log`) — file logger likely never opened or wrong XDG path on shipped build |
-| Local `offering-registration` test | **Passes** against tree server (not remote) |
+## Crash (adb — cert path, blocks `root parse` repro)
 
-## Not yet confirmed (needs remote server log same timestamp)
+- After sixth PIN digit: **SIGABRT** on GTK thread in `OLLMrpc.Transport.Cert.ensure` via `Register.try_connection` / `submit_pin` (`GLib.error` → `abort`).
+- Reproduced again **2026-11-30 ~08:47** on wireless adb after PIN (tombstone: `oll_mrpc_transport_cert_ensure` before any `Offering.enroll` log).
+- **0.1.71 `activate` timing** — DB/`certs` mkdir moved out of constructor; **does not** clear the crash by itself.
+- **Storage:** Android config (`etc/argusrm`): sqlite, credentials, enroll certs, `argusrm-ca.pem` (`2026-11-16-FIXED-android-runtime-dir`). Debug log: `files/cache/argusrm/controller.log` (not config; `get_user_cache_dir()` is unusable on Gdk Android).
 
-- `recv id=… method=Offering.enroll` and client IP.
-- `number rejected` / `bad csr` vs silent success then client parse fail.
-- **Host:port** shown on phone before PIN (must be **registration port**, default **819**, not app **817**).
+## Debug code added (temporary)
 
-## Hypotheses (ordered)
+Remove all of this when the report is **✅** in `docs/bugs/done/` (cert crash + `root parse` understood/fixed). Grep: `enroll cert dir`, `enroll after cert ensure`, `android argusrm root`.
 
-1. **Consumer** — Argus code (Gtk stores, `Register` enroll unpack, or stale **ocrpc** Pixie on the APK) does not handle omitted `retval` / empty lists / `GLib.Value` shape; decoder then mis-reads and the next root byte looks like `0xD0`. Vala `string[]` `retval` must use `(string[]) response.retval`, not `retval.type() == typeof(string[])` — see OLLMchat `docs/bin-rpc-protocol.md` (**`string[]` on `retval` (Vala usage)**).
-2. **Wrong endpoint** — still worth ruling out (819 registration vs 817 app) if browse/manual address is wrong.
-3. **PIN / policy** — normal path is `Response.error` (`number rejected`); seen on server logs for some attempts.
+| File | Where | Greps / output | Remove |
+| ---- | ----- | -------------- | ------ |
+| [`controller/android/Application.vala`](../../controller/android/Application.vala) | constructor after log handler | `controller starting` | With other rows below |
+| [`controller/android/Application.vala`](../../controller/android/Application.vala) | `activate` | `controller activate config_dir=` | With other rows below |
+| [`controller/android/Application.vala`](../../controller/android/Application.vala) | Android `Application.debug_log` | `files/cache/argusrm/controller.log` | With other rows below |
+| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` (existing) | `registering %s:%u` | Only if enroll tracing no longer needed |
+| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` before `Cert.ensure` | `enroll cert dir`, `enroll xdg data`, `enroll before cert ensure` | With other rows below |
+| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` after `tls_files.ensure()` | `enroll after cert ensure` | With other rows below |
+| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` `TlsClient.call` catch | `enroll tls call failed detail` | With other rows below |
+| [`shared/Register.vala`](../../shared/Register.vala) | `try_connection` after enroll reply | `enroll retval invalid`, `enroll retval type` | With other rows below |
 
-## Prove before product change (bug-fix process)
+## Hypotheses (ordered, after tree runs)
 
-1. **Consumer sweep** — same pattern as empty lists: server omits empty `retval` where applied; every `controller/store/*.vala` list handler treats `GLib.Type.INVALID` as empty; `Register.try_connection` validates `string[]` before use.
-2. **Throwaway** — `TlsClient` enroll to `HOST:819` with tree ocrpc; if decode is clean, APK ocrpc pin is the drift.
-3. **Correlate** — phone attempt ↔ server `Offering.enroll` line (success / `number rejected`).
+1. **Stale APK / ocrpc pin** — phone not on same libocrpc as tree; decode throws `root parse` on a reply the host test accepts.
+2. **Wrong endpoint or middlebox** — manual **`host:817`**, VPN, or non-RPC bytes on **819** (not reproduced as `root parse` on app port here — TLS fails first).
+3. **PIN / policy** — server **`number rejected`**; UI may still say “registration failed” unless `detail` is read (log showed this; distinct from `root parse`).
+4. ~~Empty `.list` `retval` on same socket~~ — enroll uses **dedicated** `TlsClient`; registration socket does **not** receive `Application.broadcast` notifications.
 
-## Dummy registration / emulator (what exists)
+## Prove next (not yet done)
 
-| Harness | What it tests | Emulator UI? | `Register.try_connection`? |
-| ------- | ------------- | ------------ | -------------------------- |
-| `meson test -C build offering-registration` | [`OfferingRegistrationTestServer`](../../server/tests/offering-registration-server.vala) stub, `TlsClient` `Offering.enroll` (incl. `is_controller` + `android` family) | No | No — direct `TlsClient.call` only |
-| `meson test -C build registration-register-tls` | Same stub; [`Register.try_connection`](../../shared/Register.vala) as controller (`is_controller`, username/hostname) | No | Yes — host consumer path |
-| `registration-wire` / `registration-enroll` / `registration-bootstrap` | JSON + `Register.save`, no TLS | No | No |
-| `registration-local-login` | Full server + pkexec cert (root) | No | Partial |
-| **`/tmp/argus-emulator-registration.sh`** (throwaway) | Dev `argusrm-server` + `argusrm-controller-cli --pin`; emulator manual **`10.0.2.2:819`** | Yes | Yes (APK path) |
-| `avahi-publish-service` | mDNS reachability only ([`2026-11-15-FIXED-android-registration-broadcast-discovery.md`](done/2026-11-15-FIXED-android-registration-broadcast-discovery.md)) | Discovery to PIN prompt | No real enroll |
+1. **Phone** — **logcat** (`enroll cert dir`, `enroll xdg data`). **Config:** external `…/files/etc/argusrm/`. **Debug log:** `…/files/cache/argusrm/controller.log` (not `etc/`).
+2. **Server** — same timestamp: **`Offering.enroll`** vs no line (crash before RPC) vs **`number rejected`** vs success.
+3. **Throwaway** — if `root parse` returns on phone after cert path clears, capture response bytes on **819**.
 
-**Gap:** nothing in-tree stays up for manual enroll on the emulator UI — use throwaway `/tmp/argus-emulator-registration.sh` + debug APK. Host **`registration-register-tls`** catches **root parse** in `Register.detail` without the phone.
+## Harness
+
+| Harness | What it tests |
+| ------- | ------------- |
+| `meson test -C build registration-register-tls` | Full **`Register.try_connection`** (controller, android-shaped fields); asserts **no** `root parse` on **registration** port |
+| `meson test -C build offering-registration` | Raw **`TlsClient` `Offering.enroll`** |
+| `/tmp/argus-emulator-registration.sh` (throwaway) | Dev server + emulator **`10.0.2.2:819`** + APK |
 
 ## Related
 
-- Server log noise: [`2026-11-28-ISSUE-empty-list-rpc-reply.md`](2026-11-28-ISSUE-empty-list-rpc-reply.md) (empty lists — separate from this enroll parse).
+- Empty-list noise: [`2026-11-28-ISSUE-empty-list-rpc-reply.md`](2026-11-28-ISSUE-empty-list-rpc-reply.md)
+- Vala `string[]` `retval`: OLLMchat `docs/bin-rpc-protocol.md`

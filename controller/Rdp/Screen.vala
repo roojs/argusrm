@@ -286,8 +286,7 @@ namespace Argus.Controller.Rdp
 			try {
 				certificate = this.window.server.tls_certificate();
 #if ANDROID
-				var dir = GLib.Path.build_filename(
-					GLib.Environment.get_user_config_dir(), "argusrm");
+				var dir = this.window.app.config_dir;
 #else
 				var dir = GLib.Environment.get_user_runtime_dir();
 #endif
