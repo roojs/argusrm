@@ -50,6 +50,26 @@ namespace Argus.Server.Rdp
 		private bool dropped;
 
 		/**
+		 * Drop the paired agent and view streams and ticket state.
+		 *
+		 * Keeps {@link watcher} so status toasts still reach the controller
+		 * that asked for this desktop. Used when the agent gives up streaming,
+		 * the controller closes the tab, or sharing fails.
+		 */
+		internal void clear_relay()
+		{
+			this.agent_conn = null;
+			this.view_conn = null;
+			this.asked = null;
+			this.holding = null;
+			this.invite = "";
+			this.password = "";
+			this.begun = false;
+			this.forwarded = false;
+			this.dropped = false;
+		}
+
+		/**
 		 * Store the agent stream and answer the controller that asked.
 		 *
 		 * A view held for a cut is answered here. This join is the

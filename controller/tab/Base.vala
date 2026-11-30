@@ -80,6 +80,13 @@ namespace Argus.Controller.Tab
 		public signal void remove_confirmed(GLib.Object row);
 
 		/**
+		 * Emitted when an ''install'' format cell is clicked.
+		 *
+		 * @param row model item bound to that grid row
+		 */
+		public signal void action_confirmed(GLib.Object row);
+
+		/**
 		 * Build the shared vertical {@link content} container inside
 		 * {@link toasts}.
 		 *
@@ -139,7 +146,14 @@ namespace Argus.Controller.Tab
 			var first = true;
 			this.insert_action_group(this.table, group);
 			foreach (var col in this.read_columns(this.table)) {
-				var header_column = first && this.bold_header;
+				var header_column = false;
+				if (this.bold_header) {
+					if (this.expand_column != "") {
+						header_column = col.name == this.expand_column;
+					} else {
+						header_column = first;
+					}
+				}
 				first = false;
 				var factory = this.column_factory(col.name, col.format, header_column);
 				var column = new Gtk.ColumnViewColumn(col.title, factory) {
@@ -402,6 +416,9 @@ namespace Argus.Controller.Tab
 		 *    The mouseover is the count alone.
 		 *  * ''archive'' is a hold button with an archive icon. Holding
 		 *    it emits {@link remove_confirmed}. A short click asks for the hold.
+		 *  * ''install'' is an install icon button. A click emits
+		 *    {@link action_confirmed}. When the row has ''version-id'' and
+		 *    ''filename'', the button is off if either is empty.
 		 *  * ''status'' is a centered circle. If the row has a
 		 *    ''tooltip-<name>'' string property, it is used as the
 		 *    mouseover tooltip.
@@ -417,7 +434,7 @@ namespace Argus.Controller.Tab
 		 * @param format text, dim-text, controller-kind, recent-created,
 		 *   recent-last-connected, tick-registered, tick-connected, number,
 		 *   bytes, mhz, date, elapsed, cidr, status, tick, leaf, bin, remove,
-		 *   archive, rating, or kind
+		 *   archive, install, rating, or kind
 		 * @param header_column true for the row header
 		 * @return the factory that sets up each cell
 		 */
@@ -459,6 +476,20 @@ namespace Argus.Controller.Tab
 							hexpand = true,
 							pixel_size = 16
 						};
+						break;
+
+					case "install":
+						item.child = new Gtk.Button.from_icon_name(
+							"system-software-install-symbolic") {
+							halign = Gtk.Align.CENTER,
+							valign = Gtk.Align.CENTER,
+							tooltip_text = "Install"
+						};
+						((Gtk.Button) item.child).clicked.connect(() => {
+							if (item.item != null) {
+								this.action_confirmed((GLib.Object) item.item);
+							}
+						});
 						break;
 
 					case "bin":
@@ -579,6 +610,32 @@ namespace Argus.Controller.Tab
 				}
 				if (format == "dim-text") {
 					item.child.add_css_class("dim-label");
+				}
+				if (format == "install") {
+					var install_button = (Gtk.Button) item.child;
+					install_button.sensitive = true;
+					var version_prop = row.get_class().find_property("version-id");
+					var file_prop = row.get_class().find_property("filename");
+					if (version_prop != null && file_prop != null) {
+						var version_val = GLib.Value(version_prop.value_type);
+						var file_val = GLib.Value(GLib.Type.STRING);
+						row.get_property("version-id", ref version_val);
+						row.get_property("filename", ref file_val);
+						var version_id = (int64) 0;
+						if (version_prop.value_type == GLib.Type.INT64) {
+							version_id = version_val.get_int64();
+						}
+						if (version_prop.value_type == GLib.Type.INT) {
+							version_id = version_val.get_int();
+						}
+						var filename = file_val.get_string();
+						if (filename == null) {
+							filename = "";
+						}
+						install_button.sensitive =
+							version_id > 0 && filename != "";
+					}
+					return;
 				}
 				var lookup = name;
 				if (format == "remove") {

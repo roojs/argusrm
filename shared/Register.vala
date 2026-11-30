@@ -578,12 +578,16 @@ namespace Argus.Shared
 				return response.error.code;
 			}
 			if (response.retval.type() == GLib.Type.INVALID) {
+				GLib.warning("enroll reply %s retval invalid from %s",
+					response.msg, host);
 				this.detail = "Invalid registration reply from " + host;
 				return (int) OLLMrpc.RpcErrorCode.INVALID_REQUEST;
 			}
 			GLib.debug("enroll reply %s %s", response.msg, response.retval.type().name());
 			var row = response.retval.get_object() as Argus.Shared.SQT.Server;
 			if (row == null || row.pem_client_certificate == "") {
+				GLib.warning("enroll reply %s %s from %s",
+					response.msg, response.retval.type().name(), host);
 				this.detail = "Invalid registration reply from " + host;
 				return (int) OLLMrpc.RpcErrorCode.INVALID_REQUEST;
 			}

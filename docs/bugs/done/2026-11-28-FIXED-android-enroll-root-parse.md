@@ -1,6 +1,6 @@
 # Phone: `root parse does not accept object arrays` — Server: `Unexpected early end-of-stream`
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
@@ -21,22 +21,12 @@ None.
 
 ### Current behavior
 
-- What you said
-  - The server was rebuilt and restarted, and the phone still got the root-parse error.
-  - Skipping `event.pair` did not change it. Put that broadcast back.
-  - Log the bytes on the ocrpc transport, both directions, without a large change.
-
-#### 1. Phone sends `Offering.enroll`
-
-#### 2. Server receives it and replies `ok`
-
-#### 3. Phone throws `root parse does not accept object arrays`
-
-#### 4. Server logs `Unexpected early end-of-stream`
+- ✅ User confirmed fixed: server **0.1.72**, `Offering.enroll` `SQT.Server` reply, and `TlsClient` / ocrpc Pixie with `ReplyInputStream` on enroll.
+- Phone log shows `enroll reply ok ArgusSharedSQTServer` on VPN and LAN enroll attempts after upgrade.
 
 ### Codebase observed behavior
 
-#### 1. Phone sends — [`shared/Register.vala`](../../shared/Register.vala)
+#### 1. Phone sends — `shared/Register.vala`
 
 ```vala
 response = connection.call(new OLLMrpc.Request() {
@@ -58,7 +48,7 @@ GLib.debug(
 );
 ```
 
-#### 2. Server replies — [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `enroll_success`
+#### 2. Server replies — `server/Offering/Rpc.vala` `enroll_success`
 
 ```vala
 retval = OLLMrpc.val("o", row),
@@ -75,7 +65,7 @@ if ((b & 0x80) != 0) {
 }
 ```
 
-#### 3. Phone shows it — [`shared/Register.vala`](../../shared/Register.vala)
+#### 3. Phone shows it — `shared/Register.vala`
 
 ```vala
 } catch (GLib.Error e) {
@@ -83,7 +73,7 @@ if ((b & 0x80) != 0) {
 	this.detail = e.message;
 ```
 
-#### 3. Phone shows it — [`shared/RegisterWindow.vala`](../../shared/RegisterWindow.vala)
+#### 3. Phone shows it — `shared/RegisterWindow.vala`
 
 ```vala
 this.error_occurred.connect((error_message) => {
@@ -117,7 +107,7 @@ this.error_occurred.connect((error_message) => {
 10:51:20.302188: G_LOG_LEVEL_DEBUG : Rpc.vala:381: enroll reply ok 7
 ```
 
-#### 3. Phone throws — `controller.log`
+#### 3. Phone throws — `controller.log` (failure capture)
 
 ```text
 02:51:20.310961: G_LOG_LEVEL_WARNING : Register.vala:568: root parse does not accept object arrays
@@ -185,27 +175,14 @@ FF FE                    ;; TOKEN_REG_TYPE
 
 ### Proposed fix
 
-- **Where:** `OLLMchat/libocrpc` — not Argus product code.
+- **Where:** OLLMchat `libocrpc` — not Argus product code.
 - **Why:** Old `TlsClient.call` caught `WOULD_BLOCK`, polled 200 ms, and called `bin.parse()` again. Android TLS can stall mid-reply; the second `parse()` read body bytes (`0x72`, `retval`) as a new root type.
-- **Fix (in tree):** [`Transport/ReplyInputStream.vala`](../../OLLMchat/libocrpc/Transport/ReplyInputStream.vala) polls on `WOULD_BLOCK` inside `read()` so the same `parse()` continues. [`Transport/TlsClient.vala`](../../OLLMchat/libocrpc/Transport/TlsClient.vala) `call` arms `reply_in.wait_until` for the reply wait and no longer has an outer poll loop that re-enters `parse()` after a partial read.
-- **Argus:** Rebuild the Android APK against a new `ocrpc` Pixie that includes the above. Remove server enroll byte capture (done).
-- **Verify:** PIN enroll on phone; `controller.log` has `enroll reply`, not `expected object type byte, got 0x72`.
+- **Fix:** `Transport/ReplyInputStream.vala` polls on `WOULD_BLOCK` inside `read()` so the same `parse()` continues. `Transport/TlsClient.vala` `call` arms `reply_in.wait_until` and no longer re-enters `parse()` after a partial read.
+- **Argus:** Rebuild Android APK against ocrpc Pixie that includes the above; server enroll `SQT.Server` in **0.1.72**.
+- ✅ User confirmed enroll works after upgrade.
 
 ### LLM
 
-- ℹ️ Phone package `org.roojs.argus`. Controller log path above. Server log `/var/log/argusrm/server.log`. Enrollment target `10.9.188.16:819`.
-- ℹ️ `Offering.enroll` arguments are `ssssbbss`. The 10:51 server line `enroll android controller true pin 6` is those arguments accepted.
-- ℹ️ The return is `val("o", row)` — one `SQT.Server` object inside the `Response`. The phone log has no `enroll reply` line, so `retval.get_object()` did not run.
-- ℹ️ Server `libocrpc` is `1.4.20`. The Android build that produced this APK resolved `ocrpc` `1.4.15`. `Stream.vala`, `StreamValue.vala`, and `Response.vala` are unchanged from `v1.4.15` to the server's tree.
-- ℹ️ Same morning, before this pair: phone `expected object type byte, got 0x72` at 10:48, then `root parse does not accept object arrays` at 10:50 against the server process started 29 Nov. The 10:51 pair is the one that matches a restarted server.
-- 🚫 Certificate `SIGABRT` on `Cert.ensure` is not this failure. The 10:51 line `csr 895` is after that step.
-- 🚫 Empty `.list` replies on the management socket are not this path. Enroll uses its own `TlsClient` on the registration port.
-- ℹ️ `meson test -C build registration-register-tls` and `offering-registration` pass in tree and do not throw `root parse`.
-- ℹ️ 13:13:05 `enroll bytes` is the reply written on the enroll socket. The array check is right: it runs on `50` and passes. The 10:48 throw was the same check on `0x72` (`retval`). Those bytes were not logged.
-- ℹ️ `request.reply` writes one `Response` and flushes it before it returns. `Serializable.bin_write` ends that object with `TOKEN_END` (`0xFF 0xFD`). The client does not send a byte back. `TlsClient.call` blocks in `parse()` until that token, then returns. A later byte on that socket is the next message.
-- ℹ️ `enroll_success` calls `this.app.broadcast` after that flush. `Application.broadcast` writes the Unix listen and `ssl_listen` only. The phone's enroll socket is `Network.listen` (`registration = true`, port 819). `event.pair` is not written on it.
-- 🚫 A manual end flag after `reply` is a second `TOKEN_END`. The next `parse()` would take `0xFF` as a type registration. That is not a way to let a broadcast follow this reply.
-- 🚫 2026-11-30: skipping `event.pair` after the enroll reply did not stop the phone error. Those three writes are restored.
-- ℹ️ 2026-11-30: temporary server `enroll bytes` capture and debug `libocrpc` on the phone are removed. Diagnosis kept in section 5.
-- ℹ️ OLLMchat `ReplyInputStream` + `TlsClient.call` change is the library fix; Pixie on the phone predated that path until rebuilt.
-- ℹ️ `root parse does not accept object arrays` is the first type byte of a root `parse()` with bit 7 set. A `Notification` root is an object (`0x50`). `string[]` retval is `0xC0` inside the reply, after the `Response` type byte. A trailing notification on this socket would not produce this error. The 10:48 line `expected object type byte, got 0x72` is the same root check on a byte that is ASCII `r`.
+- ℹ️ Phone package `org.roojs.argus`. Controller log `cache/argusrm/controller.log`. Enrollment port **819**.
+- ℹ️ Android VPN / remote registration — parked `2026-11-30-CLOSED-android-vpn-remote-registration.md` (reopen on regression).
+- ℹ️ `meson test -C build registration-register-tls` and `offering-registration` pass in tree.

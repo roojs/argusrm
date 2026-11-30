@@ -3,19 +3,49 @@ set -e
 
 #DEBHELPER#
 
-if [ "$1" = "configure" ] && [ -n "$2" ]; then
-	if [ -d /run/systemd/system ]; then
-		if systemctl is-enabled --quiet argusrm-agent.service; then
-			deb-systemd-invoke restart argusrm-agent.service
-		fi
-	else
-		for link in /etc/rc?.d/S??argusrm-agent; do
+# Restart an enabled or running service after apt upgrade (systemd or SysV).
+
+pid1_is_systemd() {
+	if [ ! -d /run/systemd/system ]; then
+		return 1
+	fi
+	pid1="$(ps -p 1 -o comm= 2>/dev/null | tr -d '[:space:]')"
+	[ "$pid1" = "systemd" ]
+}
+
+sysv_enabled() {
+	name="$1"
+	for pattern in "/etc/rc?.d/S??$name" "/etc/rc.d/rc?.d/S??$name"; do
+		for link in $pattern; do
 			if [ -e "$link" ]; then
-				invoke-rc.d argusrm-agent restart
-				break
+				return 0
 			fi
 		done
+	done
+	return 1
+}
+
+restart_agent_after_upgrade() {
+	if [ ! -x /etc/init.d/argusrm-agent ]; then
+		return 0
 	fi
+	if pid1_is_systemd; then
+		if systemctl is-enabled --quiet argusrm-agent.service 2>/dev/null; then
+			deb-systemd-invoke restart argusrm-agent.service
+		fi
+		return 0
+	fi
+	if sysv_enabled argusrm-agent; then
+		invoke-rc.d argusrm-agent restart
+		return 0
+	fi
+	if /etc/init.d/argusrm-agent status >/dev/null 2>&1; then
+		invoke-rc.d argusrm-agent restart
+	fi
+}
+
+if [ "$1" = "configure" ] && [ -n "$2" ]; then
+	restart_agent_after_upgrade
 fi
 
 exit 0

@@ -21,8 +21,8 @@ namespace Argus.Controller.Dialog
 	/**
 	 * Installer dialog for one distributable.
 	 *
-	 * A double-click or a long press on the Distributables grid
-	 * opens this. The grid is {@link Argus.Controller.Store.Distribute}.
+	 * The install button on the Distributables grid opens this.
+	 * The grid is {@link Argus.Controller.Store.Distribute}.
 	 * Search filters by machine name or logged-in user. Select all
 	 * ticks the machines currently listed. Cancel closes the dialog.
 	 * Start the task now asks

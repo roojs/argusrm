@@ -23,9 +23,8 @@ namespace Argus.Controller.Tab
 	 *
 	 * A {@link Gtk.ColumnView} over {@link Argus.Controller.Store.Distributable}.
 	 * Search filters name, platform, and version. Archive holds to set
-	 * ''deleted_dt''. Upload sends the file in chunks. A double-click,
-	 * or a long press on a touch screen, opens
-	 * {@link Argus.Controller.Dialog.Distribute} for that row.
+	 * ''deleted_dt''. Upload sends the file in chunks. The install
+	 * button on each row opens {@link Argus.Controller.Dialog.Distribute}.
 	 *
 	 * == Example ==
 	 *
@@ -58,6 +57,8 @@ namespace Argus.Controller.Tab
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
 			};
+			this.uploader = new Argus.Controller.Dialog.Upload(this.store);
+			this.distribute = new Argus.Controller.Dialog.Distribute(window.app, this.store);
 			this.column_grid(rows, false);
 
 			var search = new Gtk.SearchEntry() {
@@ -75,8 +76,6 @@ namespace Argus.Controller.Tab
 				tooltip_text = "Upload an installer",
 				halign = Gtk.Align.END
 			};
-			this.uploader = new Argus.Controller.Dialog.Upload(this.store);
-			this.distribute = new Argus.Controller.Dialog.Distribute(window.app, this.store);
 			var toolbar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 				margin_top = 12,
 				margin_bottom = 12,
@@ -118,6 +117,13 @@ namespace Argus.Controller.Tab
 			this.store.notify["uploading"].connect(() => {
 				this.upload_button.sensitive = !this.store.busy && !this.store.uploading;
 			});
+			this.action_confirmed.connect((row) => {
+				var item = row as Argus.Shared.SQT.Distributable;
+				if (item == null || this.store.busy || this.store.uploading) {
+					return;
+				}
+				this.distribute.open(this.window, item);
+			});
 			this.remove_confirmed.connect((row) => {
 				var item = row as Argus.Shared.SQT.Distributable;
 				if (item == null || this.store.busy || this.store.uploading) {
@@ -128,33 +134,6 @@ namespace Argus.Controller.Tab
 			this.upload_button.clicked.connect(() => {
 				this.uploader.open(this.window);
 			});
-			var click = new Gtk.GestureClick() {
-				button = Gdk.BUTTON_PRIMARY
-			};
-			click.pressed.connect((n_press, x, y) => {
-				if (n_press < 2) {
-					return;
-				}
-				var row_item = this.pick(x, y);
-				if (row_item == null || row_item.item == null) {
-					return;
-				}
-				this.distribute.open(this.window,
-					(Argus.Shared.SQT.Distributable) row_item.item);
-			});
-			var hold = new Gtk.GestureLongPress() {
-				touch_only = true
-			};
-			hold.pressed.connect((x, y) => {
-				var row_item = this.pick(x, y);
-				if (row_item == null || row_item.item == null) {
-					return;
-				}
-				this.distribute.open(this.window,
-					(Argus.Shared.SQT.Distributable) row_item.item);
-			});
-			this.grid.add_controller(click);
-			this.grid.add_controller(hold);
 			this.store.failed.connect((heading, message) => {
 				if (this.distribute.showing) {
 					return;

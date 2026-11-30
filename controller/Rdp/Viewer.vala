@@ -51,6 +51,7 @@ namespace Argus.Controller.Rdp
 		private GLib.SocketListener? listener;
 		private GLib.SocketConnection? plain;
 		private bool stopping = false;
+		private bool viewing = false;
 		/**
 		 * Accept one FreeRDP client and copy until that socket closes.
 		 *
@@ -209,6 +210,7 @@ namespace Argus.Controller.Rdp
 				}
 			});
 			this.rpc.watch();
+			GLib.message("rdp view thread starting agent=%d port=%u", agent_id, this.view_port);
 			new GLib.Thread<int>("view", () => {
 				this.view(listener, agent_id);
 				return 0;
@@ -233,6 +235,10 @@ namespace Argus.Controller.Rdp
 				}
 				this.plain = null;
 			}
+			var until = GLib.get_monotonic_time() + 1000000;
+			while (GLib.get_monotonic_time() < until && this.viewing) {
+				GLib.Thread.usleep(20000);
+			}
 			this.rpc = null;
 		}
 
@@ -248,8 +254,10 @@ namespace Argus.Controller.Rdp
 		 */
 		private void view(GLib.SocketListener listener, int agent_id)
 		{
+			this.viewing = true;
 			var rpc = this.rpc;
 			if (rpc == null || this.stopping) {
+				this.viewing = false;
 				return;
 			}
 			OLLMrpc.Response joined;
@@ -260,6 +268,7 @@ namespace Argus.Controller.Rdp
 				});
 			} catch (GLib.Error e) {
 				if (this.stopping) {
+					this.viewing = false;
 					return;
 				}
 				GLib.warning("%s", e.message);
@@ -268,10 +277,12 @@ namespace Argus.Controller.Rdp
 					this.failed(message);
 					return false;
 				});
+				this.viewing = false;
 				return;
 			}
 			if (joined.error != null) {
 				GLib.warning("%s", joined.error.message);
+				this.viewing = false;
 				return;
 			}
 			for (var round = 0; round < 3 && !this.stopping; round++) {
@@ -281,6 +292,7 @@ namespace Argus.Controller.Rdp
 					if (!this.stopping) {
 						GLib.warning("%s", e.message);
 					}
+					this.viewing = false;
 					return;
 				}
 				try {
@@ -320,16 +332,19 @@ namespace Argus.Controller.Rdp
 						if (!this.stopping) {
 							GLib.warning("%s", e.message);
 						}
+						this.viewing = false;
 						return;
 					}
 					if (response.error != null) {
 						if (!this.stopping) {
 							GLib.warning("%s", response.error.message);
 						}
+						this.viewing = false;
 						return;
 					}
 				}
 			}
+			this.viewing = false;
 		}
 	}
 }

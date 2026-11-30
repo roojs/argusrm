@@ -341,6 +341,7 @@ namespace Argus.Controller.Rdp
 			}
 			Screen.live.add(this);
 			this.running = true;
+			GLib.message("rdp screen thread starting agent=%d port=%u", this.agent_id, port);
 			new GLib.Thread<int>("screen", () => {
 				this.run(port, width, height);
 				return 0;
@@ -358,6 +359,7 @@ namespace Argus.Controller.Rdp
 		private bool configure(uint16 port, int width, int height)
 		{
 			if (!this.instance.context_new()) {
+				GLib.warning("freerdp context_new failed");
 				return false;
 			}
 			this.instance.PreConnect = Screen.pre_connect;
@@ -514,7 +516,8 @@ namespace Argus.Controller.Rdp
 			this.viewer = null;
 			var dialog = this.auth_dialog;
 			this.auth_dialog = null;
-			if (!this.running && this.instance != null) {
+			var live = this.running;
+			if (!live && this.instance != null) {
 				this.instance.disconnect();
 				FreeRDP.gdi_free(this.instance);
 				this.instance.context_free();
@@ -527,6 +530,18 @@ namespace Argus.Controller.Rdp
 			if (viewer != null) {
 				viewer.stop();
 			}
+			if (live) {
+				var until = GLib.get_monotonic_time() + 2000000;
+				while (GLib.get_monotonic_time() < until) {
+					this.input_lock.lock();
+					var still = this.running;
+					this.input_lock.unlock();
+					if (!still) {
+						break;
+					}
+					GLib.Thread.usleep(20000);
+				}
+			}
 		}
 
 		/**
@@ -537,7 +552,13 @@ namespace Argus.Controller.Rdp
 		 */
 		private void publish()
 		{
+			this.input_lock.lock();
+			if (this.stopping || this.instance == null) {
+				this.input_lock.unlock();
+				return;
+			}
 			unowned FreeRDP.Gdi? gdi = this.instance.context.gdi;
+			this.input_lock.unlock();
 			if (gdi == null || gdi.width < 1 || gdi.height < 1) {
 				return;
 			}

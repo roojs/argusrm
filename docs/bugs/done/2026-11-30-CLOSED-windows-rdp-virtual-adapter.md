@@ -1,6 +1,6 @@
 # Windows Remote Desktop dials through a virtual adapter
 
-**Status:** ✔️
+**Status:** ✅ closed 2026-11-30 — Wintun adapter implemented and verified; production dial uses loopback (`use_wintun = false` since 0.1.62).
 
 ### User decisions required
 
@@ -412,7 +412,7 @@ cp -f "${wintun_cache}" "${stage}/wintun.dll"
 - 🚫 Naming a new `Tunnel` class. That name is the relay pipe.
 - 🚫 Committing `wintun.dll`. Packaging downloads it into `dist-windows/wintun/` when that cache is empty, then copies it into the installer stage.
 - 🚫 Treating the 19-byte negotiation answer as a desktop that stayed on screen.
-- ✔️ Product code is in the tree. This report stays active until a Windows run confirms it.
+- ✔️ Product code is in the tree. User confirmed closure 2026-11-30; Wintun remains off at runtime while the implementation and packaging hooks stay in the tree.
 - ℹ️ `load` resolves the Wintun exports. `splice` is the probe TCP kept open, copying both ways until the loopback socket closes.
 - ℹ️ `connect` accepts on a thread before the loopback dial. `connect_to_host` blocks until `accept`, so the fence order deadlocks.
 - ℹ️ `argus_adapter_read`, `argus_adapter_write`, and `argus_adapter_move` copy packet bytes. Wintun returns a pointer Vala cannot index.

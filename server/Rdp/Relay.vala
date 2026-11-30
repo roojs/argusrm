@@ -205,11 +205,7 @@ namespace Argus.Server.Rdp
 				return;
 			}
 			var seat = this.seat(agent_id);
-			seat.agent_conn = null;
-			seat.view_conn = null;
-			seat.asked = null;
-			seat.invite = "";
-			seat.password = "";
+			seat.clear_relay();
 			var agent = ssl.app.ssl_listen.by_id.get(agent_id);
 			if (agent == null || !agent.running) {
 				return;
@@ -278,10 +274,12 @@ namespace Argus.Server.Rdp
 			case Argus.Rdp.State.FAIL_USER_DENIED:
 			case Argus.Rdp.State.FAIL_USER_DISCONNECTED:
 			case Argus.Rdp.State.FAIL_SHARE_START:
-				seat.agent_conn = null;
-				seat.view_conn = null;
-				seat.invite = "";
-				seat.password = "";
+				seat.clear_relay();
+				break;
+			case Argus.Rdp.State.RETRY_MACHINE_STREAM:
+				if (attempt >= 3) {
+					seat.clear_relay();
+				}
 				break;
 			default:
 				break;

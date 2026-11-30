@@ -1,5 +1,6 @@
 Column header | Database name [JSON] | Visible | Width | Format | Sort
 
+Install,install,ON,48,install,off
 Name,name,ON,200,text,ON
 Platform,platform,ON,120,text,ON
 Version,version,ON,120,text,ON

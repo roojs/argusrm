@@ -1,11 +1,11 @@
 # Feasibility of live screenshot streaming and basic input over the relay channel
 
-**Status:** ⏳
+**Status:** ✅ closed 2026-11-30 — Phases 1–2 feasibility done; Phase 3 parked (RDP + session takeover is the product path).
 
 ### User decisions required
 
-- 💩 Phase 3 go/no-go: decide whether live screenshot streaming replaces the Windows RDP virtual-adapter path, runs alongside RDP as an alternative/fallback, or is parked.
-- 💩 If proceeding to a product design, confirm whether elevated windows and the lock screen must be clickable (selecting a SYSTEM-token helper in Session 1 over the unprivileged tray process).
+- ✅ **Phase 3 (2026-11-30):** Park screenshot streaming for product work. RDP over the relay (including Windows session takeover on 0.1.72) remains the remote-control path. PoC stays archived in `tests/screenshot-poc/`.
+- ✅ Elevated-window / lock-screen click requirements are moot while streaming is parked; reopen only if streaming is revived.
 
 ### User reported
 
@@ -243,16 +243,16 @@ No product code changes are proposed or applied in this report. This section rec
   - GTK 4 `Gdk.Texture.from_bytes` + `Gdk.MemoryTexture` tile compositing averaged 1.73 ms per update on Linux.
   - Win32 threading requirement proved: every thread that calls `SendInput` (not only the capture thread) must call `SetThreadDesktop()` to attach to the active input desktop.
 
-### Phase 3 — Go / no-go decision (still before any product code)
+### ✅ Phase 3 — Go / no-go decision (closed 2026-11-30)
 
 - Scope
   - Review Phase 1 and Phase 2 evidence to decide whether screenshot streaming replaces RDP, runs as a fallback alongside RDP, or is parked.
-- Done when
-  - User chooses a direction; any product implementation plan would be authored separately only after approval.
+- Result
+  - **Parked.** User confirmed closure with RDP + takeover as the shipped remote-control approach. No separate product implementation plan for relay screenshot streaming.
 
 ### LLM
 
-- ℹ️ Related active reports (plain names only): `2026-11-26-ISSUE-windows-desktop-tcp-reset.md`, `2026-11-26-FEATURE-windows-rdp-virtual-adapter.md`, `2026-11-17-remote-desktop.md`.
+- ℹ️ Related reports (plain names only): `2026-11-30-CLOSED-windows-rdp-virtual-adapter.md`, `2026-11-30-CLOSED-windows-rdp-session-takeover.md`, `2026-11-17-remote-desktop.md`.
 - ℹ️ Related archived feasibility report (plain name only): `docs/bugs/done/2026-11-26-archived-vnc-desktop-share.md` (already proved `BitBlt` + `OpenInputDesktop` on `snappr-win` and verified non-GPL libraries in MSYS2).
 - ℹ️ Process and product references: `docs/bug-fix-process.md`, `docs/guide-to-writing-bug-reports.md`, `docs/rpc-commands.md`, `server/Rdp/Relay.vala`, `server/Rdp/Seat.vala`, `agent/Rdp/Tunnel.vala`, `controller/Rdp/Viewer.vala`, `controller/Rdp/Screen.vala`, `agent/windows/Service.vala`, `agent/windows/tray/Tray.vala`, `scripts/ci/copy-windows-runtime.sh`, `packaging/android/pixiewood-argus.xml`.
 - ℹ️ Verified library versions on Linux dev host (2026-11-26): `gtk4` 4.18.5, `gdk-pixbuf-2.0` 2.42.12, `libjpeg` 2.1.5, `libpng` 1.6.47, `libwebp` 1.5.0, `libzstd` 1.5.6, `zlib` 1.3.1, `liblz4` 1.10.0.
@@ -265,4 +265,4 @@ No product code changes are proposed or applied in this report. This section rec
 - 🚫 Do not modify any product source file for this report.
 - 🚫 Do not link GPL libraries (e.g., LibVNCServer).
 - 🚫 Do not run capture or `SendInput` from the Session 0 service process directly.
-- ⏳ Waiting on Phase 3 go/no-go decision from user.
+- ✔️ 2026-11-30: User closed the report; Phase 3 direction is park (RDP + takeover).

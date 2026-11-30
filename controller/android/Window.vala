@@ -428,7 +428,10 @@ namespace Argus.Controller
 				try {
 					rpc.connect.end(res);
 				} catch (GLib.Error e) {
-					GLib.debug("%s", e.message);
+					var detail = rpc.connect_error != "" ?
+						rpc.connect_error : e.message;
+					GLib.warning("management reconnect failed %s %s",
+						rpc.socket_path, detail);
 				}
 			});
 			return true;

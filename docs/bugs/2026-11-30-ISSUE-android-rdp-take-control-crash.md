@@ -1,0 +1,68 @@
+# Android controller crashes when Take control starts remote desktop
+
+**Status:** ✔️
+
+### User decisions required
+
+None.
+
+### User reported
+
+- 🔷 On the Android device, trying to take control of RDP crashes pretty much every single time.
+
+### Success scenario
+
+- Tapping **Take control** on a Windows machine opens the RDP tab, status toasts advance, and the remote desktop renders without the app process dying.
+
+### Current behavior
+
+- Device
+  - Samsung `SM-S9380`, package `org.roojs.argus`.
+- Repro
+  - Connected server → machine → **Take control**.
+  - Relay reaches `Drawing the desktop in this window.` in `controller.log`, then the process aborts.
+- logcat (`15:50:31`, pid 18074, tid 18108 `GTK Thread`)
+  - `SIGABRT` abort message: `winpr_int_assert: ((jniVm))` at `winpr/libwinpr/utils/android.c:winpr_jni_attach_thread:54`.
+  - Backtrace: `ConvertUtf8NToWChar` → `freerdp_getApplicationDetailsVendor` → `freerdp_settings_new` → `freerdp_context_new_ex` → `argus_controller_rdp_screen_begin` (`relay.ready` handler).
+
+### Codebase observed behavior
+
+- [`controller/Rdp/Screen.vala`](../../controller/Rdp/Screen.vala): `begin()` calls `this.instance.context_new()` on the GTK thread before spawning the `screen` worker thread.
+- WinPR Android (`libwinpr3.so`): global `jniVm` is set in `JNI_OnLoad` inside `libwinpr3.so`. Unicode helpers call `winpr_jni_attach_thread`, which `WINPR_ASSERT(jniVm)`.
+- [`shared/android/PairBrowse.java`](../../shared/android/PairBrowse.java): `System.loadLibrary("argus-controller")` loads **only** `libargus-controller.so`. Android does **not** call `JNI_OnLoad` on dependent `.so` files such as `libwinpr3.so` (`nm -D` shows `JNI_OnLoad` exported there but it never runs).
+- [`shared/android/pair-browse.c`](../../shared/android/pair-browse.c): had JNI exports for pair browse but no `JNI_OnLoad` to forward the `JavaVM` into WinPR.
+
+### Debugging
+
+#### Current debug output
+
+```text
+07:50:30.862322: G_LOG_LEVEL_DEBUG : Rdp.vala:212: relay.status This controller is joining the desktop. 0
+07:50:30.917095: G_LOG_LEVEL_DEBUG : Rdp.vala:212: relay.status Drawing the desktop in this window. 0
+```
+
+(log ends; next line would be `freerdp_context_new` → abort)
+
+#### Debug code added (remove when complete)
+
+- `GLib.message` before RDP threads in `Screen.vala` / `Viewer.vala` (not reached on current build; crash is earlier on GTK thread).
+
+### Proposed fix
+
+#### Phase 1 — Forward `JavaVM` into WinPR when loading argus-controller
+
+- Why: WinPR must have `jniVm` before any `freerdp_*` call on Android; only the loaded library’s `JNI_OnLoad` runs.
+- Add `JNI_OnLoad` in [`shared/android/pair-browse.c`](../../shared/android/pair-browse.c) that `dlopen`s `libwinpr3.so` and invokes its `JNI_OnLoad(JavaVM*, void*)` with the same VM passed to argus-controller.
+
+#### Phase 2 — Set WinPR `HOME` / XDG dirs from Android `Context`
+
+- 2026-11-30 post-JNI fix: no crash; UI appears stuck on **This controller is joining the desktop.**
+- `controller.log`: `FAIL_PREPARE_RENDER` ~30ms after `Drawing the desktop…`; no `rdp screen thread starting`.
+- logcat: `com.winpr.path.shell: Path KNOWN_PATH_HOME is nullptr` on same timestamp.
+- Set `HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` in `nativeBind` from `getFilesDir()` / `getCacheDir()` (same pattern as FreeRDP `android_freerdp.c`).
+
+### LLM
+
+- ✔️ Phase 1: JNI forward — no more SIGABRT on `jniVm`.
+- ✔️ Phase 2: HOME/XDG in `pair-browse.c` `nativeBind`.
+- 🚫 Ruled out: pthread inherit-sched for this hang (view thread starts; failure is `context_new` on GTK thread).
