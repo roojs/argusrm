@@ -1,6 +1,6 @@
 # Android controller crashes when Take control starts remote desktop
 
-**Status:** ✔️
+**Status:** 🚧 (2026-12-01 crash on Take control tap — harden WinPR JNI/path init)
 
 ### User decisions required
 
@@ -52,7 +52,14 @@ None.
 #### Phase 1 — Forward `JavaVM` into WinPR when loading argus-controller
 
 - Why: WinPR must have `jniVm` before any `freerdp_*` call on Android; only the loaded library’s `JNI_OnLoad` runs.
-- Add `JNI_OnLoad` in [`shared/android/pair-browse.c`](../../shared/android/pair-browse.c) that `dlopen`s `libwinpr3.so` and invokes its `JNI_OnLoad(JavaVM*, void*)` with the same VM passed to argus-controller.
+- Add `JNI_OnLoad` in [`shared/android/freerdp-android.c`](../../shared/android/freerdp-android.c) that `dlopen`s `libwinpr3.so` and invokes its `JNI_OnLoad(JavaVM*, void*)` with the same VM passed to argus-controller.
+
+#### Phase 3 — Hang at “Asked the machine to open Remote Desktop” (2026-12-01)
+
+- Phone `controller.log` and server `/var/log/argusrm/server.log` stop after `SUCCESS_ASKED_MACHINE`; no `Relay.join` / `Relay.report` from the Windows agent for ~30s, then controller ANR.
+- Share takeover path called `share.start()` with no `Relay.report` until invite ready or failure — UI looked stuck on the last server step.
+- Agent: emit `REQUEST_CONNECT_LOCAL_RDP` as soon as `relay_start()` enters the signed-in share path.
+- Controller: run `freerdp_context_new` / `configure` on the `screen` worker thread, not the GTK thread (avoids ANR once `relay.ready` arrives).
 
 #### Phase 2 — Set WinPR `HOME` / XDG dirs from Android `Context`
 
@@ -64,5 +71,10 @@ None.
 ### LLM
 
 - ✔️ Phase 1: JNI forward — no more SIGABRT on `jniVm`.
-- ✔️ Phase 2: HOME/XDG in `pair-browse.c` `nativeBind`.
+- ✔️ Phase 2: HOME/XDG in `freerdp-android.c` (`argus_android_freerdp_bind`, from `PairBrowse.nativeBind`).
 - 🚫 Ruled out: pthread inherit-sched for this hang (view thread starts; failure is `context_new` on GTK thread).
+
+#### Phase 4 — Take control still aborts on tap (2026-12-01)
+
+- No USB `adb` on build host; APK from 13:34 already exports `JNI_OnLoad` in `libargus-controller.so`.
+- Harden WinPR/FreeRDP in [`shared/android/freerdp-android.c`](../../shared/android/freerdp-android.c); keep [`pair-browse.c`](../../shared/android/pair-browse.c) for NSD pairing only. Move `register_addin_provider` onto the `screen` worker thread.

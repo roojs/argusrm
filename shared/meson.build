@@ -115,6 +115,7 @@ if host_machine.system() == 'windows'
 elif host_machine.system() == 'android'
 	shared_register_sources += files(
 		'android/Browse.vala',
+		'android/freerdp-android.c',
 		'android/pair-browse.c',
 		'TunnelScan.vala',
 	)

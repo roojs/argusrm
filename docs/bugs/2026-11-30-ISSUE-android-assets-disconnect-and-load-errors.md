@@ -83,6 +83,24 @@ Phone — `~/.cache/argusrm/controller.log` (synced from device; same session):
 
 None.
 
+#### 2026-12-01 — phone **09:05**, server **17:05** (`0.1.73`, enroll then UI open)
+
+```text
+# phone controller.log
+09:05:49.504865: hello id=1 → expected object type byte, got 0x00 → disconnect
+09:05:50.505109: hello id=1 → connect ok (retry)
+09:05:50.597066: ScriptRepository.list, Distributable.list → replied
+09:05:56.402769: SystemInfo.list id=4 → expected object type byte, got 0x31 → disconnect
+09:05:56.531011: hello id=5 → connect ok (auto-reconnect)
+
+# server /var/log/argusrm/server.log
+17:05:50.602908: recv id=1 RPC-Daemon.hello … 0.1.73
+17:05:56.504691: recv id=4 SystemInfo.list
+17:05:56.510582: closing connection 48
+```
+
+Login/enroll path OK; session drops on first **large** list reply parse (`0x31` ≈ ASCII `'1'`), not only on hello.
+
 ### Proposed fix
 
 Investigation first; phases may split into separate commits once root cause is pinned.

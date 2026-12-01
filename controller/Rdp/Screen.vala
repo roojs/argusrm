@@ -320,11 +320,6 @@ namespace Argus.Controller.Rdp
 			}
 			this.window.rdp.toast(
 				this.agent_id, Argus.Rdp.State.REQUEST_RENDER_DESKTOP, 0);
-			if (!Screen.addins_registered) {
-				Screen.addins_registered = true;
-				FreeRDP.register_addin_provider(FreeRDP.static_addin_loader, 0);
-			}
-			this.instance = new FreeRDP.Instance();
 			var width = this.picture.get_width();
 			var height = this.picture.get_height();
 			if (width < 64) {
@@ -334,15 +329,26 @@ namespace Argus.Controller.Rdp
 				height = 720;
 			}
 			var port = viewer.view_port;
-			if (!this.configure(port, width, height)) {
-				this.problem = Argus.Rdp.State.FAIL_PREPARE_RENDER.to_string();
-				this.window.rdp.toast(this.agent_id, Argus.Rdp.State.FAIL_PREPARE_RENDER, 0);
-				return;
-			}
 			Screen.live.add(this);
 			this.running = true;
 			GLib.message("rdp screen thread starting agent=%d port=%u", this.agent_id, port);
 			new GLib.Thread<int>("screen", () => {
+				if (!Screen.addins_registered) {
+					Screen.addins_registered = true;
+					FreeRDP.register_addin_provider(FreeRDP.static_addin_loader, 0);
+				}
+				this.instance = new FreeRDP.Instance();
+				if (!this.configure(port, width, height)) {
+					GLib.Idle.add(() => {
+						this.problem = Argus.Rdp.State.FAIL_PREPARE_RENDER.to_string();
+						this.window.rdp.toast(
+							this.agent_id, Argus.Rdp.State.FAIL_PREPARE_RENDER, 0);
+						this.running = false;
+						Screen.live.remove(this);
+						return false;
+					});
+					return 0;
+				}
 				this.run(port, width, height);
 				return 0;
 			});

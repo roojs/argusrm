@@ -8,6 +8,13 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.73] - 2026-12-01
+
+### Fixed
+
+- Windows agent reports **Connecting to Windows Remote Desktop** as soon as signed-in desktop sharing starts after `relay.start`, so controllers are not stuck on the last server “asked” step while the share worker spins up.
+- Android controller: WinPR receives the JVM from `JNI_OnLoad`, sets `HOME` and XDG dirs from the app context, and runs FreeRDP context setup on the screen worker thread so remote desktop no longer aborts or ANRs on take control.
+
 ## [0.1.72] - 2026-11-30
 
 ### Changed

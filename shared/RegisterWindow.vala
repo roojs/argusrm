@@ -237,6 +237,7 @@ namespace Argus.Shared
 		public RegisterWindow()
 		{
 			Object ();
+			this.can_close = false;
 			this.state = new RegisterState(this, new Register());
 			this.title = "Connect to management server " + Argus.VERSION;
 			this.set_content_height(480);
@@ -253,7 +254,7 @@ namespace Argus.Shared
 					css_classes = {"flat"}
 				};
 			close_button.clicked.connect(() => {
-				this.close();
+				this.request_close();
 			});
 			header.pack_end(close_button);
 			content.append(header);
@@ -420,7 +421,6 @@ namespace Argus.Shared
 				this.request.begin();
 			});
 			this.closed.connect(() => {
-				this.can_close = true;
 				if (this.state.close_id != 0) {
 					GLib.Source.remove(this.state.close_id);
 					this.state.close_id = 0;
@@ -463,6 +463,16 @@ namespace Argus.Shared
 				this.state.reg.adopt_probed_server(host, port);
 			});
 			this.wire_register_state();
+		}
+
+		public void request_close()
+		{
+#if ANDROID
+			this.can_close = true;
+			this.force_close();
+#else
+			this.close();
+#endif
 		}
 
 		private void wire_register_state()
@@ -693,8 +703,10 @@ namespace Argus.Shared
 			this.offer_box.visible = false;
 			this.address_box.visible = false;
 			this.tunnel_scan.stop();
+			this.state.registering = false;
 			this.certificate_received();
-			if (!this.state.registering || this.is_controller) {
+			if (this.is_controller) {
+				this.request_close();
 				return;
 			}
 			this.state.close_remaining = 10;
@@ -704,7 +716,7 @@ namespace Argus.Shared
 				this.state.close_remaining--;
 				if (this.state.close_remaining <= 0) {
 					this.state.close_id = 0;
-					this.close();
+					this.request_close();
 					return false;
 				}
 				var marker = this.listen_label.label.index_of("This window will close in ");

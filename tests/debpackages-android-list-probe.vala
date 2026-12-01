@@ -1,3 +1,6 @@
+[CCode (cheader_filename = "android-gio-tls.h")]
+private extern bool argus_controller_configure_android_gio_tls_modules();
+
 /*
  * Android throwaway: DebPackages.list using enrolled credentials (no Gtk).
  *
@@ -15,14 +18,28 @@ class DebPackagesAndroidListProbe
 		GLib.debug("%s", line);
 	}
 
+	private static Argus.Shared.SQT.Server load_stored(string server_name) throws GLib.Error
+	{
+		var cred_base = GLib.Path.build_filename(
+			GLib.Environment.get_home_dir(), "files", "argusrm", "credentials");
+		var cred_path = GLib.Path.build_filename(cred_base, server_name + ".json");
+		if (!GLib.FileUtils.test(cred_path, GLib.FileTest.EXISTS)) {
+			throw new GLib.IOError.FAILED(@"credentials missing: $(cred_path)");
+		}
+		var secret = "";
+		GLib.FileUtils.get_contents(cred_path, out secret);
+		var stored = Json.gobject_from_data(
+			typeof(Argus.Shared.SQT.Server), secret) as Argus.Shared.SQT.Server;
+		if (stored == null || !stored.has_certificate) {
+			throw new GLib.IOError.FAILED("certificate material is incomplete");
+		}
+		stored.name = server_name;
+		return stored;
+	}
+
 	private static async int run(string host, uint16 port, string server_name) throws GLib.Error
 	{
-		var stored = new Argus.Controller.SQT.Server() { name = server_name };
-		stored.load_certificates();
-		if (!stored.has_certificate) {
-			note(@"No credentials for '$(server_name)' under $(GLib.Environment.get_user_config_dir())/argusrm/credentials/");
-			return 1;
-		}
+		var stored = load_stored(server_name);
 		OLLMrpc.rpc_register();
 		Argus.Shared.Agent.rpc_register();
 		Argus.Shared.OSQuery.rpc_register();
@@ -97,6 +114,7 @@ class DebPackagesAndroidListProbe
 
 	public static int main(string[] args)
 	{
+		argus_controller_configure_android_gio_tls_modules();
 		var loop = new GLib.MainLoop();
 		var code = 1;
 		DebPackagesAndroidListProbe.main_task.begin(args, (obj, res) => {

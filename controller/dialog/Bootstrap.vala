@@ -72,6 +72,7 @@ namespace Argus.Controller.Dialog
 		private const int CONNECT_MAX_ATTEMPTS = 10;
 		private int connect_attempt = 0;
 		private uint connect_retry_id = 0;
+		private bool registration_dialog_open = false;
 		/**
 		 * Saved server to open. Empty checks every saved server.
 		 *
@@ -125,7 +126,7 @@ namespace Argus.Controller.Dialog
 				css_classes = {"flat"}
 			};
 			close_button.clicked.connect(() => {
-				this.close();
+				this.request_close();
 			});
 			header.pack_end(close_button);
 			content.append(header);
@@ -161,14 +162,28 @@ namespace Argus.Controller.Dialog
 			body_box.append(this.actions);
 			content.append(body_box);
 			this.set_child(content);
+#if ANDROID
+			this.can_close = false;
+#endif
 			this.closed.connect(() => {
 				this.running = false;
-				if (this.opened || this.app.running_window) {
+				if (this.opened || this.app.running_window
+					|| this.registration_dialog_open) {
 					return;
 				}
 				this.app.quit();
 			});
 			this.check();
+		}
+
+		private void request_close()
+		{
+#if ANDROID
+			this.can_close = true;
+			this.force_close();
+#else
+			this.close();
+#endif
 		}
 
 		/**
@@ -214,6 +229,17 @@ namespace Argus.Controller.Dialog
 				}
 			}
 			this.servers = with_pem;
+			if (this.prefer == "" && !this.choose && this.servers.size > 0) {
+				Argus.Controller.SQT.Server? recent = null;
+				foreach (var row in this.servers) {
+					if (recent == null || row.updated_dt > recent.updated_dt) {
+						recent = row;
+					}
+				}
+				if (recent != null) {
+					this.prefer = recent.name;
+				}
+			}
 			if (this.servers.size < 1 || this.adding) {
 #if ANDROID
 				this.page("Argus Remote Manager", "",
@@ -341,6 +367,20 @@ namespace Argus.Controller.Dialog
 					continue;
 				}
 				var hosts = row.address_list();
+				if (row.last_host != "") {
+					var last = row.last_host;
+					hosts = new Gee.ArrayList<string>();
+					hosts.add_all(row.address_list());
+					hosts.sort((a, b) => {
+						if (a == last && b != last) {
+							return -1;
+						}
+						if (b == last && a != last) {
+							return 1;
+						}
+						return 0;
+					});
+				}
 				if (this.address_index >= hosts.size) {
 					this.next++;
 					this.address_index = 0;
@@ -357,6 +397,8 @@ namespace Argus.Controller.Dialog
 				}
 				this.show_connecting(this.connect_progress_label(
 					"Trying " + connect_host + "…"));
+				GLib.debug("probe %s %s:%u prefer=%s",
+					row.name, connect_host, (uint) row.port, this.prefer);
 				client.connect_to_host_async.begin(
 					connect_host, (uint16) row.port, null, (obj, res) => {
 					if (ticket != this.generation || !this.running) {
@@ -771,12 +813,32 @@ namespace Argus.Controller.Dialog
 				if (!this.running || this.opened) {
 					return false;
 				}
+				var dial_host = reg.host;
+				var dial_mark = dial_host.last_index_of(":");
+				if (dial_mark > 0) {
+					dial_host = dial_host.substring(0, dial_mark);
+				}
+				if (dial_host != "") {
+					row.last_host = dial_host;
+					try {
+						row.save(this.app.client_db);
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+					}
+				}
 				this.reached.clear();
 				this.answered.clear();
 				this.next = 0;
 				this.address_index = 0;
 				this.generation++;
-				this.probe(this.generation);
+				if (dial_host != "") {
+					this.answered.set(row.name, dial_host);
+					GLib.debug("post-enroll management %s:%u",
+						dial_host, (uint) row.port);
+					this.use(row);
+				} else {
+					this.probe(this.generation);
+				}
 				return false;
 			});
 		}
@@ -875,11 +937,14 @@ namespace Argus.Controller.Dialog
 				username = GLib.Environment.get_user_name(),
 				hostname = hostname
 			};
+			this.registration_dialog_open = true;
+			this.can_close = false;
 			var done = false;
 			window.certificate_received.connect(() => {
 				done = true;
 				var reg = window.registration;
 				if (reg == null || reg.server_row == null || !reg.server_row.has_certificate) {
+					this.registration_dialog_open = false;
 #if ANDROID
 					this.page("Could not register",
 						"The server did not return a connection.",
@@ -896,10 +961,11 @@ namespace Argus.Controller.Dialog
 				var row = new Argus.Controller.SQT.Server() {
 					name = window.registration_name,
 				};
+				window.request_close();
 				this.finish_registration(reg, row);
-				window.close();
 			});
 			window.dialog_closed.connect(() => {
+				this.registration_dialog_open = false;
 				if (done || this.opened || !this.running) {
 					return;
 				}
@@ -972,6 +1038,8 @@ namespace Argus.Controller.Dialog
 			}
 			this.show_connecting(this.connect_progress_label(
 				"Opening " + host + "…"));
+			GLib.debug("management hello %s:%u server=%s",
+				host, (uint) server.port, server.name);
 			var rpc = new OLLMrpc.Client("", "",
 				"tcp://" + host + ":" + server.port.to_string()) {
 				live_handles = true,
@@ -991,6 +1059,14 @@ namespace Argus.Controller.Dialog
 					return;
 				}
 				var opened = rpc.connect.end(res);
+				if (opened && server.last_host != host) {
+					server.last_host = host;
+					try {
+						server.save(this.app.client_db);
+					} catch (GLib.Error save_err) {
+						GLib.warning("%s", save_err.message);
+					}
+				}
 				if (!opened) {
 					this.opened = false;
 					GLib.warning("management hello failed %s:%u %s",
@@ -1061,7 +1137,7 @@ namespace Argus.Controller.Dialog
 #if ANDROID
 				app.running_window = true;
 				app.window.open(server, host);
-				this.close();
+				this.request_close();
 #else
 				var previous = app.window;
 				if (replace) {

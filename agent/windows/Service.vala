@@ -214,6 +214,16 @@ namespace Argus.Agent.Windows
 			}
 			var session = argus_active_session();
 			if (session != (uint32) 0xFFFFFFFF) {
+				if (this.application.connection != null) {
+					try {
+						this.application.connection.call(new OLLMrpc.Request() {
+							method = "Relay.report",
+							args = OLLMrpc.args("ii", (int) Argus.Rdp.State.REQUEST_CONNECT_LOCAL_RDP, 0)
+						});
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+					}
+				}
 				this.share.start(session, this.application.data_dir);
 				return;
 			}
