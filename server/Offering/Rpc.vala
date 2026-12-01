@@ -188,8 +188,6 @@ namespace Argus.Server.Offering
 			string username,
 			string hostname
 		) {
-			GLib.debug("enroll %s controller %s pin %d",
-				family, is_controller.to_string(), pin.length);
 			var rpc = request.connection as Net.SslConnection;
 			if (rpc == null) {
 				GLib.warning("socket registration only");
@@ -363,13 +361,11 @@ namespace Argus.Server.Offering
 				foreach (var ip in OLLMrpc.Transport.TcpListen.ifaces()) {
 					var address = ip + ":" + port_text;
 					addresses.add(address);
-					GLib.debug("enroll address %s", address);
 				}
 			}
 			if (mgmt_host != "" && mgmt_host != "0.0.0.0") {
 				var address = mgmt_host + ":" + port_text;
 				addresses.add(address);
-				GLib.debug("enroll address %s", address);
 			}
 			var reply_msg = "ok";
 			if (pending_row != null) {
@@ -382,10 +378,6 @@ namespace Argus.Server.Offering
 				pem_client_certificate = signed.crt_pem,
 				pem_ca_certificate = signed.ca_pem
 			};
-			GLib.debug("enroll reply %s cert %d ca %d path %d %s",
-				reply_msg, row.pem_client_certificate.length,
-				row.pem_ca_certificate.length, row.download_path.length,
-				row.download_path);
 			request.reply(new OLLMrpc.Response() {
 				id = request.id,
 				retval = OLLMrpc.val("o", row),

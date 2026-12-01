@@ -81,36 +81,6 @@ namespace Argus.Server.Net
 		 * @param request inbound RPC
 		 * @return true when the method may run
 		 */
-		/**
-		 * Temporary trace for Android Assets disconnect — remove when closed.
-		 */
-		public override void write(
-			GLib.Object gobject,
-			OLLMrpc.Live.Buffer? buffer = null
-		)
-		{
-			var response = gobject as OLLMrpc.Response;
-			if (response != null) {
-				var retval = "empty";
-				if (response.retval.type() != GLib.Type.INVALID) {
-					retval = response.retval.type().name();
-				}
-				GLib.warning(
-					"ssl reply begin id=%d conn=%p retval=%s channel_open=%s",
-					response.id,
-					this,
-					retval,
-					this.channel_open.to_string());
-			}
-			base.write(gobject, buffer);
-			if (response != null) {
-				GLib.warning(
-					"ssl reply flush ok id=%d conn=%p",
-					response.id,
-					this);
-			}
-		}
-
 		public override bool allow_request(OLLMrpc.Request request)
 		{
 			if (request.method == "Offering.enroll" ||
@@ -173,8 +143,7 @@ namespace Argus.Server.Net
 			var user_id = this.user.id;
 			var controller = this.user.is_controller;
 			var tell = this.running && user_id > 0;
-			GLib.warning("closing connection agent_id=%s conn=%p",
-				user_id.to_string(), this);
+			GLib.debug("closing connection %s", user_id.to_string());
 			if (tell) {
 				var rows = new Gee.ArrayList<Argus.Shared.Agent>();
 				var int_binds = new Gee.HashMap<string, int>();

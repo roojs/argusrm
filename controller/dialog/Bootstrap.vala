@@ -397,8 +397,6 @@ namespace Argus.Controller.Dialog
 				}
 				this.show_connecting(this.connect_progress_label(
 					"Trying " + connect_host + "…"));
-				GLib.debug("probe %s %s:%u prefer=%s",
-					row.name, connect_host, (uint) row.port, this.prefer);
 				client.connect_to_host_async.begin(
 					connect_host, (uint16) row.port, null, (obj, res) => {
 					if (ticket != this.generation || !this.running) {
@@ -833,8 +831,6 @@ namespace Argus.Controller.Dialog
 				this.generation++;
 				if (dial_host != "") {
 					this.answered.set(row.name, dial_host);
-					GLib.debug("post-enroll management %s:%u",
-						dial_host, (uint) row.port);
 					this.use(row);
 				} else {
 					this.probe(this.generation);
@@ -1038,8 +1034,6 @@ namespace Argus.Controller.Dialog
 			}
 			this.show_connecting(this.connect_progress_label(
 				"Opening " + host + "…"));
-			GLib.debug("management hello %s:%u server=%s",
-				host, (uint) server.port, server.name);
 			var rpc = new OLLMrpc.Client("", "",
 				"tcp://" + host + ":" + server.port.to_string()) {
 				live_handles = true,

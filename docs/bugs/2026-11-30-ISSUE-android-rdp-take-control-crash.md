@@ -49,7 +49,7 @@ None.
 
 #### Debug code added (remove when complete)
 
-- `GLib.message` before RDP threads in `Screen.vala` / `Viewer.vala` (not reached on current build; crash is earlier on GTK thread).
+- None (thread-start `GLib.message` lines removed 2026-12-01).
 
 ### Proposed fix
 

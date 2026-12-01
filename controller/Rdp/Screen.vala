@@ -331,7 +331,6 @@ namespace Argus.Controller.Rdp
 			var port = viewer.view_port;
 			Screen.live.add(this);
 			this.running = true;
-			GLib.message("rdp screen thread starting agent=%d port=%u", this.agent_id, port);
 			new GLib.Thread<int>("screen", () => {
 				if (!Screen.addins_registered) {
 					Screen.addins_registered = true;
@@ -734,8 +733,6 @@ namespace Argus.Controller.Rdp
 			}
 			instance.context.update.EndPaint = Screen.end_paint;
 			instance.context.update.DesktopResize = Screen.desktop_resize;
-			GLib.debug("desktop connected: gdi=%dx%d",
-				instance.context.gdi.width, instance.context.gdi.height);
 			return true;
 		}
 
@@ -754,7 +751,6 @@ namespace Argus.Controller.Rdp
 				ok = FreeRDP.gdi_resize(gdi, w, h);
 				if (ok) {
 					screen.dirty = true;
-					GLib.debug("desktop resized: gdi=%ux%u", w, h);
 				}
 			}
 			screen.input_lock.unlock();

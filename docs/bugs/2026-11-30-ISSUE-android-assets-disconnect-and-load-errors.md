@@ -147,10 +147,7 @@ Match **RPC id** and **`conn=%p`** between phone and server (phone local +8 h = 
 
 #### Debug code added (remove when closed)
 
-- [`server/Net/SslConnection.vala`](../../server/Net/SslConnection.vala) — `ssl reply begin/flush ok`; `closing connection … conn=%p`.
-- [`shared/OSQuery/SystemInfo.vala`](../../shared/OSQuery/SystemInfo.vala) — replying / not-a-controller warnings.
-- [`controller/android/Window.vala`](../../controller/android/Window.vala) — `management auto-reconnect page=…`.
-- [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) — `management hello`, `post-enroll management` (`GLib.debug`).
+- None (temporary `GLib.warning` / `GLib.debug` traces removed 2026-12-01).
 - `/tmp/argusrm-android-libocrpc-probe/libocrpc/` — probe `Client.vala`, `Bin/Stream.vala` (do **not** commit; delete when done).
 
 #### Historical debug output (2026-11-30)

@@ -493,7 +493,6 @@ namespace Argus.Shared
 			if (device == "") {
 				device = GLib.Environment.get_host_name();
 			}
-			GLib.debug("registering %s:%u", host, (uint) port);
 			OLLMrpc.rpc_register();
 			var dir = this.data_dir;
 			if (dir == "") {
@@ -553,7 +552,6 @@ namespace Argus.Shared
 				GLib.warning("os-release did not name debian or rpm");
 				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
 			}
-			GLib.debug("enroll %s:%u %s csr %d", host, (uint) port, family, csr.length);
 			OLLMrpc.Response response;
 			try {
 				var connection = new OLLMrpc.Transport.TlsClient(host, port) {
@@ -583,7 +581,6 @@ namespace Argus.Shared
 				this.detail = "Invalid registration reply from " + host;
 				return (int) OLLMrpc.RpcErrorCode.INVALID_REQUEST;
 			}
-			GLib.debug("enroll reply %s %s", response.msg, response.retval.type().name());
 			var row = response.retval.get_object() as Argus.Shared.SQT.Server;
 			if (row == null || row.pem_client_certificate == "") {
 				GLib.warning("enroll reply %s %s from %s",

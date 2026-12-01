@@ -210,7 +210,6 @@ namespace Argus.Controller.Rdp
 				}
 			});
 			this.rpc.watch();
-			GLib.message("rdp view thread starting agent=%d port=%u", agent_id, this.view_port);
 			new GLib.Thread<int>("view", () => {
 				this.view(listener, agent_id);
 				return 0;
