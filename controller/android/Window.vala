@@ -416,6 +416,10 @@ namespace Argus.Controller
 			this.title_label.label = "Reconnecting...";
 			this.dashboard.reconnect.sensitive = false;
 			this.dashboard.reconnect.label = "Reconnecting...";
+			GLib.warning(
+				"management auto-reconnect page=%s was_connected=%s",
+				this.pages.visible_child_name,
+				this.was_connected.to_string());
 			rpc.disconnect();
 			rpc.connect.begin(new OLLMrpc.Request() {
 				method = "RPC-Daemon.hello",

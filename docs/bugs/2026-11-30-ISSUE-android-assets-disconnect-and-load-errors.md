@@ -1,6 +1,10 @@
-# Android controller: Assets load errors, disconnect UX, and reconnect loop after registration
+# Android controller: post-enroll bin parse desync, Assets loads, reconnect storm
 
-**Status:** ⏳
+**Status:** ⏳ — **Phase 0 verified** on device (probe v8); **upstream fix for review only** — see OLLMchat [`2026-12-01-ISSUE-android-client-tls-enroll-style-read.md`](../../../OLLMchat/docs/bugs/2026-12-01-ISSUE-android-client-tls-enroll-style-read.md) (**no OLLMchat product edit until approved**).
+
+**Related (same underlying TLS/bin behaviour):** [`2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md`](2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md)
+
+**Not this bug:** [`2026-11-30-ISSUE-android-rdp-take-control-crash.md`](2026-11-30-ISSUE-android-rdp-take-control-crash.md)
 
 ### User decisions required
 
@@ -8,129 +12,196 @@ None.
 
 ### User reported
 
-- 🔷 Keep `2026-11-30-ISSUE-android-rdp-take-control-crash.md` open; this is a **separate** Android controller pass after registration/login succeeded.
-- 🔷 Open **Assets** right after connect → dialog **could not load OS version** (or equivalent).
-- 🔷 First attempt after registration may be flaky; should retry a couple of times before surfacing an error.
-- 🔷 Navigating **back** leaves the app **disconnected**; **Reconnect** does not seem to recover (nothing happens).
-- 🔷 While **offline**, the app still shows **Could not list machines** (and similar store failure dialogs) instead of landing on **Dashboard** with **Offline** / **Reconnecting…** only.
-- 🔷 Multiple related symptoms; track here as one investigation with separate fix phases.
+- 🔷 After **first PIN registration** on the phone, management on **817** is most unstable; opening **Assets** often fails (`Could not list machines`, **OS version**, package lists, etc.).
+- 🔷 Bootstrap **login may need several retries** (hello parse garbage) before the main window opens.
+- 🔷 Shortly after a “good” connect, **requests stop working**; reconnect loops with hellos failing on random root bytes (`0x00`, `0x7D`, `0x40`, …).
+- 🔷 Navigating **back** / **Reconnect** UX issues (offline dialogs while disconnected) — separate fix phases below.
+- 🔷 Device: Samsung `SM-S9380`, `org.roojs.argus`, server **192.168.88.132**, probes on LAN.
 
 ### Success scenario
 
-- After PIN registration and management `hello`, opening **Assets → Machines** loads the fleet grid without error dialogs on a healthy TLS session.
-- Selecting a machine loads **General** (including OS version) without **Could not load OsVersion.list** on the first good connection.
-- A transient RPC or TLS glitch retries briefly; the user does not get an error dialog for a failure that auto-reconnect would fix.
-- When the management session drops, the UI returns to **Dashboard**, shows **Offline** or **Reconnecting…**, and **Reconnect** (or the 5 s auto-retry) restores **hello** without modal **Could not list machines** notices.
-- **Back** from a deep page does not leave the controller stuck offline with a dead **Reconnect** button.
+- Enroll on **819** → Bootstrap **817** hello on **first try** (no bogus root-byte parse on hello).
+- **Assets → Machines** loads fleet (`SystemInfo.list`) and deeper tabs (`DebPackages`, `OsVersion`, …) on the **first** stable session without bin parse disconnect.
+- Transient TLS glitch: Dashboard **Offline** / **Reconnecting…**, no modal store errors while `!rpc.connected`; **5 s** auto-reconnect restores hello.
+- Reconnect does not queue loads ahead of hello on a broken session (UI discipline).
 
-### Current behavior
+### Investigation summary (2026-12-01)
 
-- Session (2026-11-30 ~16:06 local, server **0.1.72**, Android controller **0.1.72**, `SM-S9380` / `org.roojs.argus`)
-  - PIN enroll on server **819** succeeds (`enroll reply ok`).
-  - Opening **Assets** aligns with server receiving `SystemInfo.list`, `Agent.list`, then **`OsVersion.list`**, after which the phone TLS session ends (**Unexpected early end-of-stream** on the server).
-  - User sees a load failure (reported as OS version; code heading is **`Could not load OsVersion.list`** or **`Could not list machines`** depending on tab/selection).
-- Reconnect storm (~16:06–16:07)
-  - Repeated `RPC-Daemon.hello` from the phone (`argus-controller 1 0.1.72`) with **`connection write error: Connection reset by peer`** immediately after `hello` on several attempts.
-  - Stable session from ~**16:07:52** onward (`hello`, `SystemInfo.list`, full `MachineGeneral` chain including `OsVersion.list` all complete on one connection).
-- UX (user-reported, not fully correlated in logs yet)
-  - **Back** → disconnected; **Reconnect** appears inert.
-  - Failure **Notice** dialogs while the title already shows **Offline**.
-- Separate issue (unchanged)
-  - RDP **Take control** crash remains in `2026-11-30-ISSUE-android-rdp-take-control-crash.md`.
+| Question | Answer |
+|----------|--------|
+| Server refusing / no cert? | **No** — enroll OK; `SystemInfo.list` handler runs and **`ssl reply flush ok`** on traced repros. |
+| Broken SQL / empty fleet data? | **No** — isolated device probe (`argus-debpackages-android-list-probe`) repeats hello + lists **OK**. |
+| Wrong RPC queue order on wire? | **Rare on first failure** — first `SystemInfo.list` break often had **only that id** pending; later reconnects show **queue depth** while hello `(wait)` but hello still sends first. |
+| Server never answers `SystemInfo.list`? | **Disproved** on **10:31** repro — phone **`replied id=4`** in ~25 ms; server **`rows=2 replying`** + flush ok. |
+| What actually fails? | Android **`OLLMrpc.Client`** root parse sees **wrong first byte** (`0x00`, `0x61`, `0x40`, `0x31`, `0x0B`, …) with **`in_available=0`** — often **ASCII from inside a bin payload** or **empty read**, not a valid `Response` object tag (`0x50`). |
+| When vs server reply? | Example **`DebPackages.list` id=5**: phone parse fail **~37 ms before** server **`ssl reply begin id=5`** — client not failing on a truncated server body; **parse ran too early / stream offset wrong**. |
+| Second client on 817 in server logs? | **Ignore** — other `conn=` traffic is unrelated; fix targets **phone `OLLMrpc.Client` parse on TLS**, not multi-session policy. |
+
+**Leading hypothesis:** Android **TLS + `GLib.IOChannel` socket watch + `Bin.Stream` drain** loses message boundaries after enroll or after a large list reply; parse treats **mid-message bytes** as a new root `Response`. **Not** Argus store logic or missing `SystemInfo.list` handler.
+
+**Secondary amplifier:** After disconnect, UI still queues **`Task.all_targets` / `Agent.list`** as soon as `connected` flips true; reconnect storm worsens UX (see Phase 4).
 
 ### Codebase observed behavior
 
-- [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala)
-  - On map, calls `store.load()` → `SystemInfo.list`; `failed` presents `Argus.Shared.Notice` with heading **Could not list machines** (no `rpc.connected` guard).
-- [`controller/tab/Asset/Machine/General.vala`](../../controller/tab/Asset/Machine/General.vala)
-  - `MachineGeneral.load` chain includes `OsVersion.list`; `failed` heading **Could not load OsVersion.list** (user may read as “OS version”).
-- [`controller/store/MachineGeneral.vala`](../../controller/store/MachineGeneral.vala)
-  - Single attempt per section; transport `catch` or `response.error` fires `failed` immediately (no retry).
-- [`controller/android/Window.vala`](../../controller/android/Window.vala)
-  - `check_connection()` every 1 s: when disconnected, switches sidebar to **dashboard** if `was_connected` and current page ≠ dashboard.
-  - Auto-reconnect: `rpc.disconnect()` then `connect.begin(hello)` every 5 s; title **Offline** / **Reconnecting…**; dashboard **Reconnect** button.
-  - Does not cancel in-flight store loads or suppress tab failure dialogs when offline.
+- **Client (shipped + probe)** — [`OLLMchat/libocrpc/Client.vala`](../../../OLLMchat/libocrpc/Client.vala): one request on wire at a time; `disconnect()` clears pending/bin/TLS; `connect()` early-returns if `connected` (watch for stale state — **not seen** in logs yet). Android uses socket **read watch** on fd; TLS on `DataInputStream`.
+- **Throwaway probe** — `/tmp/argusrm-android-libocrpc-probe/libocrpc/` (`Client.vala`, `Bin/Stream.vala`): `probe session=`, `tail=`, queue depth warnings. Copy `libocrpc.so` → [`argus-pixiewood`](../../../argus-pixiewood) `jniLibs` + pixie; `gradlew assembleDebug`; `adb install -r app-arm64-v8a-debug.apk`.
+- **Isolated test** — [`tests/debpackages-android-list-probe.vala`](../../tests/debpackages-android-list-probe.vala): same chain as Assets, **no Gtk** — passes on device.
+- **Bootstrap** — [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala): post-enroll `use()` dial host; hello retries on parse fail.
+- **Android reconnect** — [`controller/android/Window.vala`](../../controller/android/Window.vala): `rpc.disconnect()` then `connect.begin(hello)` every 5 s; does not pause store loads.
+- **Stores** — [`controller/store/SystemInfo.vala`](../../controller/store/SystemInfo.vala), Assets tabs: immediate `failed` dialogs, no offline guard.
+- **Server trace (temporary)** — [`server/Net/SslConnection.vala`](../../server/Net/SslConnection.vala) `write()` + `stop()`; [`shared/OSQuery/SystemInfo.vala`](../../shared/OSQuery/SystemInfo.vala) pre-reply log. Remove when closed.
+
+### Correlated repros
+
+#### A — Phone **10:26** / server **18:26** (first clean probe APK + server trace)
+
+- Enroll OK → hello **id=1** OK → `ScriptRepository` / `Distributable` OK.
+- **`SystemInfo.list` id=4** → **`0x00`**, `pending=[id=4 only]`.
+- Server: **`recv id=4`** then **`closing connection 51`** ~12 ms later — **before** server trace had `SystemInfo.list … replying` lines (older server build).
+
+#### B — Phone **10:31** / server **18:31** (server trace + probe APK; login retries)
+
+**Post-enroll hello retries**
+
+```text
+# phone — Bootstrap hello fails then succeeds
+10:31:15  hello → root 0x00
+10:31:19  hello → root 0x7D
+10:31:20  hello → root 0x18
+10:31:21  hello id=1 → connect ok
+
+# server — same windows, example first attempt (conn=0x5afae5afdc70)
+18:31:15  recv id=1 hello → ssl reply begin/flush id=1
+18:31:15  closing connection agent_id=52 conn=0x5afae5afdc70  (~3 ms after flush; client already aborted)
+```
+
+**Stable conn `0x5afae5b76450` (phone)**
+
+| id | method | Phone | Server |
+|----|--------|-------|--------|
+| 1–3 | hello, ScriptRepository, Distributable | OK | flush ok |
+| **4** | **SystemInfo.list** | **`replied id=4`** ~25 ms | **`rows=2 replying`**, flush ok |
+| **5** | **DebPackages.list** | send 10:31:34.124, fail **`0x61`** 10:31:34.495 | recv 18:31:34.253; **reply begin 34.532** (~279 ms query); closing same conn during id=5 flush |
+| — | reconnect | hello 6 OK; **Task.all_targets** fail **`0x40`** | flush id=7 then close new conn |
+
+**Note:** Other server `conn=` lines are **not** part of this investigation.
+
+#### D — Phone **10:37** / server **18:37** (clean app restart; Bootstrap never opens main window)
+
+- Enroll **10:37:26** OK → management **`10.9.188.9:817`** ~8 s later.
+- **Seven** hello attempts: each **`0x0B`**, **`head_sent_ms` ~215–241**, `in_available=0`; Bootstrap **management hello failed**.
+- Server **`ssl reply begin/flush id=1`** on phone `conn=` **after** client parse abort on same attempts (e.g. phone fail **35.418**, server recv hello **35.444**).
+
+#### C — Earlier windows (same device)
+
+- **09:05 / 17:05:** hello retry OK; **`SystemInfo.list` `0x31`** (`'1'`).
+- **08:30:** post-enroll hello **`0x0B`** (see hello-parse doc).
+- **16:06 (11-30):** enroll OK; phone Assets **`OsVersion.list`** then EOF on server — see historical block below.
+
+### Parse-failure byte patterns (phone `controller.log`)
+
+| Byte | ASCII | Typical RPC context |
+|------|-------|---------------------|
+| `0x00` | NUL | Empty / EOF at root; early hello post-enroll |
+| `0x0B` | — | `G_TYPE_UINT64` tag (hello mis-read) |
+| `0x18` | — | Flaky hello |
+| `0x7D` | `}` | JSON/bin string interior? (hello) |
+| `0x31` | `1` | After hello OK, list parse |
+| `0x61` | `a` | **DebPackages** while server still building reply |
+| `0x40` | `@` | **Task.all_targets** after reconnect |
 
 ### Debugging
 
-#### Current debug output
+#### Pull logs
 
-Server — `/var/log/argusrm/server.log` (enroll + Assets + drop):
-
-```text
-16:06:04.089324: enroll android controller true pin 6
-16:06:04.094633: enroll reply ok cert 1009 …
-16:06:06.602217: hello argus-controller 1 0.1.72
-16:06:06.602266: connection write error: … Connection reset by peer
-16:06:09.808493: recv … SystemInfo.list
-16:06:10.867300: recv … OsVersion.list
-16:06:10.870269: Unexpected early end-of-stream
-16:07:09.575045: connection write error: … Connection reset by peer   (repeated ~4 s during reconnect loop)
-16:07:52.729562: hello argus-controller 1 0.1.72
-16:07:54–55: SystemInfo.list, Agent.list, OsVersion.list, … (all on stable conn)
+```bash
+adb shell run-as org.roojs.argus cat cache/argusrm/controller.log
+grep -E 'probe session|probe bin parse|SystemInfo|DebPackages|management hello' …
+grep -E 'SystemInfo\.list|ssl reply|closing connection agent_id|recv id=' /var/log/argusrm/server.log
 ```
 
-Phone — `~/.cache/argusrm/controller.log` (synced from device; same session):
+Match **RPC id** and **`conn=%p`** between phone and server (phone local +8 h = server in these repros).
+
+#### Phone probe lines (APK with `/tmp/…/libocrpc.so`)
+
+| Prefix | Meaning |
+|--------|---------|
+| `probe session=N transport open` | New TCP/TLS session |
+| `probe session=N connect skipped already connected` | Stale `connect()` no-op |
+| `probe session=N queue depth=…` | Extra RPCs queued |
+| `build=android-tls-poll-vN` | Throwaway libocrpc probe generation |
+| `probe parse defer schedule` / `probe parse skip once after send` | v5: timer defer + no parse on send wake |
+| `probe bin parse root reject … tail=` | Failure byte + buffered tail |
+| `management auto-reconnect page=…` | Needs **full** controller rebuild (not libocrpc-only APK) |
+
+#### Server trace lines (rebuild argusrm server)
+
+| Prefix | Meaning |
+|--------|---------|
+| `SystemInfo.list … replying` | Handler reached `request.reply` |
+| `ssl reply begin id=N conn=…` | Outbound `Response` write started |
+| `ssl reply flush ok id=N` | Flush completed |
+| `closing connection agent_id=… conn=…` | `SslConnection.stop()` |
+
+**Interpretation:** `recv id=N` → **`… replying`** → **`begin`/`flush ok`** → client should see `replied id=N`. Parse fail **before** `begin` on server → **client-side stream/timing**, not slow handler.
+
+#### Debug code added (remove when closed)
+
+- [`server/Net/SslConnection.vala`](../../server/Net/SslConnection.vala) — `ssl reply begin/flush ok`; `closing connection … conn=%p`.
+- [`shared/OSQuery/SystemInfo.vala`](../../shared/OSQuery/SystemInfo.vala) — replying / not-a-controller warnings.
+- [`controller/android/Window.vala`](../../controller/android/Window.vala) — `management auto-reconnect page=…`.
+- [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) — `management hello`, `post-enroll management` (`GLib.debug`).
+- `/tmp/argusrm-android-libocrpc-probe/libocrpc/` — probe `Client.vala`, `Bin/Stream.vala` (do **not** commit; delete when done).
+
+#### Historical debug output (2026-11-30)
 
 ```text
-16:06:04.096035: id=332 method=Agent.list → replied
-16:06:06–16:06:11: Task.all_targets / Agent.list on stable ids (desktop/other session parallel)
-(gap: no client-side log lines for phone hello / SystemInfo / OsVersion on the dropped phone conn)
-16:07:52+ : stable management session; later RDP exercise in same file
+# server 16:06
+enroll ok → hello → SystemInfo.list → OsVersion.list → Unexpected early end-of-stream
+# phone — parallel Agent.list on other session; stable phone session ~16:07:52+
 ```
 
-#### Debug code added (remove when complete)
+### Proposed fix (phased)
 
-None.
+Investigation **Phase 0** continues before libocrpc product change.
 
-#### 2026-12-01 — phone **09:05**, server **17:05** (`0.1.73`, enroll then UI open)
+#### Phase 0 — Android TLS read path (blocker) ✔️ verified (probe); product ⏳
 
-```text
-# phone controller.log
-09:05:49.504865: hello id=1 → expected object type byte, got 0x00 → disconnect
-09:05:50.505109: hello id=1 → connect ok (retry)
-09:05:50.597066: ScriptRepository.list, Distributable.list → replied
-09:05:56.402769: SystemInfo.list id=4 → expected object type byte, got 0x31 → disconnect
-09:05:56.531011: hello id=5 → connect ok (auto-reconnect)
+- **Repro:** enroll → connect / Assets on phone.
+- **Fix shape:** same as enroll — **`ReplyInputStream`**, blocking socket, **no** socket-fd parse-on-wakeup; **read loop after each send** until that RPC completes (throwaway probe **v8**, user confirmed stable).
+- **Product:** proposal in OLLMchat **`docs/bugs/2026-12-01-ISSUE-android-client-tls-enroll-style-read.md`** — review before merge; Argus Pixie pin after OLLMchat ships.
+- **Probe history (rejected approaches):** ms defer (v4–v7), peek gate (v6), pollable-only (v2–v3) — details in **LLM** / earlier log grep notes.
+- **Hypothesis tests:** read from **TLS input stream** vs socket fd readiness; ensure no parse until complete frame; compare desktop controller same server.
+- **🚫** Do not merge `ReplyInputStream` hacks without proof (see hello-parse doc).
 
-# server /var/log/argusrm/server.log
-17:05:50.602908: recv id=1 RPC-Daemon.hello … 0.1.73
-17:05:56.504691: recv id=4 SystemInfo.list
-17:05:56.510582: closing connection 48
-```
+#### Phase 1 — Correlation / environment
 
-Login/enroll path OK; session drops on first **large** list reply parse (`0x31` ≈ ASCII `'1'`), not only on hello.
+- ✔️ Server delivers `SystemInfo.list` on traced repro **B**.
+- ⏳ Confirm dual controller (`afd140`) eliminated or benign.
+- ⏳ Map `closing connection agent_id=52` immediately after flaky hello flush (client abort vs server policy).
 
-### Proposed fix
+#### Phase 2 — Offline UX (store dialogs while down)
 
-Investigation first; phases may split into separate commits once root cause is pinned.
+- Guard `Notice` in Assets stores when `!app.rpc.connected` or `reconnecting`.
 
-#### Phase 1 — Correlation: why TLS drops during Assets load (phone conn)
+#### Phase 3 — Transient retry (post-enroll only)
 
-- **Why:** Server shows `OsVersion.list` then immediate EOF; client may call `disconnect()` from `check_connection()` while RPCs are in flight, or a second controller session may reset the phone (dual-session hypothesis from `2026-11-22-CLOSED-android-debpackages-disconnect.md`).
-- **Steps:** With only the phone connected, repro Assets once; pull `adb shell run-as org.roojs.argus cat cache/argusrm/controller.log`; match RPC ids to server `recv` lines; note whether auto-reconnect `disconnect()` overlaps `SystemInfo.list` / `OsVersion.list`.
+- Bounded transport retry on `SystemInfo` / `MachineGeneral` first load after bootstrap.
 
-#### Phase 2 — Offline UX: no store failure dialogs when management is down
+#### Phase 4 — Reconnect / load gating
 
-- **Why:** User should see Dashboard + **Offline** / **Reconnecting…**, not **Could not list machines** while `!app.rpc.connected`.
-- **Investigate:** Shared helper or guard at `Notice.present` sites on Assets stores (`SystemInfo`, `MachineGeneral`, …) on Android (or all controllers).
+- Do not `call.begin` from stores while `reconnecting` or until hello completes after `connect.begin`.
+- Session epoch for stores on disconnect.
 
-#### Phase 3 — Transient load retry (first-open after registration)
+### Open questions (in scope)
 
-- **Why:** User expects 2–3 retries before an error dialog when the session is still settling after enroll/`hello`.
-- **Investigate:** Small bounded retry in `MachineGeneral.load_section` and/or `SystemInfo.load` on transport errors only (not server business errors); align with desktop if a pattern exists.
+- Why does root `parse()` run on Android with a lone **`0x0B`** (~**220 ms** after hello send) while hello response is not yet a complete bin `Response`?
+- Why does parse sometimes run **before** server **`ssl reply begin`** for the same RPC id (timestamp correlation on **10:37** / **10:36** Bootstrap loops)?
+- After a good list reply, does the TLS/`DataInputStream` offset drift on the next message (`0x61`, `0x40`, …)?
 
-#### Phase 4 — Reconnect / back navigation
+### LLM / pointers
 
-- **Why:** User reports **Reconnect** dead after **back** while offline; may be `reconnecting` / `was_connected` / `next_reconnect` state or UI not on dashboard when reconnect runs.
-- **Investigate:** Trace `check_connection()` and sidebar **back** / `chosen` signals when leaving Assets or machine detail; verify manual **Reconnect** and title tap set `next_reconnect = 0`.
-
-### LLM
-
-- ⏳ **Open** — separate from RDP JNI crash (`2026-11-30-ISSUE-android-rdp-take-control-crash.md`).
-- ✔️ Server log proves enroll OK and `OsVersion.list` interrupted by client drop at **16:06:10**; later stable load at **16:07:55** on same build.
-- 💩 Dual active controller TLS sessions (desktop + phone) may explain reset-by-peer on hello reply; confirm by reproducing with desktop controller quit.
-- 💩 `check_connection()` calling `rpc.disconnect()` during in-flight lists may surface false `failed` signals — correlate timestamps on next repro.
-- ℹ️ `docs/bug-fix-process.md`, `docs/rpc-commands.md` — `SystemInfo.list`, `OsVersion.list`.
-- ℹ️ Prior art: `docs/bugs/done/2026-11-22-CLOSED-android-controller-offline-reconnect.md` (5 s reconnect applied); `docs/bugs/done/2026-11-22-CLOSED-android-debpackages-disconnect.md` (session desync).
-- 🚫 Do not mask failures with silent swallow; retries and dialog suppression only when definitively offline or superseded epoch.
+- ℹ️ [`docs/bug-fix-process.md`](../bug-fix-process.md), [`docs/rpc-commands.md`](../rpc-commands.md).
+- ℹ️ [`done/2026-11-22-CLOSED-android-controller-offline-reconnect.md`](done/2026-11-22-CLOSED-android-controller-offline-reconnect.md); [`done/2026-11-22-CLOSED-android-debpackages-disconnect.md`](done/2026-11-22-CLOSED-android-debpackages-disconnect.md).
+- ℹ️ Post-enroll dial host: [`2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md`](2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md) Phase 2 ✔️.
+- 🚫 Masking with silent retries without fixing parse desync.

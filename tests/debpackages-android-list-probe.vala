@@ -43,6 +43,7 @@ class DebPackagesAndroidListProbe
 		OLLMrpc.rpc_register();
 		Argus.Shared.Agent.rpc_register();
 		Argus.Shared.OSQuery.rpc_register();
+		Argus.Shared.OSQuery.OsVersion.rpc_register();
 		Argus.Shared.OsReleases.rpc_register();
 		Argus.Shared.SQT.rpc_register();
 		Argus.Shared.SQV.rpc_register();
@@ -73,6 +74,41 @@ class DebPackagesAndroidListProbe
 			return 1;
 		}
 		note("Hello ok.");
+		int agent_id = 0;
+		yield rpc.call(new OLLMrpc.Request() {
+			method = "SystemInfo.list",
+			args = OLLMrpc.args("ib", 0, true)
+		});
+		note("SystemInfo.list (fleet) ok.");
+		var fleet = yield rpc.call(new OLLMrpc.Request() {
+			method = "SystemInfo.list",
+			args = OLLMrpc.args("ib", 0, true)
+		});
+		if (fleet.retval.type().is_a(typeof(Gee.ArrayList))) {
+			var rows = (Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>)
+				fleet.retval.get_object();
+			if (rows.size > 0) {
+				agent_id = (int) rows.get(0).agent_id;
+			}
+		}
+		note(@"picked agent_id=$(agent_id)");
+		if (agent_id > 0) {
+			yield rpc.call(new OLLMrpc.Request() {
+				method = "SystemInfo.list",
+				args = OLLMrpc.args("ib", agent_id, false)
+			});
+			note("SystemInfo.list (machine) ok.");
+			yield rpc.call(new OLLMrpc.Request() {
+				method = "Agent.list",
+				args = OLLMrpc.args("i", agent_id)
+			});
+			note("Agent.list ok.");
+			yield rpc.call(new OLLMrpc.Request() {
+				method = "OsVersion.list",
+				args = OLLMrpc.args("i", agent_id)
+			});
+			note("OsVersion.list ok.");
+		}
 		var start = GLib.get_monotonic_time();
 		var response = yield rpc.call(new OLLMrpc.Request() {
 			method = "DebPackages.list",

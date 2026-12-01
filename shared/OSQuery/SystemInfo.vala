@@ -112,6 +112,10 @@ namespace Argus.Shared.OSQuery
 		public void list(OLLMrpc.Request request, int agent_id, bool join)
 		{
 			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				GLib.warning(
+					"SystemInfo.list id=%d conn=%p: not a controller, no reply",
+					request.id,
+					request.connection);
 				return;
 			}
 			var rows = new Gee.ArrayList<SystemInfo>();
@@ -216,6 +220,13 @@ namespace Argus.Shared.OSQuery
 			if (rows.size > 0) {
 				response.retval = OLLMrpc.val("o", rows);
 			}
+			GLib.warning(
+				"SystemInfo.list id=%d conn=%p agent_id=%d join=%s rows=%u replying",
+				request.id,
+				request.connection,
+				agent_id,
+				join.to_string(),
+				(uint) rows.size);
 			request.reply(response);
 		}
 
