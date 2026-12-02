@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Download the published Android libraries and activate them for Pixiewood.
-# The GTK + FreeRDP stack comes from the pixiewood-pkgs GitHub Pages pin lists.
+# The GTK + FreeRDP stack comes from the stable pixiewood-pkgs release pin list.
 # android/pixie-gtk.pins lists Knowles/gtk at track latest;
 # scripts/android/resolve-pixie-gtk-pins.sh expands it before merge.
 # ocrpc and ocsqlite come from OLLMchat's <tag>-packages GitHub release.
@@ -11,7 +11,6 @@ PIXIEWOOD_BASE="${OLLMCHAT_PIXIEWOOD:-$ROOT_DIR/.pixiewood}"
 DEST="${PIXIEWOOD_PIXIE:-$PIXIEWOOD_BASE/pixie}"
 CLONE="$PIXIEWOOD_BASE/pixie-pkg"
 RELEASE_URL="${PIXIE_RELEASE_PINS_URL:-https://roojs.github.io/pixiewood-pkgs/release.pins}"
-SNAPSHOT_URL="${PIXIE_SNAPSHOT_PINS_URL:-https://roojs.github.io/pixiewood-pkgs/snapshot.pins}"
 GTK_TEMPLATE="$ROOT_DIR/android/pixie-gtk.pins"
 PINS_STAMP="$DEST/share/pixiewood/pixie.pins"
 PKG_DIR="$DEST/lib/arm64-v8a/pkgconfig"
@@ -45,7 +44,6 @@ OLLMCHAT_BASE_URL="https://github.com/roojs/OLLMchat/releases/download/${OLLMCHA
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 curl -fsSL --retry 3 --retry-delay 2 "$RELEASE_URL" -o "$work/release.pins"
-curl -fsSL --retry 3 --retry-delay 2 "$SNAPSHOT_URL" -o "$work/snapshot.pins"
 jq -n \
   --arg tag "$OLLMCHAT_RELEASE_TAG" \
   --arg ver "$OLLMCHAT_VERSION" \
@@ -76,12 +74,10 @@ jq -n \
 "$ROOT_DIR/scripts/android/resolve-pixie-gtk-pins.sh" > "$work/gtk.pins"
 jq -s '
   ([.[0].packages[] | select(.abi == "arm64-v8a")]) as $rel
-  | ([.[1].packages[] | select(.abi == "arm64-v8a")]) as $snap
-  | ([.[2].packages[] | select(.abi == "arm64-v8a")]) as $gtk
-  | ([.[3].packages[] | select(.abi == "arm64-v8a" and (.name == "ocrpc" or .name == "ocsqlite"))]) as $ollm
-  | ($rel + [ $snap[] | select(.name as $n | [$rel[].name] | index($n) | not) ]) as $base
+  | ([.[1].packages[] | select(.abi == "arm64-v8a")]) as $gtk
+  | ([.[2].packages[] | select(.abi == "arm64-v8a" and (.name == "ocrpc" or .name == "ocsqlite"))]) as $ollm
   | [
-      $base[]
+      $rel[]
       | . as $row
       | ([$gtk[] | select(.name == $row.name)] | .[0]) // $row
     ] as $merged
@@ -93,7 +89,7 @@ jq -s '
         ]
       )
     }
-' "$work/release.pins" "$work/snapshot.pins" "$work/gtk.pins" "$work/ollmchat.pins" > "$work/merged.pins"
+' "$work/release.pins" "$work/gtk.pins" "$work/ollmchat.pins" > "$work/merged.pins"
 
 for req in ocrpc ocsqlite freerdp; do
   if ! jq -e --arg name "$req" '[.packages[] | select(.name == $name)] | length > 0' "$work/merged.pins" >/dev/null; then

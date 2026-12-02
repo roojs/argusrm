@@ -405,19 +405,23 @@ elif host_machine.system() == 'android'
 		'argus-debpackages-android-list-probe',
 		files('debpackages-android-list-probe.vala'),
 		android_probe_server,
+		files('../controller/android/android-gio-tls.c'),
 		dependencies: [
 			dependency('glib-2.0'),
 			dependency('gobject-2.0'),
 			dependency('gio-2.0'),
 			dependency('gee-0.8'),
 			dependency('json-glib-1.0'),
+			dependency('gioopenssl', static: true, allow_fallback: false),
 			shared_dep,
 			ocrpc_dep,
 		],
 		vala_args: ocrpc_vala_args + ocsqlite_vala_args + [
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'sqlite3',
 		],
-		c_args: ocsqlite_c_args,
+		c_args: ocsqlite_c_args + [
+			'-I' + meson.project_source_root() / 'controller' / 'android',
+		],
 		install: false,
 	)
 endif
