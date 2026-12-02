@@ -12,6 +12,7 @@ sources = files(
 	'Connection.vala',
 	'Download.vala',
 	'SQT/Server.vala',
+	'SQT/Task.vala',
 )
 vala_args = ocrpc_vala_args + ocsqlite_vala_args + [
 	'--pkg', 'gtk4', '--pkg', 'libadwaita-1', '--pkg', 'libsoup-3.0',

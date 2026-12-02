@@ -258,7 +258,7 @@ namespace Argus.Controller.Store
 			}
 			this.submitting = true;
 			var now = new GLib.DateTime.now_utc().to_unix();
-			var command = "\"" + product.filename + "\" /S";
+			var command = "/S";
 			int[] ids = new int[agent_ids.size];
 			var n = 0;
 			foreach (var id in agent_ids) {

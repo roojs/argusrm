@@ -110,6 +110,27 @@ namespace Argus.Shared.SQT
 		public int64 expires_at { get; set; default = 0; }
 
 		/**
+		 * HTTPS GET path on the download socket at dispatch. Empty when
+		 * there is no installer. Not stored in ''task''.
+		 */
+		public string download_path { get; set; default = ""; }
+
+		/**
+		 * Log identifier for this target run. Not stored in ''task''.
+		 */
+		public int identifier { get; set; default = 0; }
+
+		/**
+		 * Environment for the child. Not stored in ''task''.
+		 */
+		public string[] environment { get; set; default = {}; }
+
+		/**
+		 * Working directory for the child. Not stored in ''task''.
+		 */
+		public string cwd { get; set; default = ""; }
+
+		/**
 		 * Register the wire name ''Argus.Task''.
 		 */
 		public static void rpc_register()

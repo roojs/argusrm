@@ -364,7 +364,7 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 - 🔷 The connected agent has a class that listens for notifications.
 - 🔷 The command class deals with the command notifications.
 - 🔷 Every notification has a method. The listener switches on it.
-- 💩 `Application.notification` in `agent/Application.vala`. Method `agent.run` runs an `Argus.Command`. Method `agent.send` follows up on one. Method `agent.removed` deletes the stored certificate. Any other method returns. After `open_connection` the process connects `TlsClient.notification` and calls `TlsClient.watch`. [2.4-DONE-listen.md](plans/done/2.4-DONE-listen.md).
+- 💩 `Application.notification` in `agent/Application.vala`. Method `agent.task.run` runs an `Argus.Task`. Method `agent.run` runs an `Argus.Command`. Method `agent.send` follows up on one. Method `agent.removed` deletes the stored certificate. Any other method returns. After `open_connection` the process connects `TlsClient.notification` and calls `TlsClient.watch`. [2.4-DONE-listen.md](plans/done/2.4-DONE-listen.md).
 
 - 🔷 A notification is for one connection. There are two deliveries.
   - A broadcast notification goes to every connection.
@@ -393,7 +393,9 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 - 💩 `agent/linux/Command.vala`, `agent/windows/Command.vala`, and `agent/android/Command.vala` are all `Argus.Agent.Command`. The build compiles one of them. Each registers the bin alias `Argus.Command`. Linux runs `sh -c` and watches stdout and stderr with `IOChannel.add_watch`. Windows runs `cmd.exe /c` and waits with `IOChannel.win32_poll`. Stdin, stdout, and stderr stay open on those two. An empty `cwd` or an empty `environment` inherits the agent process. The Android `run` does not spawn. It sends `Command.stdout` with an empty chunk.
 - 💩 Properties on both: `identifier` `i`, `command` `s`, `environment` `as`, `cwd` `s`.
 - 💩 Each environment entry is `NAME=value`. `cwd` is the current working directory.
-- 💩 The `agent.run` notification `args` hold that one object. The bin alias is `Argus.Command`.
+- 💩 The `agent.run` notification `args` hold one `Argus.Command` (tests / legacy). Scheduled tasks use `agent.task.run` with one `Argus.Task`.
+
+- 💩 Dispatch-only on `Argus.Task` when sent on `agent.task.run`: `download_path` `s`, `identifier` `i`, `environment` `as`, `cwd` `s`. Not SQLite columns.
 
 ### `event.pair`
 
@@ -424,10 +426,15 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 - 🔷 Client notification on the machine `Agent.remove` is deleting.
 - 💩 No arguments. The agent deletes its stored `client.pem`. The server then closes that socket.
 
+### `agent.task.run`
+
+- 🔷 Scheduled task dispatch. `server/SQT/Task.run` sends this.
+- 💩 Arguments: one `Argus.Task` with `command`, `dist_version_id`, and dispatch bolts (`download_path`, `identifier`, `environment`, `cwd`).
+
 ### `agent.run`
 
-- 🔷 Every notification has a method. `agent.run` starts the command.
-- 💩 Arguments: one `Argus.Command`. `Task.run` sends it.
+- 🔷 Direct command (tests / legacy). Not used by the task scheduler.
+- 💩 Arguments: one `Argus.Command`.
 
 ### `agent.send`
 
@@ -458,7 +465,7 @@ The agent does not do this. The handler is `server/Command.vala`.
 ### `Command.run`
 
 - 🔷 The controller does not call this. `--command` creates a task, adds the agent, and approves it. [7.1 Phase 1.5](plans/7.1-tasks-implementation.md).
-- 🔷 `Task.run` sends `agent.run` with one `Argus.Command`.
+- 🔷 `Task.run` sends `agent.task.run` with one `Argus.Task`.
 
 ### `Command.send`
 

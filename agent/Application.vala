@@ -420,6 +420,7 @@ namespace Argus.Agent
 			OLLMrpc.rpc_register();
 			Argus.Shared.OSQuery.rpc_register();
 			Command.rpc_register();
+			Argus.Agent.SQT.Task.rpc_register();
 			opt_debug = false;
 			opt_debug_critical = false;
 			opt_host = "";
@@ -594,10 +595,11 @@ namespace Argus.Agent
 		}
 
 		/**
-		 * Run a command notification, or follow up on one.
+		 * Run a task or command notification, or follow up on one.
 		 *
-		 * ''agent.run'' hands the ''Argus.Command'' to
-		 * {@link Command.run}. ''agent.send'' writes its text to
+		 * ''agent.task.run'' hands an ''Argus.Task'' to
+		 * {@link Argus.Agent.SQT.Task.run}. ''agent.run'' hands
+		 * ''Argus.Command'' to {@link Command.run}. ''agent.send'' writes its text to
 		 * the stdin of the command with that id.
 		 * ''agent.removed'' deletes the stored certificate.
 		 * Any other method returns.
@@ -645,6 +647,20 @@ namespace Argus.Agent
 					GLib.FileUtils.remove(removed);
 					GLib.debug("registration removed");
 					this.state_changed();
+					return;
+				case "agent.task.run":
+					if (notification.args.size == 0) {
+						GLib.warning("no argument");
+						return;
+					}
+					var task_value = notification.args.get(0);
+					var task_obj = task_value.get_object();
+					if (!(task_obj is Argus.Agent.SQT.Task)) {
+						GLib.warning("%s", task_value.type().name());
+						return;
+					}
+					var task = (Argus.Agent.SQT.Task) task_obj;
+					task.run(this.connection);
 					return;
 				case "agent.run":
 					if (notification.args.size == 0) {

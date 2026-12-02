@@ -102,6 +102,7 @@ valadoc_sources += files(
   '../agent/Application.vala',
   '../agent/Connection.vala',
   '../agent/SQT/Server.vala',
+  '../agent/SQT/Task.vala',
   '../agent/Rdp/Tunnel.vala',
   '../agent/linux/Adapter.vala',
   '../agent/Download.vala',

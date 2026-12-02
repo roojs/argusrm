@@ -98,7 +98,7 @@ namespace Argus.Server.SQT
 				return;
 			}
 			if (row.script_id < 0 || (!row.is_script && row.script_id > 0) ||
-				(row.script_id == 0 && row.command == "")) {
+				(row.script_id == 0 && row.command == "" && row.dist_version_id < 1)) {
 				request.reply(new OLLMrpc.Response() {
 					error = new OLLMrpc.Error.INVALID_REQUEST("invalid task")
 				});
@@ -145,7 +145,7 @@ namespace Argus.Server.SQT
 			}
 			if (row.id < 1 || row.script_id < 0 ||
 				(!row.is_script && row.script_id > 0) ||
-				(row.script_id == 0 && row.command == "")) {
+				(row.script_id == 0 && row.command == "" && row.dist_version_id < 1)) {
 				request.reply(new OLLMrpc.Response() {
 					error = new OLLMrpc.Error.INVALID_REQUEST("invalid task")
 				});
@@ -489,7 +489,7 @@ namespace Argus.Server.SQT
 				return;
 			}
 			if (row.script_id < 0 || (!row.is_script && row.script_id > 0) ||
-				(row.script_id == 0 && row.command == "") ||
+				(row.script_id == 0 && row.command == "" && row.dist_version_id < 1) ||
 				agent_ids.length < 1) {
 				request.reply(new OLLMrpc.Response() {
 					error = new OLLMrpc.Error.INVALID_REQUEST("invalid task")
@@ -912,8 +912,29 @@ namespace Argus.Server.SQT
 			var rescheduled = false;
 			var started = false;
 			var line_error = "";
-			var line = this.command_text(tasks.get(0), out line_error);
-			var sender = new Argus.Server.Command.for_rpc(this.app);
+			var task_row = tasks.get(0);
+			var line = this.command_text(task_row, out line_error);
+			var dist_path = "";
+			if (task_row.dist_version_id > 0) {
+				var versions = new Gee.ArrayList<Argus.Shared.SQT.DistributableVersion>();
+				var version_binds = new Gee.HashMap<string, int>();
+				version_binds.set("id", (int) task_row.dist_version_id);
+				Argus.Shared.SQT.DistributableVersion.query(this.app.db).selectWhere(
+					"WHERE id = $id AND deleted_dt = 0", version_binds, null, versions);
+				if (versions.size == 0) {
+					line = null;
+					line_error = "unknown distributable version";
+				} else {
+					var rel = versions.get(0).path.strip();
+					if (rel == "") {
+						line = null;
+						line_error = "unknown distributable version";
+					} else {
+						dist_path = rel.has_prefix("/") ? rel : "/" + rel;
+					}
+				}
+			}
+			var commands = new Argus.Server.Command.for_rpc(this.app);
 			foreach (var target in targets) {
 				if (busy_agents.has_key((int) target.agent_id)) {
 					target.scheduled = now + 60;
@@ -925,15 +946,19 @@ namespace Argus.Server.SQT
 					this.fail_target(target, 1, line_error);
 					continue;
 				}
-				var order = new Argus.Server.Command() {
+				var wire = new Argus.Shared.SQT.Task() {
 					command = line
 				};
+				wire.copy_from(task_row, { "command" });
+				if (dist_path != "") {
+					wire.download_path = dist_path;
+				}
 				OLLMrpc.Transport.Connection? controller = null;
 				if (target.is_watched) {
 					controller = Argus.Server.Command.watcher((int) target.id);
 				}
-				var send_error = "";
-				if (!sender.dispatch(target.agent_id, order, controller, out send_error)) {
+				var send_error = "unknown agent";
+				if (target.agent_id < 1 || this.app == null || this.app.ssl_listen == null) {
 					if (controller != null && controller.running) {
 						this.fail_target(target, 127, send_error);
 					} else {
@@ -943,17 +968,45 @@ namespace Argus.Server.SQT
 					}
 					continue;
 				}
+				var connection = this.app.ssl_listen.by_id.get((int) target.agent_id);
+				if (connection == null || !connection.running) {
+					if (controller != null && controller.running) {
+						this.fail_target(target, 127, send_error);
+					} else {
+						target.scheduled = now + 60;
+						Argus.Shared.SQT.TaskTarget.query(this.app.db).updateById(target);
+						rescheduled = true;
+					}
+					continue;
+				}
+				var log_now = new GLib.DateTime.now_local();
+				var dir = GLib.Path.build_filename(Argus.LOG_DIR, "commands",
+					log_now.format("%Y"), log_now.format("%m"), log_now.format("%d"));
+				if (GLib.DirUtils.create_with_parents(dir, 0755) != 0) {
+					this.fail_target(target, 127, "could not store output");
+					continue;
+				}
+				wire.identifier = commands.allocate_identifier();
+				connection.write(new OLLMrpc.Notification() {
+					method = "agent.task.run",
+					args = OLLMrpc.args("o", wire)
+				});
+				Argus.Server.Command.agents.set(wire.identifier, connection);
+				Argus.Server.Command.logs.set(wire.identifier, dir);
+				if (controller != null) {
+					Argus.Server.Command.controllers.set(wire.identifier, controller);
+				}
 				busy_agents.set((int) target.agent_id, true);
 				target.started = now;
-				target.identifier = order.identifier;
+				target.identifier = wire.identifier;
 				if (Argus.Server.Command.logs != null &&
-					Argus.Server.Command.logs.has_key(order.identifier)) {
-					target.log_dir = Argus.Server.Command.logs.get(order.identifier);
+					Argus.Server.Command.logs.has_key(wire.identifier)) {
+					target.log_dir = Argus.Server.Command.logs.get(wire.identifier);
 				}
 				Argus.Shared.SQT.TaskTarget.query(this.app.db).updateById(target);
 				started = true;
 				GLib.debug("task %d target %s started %d",
-					task_id, target.agent_id.to_string(), order.identifier);
+					task_id, target.agent_id.to_string(), wire.identifier);
 			}
 			if (rescheduled || started) {
 				this.app.db.backupDB();
@@ -1021,9 +1074,12 @@ namespace Argus.Server.SQT
 		{
 			error = "";
 			if (task.script_id < 1) {
-				if (task.command == "") {
+				if (task.dist_version_id < 1 && task.command == "") {
 					error = "invalid task";
 					return null;
+				}
+				if (task.dist_version_id > 0) {
+					return "/S";
 				}
 				return task.command;
 			}

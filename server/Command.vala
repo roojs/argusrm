@@ -244,7 +244,7 @@ namespace Argus.Server
 		 *
 		 * @return an identifier of at least 1
 		 */
-		private int allocate_identifier()
+		internal int allocate_identifier()
 		{
 			if (Command.next_identifier == 0 && this.app != null && this.app.db != null) {
 				var rows = new Gee.ArrayList<Argus.Shared.SQT.TaskTarget>();
