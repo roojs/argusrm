@@ -50,7 +50,7 @@ None.
 
 **Argus (after upstream)**
 
-- ⏳ Re-test in-place NSIS upgrade on `snappr-win` without manual rename.
+- ✅ User confirmed reconnect after an in-place upgrade works.
 
 **Workaround (ops, not product)**
 
@@ -60,3 +60,4 @@ None.
 
 - ℹ️ Separate from `address_list()` host:port fix (**0.1.41**); certs survived but server row did not load.
 - ℹ️ Implement fix in OLLMchat only; Argus picks up release version.
+- ✅ 2026-12-02 user closed this report. Reconnect after an in-place upgrade works.

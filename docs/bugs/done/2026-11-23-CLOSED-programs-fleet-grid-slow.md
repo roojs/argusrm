@@ -131,3 +131,4 @@ build/tests/argus-programs-grid-offtest /tmp/argus.sqlite.copy --gui
 - User (2026-11-24): park slow scroll/spinner; primary lever = Windows list content ([`programs-windows-installed-vs-noise`](2026-11-23-ISSUE-programs-windows-installed-vs-noise.md)).
 - Off-test: grid ~**400 ms** on copy DB; user **3–4 s** not reproduced; in-test RPC path **hangs** (incomplete).
 - Resume: fix RPC harness → `REPRO_OK` → then consider **Phase A** only if still needed after row scope shrinks.
+- ✅ 2026-12-02 user closed the fleet grid UI for the time being. No product change.
