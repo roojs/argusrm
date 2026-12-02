@@ -8,6 +8,12 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.84] - 2026-12-02
+
+### Added
+
+- The Windows installer writes `install.log` in its install directory. Service stop, start, and file-rename lines are in that file, so an install over itself can be followed.
+
 ## [0.1.83] - 2026-12-02
 
 ### Fixed
