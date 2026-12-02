@@ -1,14 +1,15 @@
 # Windows distributable install tasks fail end-to-end (OLLMchat on test Windows)
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
-- 🔷 Approve **`agent.task.run`** and **`Argus.Agent.SQT.Task`** extending shared with **`run(connection)`** — dispatch copies the row with **`new Task()`** + **`copy_from`** (same as **`Task.duplicate`**), not a named constructor; spawn still **`Argus.Agent.Command`**.
+None.
 
 ### User reported
 
 - 🔷 Distributables install flow: queueing install (e.g. **OLLMchat** / Llama Chat) on the **test Windows** machine fails **every** time tried from the controller.
+- 🔷 Distribution generally works. Close this. Distributing Argus over itself has not been tested.
 
 ### Success scenario
 
@@ -623,4 +624,5 @@ namespace Argus.Agent.SQT
 - 💩 Failure mode on agent is likely exit code from `cmd` when executable missing — confirm with task logs on repro.
 - ✔️ 2026-12-02 — W0 reverted; agent handler is **`Argus.Agent.SQT.Task`**, not a separate Run type.
 - ⏳ Next debug pass: controller submit → DB `task` + `task_target` → server dispatch notification → agent log under `Argus.LOG_DIR` for that `identifier`.
-- ✔️ 2026-12-02 repro: download of the installer succeeded. The Windows process still exited about 20ms after spawn. Follow-up is `2026-12-02-ISSUE-distributable-task-exits-immediately.md`.
+- ✔️ 2026-12-02 repro: download of the installer succeeded. The Windows process still exited about 20ms after spawn. Follow-up is `2026-12-02-FIXED-distributable-task-exits-immediately.md`.
+- ✅ 2026-12-02 user closed this report. A later install (task 58, agent 0.1.83) exited 0. Installing Argus over itself is `2026-12-02-ISSUE-windows-agent-self-upgrade.md`.

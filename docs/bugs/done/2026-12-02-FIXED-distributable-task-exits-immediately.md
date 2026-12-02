@@ -1,6 +1,6 @@
 # Distributable install starts, then the Windows process exits immediately
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
@@ -14,6 +14,7 @@ None.
 - ✔️ If that file is already on the machine, do not download it again.
 - 🔷 The install task failed. Find out why it did not install.
 - 🔷 The service launch still fails and the exit code was not known. Find out why and fix it.
+- 🔷 Distribution generally works. Close this. Distributing Argus over itself has not been tested.
 
 ### Success scenario
 
@@ -118,3 +119,4 @@ None.
 - ✔️ `start_in_session` now uses `SecurityImpersonation`. Packaged through `ArgusAgent-0.1.77-Setup.exe`. Confirmed only after a task reaches `Command.stdin`.
 - ✔️ Dialog, row checkbox, and download log lines are built and tested.
 - ⏳ Task 52, 17:02, agent `0.1.79`. Service `agent.log` ends at `already downloaded C:\WINDOWS\TEMP\….exe`. No `command` session line after that. Server has no `Command.stdout`. The controller shows `Waiting for the agent`. `watch` still holds the app-socket lock while it delivers `agent.task.run`, and `connection.call` locks that same mutex. `0.1.80` returns from the notification first. The main loop downloads, sends the line, then `Command.run` starts the process thread.
+- ✅ 2026-12-02 task 58, agent 0.1.83, `launch service`, pid 11140, exit 0. User closed this report. Installing Argus over itself is `2026-12-02-ISSUE-windows-agent-self-upgrade.md`.

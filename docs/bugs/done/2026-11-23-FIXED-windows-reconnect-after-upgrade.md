@@ -1,14 +1,11 @@
 # Windows agent never reconnects after in-place upgrade
 
-**Status:** ⏳ blocked on OLLMchat
-
-**Upstream (canonical):** 2026-11-23-ISSUE-windows-sqlite-new-orphan-backup.md — `libocsqlite/Database.vala` (`load_from_file`, `backup_real`).
-
-**Pointer:** `docs/bug-fix-process.md`, [`agent/Application.vala`](../../agent/Application.vala) (`ensure_client_db`), [`agent/Connection.vala`](../../agent/Connection.vala)
+**Status:** ✅
 
 ### User reported
 
 - 🔷 After installing **0.1.42** over **0.1.41**, the machine loses controller connection and does not reconnect.
+- 🔷 That is closed. Reconnect after an in-place upgrade works.
 
 ### Success scenario
 

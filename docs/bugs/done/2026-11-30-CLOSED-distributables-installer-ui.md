@@ -1,12 +1,10 @@
 # Distributables page — installer button, platform filter, and install dialog polish
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
-- 💩 Confirm column title on the main grid: **Current version** + **Installed versions** (min–max range), or only **Installed versions** with the latest upload version staying in **Version** as today.
-- 💩 When installed min equals max on one machine, show a single version (e.g. `1.4.21`) with no range — same string in the grid and tooltip.
-- 💩 **Existing** column in the install dialog: rename to **Installed version**, or keep **Existing** and only change the main-grid label.
+None.
 
 ### User reported
 
@@ -16,6 +14,7 @@
 - 🔷 Install dialog: **Existing** is not filling in today — fix or wire as already planned; when installed version **matches** the version being deployed, **light-grey** the row (still selectable for reinstall); mismatch stays normal emphasis.
 - 🔷 Install dialog: **clicking a row** toggles the checkbox; no need to hit the tick box only.
 - 🔷 **Start the task now**: close the dialog and **navigate to Tasks** (like other asset flows that toast “view them in the Tasks tab”, but actually switch page).
+- 🔷 Close the installer button, platform filter, and dialog polish.
 
 ### Success scenario
 
@@ -84,3 +83,4 @@ None yet for empty **Existing** on snappr-win test machines.
 - ℹ️ End-to-end install failure on Windows is tracked separately: `docs/bugs/2026-11-30-ISSUE-windows-distributable-install-flow.md` (agent never downloads installer).
 - ⏳ Phase 3 needs `docs/rpc-commands.md` note if list shape changes on the wire.
 - 🚫 Do not put platform filter buttons in the window header bar (page toolbar only).
+- ✅ 2026-12-02 user closed this report. The Install button is in use. The platform filter and installed-version range were not built.

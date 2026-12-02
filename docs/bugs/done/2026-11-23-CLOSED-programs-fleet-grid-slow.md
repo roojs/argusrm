@@ -1,20 +1,19 @@
 # Windows Software fleet grid — UI load / responsiveness
 
-**Status:** ⏸️ parked (2026-11-24)
-
-**Pointer:** [`2026-11-23-ISSUE-programs-windows-installed-vs-noise.md`](2026-11-23-ISSUE-programs-windows-installed-vs-noise.md), [`tests/programs-grid-offtest.vala`](../../tests/programs-grid-offtest.vala).
+**Status:** ✅
 
 ---
 
 ### User decisions required
 
-**Parked 2026-11-24:** survivable for now; expect less grid load as Windows listing is refined (less data). **No product change** (`Phase A` not applied). Reopen when off-test repro matches user timing or UI work is wanted again.
+None.
 
 ### User reported
 
 - 🔷 Spinner dead / UI frozen **~3–4 s** on Windows Software (fleet).
 - 🔷 Scroll jams when scrolling down after load.
 - 🔷 Earlier **bundled** controller/SQL tweaks — **no perceived improvement**; stack reverted (2026-11-23).
+- 🔷 Close the fleet grid UI for the time being.
 
 ### Success scenario
 
