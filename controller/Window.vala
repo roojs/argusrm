@@ -76,6 +76,10 @@ namespace Argus.Controller
 		 * Remote desktop page for this window.
 		 */
 		public Tab.Rdp rdp;
+		/**
+		 * Tasks page, so a queued install can select its run.
+		 */
+		public Tab.Tasks tasks_page;
 		public Tab.Register.Agent register_page;
 		/**
 		 * Header of the page on the right.
@@ -249,7 +253,8 @@ namespace Argus.Controller
 					continue;
 				}
 				if (key == "tasks") {
-					pages.add_named(new Tab.Tasks(this), key);
+					this.tasks_page = new Tab.Tasks(this);
+					pages.add_named(this.tasks_page, key);
 					continue;
 				}
 				pages.add_named(new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {

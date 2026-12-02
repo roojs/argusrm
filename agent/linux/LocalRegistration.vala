@@ -166,7 +166,7 @@ namespace Argus.Agent.Linux
 					throw new GLib.IOError.FAILED(
 						"The management server is not running on this machine.");
 				}
-				var rpc = new OLLMrpc.Client("", "", sock) {
+				var rpc = new OLLMrpc.Client.SocketSession("", "", sock) {
 					live_handles = true,
 					call_timeout_seconds = 15
 				};

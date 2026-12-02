@@ -208,7 +208,13 @@ namespace Argus.Agent.Rdp
 			}
 			this.rpc = rpc;
 			this.rpc.notification.connect((notif) => {
-				if (notif.method != "relay.data" || notif.args.size < 1 || this.plain == null) {
+				if (notif.method != "relay.data" || notif.args.size < 1) {
+					return;
+				}
+				this.read_lock.lock();
+				var desktop = this.plain;
+				this.read_lock.unlock();
+				if (desktop == null) {
 					return;
 				}
 				var blob = (GLib.Bytes) notif.args.get(0).get_boxed();
@@ -219,7 +225,7 @@ namespace Argus.Agent.Rdp
 				size_t off = 0;
 				while (off < data.length) {
 					try {
-						off += this.plain.output_stream.write(data[off:data.length]);
+						off += desktop.output_stream.write(data[off:data.length]);
 					} catch (GLib.Error e) {
 						GLib.warning("desktop write: %s", e.message);
 						return;
@@ -331,52 +337,95 @@ namespace Argus.Agent.Rdp
 		 *
 		 * @return true when the desktop thread should read again
 		 */
-		private bool redial()
-		{
-			this.stream_tries++;
-			this.report(Argus.Rdp.State.RETRY_MACHINE_STREAM, this.stream_tries);
-			if (this.stream_tries >= 3) {
-				return false;
-			}
-			try {
-				this.adapter.logoff();
-				this.plain = this.adapter.connect();
-				this.plain.socket.timeout = 0;
-			} catch (GLib.Error e) {
-				GLib.warning("desktop: %s", e.message);
-				return false;
-			}
-			try {
-				this.plain.socket.set_option(6, 1, 1);
-			} catch (GLib.Error e) {
-				GLib.warning("nodelay: %s", e.message);
-			}
+	private bool redial()
+	{
+		this.read_lock.lock();
+		var stopped = this.dropped;
+		this.read_lock.unlock();
+		if (stopped) {
+			return false;
+		}
+		this.stream_tries++;
+		this.report(Argus.Rdp.State.RETRY_MACHINE_STREAM, this.stream_tries);
+		if (this.stream_tries >= 3) {
+			return false;
+		}
+		this.adapter.logoff();
+		GLib.SocketConnection next;
+		try {
+			next = this.adapter.connect();
+		} catch (GLib.Error e) {
+			GLib.warning("desktop: %s", e.message);
+			return false;
+		}
+		next.socket.timeout = 0;
+		try {
+			next.socket.set_option(6, 1, 1);
+		} catch (GLib.Error e) {
+			GLib.warning("nodelay: %s", e.message);
+		}
+		this.read_lock.lock();
+		var replaced = this.dropped;
+		if (!replaced) {
+			this.plain = next;
+		}
+		this.read_lock.unlock();
+		if (!replaced) {
 			this.streaming = false;
 			return true;
 		}
+		try {
+			next.close();
+		} catch (GLib.Error e) {
+			GLib.warning("%s", e.message);
+		}
+		return false;
+	}
 
 		/**
 		 * Dial Windows again and mark that socket as the start.
 		 *
 		 * @return false when the dial or ''Relay.fresh'' failed
 		 */
-		private bool fresh_dial()
-		{
+	private bool fresh_dial()
+	{
+		this.read_lock.lock();
+		var stopped = this.dropped;
+		this.read_lock.unlock();
+		if (stopped) {
+			return false;
+		}
+		GLib.SocketConnection next;
+		try {
+			next = this.adapter.connect();
+		} catch (GLib.Error e) {
+			GLib.warning("desktop: %s", e.message);
+			this.report(Argus.Rdp.State.RETRY_STREAM_FRESH_CUT, 1);
+			return false;
+		}
+		next.socket.timeout = 0;
+		try {
+			next.socket.set_option(6, 1, 1);
+		} catch (GLib.Error e) {
+			GLib.warning("nodelay: %s", e.message);
+		}
+		this.read_lock.lock();
+		var replaced = this.dropped;
+		if (!replaced) {
+			this.plain = next;
+		}
+		this.read_lock.unlock();
+		if (replaced) {
 			try {
-				this.plain = this.adapter.connect();
-				this.plain.socket.timeout = 0;
+				next.close();
 			} catch (GLib.Error e) {
-				GLib.warning("desktop: %s", e.message);
-				this.report(Argus.Rdp.State.RETRY_STREAM_FRESH_CUT, 1);
-				return false;
+				GLib.warning("%s", e.message);
 			}
-			try {
-				this.plain.socket.set_option(6, 1, 1);
-			} catch (GLib.Error e) {
-				GLib.warning("nodelay: %s", e.message);
-			}
-			this.stream_tries = 0;
-			this.streaming = false;
+			this.report(Argus.Rdp.State.RETRY_STREAM_FRESH_CUT, 1);
+			return false;
+		}
+		this.stream_tries = 0;
+		this.streaming = false;
 			try {
 				var mark = this.rpc.call(new OLLMrpc.Request() {
 					method = "Relay.fresh"
@@ -402,28 +451,47 @@ namespace Argus.Agent.Rdp
 		 *
 		 * @return true when the desktop thread should read again
 		 */
-		private bool handle_stream()
-		{
-			if (this.dropped) {
+	private bool handle_stream()
+	{
+		this.read_lock.lock();
+		var stopped = this.dropped;
+		this.read_lock.unlock();
+		if (stopped) {
+			return false;
+		}
+		var n = (ssize_t) 0;
+		try {
+			n = this.plain.input_stream.read(this.buf);
+		} catch (GLib.Error e) {
+			this.read_lock.lock();
+			var failed_stopped = this.dropped;
+			var failed_cut = this.again;
+			this.read_lock.unlock();
+			if (failed_stopped) {
 				return false;
 			}
-			ssize_t n = 0;
-			try {
-				n = this.plain.input_stream.read(this.buf);
-			} catch (GLib.Error e) {
-				if (!this.again) {
-					GLib.warning("desktop read: %s", e.message);
-					return this.redial();
-				}
-			}
-			if (this.again && !this.dropped) {
-				this.again = false;
-				return this.fresh_dial();
-			}
-			if (n <= 0) {
-				GLib.warning("desktop read ended");
+			if (!failed_cut) {
+				GLib.warning("desktop read: %s", e.message);
 				return this.redial();
 			}
+		}
+		this.read_lock.lock();
+		var after_stopped = this.dropped;
+		var cut = this.again;
+		if (cut && !after_stopped) {
+			this.again = false;
+		}
+		this.read_lock.unlock();
+		if (after_stopped) {
+			return false;
+		}
+		if (cut) {
+			return this.fresh_dial();
+		}
+		if (n <= 0) {
+			GLib.warning("desktop read ended");
+			return this.redial();
+		}
 			var chunk = new uint8[n];
 			GLib.Memory.copy((uint8[]) chunk, this.buf, n);
 			var held = GLib.Value(typeof(GLib.Bytes));

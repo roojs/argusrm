@@ -1,6 +1,6 @@
 # Android: tap backdrop during registration quits app
 
-**Status:** ⏳
+**Status:** ✅ — backdrop tap no longer dismisses `Bootstrap` or `RegisterWindow`. `can_close` stays false; header **Close** and `request_close()` call `force_close()`. `registration_dialog_open` stays set until `dialog_closed`.
 
 ### User decisions required
 
@@ -21,7 +21,7 @@ None.
 - `Bootstrap` is `Adw.Dialog` on `Application.window`; `RegisterWindow` is nested via `present(Bootstrap)`.
 - Default backdrop dismiss closed `Bootstrap` → `closed` → `app.quit()` while registration dialog still live.
 
-### Proposed fix ⏳
+### Proposed fix ✔️
 
 - `can_close = false` alone does not stop Android backdrop dismiss on `Adw.Dialog`.
 - `Adw.Dialog` has no `close_request` — keep `can_close = false` and dismiss via `force_close()` only from header **Close** / `request_close()`.
@@ -29,4 +29,4 @@ None.
 
 ### LLM
 
-- ℹ️ Hello parse: [`docs/bugs/2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md`](2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md). Prior double-`parse()` on enroll stream: [`docs/bugs/done/2026-11-28-FIXED-android-enroll-root-parse.md`](done/2026-11-28-FIXED-android-enroll-root-parse.md) (`TlsClient` + `ReplyInputStream`). Throwaway hello probe: extend `tests/debpackages-android-list-probe.vala` pattern in Pixiewood build.
+- ℹ️ Hello parse: [`2026-12-01-FIXED-android-management-hello-parse-after-enroll.md`](2026-12-01-FIXED-android-management-hello-parse-after-enroll.md). Prior double-`parse()` on enroll stream: [`2026-11-28-FIXED-android-enroll-root-parse.md`](2026-11-28-FIXED-android-enroll-root-parse.md) (`TlsClient` + `ReplyInputStream`).

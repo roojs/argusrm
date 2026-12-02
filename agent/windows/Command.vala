@@ -23,9 +23,10 @@ namespace Argus.Agent
 	 *
 	 * The wire name is ''Argus.Command''. {@link run} parses the command
 	 * line with {@link GLib.Shell.parse_argv}. The first argument is the
-	 * program. The command string is the Windows command line. A signed-in
-	 * user starts that program on the desktop ''winsta0\default''. Otherwise
-	 * it starts in this service session. The process is placed in a job
+	 * program. The command string is the Windows command line. An
+	 * installer sets {@link service} and runs as LocalSystem. A
+	 * signed-in user starts any other program on the desktop
+	 * ''winsta0\default''. The process is placed in a job
 	 * before it runs, so the task stays up until every process it starts
 	 * has exited. The working directory and the environment are passed
 	 * through. Output is read with {@link GLib.IOChannel.win32_poll}. The
@@ -33,9 +34,11 @@ namespace Argus.Agent
 	 * Stdout goes out as ''Command.stdout''. Stderr goes out as
 	 * ''Command.stderr''. While a process in the job is alive and the
 	 * pipes are silent, stderr gets that executable's name and its CPU
-	 * time every five seconds. An empty working directory or an empty
-	 * environment inherits this process. The exit code is the exit code
-	 * of the last process that left the job.
+	 * time every five seconds. An empty working directory inherits this
+	 * process. An empty environment for a signed-in user is that user's
+	 * block, so ''TEMP'' and ''LOCALAPPDATA'' are the user's. No
+	 * signed-in user inherits this service process. The exit code is
+	 * the exit code of the last process that left the job.
 	 *
 	 * == Example ==
 	 *
@@ -77,6 +80,15 @@ namespace Argus.Agent
 		 * Working directory. Empty inherits this process.
 		 */
 		public string cwd { get; set; default = ""; }
+
+		/**
+		 * Run as this service account.
+		 *
+		 * An installer sets this. The process is LocalSystem. A normal
+		 * command leaves it clear and uses the signed-in user
+		 * when a session exists.
+		 */
+		public bool service;
 
 		/**
 		 * One call at a time on the shared app socket.
@@ -166,11 +178,13 @@ namespace Argus.Agent
 		 *
 		 * Stdin stays open. Stdout bytes are ''Command.stdout''. Stderr bytes
 		 * are ''Command.stderr''. The task ends when the job is empty.
+		 * {@link run} calls this on the command thread.
 		 *
 		 * @param connection server connection already open
 		 */
 		private void spawn(OLLMrpc.Transport.TlsClient connection)
 		{
+			GLib.debug("command %d %s", this.identifier, this.command);
 			string[] argv;
 			GLib.Pid child;
 			int stdin_fd;
@@ -178,6 +192,7 @@ namespace Argus.Agent
 			int stderr_fd;
 			try {
 				GLib.Shell.parse_argv(this.command, out argv);
+				GLib.debug("command %d program %s", this.identifier, argv[0]);
 				this.start_in_session(argv, out child, out stdin_fd, out stdout_fd, out stderr_fd);
 			} catch (GLib.Error e) {
 				GLib.warning("%s", e.message);
@@ -215,11 +230,12 @@ namespace Argus.Agent
 						method = "Command.stdin",
 						args = OLLMrpc.args("is", this.identifier, shown)
 					});
+					GLib.debug("command %d stdin sent", this.identifier);
 					if (response.error != null) {
 						GLib.warning("command %d", response.error.code);
 					}
-				} catch (GLib.Error e) {
-					GLib.warning("%s", e.message);
+				} catch (GLib.Error send_error) {
+					GLib.warning("%s", send_error.message);
 				}
 				Command.send_lock.unlock();
 			}
@@ -342,8 +358,8 @@ namespace Argus.Agent
 						if (response.error != null) {
 							GLib.warning("command %d", response.error.code);
 						}
-					} catch (GLib.Error e) {
-						GLib.warning("%s", e.message);
+					} catch (GLib.Error send_error) {
+						GLib.warning("%s", send_error.message);
 					}
 					Command.send_lock.unlock();
 				}
@@ -371,12 +387,13 @@ namespace Argus.Agent
 						args = OLLMrpc.args("is", this.identifier,
 							this.activity((GLib.Pid) this.live))
 					});
-				} catch (GLib.Error e) {
-					GLib.warning("%s", e.message);
+				} catch (GLib.Error send_error) {
+					GLib.warning("%s", send_error.message);
 				}
 				Command.send_lock.unlock();
 			}
 			var code = this.job_code;
+			GLib.debug("command %d ended %u", this.identifier, code);
 			this.close_job();
 			Command.send_lock.lock();
 			try {
@@ -384,8 +401,8 @@ namespace Argus.Agent
 					method = "Command.ended",
 					args = OLLMrpc.args("ii", this.identifier, (int) code)
 				});
-			} catch (GLib.Error e) {
-				GLib.warning("%s", e.message);
+			} catch (GLib.Error send_error) {
+				GLib.warning("%s", send_error.message);
 			}
 			Command.send_lock.unlock();
 		}
@@ -393,12 +410,15 @@ namespace Argus.Agent
 		/**
 		 * Start this command on the signed-in desktop, inside a job.
 		 *
-		 * The active session token and desktop are the same pair the
-		 * service uses for the tray. No signed-in session starts the
-		 * process in this service session. The process is created
-		 * suspended, assigned to a new job, then resumed, so every
-		 * process it starts stays in the job. Standard handles are the
-		 * pipes the caller polls.
+		 * {@link service} starts the process as LocalSystem. Otherwise
+		 * the signed-in user's token is duplicated at
+		 * ''SecurityImpersonation'' for ''CreateProcessAsUser''. No
+		 * signed-in session starts the process in this service session.
+		 * An empty task environment loads that user's environment
+		 * block. The profile is already loaded for the active session.
+		 * The process is created suspended, assigned to a new job, then
+		 * resumed, so every process it starts stays in the job.
+		 * Standard handles are the pipes the caller polls.
 		 *
 		 * @param argv program and arguments from ''GLib.Shell.parse_argv''
 		 * @param child process handle of the first process
@@ -465,16 +485,19 @@ namespace Argus.Agent
 				throw new GLib.IOError.FAILED("job port %u".printf(code));
 			}
 			void* token = null;
-			var session = Win32.argus_active_session();
-			if (session != (uint32) 0xFFFFFFFF) {
-				void* user;
-				if (Win32.WTSQueryUserToken(session, out user)) {
-					void* dup;
-					if (Win32.DuplicateTokenEx(user, Win32.MAXIMUM_ALLOWED, null,
-						Win32.SecurityIdentification, Win32.TokenPrimary, out dup)) {
-						token = dup;
+			if (!this.service) {
+				var session = Win32.argus_active_session();
+				GLib.debug("command %d session %u", this.identifier, session);
+				if (session != (uint32) 0xFFFFFFFF) {
+					void* user;
+					if (Win32.WTSQueryUserToken(session, out user)) {
+						void* dup;
+						if (Win32.DuplicateTokenEx(user, Win32.MAXIMUM_ALLOWED, null,
+							Win32.SecurityImpersonation, Win32.TokenPrimary, out dup)) {
+							token = dup;
+						}
+						Win32.CloseHandle(user);
 					}
-					Win32.CloseHandle(user);
 				}
 			}
 			var si = Win32.StartupInfo() {
@@ -501,15 +524,45 @@ namespace Argus.Agent
 				env = block.data;
 				flags |= Win32.CREATE_UNICODE_ENVIRONMENT;
 			}
+			var user_block = new GLib.Array<uint16>();
+			if (token != null && this.environment.length == 0) {
+				var raw = (void*) null;
+				if (!Win32.CreateEnvironmentBlock(out raw, token, false)) {
+					var code = Win32.GetLastError();
+					Win32.CloseHandle(token);
+					this.abandon(null, read_in, write_in, read_out, write_out, read_err, write_err, job, port);
+					throw new GLib.IOError.FAILED("environment %u".printf(code));
+				}
+				var cursor = (uint16*) raw;
+				while (true) {
+					var unit = cursor[0];
+					user_block.append_val(unit);
+					cursor++;
+					if (unit != 0) {
+						continue;
+					}
+					if (cursor[0] != 0) {
+						continue;
+					}
+					var end = (uint16) 0;
+					user_block.append_val(end);
+					break;
+				}
+				Win32.DestroyEnvironmentBlock(raw);
+				env = user_block.data;
+				flags |= Win32.CREATE_UNICODE_ENVIRONMENT;
+			}
 			string16? cwd = null;
 			if (this.cwd != "") {
 				cwd = this.cwd.to_utf16();
 			}
 			var started = false;
 			if (token != null) {
+				GLib.debug("command %d launch user", this.identifier);
 				started = Win32.CreateProcessAsUserW(token, app, line.data,
 					null, null, true, flags, env, cwd, &si, out info);
 			} else {
+				GLib.debug("command %d launch service", this.identifier);
 				started = Win32.CreateProcessW(app, line.data,
 					null, null, true, flags, env, cwd, &si, out info);
 			}
@@ -538,6 +591,7 @@ namespace Argus.Agent
 				this.abandon(info.process, info.thread, write_in, read_out, read_err, job, port, null, null);
 				throw new GLib.IOError.FAILED("resume %u".printf(code));
 			}
+			GLib.debug("command %d resumed %u", this.identifier, info.pid);
 			Win32.CloseHandle(info.thread);
 			stdin_fd = Win32.open_osfhandle(write_in, Win32.O_WRONLY | Win32.O_BINARY);
 			if (stdin_fd < 0) {
@@ -729,6 +783,7 @@ namespace Argus.Agent
 				var pid = (uint32) (size_t) overlapped;
 				if (bytes == Win32.JOB_OBJECT_MSG_NEW_PROCESS &&
 					!this.job_processes.has_key(pid)) {
+					GLib.debug("command %d pid %u child", this.identifier, pid);
 					var handle = Win32.OpenProcess(Win32.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
 					if (handle != null) {
 						this.job_processes.set(pid, new JobProcess(handle));
@@ -742,6 +797,7 @@ namespace Argus.Agent
 						uint32 code = 0;
 						if (Win32.GetExitCodeProcess(handle, (void*) (&code))) {
 							this.job_code = code;
+							GLib.debug("command %d pid %u exit %u", this.identifier, pid, code);
 						}
 						if (this.live == handle) {
 							this.live = null;
@@ -757,6 +813,7 @@ namespace Argus.Agent
 					}
 				}
 				if (bytes == Win32.JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO) {
+					GLib.debug("command %d job empty", this.identifier);
 					this.job_done = true;
 					this.live = null;
 					return true;

@@ -102,6 +102,13 @@ namespace Argus.Controller.Store
 		public signal void upload_progress(int64 sent, int64 total);
 
 		/**
+		 * ''Task.submit'' queued the installer.
+		 *
+		 * @param target_id ''task_target.id'' of the first machine
+		 */
+		public signal void submitted(int64 target_id);
+
+		/**
 		 * ''Distributable.complete'' stored the installer.
 		 *
 		 * @param row the product, with version and size filled in
@@ -289,6 +296,14 @@ namespace Argus.Controller.Store
 					this.failed("Could not queue task", response.error.message);
 					return;
 				}
+				if (!response.retval.type().is_a(typeof(Gee.ArrayList))) {
+					return;
+				}
+				var created = (Gee.ArrayList<Argus.Shared.SQT.TaskTarget>) response.retval.get_object();
+				if (created.size < 1) {
+					return;
+				}
+				this.submitted(created.get(0).id);
 			});
 		}
 

@@ -811,11 +811,11 @@ namespace Argus.Shared
 		 * Ask the management server to drop this certificate, then remove the
 		 * local {@link Argus.Shared.SQT.Server} row.
 		 *
-		 * Uses the TLS {@link OLLMrpc.Client} already open for this
+		 * Uses the TLS {@link OLLMrpc.Client.TlsSession} already open for this
 		 * registration. Emits {@link remove_server_unreachable}, {@link remove_failed},
 		 * or {@link remove_row_deleted}. {@link client_db} must be set.
 		 */
-		public void remove(Argus.Shared.SQT.Server row, OLLMrpc.Client rpc)
+		public void remove(Argus.Shared.SQT.Server row, OLLMrpc.Client.SocketSession rpc)
 		{
 			if (this.client_db == null) {
 				this.remove_failed("The client database is not set.");

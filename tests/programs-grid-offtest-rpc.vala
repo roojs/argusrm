@@ -67,7 +67,7 @@ public class ProgramsGridOfftestRpcServer : GLib.Object
 			throw new GLib.IOError.FAILED(
 				"Unix socket missing: " + socket_path);
 		}
-		var rpc = new OLLMrpc.Client("", "", socket_path) {
+		var rpc = new OLLMrpc.Client.SocketSession("", "", socket_path) {
 			live_handles = true,
 			call_timeout_seconds = 120
 		};

@@ -12,7 +12,6 @@ sources = files(
 	'Connection.vala',
 	'Download.vala',
 	'SQT/Server.vala',
-	'SQT/Task.vala',
 )
 vala_args = ocrpc_vala_args + ocsqlite_vala_args + [
 	'--pkg', 'gtk4', '--pkg', 'libadwaita-1', '--pkg', 'libsoup-3.0',
@@ -46,6 +45,7 @@ if host_machine.system() == 'linux'
 		'linux/Application.vala',
 		'linux/LocalRegistration.vala',
 		'linux/ServiceManager.vala',
+		'SQT/Task.vala',
 		'linux/Command.vala',
 		'linux/PackageMonitor.vala',
 		'linux/UserMonitor.vala',
@@ -69,6 +69,7 @@ if host_machine.system() == 'windows'
 	deps += meson.get_compiler('c').find_library('shell32')
 	deps += meson.get_compiler('c').find_library('psapi')
 	deps += meson.get_compiler('c').find_library('wtsapi32')
+	deps += meson.get_compiler('c').find_library('userenv')
 	deps += meson.get_compiler('c').find_library('wevtapi')
 	deps += meson.get_compiler('c').find_library('crypt32')
 	deps += meson.get_compiler('c').find_library('wintrust')
@@ -92,6 +93,7 @@ if host_machine.system() == 'windows'
 		'windows/TrayServer.vala',
 		'windows/Service.vala',
 		'windows/tray/Tray.vala',
+		'windows/Task.vala',
 		'windows/Command.vala',
 		'windows/PackageMonitor.vala',
 		'windows/UserMonitor.vala',
@@ -141,6 +143,7 @@ else
 				'Connection.vala',
 				'Download.vala',
 				'SQT/Server.vala',
+				'SQT/Task.vala',
 				'OSQuery/Initialize.vala',
 				'OSQuery/Execute.vala',
 				'OSQuery/LoggedInUsers.vala',

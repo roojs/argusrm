@@ -577,6 +577,10 @@ namespace Win32 {
 	public const int SecurityImpersonation;
 	[CCode (cname = "CREATE_UNICODE_ENVIRONMENT", cheader_filename = "win32.h")]
 	public const uint32 CREATE_UNICODE_ENVIRONMENT;
+	[CCode (cname = "CreateEnvironmentBlock", cheader_filename = "win32.h")]
+	public bool CreateEnvironmentBlock (out void* env, void* token, bool inherit);
+	[CCode (cname = "DestroyEnvironmentBlock", cheader_filename = "win32.h")]
+	public bool DestroyEnvironmentBlock (void* env);
 	[CCode (cname = "STARTF_USESTDHANDLES", cheader_filename = "win32.h")]
 	public const uint32 STARTF_USESTDHANDLES;
 	[CCode (cname = "HANDLE_FLAG_INHERIT", cheader_filename = "win32.h")]

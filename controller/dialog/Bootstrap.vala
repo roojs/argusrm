@@ -1034,7 +1034,7 @@ namespace Argus.Controller.Dialog
 			}
 			this.show_connecting(this.connect_progress_label(
 				"Opening " + host + "…"));
-			var rpc = new OLLMrpc.Client("", "",
+			var rpc = new OLLMrpc.Client.TlsSession(
 				"tcp://" + host + ":" + server.port.to_string()) {
 				live_handles = true,
 				call_timeout_seconds = 5,

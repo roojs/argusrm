@@ -273,6 +273,7 @@ namespace Argus.Agent
 				return;
 			}
 			var generation = this.attempt_generation;
+			var newer = false;
 			new GLib.Thread<int>("mgmt-hello", () => {
 				bool accepted = false;
 				bool retry = true;
@@ -301,7 +302,7 @@ namespace Argus.Agent
 					daemon.version = response.retval.get_string();
 					var order = daemon.compare(Argus.VERSION, 2);
 					if (order < 0) {
-						this.client_newer = true;
+						newer = true;
 						retry = false;
 						notice = "The server is " + daemon.version +
 							". This client is " + Argus.VERSION + ".";
@@ -320,6 +321,9 @@ namespace Argus.Agent
 					}
 					if (this.state != State.CONNECTION_CHECK) {
 						return false;
+					}
+					if (newer) {
+						this.client_newer = true;
 					}
 					this.connect_attempt_until = 0;
 					if (registration_rejected) {

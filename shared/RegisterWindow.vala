@@ -471,6 +471,7 @@ namespace Argus.Shared
 			this.can_close = true;
 			this.force_close();
 #else
+			this.can_close = true;
 			this.close();
 #endif
 		}

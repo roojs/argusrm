@@ -50,7 +50,7 @@ namespace Argus.Agent.Windows
 		private bool window_up = false;
 		private bool notice_up = false;
 		private bool gtk_up = false;
-		private OLLMrpc.Client rpc;
+		private OLLMrpc.Client.SocketSession rpc;
 		private bool registered = false;
 		private bool connected = false;
 		private bool started = false;
@@ -148,7 +148,11 @@ namespace Argus.Agent.Windows
 				}
 			}
 			if (this.window_up && this.registered && !this.submitted) {
-				this.registration.close();
+				this.registration.request_close();
+			}
+			if (this.notice_up && this.registered &&
+				this.status_notice.heading_label.label == "Connecting") {
+				this.status_notice.close();
 			}
 			if (this.window_up && !this.registered && this.waiting_service) {
 				this.waiting_service = false;
@@ -192,7 +196,7 @@ namespace Argus.Agent.Windows
 				return 1;
 			}
 			OLLMrpc.rpc_register();
-			this.rpc = new OLLMrpc.Client("", "", "tcp://127.0.0.1:4142");
+			this.rpc = new OLLMrpc.Client.SocketSession("", "", "tcp://127.0.0.1:4142");
 			this.rpc.notification.connect((notif) => {
 				if (notif.method == "agent.desktop_active" && notif.args.size >= 1) {
 					this.remote_active = notif.args.get(0).get_boolean();
@@ -252,7 +256,11 @@ namespace Argus.Agent.Windows
 					}
 				}
 				if (this.window_up && this.registered && !this.submitted) {
-					this.registration.close();
+					this.registration.request_close();
+				}
+				if (this.notice_up && this.registered &&
+					this.status_notice.heading_label.label == "Connecting") {
+					this.status_notice.close();
 				}
 				if (this.window_up && !this.registered && !this.waiting_service &&
 					this.tip_text != "Not registered") {
@@ -831,15 +839,15 @@ namespace Argus.Agent.Windows
 		}
 
 		/**
-		 * Present the registration window.
+		 * Present Connecting, or the registration window.
 		 *
-		 * Startup and a tray click both call this. The window waits
-		 * with a spinner until the registration pipe is open, then
-		 * starts the registration flow. The CA file means this machine
-		 * is registered. A tip of ''Connected to management server''
-		 * means there is no action. Any other tip leaves the window
-		 * up. A local key alone does not. The six digits are written
-		 * to the service pipe.
+		 * Startup and a tray click show Connecting and try the
+		 * management server. Register on that notice opens the
+		 * registration window. The window waits with a spinner until
+		 * the registration pipe is open, then starts the registration
+		 * flow. The CA file means this machine is registered. A tip of
+		 * ''Connected to management server'' means there is no action.
+		 * The six digits are written to the service pipe.
 		 */
 		private void present(bool allow_reregister = false)
 		{
@@ -849,6 +857,39 @@ namespace Argus.Agent.Windows
 			if (!this.gtk_up) {
 				Adw.init();
 				this.gtk_up = true;
+			}
+			if (!allow_reregister) {
+				if (this.window_up) {
+					return;
+				}
+				var detail = "Trying to connect to the management server.";
+				if (this.tip_text != "" && this.tip_text != "Not registered") {
+					detail = this.tip_text;
+				}
+				if (this.notice_up) {
+					if (this.status_notice.heading_label.label == "Connecting") {
+						this.status_notice.body_label.label = detail;
+						this.status_notice.body_label.visible = true;
+					}
+					this.status_notice.present(null);
+					return;
+				}
+				this.status_notice = new Argus.Shared.Notice("Connecting", detail);
+				this.status_notice.title =
+					"Argus Remote Management Agent " + Argus.VERSION;
+				this.status_notice.add_response("register", "Register");
+				this.status_notice.responded.connect((response) => {
+					if (response != "register") {
+						return;
+					}
+					this.present(true);
+				});
+				this.notice_up = true;
+				this.status_notice.closed.connect(() => {
+					this.notice_up = false;
+				});
+				this.status_notice.present(null);
+				return;
 			}
 			if (this.window_up) {
 				this.registration.present(null);

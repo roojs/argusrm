@@ -85,13 +85,19 @@ namespace Argus.Server
 
 		/**
 		 * Controller connection for each run, keyed by {@link identifier}.
+		 *
+		 * {@link dispatch} and {@link Argus.Server.SQT.Task.run} set it
+		 * when a watching controller is still up.
 		 */
-		private static Gee.HashMap<int, OLLMrpc.Transport.Connection> controllers;
+		internal static Gee.HashMap<int, OLLMrpc.Transport.Connection> controllers;
 
 		/**
 		 * Agent connection for each run, keyed by {@link identifier}.
+		 *
+		 * {@link dispatch} and {@link Argus.Server.SQT.Task.run} set it
+		 * after the notification is written.
 		 */
-		private static Gee.HashMap<int, Net.SslConnection> agents;
+		internal static Gee.HashMap<int, Net.SslConnection> agents;
 
 		/**
 		 * Log directory for each run, keyed by {@link identifier}.

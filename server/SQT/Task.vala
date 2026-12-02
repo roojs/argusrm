@@ -987,15 +987,15 @@ namespace Argus.Server.SQT
 					continue;
 				}
 				wire.identifier = commands.allocate_identifier();
-				connection.write(new OLLMrpc.Notification() {
-					method = "agent.task.run",
-					args = OLLMrpc.args("o", wire)
-				});
 				Argus.Server.Command.agents.set(wire.identifier, connection);
 				Argus.Server.Command.logs.set(wire.identifier, dir);
 				if (controller != null) {
 					Argus.Server.Command.controllers.set(wire.identifier, controller);
 				}
+				connection.write(new OLLMrpc.Notification() {
+					method = "agent.task.run",
+					args = OLLMrpc.args("o", wire)
+				});
 				busy_agents.set((int) target.agent_id, true);
 				target.started = now;
 				target.identifier = wire.identifier;
@@ -1050,6 +1050,7 @@ namespace Argus.Server.SQT
 			var now = new GLib.DateTime.now_utc().to_unix();
 			rows.get(0).ended = now;
 			rows.get(0).success = exit_code;
+			GLib.debug("target %d exit %d", identifier, exit_code);
 			Argus.Shared.SQT.TaskTarget.query(this.app.db).updateById(rows.get(0));
 			this.complete_task((int) rows.get(0).task_id, now);
 			this.app.db.backupDB();

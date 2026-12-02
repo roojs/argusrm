@@ -51,6 +51,16 @@ namespace Argus.Server.Net
 
 		private bool closing = false;
 
+		/**
+		 * True only while ''RPC-Daemon.hello'' assigns {@link user}.
+		 *
+		 * A second hello for the same id closes the previous socket.
+		 * ''Relay.join'' and ''Relay.view'' use another socket with
+		 * the same certificate and must leave the management socket
+		 * in {@link SslListen.by_id}.
+		 */
+		private bool replace_existing = false;
+
 		public SslConnection(GLib.SocketConnection stream, Application app)
 		{
 			GLib.Object(stream: stream, app: app);
@@ -64,6 +74,13 @@ namespace Argus.Server.Net
 					return;
 				}
 				var existing = listen.by_id.get((int) this.user.id);
+				if (existing != null && existing != this && existing.running &&
+					this.replace_existing) {
+					listen.by_id.set((int) this.user.id, this);
+					GLib.debug("agent %d replaced an older connection", (int) this.user.id);
+					existing.stop();
+					return;
+				}
 				if (existing == null || !existing.running) {
 					listen.by_id.set((int) this.user.id, this);
 				}
@@ -76,7 +93,8 @@ namespace Argus.Server.Net
 		 *
 		 * A stored row with status 1 may call the other methods.
 		 * A pending controller row becomes active on its first
-		 * ''RPC-Daemon.hello''.
+		 * ''RPC-Daemon.hello''. That hello replaces a live socket
+		 * for the same id. ''Relay.join'' and ''Relay.view'' do not.
 		 *
 		 * @param request inbound RPC
 		 * @return true when the method may run
@@ -103,7 +121,9 @@ namespace Argus.Server.Net
 			if (rows.size > 0) {
 				var row = rows.get(0);
 				if (row.status == 1) {
+					this.replace_existing = request.method == "RPC-Daemon.hello";
 					this.user = row;
+					this.replace_existing = false;
 					return true;
 				}
 				if (row.status == 0 && row.is_controller &&
@@ -112,7 +132,9 @@ namespace Argus.Server.Net
 					row.last_connected = new GLib.DateTime.now_utc().to_unix();
 					cert_q.updateById(row);
 					this.app.db.backupDB();
+					this.replace_existing = true;
 					this.user = row;
+					this.replace_existing = false;
 					return true;
 				}
 			}

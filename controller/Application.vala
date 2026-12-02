@@ -72,7 +72,7 @@ namespace Argus.Controller
 			{ null }
 		};
 		public GLib.ApplicationCommandLine cli { get; set; }
-		public OLLMrpc.Client rpc { get; set; }
+		public OLLMrpc.Client.SocketSession rpc { get; set; }
 		/**
 		 * Local ''server.sqlite'' for this process.
 		 */
@@ -207,7 +207,7 @@ namespace Argus.Controller
 				var unix_sock = Application.opt_server_socket != ""
 					? Application.opt_server_socket
 					: GLib.Path.build_filename(Argus.SERVER_DATA_DIR, "argus.sock");
-				this.rpc = new OLLMrpc.Client("", "", unix_sock) {
+				this.rpc = new OLLMrpc.Client.SocketSession("", "", unix_sock) {
 					live_handles = true,
 					call_timeout_seconds = 15
 				};
@@ -264,7 +264,7 @@ namespace Argus.Controller
 			var unix_sock = Application.opt_server_socket != ""
 				? Application.opt_server_socket
 				: GLib.Path.build_filename(Argus.SERVER_DATA_DIR, "argus.sock");
-			this.rpc = new OLLMrpc.Client("", "", unix_sock) {
+			this.rpc = new OLLMrpc.Client.SocketSession("", "", unix_sock) {
 				live_handles = true,
 				call_timeout_seconds = 5
 			};

@@ -225,7 +225,7 @@ namespace Argus.Server
 				dial_host = dial_host.substring(0, colon);
 			}
 			var endpoint = "tcp://" + dial_host + ":" + data.port.to_string();
-			var mgr = new OLLMrpc.Client("", "", endpoint) {
+			var mgr = new OLLMrpc.Client.TlsSession(endpoint) {
 				live_handles = true,
 				call_timeout_seconds = 5,
 				force_localhost_tls = true
@@ -251,7 +251,7 @@ namespace Argus.Server
 			mgr.disconnect();
 
 			GLib.print("step: deregister cleanup\n");
-			var client = new OLLMrpc.Client("", "", sock) {
+			var client = new OLLMrpc.Client.SocketSession("", "", sock) {
 				live_handles = true,
 				call_timeout_seconds = 5
 			};

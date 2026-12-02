@@ -623,3 +623,4 @@ namespace Argus.Agent.SQT
 - 💩 Failure mode on agent is likely exit code from `cmd` when executable missing — confirm with task logs on repro.
 - ✔️ 2026-12-02 — W0 reverted; agent handler is **`Argus.Agent.SQT.Task`**, not a separate Run type.
 - ⏳ Next debug pass: controller submit → DB `task` + `task_target` → server dispatch notification → agent log under `Argus.LOG_DIR` for that `identifier`.
+- ✔️ 2026-12-02 repro: download of the installer succeeded. The Windows process still exited about 20ms after spawn. Follow-up is `2026-12-02-ISSUE-distributable-task-exits-immediately.md`.

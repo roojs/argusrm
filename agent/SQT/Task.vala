@@ -26,6 +26,10 @@ namespace Argus.Agent.SQT
 		/**
 		 * Run this task from an ''agent.task.run'' notification.
 		 *
+		 * A download writes ''Download started'', ''Download ended'',
+		 * or ''Already downloaded'' to this target's stdout before
+		 * the installer runs.
+		 *
 		 * @param connection app socket already open
 		 */
 		public void run(OLLMrpc.Transport.TlsClient connection)
@@ -40,6 +44,18 @@ namespace Argus.Agent.SQT
 				return;
 			}
 			var download = new Argus.Agent.Download();
+			download.progress.connect((line) => {
+				Argus.Agent.Command.send_lock.lock();
+				try {
+					connection.call(new OLLMrpc.Request() {
+						method = "Command.stdout",
+						args = OLLMrpc.args("is", this.identifier, line)
+					});
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+				}
+				Argus.Agent.Command.send_lock.unlock();
+			});
 			if (download.fetch(this.download_path) != 0) {
 				Argus.Agent.Command.send_lock.lock();
 				try {
@@ -58,17 +74,6 @@ namespace Argus.Agent.SQT
 				Argus.Agent.Command.send_lock.unlock();
 				return;
 			}
-#if WINDOWS
-			if (download.path.has_suffix(".msi")) {
-				new Argus.Agent.Command() {
-					identifier = this.identifier,
-					command = "msiexec.exe /i \"" + download.path + "\" /qn",
-					environment = this.environment,
-					cwd = this.cwd
-				}.run(connection);
-				return;
-			}
-#endif
 			new Argus.Agent.Command() {
 				identifier = this.identifier,
 				command = "\"" + download.path + "\" " + this.command,

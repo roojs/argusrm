@@ -23,11 +23,13 @@ namespace Argus.Controller.Dialog
 	 *
 	 * The install button on the Distributables grid opens this.
 	 * The grid is {@link Argus.Controller.Store.Distribute}.
-	 * Search filters by machine name or logged-in user. Select all
-	 * ticks the machines currently listed. Cancel closes the dialog.
-	 * Start the task now asks
-	 * {@link Argus.Controller.Store.Distribute.selected} for the ticked
-	 * rows, then {@link Argus.Controller.Store.Distributable.submit}.
+	 * Search filters by machine name or logged-in user. A click on a
+	 * machine row ticks or clears that row. Select all ticks the
+	 * machines currently listed. Cancel closes the dialog. Start the
+	 * task now asks {@link Argus.Controller.Store.Distribute.selected}
+	 * for the ticked rows, then
+	 * {@link Argus.Controller.Store.Distributable.submit}. On success
+	 * the dialog closes and Tasks opens on that run.
 	 *
 	 * == Example ==
 	 *
@@ -48,6 +50,7 @@ namespace Argus.Controller.Dialog
 		private Gtk.Button start;
 		private Gtk.Label empty_label;
 		private Gtk.Stack body;
+		private Argus.Controller.Window host;
 		/**
 		 * True while this dialog is on screen.
 		 */
@@ -70,18 +73,27 @@ namespace Argus.Controller.Dialog
 			var sorted = new Gtk.SortListModel(this.listed, null) {
 				incremental = false
 			};
-			var grid = new Gtk.ColumnView(new Gtk.SingleSelection(sorted)) {
+			var grid = new Gtk.ColumnView(new Gtk.NoSelection(sorted)) {
 				hexpand = true,
 				vexpand = true,
-				show_row_separators = true
+				show_row_separators = true,
+				single_click_activate = true
 			};
+			grid.activate.connect((position) => {
+				var picked = sorted.get_item(position) as Argus.Shared.SQV.DistributeMachine;
+				if (picked == null) {
+					return;
+				}
+				picked.picked = !picked.picked;
+			});
 			sorted.sorter = grid.sorter;
 			var checks = new Gtk.SignalListItemFactory();
 			checks.setup.connect((obj) => {
 				var item = (Gtk.ListItem) obj;
 				item.child = new Gtk.CheckButton() {
 					halign = Gtk.Align.CENTER,
-					valign = Gtk.Align.CENTER
+					valign = Gtk.Align.CENTER,
+					can_target = false
 				};
 			});
 			checks.bind.connect((obj) => {
@@ -320,6 +332,28 @@ namespace Argus.Controller.Dialog
 				notice.add_response("ok", "OK");
 				notice.present(this);
 			});
+			this.products.submitted.connect((target_id) => {
+				if (!this.showing) {
+					return;
+				}
+				this.close();
+				if (this.host == null) {
+					return;
+				}
+				if (target_id > 0) {
+					this.host.tasks_page.focus_id = target_id;
+				}
+				var index = 0;
+				var place = this.host.tabs.places.get_row_at_index(index);
+				while (place != null) {
+					if (place.name == "tasks") {
+						this.host.tabs.places.select_row(place);
+						break;
+					}
+					index++;
+					place = this.host.tabs.places.get_row_at_index(index);
+				}
+			});
 			this.closed.connect(() => {
 				this.showing = false;
 			});
@@ -337,6 +371,7 @@ namespace Argus.Controller.Dialog
 				return;
 			}
 			this.product = row;
+			this.host = parent as Argus.Controller.Window;
 			this.title = row.name;
 			this.empty_label.label = "No " + row.platform + " machines";
 			this.search.text = "";

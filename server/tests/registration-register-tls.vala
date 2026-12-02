@@ -130,7 +130,7 @@ namespace Argus.Server
 		}
 
 		static async bool connect_unix(
-			OLLMrpc.Client client) throws GLib.Error
+			OLLMrpc.Client.SocketSession client) throws GLib.Error
 		{
 			return yield client.connect(new OLLMrpc.Request() {
 				method = "RPC-Daemon.hello",
@@ -138,7 +138,7 @@ namespace Argus.Server
 			});
 		}
 
-		static async string open_pin(OLLMrpc.Client client) throws GLib.Error
+		static async string open_pin(OLLMrpc.Client.SocketSession client) throws GLib.Error
 		{
 			var response = yield client.call(new OLLMrpc.Request() {
 				method = "Offering.open",
@@ -190,7 +190,7 @@ namespace Argus.Server
 				GLib.printerr("fail test server start\n");
 				return 1;
 			}
-			var client = new OLLMrpc.Client("", "", server.unix_socket_path) {
+			var client = new OLLMrpc.Client.SocketSession("", "", server.unix_socket_path) {
 				live_handles = true,
 				call_timeout_seconds = 30
 			};

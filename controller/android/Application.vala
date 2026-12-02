@@ -38,7 +38,7 @@ namespace Argus.Controller
 	{
 		public static string agent = "";
 		public static string command = "";
-		public OLLMrpc.Client rpc { get; set; }
+		public OLLMrpc.Client.SocketSession rpc { get; set; }
 		/**
 		 * Local ''server.sqlite'' for this process.
 		 */

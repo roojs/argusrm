@@ -1,10 +1,10 @@
 # Android controller: post-enroll bin parse desync, Assets loads, reconnect storm
 
-**Status:** ⏳ — **Phase 0 verified** on device (probe v8); **upstream fix for review only** — see OLLMchat [`2026-12-01-ISSUE-android-client-tls-enroll-style-read.md`](../../../OLLMchat/docs/bugs/2026-12-01-ISSUE-android-client-tls-enroll-style-read.md) (**no OLLMchat product edit until approved**).
+**Status:** ✅ — disconnect / reconnect storm fixed by the client split. Android management TLS is `OLLMrpc.Client.TlsSession` (OLLMchat `c94775f7`): `ReplyInputStream` and a read loop after each send, not the socket-fd watch.
 
-**Related (same underlying TLS/bin behaviour):** [`2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md`](2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md)
+**Related (same underlying TLS/bin behaviour):** [`2026-12-01-FIXED-android-management-hello-parse-after-enroll.md`](2026-12-01-FIXED-android-management-hello-parse-after-enroll.md)
 
-**Not this bug:** [`2026-11-30-ISSUE-android-rdp-take-control-crash.md`](2026-11-30-ISSUE-android-rdp-take-control-crash.md)
+**Not this bug:** [`../2026-11-30-ISSUE-android-rdp-take-control-crash.md`](../2026-11-30-ISSUE-android-rdp-take-control-crash.md)
 
 ### User decisions required
 
@@ -160,45 +160,40 @@ enroll ok → hello → SystemInfo.list → OsVersion.list → Unexpected early 
 
 ### Proposed fix (phased)
 
-Investigation **Phase 0** continues before libocrpc product change.
+Management TLS read path is `OLLMrpc.Client.TlsSession`.
 
-#### Phase 0 — Android TLS read path (blocker) ✔️ verified (probe); product ⏳
+#### Phase 0 — Android TLS read path (blocker) ✔️
 
 - **Repro:** enroll → connect / Assets on phone.
 - **Fix shape:** same as enroll — **`ReplyInputStream`**, blocking socket, **no** socket-fd parse-on-wakeup; **read loop after each send** until that RPC completes (throwaway probe **v8**, user confirmed stable).
-- **Product:** proposal in OLLMchat **`docs/bugs/2026-12-01-ISSUE-android-client-tls-enroll-style-read.md`** — review before merge; Argus Pixie pin after OLLMchat ships.
-- **Probe history (rejected approaches):** ms defer (v4–v7), peek gate (v6), pollable-only (v2–v3) — details in **LLM** / earlier log grep notes.
-- **Hypothesis tests:** read from **TLS input stream** vs socket fd readiness; ensure no parse until complete frame; compare desktop controller same server.
-- **🚫** Do not merge `ReplyInputStream` hacks without proof (see hello-parse doc).
+- **Product:** `OLLMrpc.Client.TlsSession` in OLLMchat `c94775f7`. Argus opens management with that type.
+- **Probe history (rejected approaches):** ms defer (v4–v7), peek gate (v6), pollable-only (v2–v3). The shipped path is `TlsSession`, not those watches.
 
-#### Phase 1 — Correlation / environment
+#### Phase 1 — Correlation / environment ✔️
 
-- ✔️ Server delivers `SystemInfo.list` on traced repro **B**.
-- ⏳ Confirm dual controller (`afd140`) eliminated or benign.
-- ⏳ Map `closing connection agent_id=52` immediately after flaky hello flush (client abort vs server policy).
+- Server delivers `SystemInfo.list` on traced repro **B**.
+- Closing right after a flaky hello flush was the phone aborting on a bad root byte.
 
-#### Phase 2 — Offline UX (store dialogs while down)
+#### Phase 2 — Offline UX (store dialogs while down) 🚫
 
-- Guard `Notice` in Assets stores when `!app.rpc.connected` or `reconnecting`.
+- Not shipped. The storm was the parse desync, not the store dialogs.
 
-#### Phase 3 — Transient retry (post-enroll only)
+#### Phase 3 — Transient retry (post-enroll only) 🚫
 
-- Bounded transport retry on `SystemInfo` / `MachineGeneral` first load after bootstrap.
+- Not shipped. Retries would have hidden the bad read.
 
-#### Phase 4 — Reconnect / load gating
+#### Phase 4 — Reconnect / load gating 🚫
 
-- Do not `call.begin` from stores while `reconnecting` or until hello completes after `connect.begin`.
-- Session epoch for stores on disconnect.
+- Not shipped. Reconnect stopped once `TlsSession` kept message boundaries.
 
-### Open questions (in scope)
+### Open questions (answered)
 
-- Why does root `parse()` run on Android with a lone **`0x0B`** (~**220 ms** after hello send) while hello response is not yet a complete bin `Response`?
-- Why does parse sometimes run **before** server **`ssl reply begin`** for the same RPC id (timestamp correlation on **10:37** / **10:36** Bootstrap loops)?
-- After a good list reply, does the TLS/`DataInputStream` offset drift on the next message (`0x61`, `0x40`, …)?
+- Root `parse()` ran from the socket-fd watch before a full `Response` was on the TLS stream.
+- The same watch drifted into the next payload (`0x61`, `0x40`, …) after a good list reply.
 
 ### LLM / pointers
 
 - ℹ️ [`docs/bug-fix-process.md`](../bug-fix-process.md), [`docs/rpc-commands.md`](../rpc-commands.md).
 - ℹ️ [`done/2026-11-22-CLOSED-android-controller-offline-reconnect.md`](done/2026-11-22-CLOSED-android-controller-offline-reconnect.md); [`done/2026-11-22-CLOSED-android-debpackages-disconnect.md`](done/2026-11-22-CLOSED-android-debpackages-disconnect.md).
-- ℹ️ Post-enroll dial host: [`2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md`](2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md) Phase 2 ✔️.
+- ℹ️ Post-enroll dial host: [`2026-12-01-FIXED-android-management-hello-parse-after-enroll.md`](2026-12-01-FIXED-android-management-hello-parse-after-enroll.md) Phase 2 ✔️.
 - 🚫 Masking with silent retries without fixing parse desync.

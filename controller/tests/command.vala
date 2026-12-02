@@ -25,7 +25,7 @@ namespace Argus.Controller
 	{
 		public static string agent;
 		public static string command;
-		public OLLMrpc.Client rpc { get; set; }
+		public OLLMrpc.Client.SocketSession rpc { get; set; }
 		public GLib.MainLoop loop { get; set; }
 		public int code { get; set; default = 1; }
 	}
@@ -166,7 +166,7 @@ int main(string[] args)
 		return 0;
 	});
 	var app = new Argus.Controller.Application();
-	app.rpc = new OLLMrpc.Client("", "", sock) {
+	app.rpc = new OLLMrpc.Client.SocketSession("", "", sock) {
 		live_handles = false
 	};
 	app.loop = new GLib.MainLoop();

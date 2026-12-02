@@ -147,7 +147,7 @@ namespace Argus.Server
 				return 1;
 			}
 			var sock = GLib.Path.build_filename(data_dir, "argus.sock");
-			var client = new OLLMrpc.Client("", "",
+			var client = new OLLMrpc.Client.SocketSession("", "",
 				sock) {
 				live_handles = true,
 				call_timeout_seconds = 5

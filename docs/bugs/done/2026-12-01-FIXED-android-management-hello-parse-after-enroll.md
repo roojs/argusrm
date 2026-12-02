@@ -1,6 +1,6 @@
 # Android controller: enroll OK, management hello / bin parse after enroll
 
-**Status:** ⏳ — **consolidated investigation:** [`2026-11-30-ISSUE-android-assets-disconnect-and-load-errors.md`](2026-11-30-ISSUE-android-assets-disconnect-and-load-errors.md) (same root cause: Android TLS bin read desync on 817, not enroll or server auth).
+**Status:** ✅ — same root cause as [`2026-11-30-FIXED-android-assets-disconnect-and-load-errors.md`](2026-11-30-FIXED-android-assets-disconnect-and-load-errors.md). Management on **817** uses `OLLMrpc.Client.TlsSession` (`ReplyInputStream`, no socket-fd read watch). OLLMchat `c94775f7`.
 
 ### User decisions required
 
@@ -21,7 +21,7 @@ None.
 - [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) — post-enroll **2 s** delay, then `use()` on registration dial host + `last_host` (skip LAN-first probe when dial host known). **Phase 2 ✔️**
 - [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) — enroll `addresses` from all interfaces; order may list LAN before VPN.
 
-### Hello / parse (still open — see main report)
+### Hello / parse (fixed with the main report)
 
 | Symptom | Example |
 |---------|---------|
@@ -58,9 +58,9 @@ Shared with main report:
 
 - **Phase 1 — correlate** ✔️ Server accepts hello; client parse fails on wrong root byte; auth-reject ruled out.
 - **Phase 2 — post-enroll path** ✔️ Dial-host `use()` after enroll.
-- **Phase 3 — bin parse on Android** ✔️ verified (probe v8) — product patch **proposed in OLLMchat** [`2026-12-01-ISSUE-android-client-tls-enroll-style-read.md`](../../../OLLMchat/docs/bugs/2026-12-01-ISSUE-android-client-tls-enroll-style-read.md); awaiting review (**not** applied in OLLMchat tree).
+- **Phase 3 — bin parse on Android** ✔️ `OLLMrpc.Client.TlsSession` in OLLMchat `c94775f7`. Argus management hello is `new OLLMrpc.Client.TlsSession(...)` in [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala).
 
 ### LLM
 
-- ℹ️ [`docs/bugs/2026-12-01-ISSUE-bootstrap-reconnect-last-server.md`](2026-12-01-ISSUE-bootstrap-reconnect-last-server.md) — cold start server pick (✔️ closed).
-- 🚫 `ReplyInputStream` on enroll without proof; enroll stream bug was [`done/2026-11-28-FIXED-android-enroll-root-parse.md`](done/2026-11-28-FIXED-android-enroll-root-parse.md).
+- ℹ️ [`2026-12-01-FIXED-bootstrap-reconnect-last-server.md`](2026-12-01-FIXED-bootstrap-reconnect-last-server.md) — cold start server pick.
+- 🚫 `ReplyInputStream` on enroll without proof; enroll stream bug was [`2026-11-28-FIXED-android-enroll-root-parse.md`](2026-11-28-FIXED-android-enroll-root-parse.md).

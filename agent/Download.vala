@@ -25,8 +25,10 @@ namespace Argus.Agent
 	 * ''host:port''. {@link fetch} sends an HTTPS GET for the URL
 	 * path, with the client certificate. The server allows or
 	 * refuses that certificate. The body is written under the temp
-	 * directory. {@link path} is that file. The app socket is not
-	 * used.
+	 * directory. A file already stored under that name is kept, and
+	 * the body is not transferred again. {@link path} is that file.
+	 * {@link progress} is a line for the task log. The app socket is
+	 * not used.
 	 *
 	 * == Example ==
 	 *
@@ -46,6 +48,17 @@ namespace Argus.Agent
 		public string path = "";
 
 		/**
+		 * One task-log line while {@link fetch} runs.
+		 *
+		 * ''Download started'' is before the body. ''Download ended''
+		 * is after the file is stored. ''Already downloaded'' means
+		 * the temp file was already there.
+		 *
+		 * @param line text, including the trailing newline
+		 */
+		public signal void progress(string line);
+
+		/**
 		 * Download ''url_path'' from the download socket.
 		 *
 		 * Sends a standard HTTPS GET with the client certificate.
@@ -53,6 +66,12 @@ namespace Argus.Agent
 		 * is a failure. The saved basename is the last segment
 		 * of ''url_path''. A stored file is replaced. The server
 		 * certificate is accepted.
+		 *
+		 * A temp file whose name is the last path segment and whose
+		 * size is greater than zero is a finished download. That
+		 * file is returned without a transfer. A new body is written
+		 * to a ''.partial'' file and moved into place only after
+		 * every byte is stored.
 		 *
 		 * @param url_path path from registration, such as
 		 *   ''/osquery/osquery.deb''
@@ -105,6 +124,21 @@ namespace Argus.Agent
 			var url = "https://" + host + ":" + port.to_string() + request_path;
 			GLib.debug("start downloading %s", url);
 			var dest = GLib.Path.build_filename(GLib.Environment.get_tmp_dir(), file_name);
+			var stored = GLib.File.new_for_path(dest);
+			if (stored.query_exists()) {
+				try {
+					var info = stored.query_info(GLib.FileAttribute.STANDARD_SIZE,
+						GLib.FileQueryInfoFlags.NONE);
+					if (info.get_size() > 0) {
+						this.path = dest;
+						GLib.debug("already downloaded %s", dest);
+						this.progress("Already downloaded\n");
+						return 0;
+					}
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+				}
+			}
 			var written = (size_t) 0;
 			GLib.SocketConnection conn;
 			try {
@@ -176,9 +210,11 @@ namespace Argus.Agent
 				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
 			}
 			GLib.debug("download body %s", content_length.to_string());
+			this.progress("Download started\n");
+			var partial = dest + ".partial";
 			GLib.FileOutputStream output;
 			try {
-				output = GLib.File.new_for_path(dest).replace(
+				output = GLib.File.new_for_path(partial).replace(
 					null, false, GLib.FileCreateFlags.PRIVATE);
 			} catch (GLib.Error e) {
 				GLib.warning("%s", e.message);
@@ -225,7 +261,14 @@ namespace Argus.Agent
 			if (written == 0) {
 				return (int) OLLMrpc.RpcErrorCode.INVALID_REQUEST;
 			}
+			try {
+				GLib.File.new_for_path(partial).move(stored, GLib.FileCopyFlags.OVERWRITE, null, null);
+			} catch (GLib.Error e) {
+				GLib.warning("%s", e.message);
+				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
+			}
 			this.path = dest;
+			this.progress("Download ended\n");
 			GLib.debug("fetched %s %zu", dest, written);
 			return 0;
 		}

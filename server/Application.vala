@@ -509,7 +509,7 @@ namespace Argus.Server
 			var sock = GLib.Path.build_filename(data_dir, "argus.sock");
 			var loop = new GLib.MainLoop();
 			var exit_code = 1;
-			var rpc = new OLLMrpc.Client("", "", sock) {
+			var rpc = new OLLMrpc.Client.SocketSession("", "", sock) {
 				live_handles = true,
 				call_timeout_seconds = 5
 			};

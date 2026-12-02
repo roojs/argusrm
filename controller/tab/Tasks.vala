@@ -41,6 +41,13 @@ namespace Argus.Controller.Tab
 		public Argus.Controller.Window window;
 		private Argus.Controller.Store.TaskTarget store;
 		private Argus.Controller.Filters.Tasks filter;
+		/**
+		 * Target row to select once it is on the grid.
+		 *
+		 * The install dialog sets this after ''Task.submit''. Cleared
+		 * when that row is selected and its log pane opens.
+		 */
+		public int64 focus_id { get; set; default = 0; }
 		private int64 watched_id = 0;
 		private int watched_identifier = 0;
 		private int64 watched_ended = 0;
@@ -463,8 +470,15 @@ namespace Argus.Controller.Tab
 					term_view.buffer.insert_with_tags_by_name(ref end, stderr_text, -1, "stderr");
 				}
 				foreach (var item in this.store.items) {
-					if (item.id != this.watched_id || (item.ended == 0 && !item.is_cancelled)) {
+					if (item.id != this.watched_id) {
 						continue;
+					}
+					if (item.ended == 0 && !item.is_cancelled) {
+						if (term_view.buffer.get_char_count() == 0) {
+							term_view.buffer.get_end_iter(out end);
+							term_view.buffer.insert(ref end, "Waiting for the agent.\n", -1);
+						}
+						break;
 					}
 					var prefix = "";
 					if (term_view.buffer.get_char_count() > 0) {
@@ -493,7 +507,37 @@ namespace Argus.Controller.Tab
 					break;
 				}
 			});
+			this.notify["focus-id"].connect(() => {
+				if (this.focus_id < 1) {
+					return;
+				}
+				var total = selection.get_n_items();
+				for (var i = (uint) 0; i < total; i++) {
+					var shown = selection.get_item(i) as Argus.Shared.SQT.TaskTarget;
+					if (shown == null || shown.id != this.focus_id) {
+						continue;
+					}
+					this.focus_id = 0;
+					selection.select_item(i, true);
+					this.grid.scroll_to(i, null, Gtk.ListScrollFlags.FOCUS, null);
+					break;
+				}
+			});
 			this.store.items_changed.connect((position, removed, added) => {
+				//FIXME - this is a shitty way to get stuff
+				if (this.focus_id > 0) {
+					var total = selection.get_n_items();
+					for (var i = (uint) 0; i < total; i++) {
+						var shown = selection.get_item(i) as Argus.Shared.SQT.TaskTarget;
+						if (shown == null || shown.id != this.focus_id) {
+							continue;
+						}
+						this.focus_id = 0;
+						selection.select_item(i, true);
+						this.grid.scroll_to(i, null, Gtk.ListScrollFlags.FOCUS, null);
+						break;
+					}
+				}
 				if (this.watched_id < 1) {
 					return;
 				}
@@ -521,11 +565,11 @@ namespace Argus.Controller.Tab
 				}
 			});
 			selection.selection_changed.connect((position, n_items) => {
-				if (this.store.busy) {
-					return;
-				}
 				var row = selection.selected_item as Argus.Shared.SQT.TaskTarget;
 				if (row == null) {
+					if (this.store.busy) {
+						return;
+					}
 					this.watched_id = 0;
 					this.watched_identifier = 0;
 					this.watched_ended = 0;

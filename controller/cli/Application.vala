@@ -59,7 +59,7 @@ namespace Argus.Controller
 			{ null }
 		};
 		public GLib.ApplicationCommandLine cli { get; set; }
-		public OLLMrpc.Client rpc { get; set; }
+		public OLLMrpc.Client.SocketSession rpc { get; set; }
 		public GLib.MainLoop loop { get; set; }
 		public int code { get; set; default = 1; }
 
@@ -171,7 +171,7 @@ namespace Argus.Controller
 			}
 			command = string.joinv(" ", parts.to_array());
 			this.cli = command_line;
-			this.rpc = new OLLMrpc.Client("", "",
+			this.rpc = new OLLMrpc.Client.SocketSession("", "",
 				GLib.Path.build_filename(Argus.SERVER_DATA_DIR, "argus.sock")) {
 				live_handles = true
 			};

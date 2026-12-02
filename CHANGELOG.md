@@ -8,6 +8,66 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.83] - 2026-12-02
+
+### Fixed
+
+- A Windows installer runs as the service account, LocalSystem. It does not take the signed-in user's token.
+
+## [0.1.82] - 2026-12-02
+
+### Fixed
+
+- A Windows command launched as the signed-in user gets that user's environment, so an NSIS installer can write its temporary files.
+
+## [0.1.81] - 2026-12-02
+
+### Fixed
+
+- Stopping a remote desktop does not log the session off or dial it again. A newer client is recorded on the main loop. Tray registration does not start a second inventory run.
+
+## [0.1.80] - 2026-12-02
+
+### Fixed
+
+- A Windows distributable task returns from the notification before it uses the app socket. The main loop downloads, reports the download, and Command.run starts the installer.
+
+## [0.1.79] - 2026-12-02
+
+### Changed
+
+- The Windows agent log records each step of starting a program: the session, a user or service launch, the pid, child processes, the exit code, and when the job is empty.
+
+## [0.1.78] - 2026-12-02
+
+### Changed
+
+- The Windows tray shows Connecting and tries the management server before offering Register.
+
+## [0.1.77] - 2026-12-02
+
+### Fixed
+
+- The Windows registration dialog closes when the machine is already registered. The close button dismisses it.
+
+## [0.1.76] - 2026-12-02
+
+### Fixed
+
+- The Windows agent is linked to OLLMchat v1.4.22 `libocrpc`. The tray and registration use `OLLMrpc.Client.SocketSession`.
+
+## [0.1.75] - 2026-12-02
+
+### Fixed
+
+- The Windows agent duplicates the signed-in session token at SecurityImpersonation before CreateProcessAsUser, so a silent distributable installer runs instead of aborting at once.
+
+## [0.1.74] - 2026-12-02
+
+### Changed
+
+- A scheduled task is sent as `agent.task.run` with one `Argus.Task`. The agent downloads `download_path` when it is set, then runs an `.msi` with `msiexec /i /qn` or runs the downloaded file. `agent.run` stays the direct command path.
+
 ## [0.1.73] - 2026-12-01
 
 ### Fixed

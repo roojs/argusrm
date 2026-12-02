@@ -420,7 +420,7 @@ class ProgramsGridOfftest
 		GLib.FileUtils.set_contents(ca_path, stored.pem_ca_certificate);
 		var trust = GLib.TlsFileDatabase.@new(ca_path);
 		var cert = stored.tls_certificate();
-		var rpc = new OLLMrpc.Client("", "", @"tcp://$(host):$(port)") {
+		var rpc = new OLLMrpc.Client.TlsSession(@"tcp://$(host):$(port)") {
 			live_handles = true,
 			call_timeout_seconds = 600,
 			force_localhost_tls = true

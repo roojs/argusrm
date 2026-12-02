@@ -19,6 +19,7 @@
 #include <commctrl.h>
 #include <psapi.h>
 #include <wtsapi32.h>
+#include <userenv.h>
 #include <wchar.h>
 #include <winevt.h>
 #include <io.h>

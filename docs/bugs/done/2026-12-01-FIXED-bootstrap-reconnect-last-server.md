@@ -1,6 +1,6 @@
 # Bootstrap: cold start probes every saved server instead of last used
 
-**Status:** ✔️
+**Status:** ✅ — cold start probes only the saved server with the latest `updated_dt`, and tries `last_host` before the other addresses. **Choose a server** stays on the Settings disconnect path (`prefer` `choose`).
 
 ### User decisions required
 
@@ -48,4 +48,4 @@ None.
 
 ### LLM
 
-- ℹ️ Related: [`docs/bugs/2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md`](2026-12-01-ISSUE-android-management-hello-parse-after-enroll.md) — separate hello/parse failure on **817**.
+- ℹ️ Related: [`2026-12-01-FIXED-android-management-hello-parse-after-enroll.md`](2026-12-01-FIXED-android-management-hello-parse-after-enroll.md) — hello/parse on **817**, fixed with `TlsSession`.
