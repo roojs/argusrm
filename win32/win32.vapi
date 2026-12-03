@@ -111,9 +111,6 @@ namespace Win32 {
 		void* lpDependencies, void* lpServiceStartName, void* lpPassword, void* lpDisplayName);
 
 	[CCode (cheader_filename = "win32.h")]
-	public void* argus_hkey_local_machine ();
-
-	[CCode (cheader_filename = "win32.h")]
 	public int32 RegOpenKeyExW (void* hKey, string16 lpSubKey, uint32 ulOptions, uint32 samDesired, void* phkResult);
 
 	[CCode (cheader_filename = "win32.h")]
@@ -497,10 +494,6 @@ namespace Win32 {
 	public void* CreateFileW (string16 name, uint32 access, uint32 share, void* security, uint32 disposition, uint32 flags, void* template);
 	[CCode (cname = "CreateNamedPipeW", cheader_filename = "win32.h")]
 	public void* CreateNamedPipeW (string16 name, uint32 open_mode, uint32 mode, uint32 instances, uint32 out_size, uint32 in_size, uint32 timeout, void* security);
-	[CCode (cheader_filename = "win32.h")]
-	public uint32 argus_active_session ();
-	[CCode (cheader_filename = "win32.h")]
-	public void argus_end_rdp_sessions ();
 	[CCode (cname = "LoadLibraryW", cheader_filename = "win32.h")]
 	public void* LoadLibraryW (string16 path);
 	[CCode (cname = "GetProcAddress", cheader_filename = "win32.h")]
@@ -621,12 +614,6 @@ namespace Win32 {
 	public uint32 SearchPathW (string16? path, string16 file, string16? extension, uint32 size, string16 buffer, void* part);
 	[CCode (cname = "wcslen", cheader_filename = "win32.h")]
 	public uint64 wide_length (string16 text);
-	[CCode (cname = "argus_wide_at", cheader_filename = "win32.h")]
-	public uint16 wide_at (string16 text, uint64 index);
-	[CCode (cname = "argus_invalid_handle", cheader_filename = "win32.h")]
-	public void* invalid_handle ();
-	[CCode (cname = "argus_open_osfhandle", cheader_filename = "win32.h")]
-	public int open_osfhandle (void* handle, int flags);
 	[CCode (cname = "_close", cheader_filename = "win32.h")]
 	public int close_fd (int fd);
 	[CCode (cname = "OpenProcess", cheader_filename = "win32.h")]

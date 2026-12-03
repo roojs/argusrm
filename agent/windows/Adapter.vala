@@ -16,6 +16,9 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
+[CCode (cname = "argus_rdp_end_sessions", cheader_filename = "rdp.h")]
+private extern void argus_rdp_end_sessions ();
+
 namespace Argus.Agent.Rdp
 {
 	/**
@@ -116,7 +119,7 @@ namespace Argus.Agent.Rdp
 			if (this.skip_logoff) {
 				return;
 			}
-			Win32.argus_end_rdp_sessions();
+			argus_rdp_end_sessions();
 		}
 
 		/**

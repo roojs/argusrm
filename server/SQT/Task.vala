@@ -651,6 +651,10 @@ namespace Argus.Server.SQT
 		/**
 		 * Read saved stdout, stderr, and stdin logs for one target.
 		 *
+		 * A saved log longer than 32000 bytes is cut to its end. One
+		 * string on this connection cannot be longer than 32767, and a
+		 * longer log was closing the controller.
+		 *
 		 * @param request inbound RPC from the controller
 		 * @param target_id ''task_target.id''
 		 */
@@ -709,6 +713,14 @@ namespace Argus.Server.SQT
 				} catch (GLib.Error e) {
 					body = "";
 				}
+				if (body.length > 32000) {
+					var tail = body.substring(body.length - 31000);
+					var cut = tail.index_of("\n");
+					if (cut >= 0) {
+						tail = tail.substring(cut + 1);
+					}
+					body = "[earlier output omitted]\n" + tail;
+				}
 				result[i] = body;
 			}
 			request.reply(new OLLMrpc.Response() {
@@ -723,8 +735,11 @@ namespace Argus.Server.SQT
 		 * The agent calls this at the end of startup sync. This process
 		 * has no child yet. Each target with
 		 * {@link Argus.Shared.SQT.TaskTarget.started} set and
-		 * {@link Argus.Shared.SQT.TaskTarget.ended} still 0 is closed
-		 * with exit 127. The same command is not sent again.
+		 * {@link Argus.Shared.SQT.TaskTarget.ended} still 0 is closed.
+		 * A replacement that sends its install log is stored as
+		 * completed, and that log is the task output. Any other open
+		 * task is closed with exit 127. The same command is not sent
+		 * again.
 		 *
 		 * @param request inbound RPC from the agent
 		 */
@@ -749,11 +764,23 @@ namespace Argus.Server.SQT
 			}
 			GLib.debug("agent_boot caller %d running %u",
 				(int) caller.user.id, rows.size);
+			var installed = "";
+			if (request.args != null && request.args.size > 0) {
+				var value = request.args.get(0);
+				if (value != null && value.holds(typeof(string))) {
+					installed = value.get_string();
+				}
+			}
 			var now = new GLib.DateTime.now_utc().to_unix();
 			var text = "agent started and this task was not running\n";
+			var code = 127;
+			if (installed != "") {
+				text = "";
+				code = 0;
+			}
 			var ended_any = false;
 			foreach (var target in rows) {
-				if (target.log_dir != "" && target.identifier > 0) {
+				if (target.log_dir != "" && target.identifier > 0 && text != "") {
 					var name = caller.user.id.to_string() + "-" +
 						target.identifier.to_string() + ".stderr";
 					var path = GLib.Path.build_filename(target.log_dir, name);
@@ -763,27 +790,49 @@ namespace Argus.Server.SQT
 						stream.flush();
 					}
 				}
+				if (target.log_dir != "" && target.identifier > 0 && installed != "") {
+					var name = caller.user.id.to_string() + "-" +
+						target.identifier.to_string() + ".stdout";
+					var path = GLib.Path.build_filename(target.log_dir, name);
+					var stream = GLib.FileStream.open(path, "a");
+					if (stream != null) {
+						stream.puts(installed);
+						if (!installed.has_suffix("\n")) {
+							stream.putc('\n');
+						}
+						stream.flush();
+					}
+				}
 				var controller = target.is_watched ?
 					Argus.Server.Command.watcher((int) target.id) : null;
-				if (controller != null && controller.running) {
+				if (controller != null && controller.running && installed != "") {
+					controller.write(new OLLMrpc.Notification() {
+						method = "controller.stdout",
+						args = OLLMrpc.args("is", target.identifier, installed)
+					});
+				}
+				if (controller != null && controller.running && text != "") {
 					controller.write(new OLLMrpc.Notification() {
 						method = "controller.stderr",
 						args = OLLMrpc.args("is", target.identifier, text)
 					});
+				}
+				if (controller != null && controller.running) {
 					controller.write(new OLLMrpc.Notification() {
 						method = "controller.ended",
 						args = OLLMrpc.args("i", target.identifier)
 					});
 				}
-				// Exit 127: this agent booted and the task had no child.
-				// The Tasks grid shows Failed, and the output footer shows this exit.
+				// Exit 0: the replacement sent an install log. The grid
+				// shows Completed. Exit 127: this agent booted and the
+				// task had no child. The grid shows Failed.
 				target.ended = now;
-				target.success = 127;
+				target.success = code;
 				Argus.Shared.SQT.TaskTarget.query(this.app.db).updateById(target);
 				this.complete_task((int) target.task_id, now);
 				ended_any = true;
-				GLib.debug("task %s target %s ended 127",
-					target.task_id.to_string(), target.agent_id.to_string());
+				GLib.debug("task %s target %s ended %d",
+					target.task_id.to_string(), target.agent_id.to_string(), code);
 			}
 			if (ended_any) {
 				this.app.db.backupDB();
@@ -868,6 +917,68 @@ namespace Argus.Server.SQT
 				});
 				this.app.scheduler.reschedule();
 			}
+		}
+
+		/**
+		 * Close started tasks this server is not running.
+		 *
+		 * The agent is connected, and {@link Argus.Server.Command.agents}
+		 * has no live connection for that command. A server restart or
+		 * a dropped command socket leaves the row Running. Exit 127.
+		 * The Tasks grid shows Failed. A command this process is still
+		 * running is left alone. A disconnected agent is left alone
+		 * until it connects.
+		 */
+		public void sweep()
+		{
+			if (this.app == null || this.app.db == null || this.app.ssl_listen == null) {
+				return;
+			}
+			var running = new Gee.ArrayList<Argus.Shared.SQT.TaskTarget>();
+			Argus.Shared.SQT.TaskTarget.query(this.app.db).select(
+				"WHERE started > 0 AND ended = 0 AND is_cancelled = 0", running);
+			var text = "The server is not running this command.\n";
+			var ended_any = false;
+			foreach (var target in running) {
+				var tracked = false;
+				if (target.identifier > 0 && Argus.Server.Command.agents != null &&
+					Argus.Server.Command.agents.has_key((int) target.identifier)) {
+					var held = Argus.Server.Command.agents.get((int) target.identifier);
+					tracked = held != null && held.running;
+				}
+				if (tracked) {
+					continue;
+				}
+				if (!this.app.ssl_listen.by_id.has_key((int) target.agent_id)) {
+					continue;
+				}
+				var agent = this.app.ssl_listen.by_id.get((int) target.agent_id);
+				if (agent == null || !agent.running) {
+					continue;
+				}
+				if (target.log_dir != "" && target.identifier > 0) {
+					var name = target.agent_id.to_string() + "-" +
+						target.identifier.to_string() + ".stderr";
+					var path = GLib.Path.build_filename(target.log_dir, name);
+					var stream = GLib.FileStream.open(path, "a");
+					if (stream != null) {
+						stream.puts(text);
+						stream.flush();
+					}
+				}
+				this.fail_target(target, 127, text);
+				ended_any = true;
+				GLib.debug("task %s target %s not running here",
+					target.task_id.to_string(), target.agent_id.to_string());
+			}
+			if (!ended_any) {
+				return;
+			}
+			this.app.broadcast(new OLLMrpc.Notification() {
+				method = "event.task",
+				action = "ended"
+			});
+			this.app.scheduler.reschedule();
 		}
 
 		/**

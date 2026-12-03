@@ -10,6 +10,7 @@ namespace FreeRDP
 		NlaSecurity,
 		TlsSecurity,
 		RdpSecurity,
+		ExtSecurity,
 		SupportMultitransport,
 		SupportDynamicChannels,
 		SupportGraphicsPipeline,

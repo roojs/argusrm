@@ -1,29 +1,8 @@
+#include "rdp.h"
 #include "win32.h"
 
-DWORD
-argus_active_session(void)
-{
-	PWTS_SESSION_INFOW info = NULL;
-	DWORD count = 0;
-	DWORD session = 0xFFFFFFFF;
-	DWORD i;
-
-	if (!WTSEnumerateSessionsW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &info, &count)) {
-		return 0xFFFFFFFF;
-	}
-	for (i = 0; i < count; i++) {
-		if (info[i].State != WTSActive || info[i].SessionId == 0) {
-			continue;
-		}
-		session = info[i].SessionId;
-		break;
-	}
-	WTSFreeMemory(info);
-	return session;
-}
-
 static int
-argus_is_rdp(const WCHAR *name)
+argus_rdp_name(const WCHAR *name)
 {
 	WCHAR a;
 	WCHAR b;
@@ -48,7 +27,7 @@ argus_is_rdp(const WCHAR *name)
 }
 
 void
-argus_end_rdp_sessions(void)
+argus_rdp_end_sessions(void)
 {
 	PWTS_SESSION_INFOW info = NULL;
 	DWORD count = 0;
@@ -64,7 +43,7 @@ argus_end_rdp_sessions(void)
 		if (info[i].State != WTSActive && info[i].State != WTSDisconnected) {
 			continue;
 		}
-		if (!argus_is_rdp(info[i].pWinStationName)) {
+		if (!argus_rdp_name(info[i].pWinStationName)) {
 			continue;
 		}
 		WTSLogoffSession(WTS_CURRENT_SERVER_HANDLE, info[i].SessionId, TRUE);

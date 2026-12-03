@@ -8,7 +8,79 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.85] - Unreleased
+## [0.1.95] - Unreleased
+
+### Fixed
+
+- A dropped management link says trying to reconnect for 30 seconds. The dialog said disconnected as soon as the link dropped.
+- Loading a finished task log no longer drops the controller. A log longer than the connection allows was sent whole, and the controller had to connect again.
+
+## [0.1.94] - 2026-12-03
+
+### Fixed
+
+- Take control starts the desktop again when the previous Windows session is still open. A second request was ignored, so the phone stayed on "Asked the machine to open Remote Desktop."
+- A Windows installer task starts. The job setting that lets a program the installer starts leave the task was rejected, so the install stopped before the installer ran.
+
+## [0.1.93] - 2026-12-03
+
+### Fixed
+
+- A long Windows install log is sent in pieces. The whole log was larger than one message, the connection dropped before the exit code, and the task was recorded as failed after the install had succeeded.
+- The Windows tray follows the registration spec. A PIN broadcast notifies and opens the PIN window only from that notification or a tray click, and the tray returns to listening when the broadcast ends. Bulk approval keeps the row as pending agent completion, marks it failed if the agent never connects, and accepts a later enroll from that machine without another tick.
+
+## [0.1.92] - 2026-12-03
+
+### Fixed
+
+- A Windows installer task finishes when the installer exits. The program it starts no longer keeps the task running, so the task shows the installer's result and the install log.
+- A Windows agent that was just replaced records that install as completed and puts the install log on the task.
+- A task left Running after the server or the command socket is gone is closed. The server checks when the agent connects, and every fifteen seconds.
+- Watching a task no longer stalls the install. The server answers the agent before it writes the output to the controller.
+
+## [0.1.91] - 2026-12-03
+
+### Fixed
+
+- A Windows install log saved as UTF-16 is copied in full onto the command output. Only the first character was arriving.
+- A registered Windows machine opens the connect or running window. The listening window is only for a machine that is not registered.
+
+## [0.1.90] - 2026-12-03
+
+### Fixed
+
+- The Windows listening window no longer prints a server command. An information icon on the listening line says to turn on registration broadcast on the server.
+
+## [0.1.89] - 2026-12-03
+
+### Added
+
+- A Windows installer task copies `install.log` onto the command output when that file was written during the install, so the installer's own log shows on the task screen.
+
+## [0.1.88] - 2026-12-03
+
+### Fixed
+
+- The Windows connecting window names the server, counts down the attempt, and becomes the connected or not-connected window when the attempt ends. Status windows are the size of their text. The large window is the PIN registration window.
+
+## [0.1.87] - 2026-12-03
+
+### Fixed
+
+- The Windows tray and the service try loopback ports 4142 through 4151, and use the first one that connects. A stuck listen on 4142 no longer leaves the tray without a service.
+
+## [0.1.86] - 2026-12-03
+
+### Changed
+
+- The Windows installer copies the install folder aside and puts it back if the new service does not stay running.
+
+### Fixed
+
+- The Windows tray reads the management link from the agent connection. Balloon timing uses `TimeSpan.HOUR`.
+- A Windows task that uses no more CPU for a minute is stopped and marked failed, instead of repeating the same CPU line.
+
+## [0.1.85] - 2026-12-03
 
 ### Changed
 

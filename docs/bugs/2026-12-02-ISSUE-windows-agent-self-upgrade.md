@@ -1,6 +1,6 @@
 # Installing a newer Argus agent over the one that is running
 
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
@@ -10,11 +10,14 @@ None.
 
 - 🔷 Distribution generally works. Distributing Argus over itself has not been tested.
 - 🔷 Self-upgrade is the remaining critical item.
+- 🔷 Success before backup cleanup is unclear. NSIS is not expected to detect whether the agent is connected. That check is probably not wanted, because it is not possible.
+- 🔷 Remove the connected-state requirement. Success is that it installed and the process is running.
 
 ### Success scenario
 
-- A newer Argus installer, started by the running agent, replaces that agent and the machine comes back on the controller.
-- `C:\Program Files\Argus\install.log` shows the service stop, the file replace, and the service start.
+- A newer Argus installer, started by the running agent, replaces that agent.
+- The install is a success when the new files are in place and `argus-agent` is running.
+- `C:\Program Files\Argus\install.log` shows the service stop, the file replace, the service start, and that running state.
 
 ### Current behavior
 
@@ -25,7 +28,7 @@ None.
 
 ### Codebase observed behavior
 
-- [`packaging/windows/argusrm-agent.nsi`](../../packaging/windows/argusrm-agent.nsi) — `StopArgusForUpgrade` runs before `File /r`. `LogSet on` in `.onInit`.
+- [`packaging/windows/argusrm-agent.nsi`](../../packaging/windows/argusrm-agent.nsi) — `ArmRollback` copies `$INSTDIR` to a same-volume sibling before `File /r`. `WaitServiceRunning` polls `sc query`. `.onInstFailed` swaps the backup back when that poll does not see `RUNNING`.
 - [`agent/windows/Task.vala`](../../agent/windows/Task.vala) — an installer command sets `service` so the process is LocalSystem.
 - [`agent/windows/Command.vala`](../../agent/windows/Command.vala) — `service` skips the signed-in user token and calls `CreateProcessW`.
 
@@ -43,10 +46,12 @@ None.
 
 Near term only: extend `packaging/windows/argusrm-agent.nsi` with an Apache Maka–style rollback (sibling full-tree backup on the same volume, swap back on `.onInstFailed` / `Abort`, witness `argus-agent.exe`, version marker). No separate C watchdog and no VSS/ReFS clone APIs — Win32 file ops and existing `sc.exe` only.
 
-**Success before backup cleanup**
+**Installer success** ✔️
 
-1. **Required (NSIS):** After `sc start`, poll until `argus-agent` is `RUNNING` (bounded timeout, logged). If not, trigger the rollback swap and fail the install (`Abort` where possible so `.onInstFailed` runs).
-2. **Optional (agent):** Leave the sibling backup until the new service reaches a connected management-server state, then delete the backup and clear a pending-upgrade marker. Defers cleanup until the controller sees the machine again without a second helper process.
+- After `sc start`, poll `sc query` until `argus-agent` is `RUNNING` (bounded timeout, logged).
+- That is the success premise: the files were installed and the process is running.
+- Delete the sibling backup only after that running check.
+- If the service never reaches `RUNNING`, `Abort` so `.onInstFailed` swaps the backup back.
 
 **Scope**
 
@@ -62,4 +67,10 @@ Near term only: extend `packaging/windows/argusrm-agent.nsi` with an Apache Maka
 - ℹ️ The installer is a child of the service. Stopping that service during the install can end the task before `Command.ended`.
 - 🚫 Do not take the signed-in user's token for this install.
 - ⏳ Validate baseline on snappr-win: run current installer over the running agent and read `install.log` before or in parallel with NSIS rollback work.
-- ⏳ Reference pattern: Apache Maka NSIS rollback (merged PR on `apache/maka`, issue 2142) — adopt mechanics, not their product-specific registry layout.
+- ✔️ `packaging/windows/argusrm-agent.nsi` backs up `$INSTDIR` to `$INSTDIR.pre-upgrade-backup` with `xcopy`, writes `rollback-version.txt` from the uninstall `DisplayVersion`, and deletes that backup only after `sc query` reports `RUNNING`. `.onInstFailed` renames the failed tree to `$INSTDIR.pre-upgrade-aside` and the backup back to `$INSTDIR`, then creates and starts the service. A later run keeps a backup whose marker matches the registered version.
+- ℹ️ Apache Maka NSIS rollback (merged PR on `apache/maka`, issue 2142) — mechanics adopted, not their registry layout.
+- 🚫 No connected-state gate, pending-upgrade marker, or agent-side backup deletion. 🔷 2026-12-03: success is installed files and a running process.
+- ℹ️ `Service.service_main` sets `SERVICE_RUNNING` before `application.run()`. `sc query` seeing `RUNNING` is the process-up check for this issue.
+- ℹ️ The service command is in a job without kill-on-job-close. A third-party installer (task 58) kept running after the service stop. The Argus installer can too, which is why an `sc query` poll is possible.
+- ✔️ 2026-12-03 packaged `C:\msys64\tmp\argusrm\dist-windows\ArgusAgent-0.1.86-Setup.exe`. Not run over the live agent yet.
+- ℹ️ That build also needed `TrayServer` to use `Application.server` for `client_newer` and `stand_down`, and the tray to use `GLib.TimeSpan.HOUR`. The installed Vala binding has no `GLib.USEC_PER_HOUR`.

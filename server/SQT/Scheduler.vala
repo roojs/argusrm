@@ -42,6 +42,7 @@ namespace Argus.Server.SQT
 
 		private bool running = false;
 		private uint source_id = 0;
+		private uint poll_id = 0;
 
 		/**
 		 * Create the scheduler for one server.
@@ -56,6 +57,10 @@ namespace Argus.Server.SQT
 
 		/**
 		 * Start the scheduler and arm its first timer.
+		 *
+		 * Every fifteen seconds, started tasks this process is not
+		 * running are closed. That is what clears a row left Running
+		 * after the server or the command socket went away.
 		 */
 		public void start()
 		{
@@ -64,6 +69,10 @@ namespace Argus.Server.SQT
 			}
 			this.running = true;
 			this.reschedule();
+			this.poll_id = GLib.Timeout.add_seconds(15, () => {
+				new Task.for_rpc(this.app).sweep();
+				return true;
+			});
 		}
 
 		/**
@@ -168,6 +177,10 @@ namespace Argus.Server.SQT
 			if (this.source_id != 0) {
 				GLib.Source.remove(this.source_id);
 				this.source_id = 0;
+			}
+			if (this.poll_id != 0) {
+				GLib.Source.remove(this.poll_id);
+				this.poll_id = 0;
 			}
 		}
 	}

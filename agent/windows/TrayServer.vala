@@ -16,6 +16,9 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
+[CCode (cname = "argus_active_session", cheader_filename = "session.h")]
+private extern uint32 argus_active_session ();
+
 namespace Argus.Agent.Windows
 {
 	using Win32;
@@ -23,8 +26,9 @@ namespace Argus.Agent.Windows
 	/**
 	 * Local TCP RPC server and process supervisor for ''argus-tray.exe''.
 	 *
-	 * Listens on ''127.0.0.1:4142'' to serve the ''AgentService'' RPC
-	 * methods, broadcasts ''agent.status'' when the server link changes,
+	 * Listens on ''127.0.0.1'' for the ''AgentService'' RPC methods,
+	 * trying ports 4142 through 4151 and keeping the first that binds.
+	 * Broadcasts ''agent.status'' when the server link changes,
 	 * and checks every five seconds that ''argus-tray.exe'' is running in
 	 * the active interactive user session.
 	 */
@@ -65,15 +69,26 @@ namespace Argus.Agent.Windows
 				"reset_registration", ""
 			);
 			OLLMrpc.Request.register("AgentService", this);
-			this.local_listen = new OLLMrpc.Transport.TcpListen("127.0.0.1", 4142);
-			if (!this.local_listen.start()) {
+			var bound = false;
+			for (var port = 4142; port < 4152; port++) {
+				var listen = new OLLMrpc.Transport.TcpListen("127.0.0.1", (uint16) port);
+				if (!listen.start()) {
+					continue;
+				}
+				this.local_listen = listen;
+				bound = true;
+				GLib.debug("tray rpc listening on 127.0.0.1:%d", port);
+				break;
+			}
+			if (!bound) {
 				GLib.warning("local RPC listener did not bind");
+				this.local_listen = new OLLMrpc.Transport.TcpListen("127.0.0.1", 4142);
 			}
 			this.application.state_changed.connect(() => {
 				var conn = this.application.connection;
 				var linked = conn != null && !Argus.Agent.Application.connection_down;
 				var tip = this.tray_tip(linked);
-				var server_newer = conn != null && conn.client_newer;
+				var server_newer = this.application.server.client_newer;
 				var flags = (int) this.registration.status << 2;
 				if (server_newer) {
 					flags |= 2;
@@ -81,9 +96,27 @@ namespace Argus.Agent.Windows
 				if (linked) {
 					flags |= 1;
 				}
+				var host = "";
+				var seconds = 0;
+				var now = GLib.get_monotonic_time();
+				var until = this.application.server.reconnect_until;
+				if (!linked && until > now) {
+					flags |= 128;
+					host = this.application.server.attempt_host;
+					var remain = until - now;
+					seconds = (int) ((remain + 999999) / 1000000);
+					if (seconds > 30) {
+						seconds = 30;
+					}
+				}
+				if (host == "" &&
+					this.registration.status == Argus.Shared.Register.Status.NEED_PIN &&
+					this.registration.hostport != "") {
+					host = this.registration.hostport;
+				}
 				this.local_listen.broadcast(new OLLMrpc.Notification() {
 					method = "agent.status",
-					args = OLLMrpc.args("is", flags, tip)
+					args = OLLMrpc.args("issi", flags, tip, host, seconds)
 				});
 			});
 			this.tick_id = GLib.Timeout.add_seconds(1, this.tick);
@@ -95,6 +128,7 @@ namespace Argus.Agent.Windows
 				this.application.state_changed();
 			} else {
 				this.registration.status = Argus.Shared.Register.Status.REGISTERED;
+				this.application.state_changed();
 			}
 		}
 
@@ -142,7 +176,7 @@ namespace Argus.Agent.Windows
 			var conn = this.application.connection;
 			var linked = conn != null && !Argus.Agent.Application.connection_down;
 			var tip = this.tray_tip(linked);
-			var server_newer = conn != null && conn.client_newer;
+			var server_newer = this.application.server.client_newer;
 			var flags = (int) this.registration.status << 2;
 			if (server_newer) {
 				flags |= 2;
@@ -150,9 +184,28 @@ namespace Argus.Agent.Windows
 			if (linked) {
 				flags |= 1;
 			}
+			var host = "";
+			var seconds = 0;
+			var now = GLib.get_monotonic_time();
+			var until = this.application.server.reconnect_until;
+			if (!linked && until > now) {
+				flags |= 128;
+				host = this.application.server.attempt_host;
+				var remain = until - now;
+				seconds = (int) ((remain + 999999) / 1000000);
+				if (seconds > 30) {
+					seconds = 30;
+				}
+			}
+			if (host == "" &&
+				this.registration.status == Argus.Shared.Register.Status.NEED_PIN &&
+				this.registration.hostport != "") {
+				host = this.registration.hostport;
+			}
 			request.reply(new OLLMrpc.Response() {
 				retval = OLLMrpc.val("i", flags),
-				msg = tip
+				msg = tip,
+				args = OLLMrpc.args("si", host, seconds)
 			});
 		}
 
@@ -243,7 +296,7 @@ namespace Argus.Agent.Windows
 
 		public void reset_registration(OLLMrpc.Request request)
 		{
-			this.application.connection?.stand_down();
+			this.application.server.stand_down();
 			if (this.application.client_db != null) {
 				try {
 					var rows = new Gee.ArrayList<Argus.Agent.SQT.Server>();
@@ -293,6 +346,9 @@ namespace Argus.Agent.Windows
 				if (linked) {
 					return "Connected to management server";
 				}
+				if (this.application.server.reconnect_until > GLib.get_monotonic_time()) {
+					return "Trying to reconnect";
+				}
 				return this.application.status_notice != "" ?
 					this.application.status_notice : "Disconnected";
 			}
@@ -340,6 +396,14 @@ namespace Argus.Agent.Windows
 
 		private bool browse_poll()
 		{
+			if (this.registration.status == Argus.Shared.Register.Status.NEED_PIN) {
+				var line = this.application.browse.poll();
+				if (line == "" || line == "none") {
+					this.registration.status = Argus.Shared.Register.Status.LISTENING;
+					this.application.state_changed();
+				}
+				return true;
+			}
 			if (this.browse_enroll_busy) {
 				return true;
 			}

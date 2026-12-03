@@ -21,11 +21,11 @@ namespace Argus.Shared
 	/**
 	 * Standard message dialog for the agent.
 	 *
-	 * Same size and chrome as {@link RegisterWindow}: 480×280, a
-	 * header titled Argus Remote Manager, a centred heading and
-	 * body, then action buttons. The elevation prompt and the
-	 * already-registered prompt use this instead of
-	 * {@link Adw.AlertDialog}.
+	 * A short message: a header, a centred heading and body, then
+	 * action buttons. The dialog is the size of that text. The
+	 * registration window is the large one, used when a PIN is
+	 * entered. The elevation prompt and the already-registered
+	 * prompt use this instead of {@link Adw.AlertDialog}.
 	 *
 	 * == Example ==
 	 *
@@ -73,8 +73,7 @@ namespace Argus.Shared
 		public Notice(string heading, string body)
 		{
 			this.title = "Argus Remote Manager " + Argus.VERSION;
-			this.set_content_height(280);
-			this.set_content_width(480);
+			this.follows_content_size = true;
 
 			var content = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
 			var header = new Adw.HeaderBar() {
@@ -93,12 +92,11 @@ namespace Argus.Shared
 			content.append(header);
 
 			var body_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 12) {
-				margin_top = 24,
-				margin_bottom = 24,
-				margin_start = 24,
-				margin_end = 24,
-				valign = Gtk.Align.CENTER,
-				vexpand = true
+				margin_top = 12,
+				margin_bottom = 12,
+				margin_start = 18,
+				margin_end = 18,
+				valign = Gtk.Align.CENTER
 			};
 			this.heading_label = new Gtk.Label(heading) {
 				wrap = true,

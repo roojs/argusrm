@@ -41,7 +41,7 @@ namespace Argus.Agent
 		private uint scheduler_source_id = 0;
 		private OLLMrpc.Transport.TlsClient? tls_client;
 		private OLLMrpc.Transport.TlsClient? pending_tls_client;
-		private string attempt_host = "";
+		internal string attempt_host { get; private set; default = ""; }
 		private uint16 attempt_port = 0;
 
 		internal State state { get; private set; default = State.DISCONNECTED_WILL_RETRY; }
@@ -51,6 +51,16 @@ namespace Argus.Agent
 		internal int64 reconnect_at { get; private set; }
 
 		internal int64 connect_attempt_until { get; private set; }
+
+		/**
+		 * Monotonic time, in microseconds, until which the tray says
+		 * it is trying to reconnect.
+		 *
+		 * Zero means the tray may say disconnected. A drop of a saved
+		 * server sets this to 30 seconds ahead. It is cleared when the
+		 * link returns or registration is given up.
+		 */
+		internal int64 reconnect_until { get; private set; }
 
 		internal bool client_newer { get; private set; default = false; }
 
@@ -73,6 +83,14 @@ namespace Argus.Agent
 			Object();
 			this.app = application;
 			this.scheduler_source_id = GLib.Timeout.add_seconds(1, () => {
+				if (this.reconnect_until > 0 &&
+						GLib.get_monotonic_time() >= this.reconnect_until) {
+					this.reconnect_until = -1;
+					if (this.state != State.CONNECTED) {
+						this.app.status_notice = "";
+						this.app.state_changed();
+					}
+				}
 				if (this.state == State.CONNECTED && this.client() != null) {
 					return true;
 				}
@@ -175,6 +193,13 @@ namespace Argus.Agent
 			}
 			this.connect_attempt_until = 0;
 			this.failure_detail = "";
+			var now = GLib.get_monotonic_time();
+			if (this.reconnect_until == 0) {
+				this.reconnect_until = now + (int64) 30 * 1000 * 1000;
+			}
+			if (this.reconnect_until > now) {
+				this.app.status_notice = "Trying to reconnect";
+			}
 			this.app.state_changed();
 		}
 
@@ -220,7 +245,12 @@ namespace Argus.Agent
 
 		private void on_connecting()
 		{
-			this.app.status_notice = "Connecting";
+			if (this.reconnect_until > GLib.get_monotonic_time()) {
+				this.app.status_notice = "Trying to reconnect";
+			} else if (this.app.status_notice == "Connecting" ||
+					this.app.status_notice == "Trying to reconnect") {
+				this.app.status_notice = "";
+			}
 			this.app.state_changed();
 			this.connect_attempt_until = GLib.get_monotonic_time() + (int64) 8 * 1000 * 1000;
 			this.attempt_generation++;
@@ -357,10 +387,10 @@ namespace Argus.Agent
 			this.client_newer = false;
 			Application.connection_down = false;
 			this.app.status_notice = "";
-			this.app.state_changed();
 			this.failure_detail = "";
 			this.reconnect_at = 0;
 			this.connect_attempt_until = 0;
+			this.reconnect_until = 0;
 			this.app.state_changed();
 		}
 
@@ -430,6 +460,7 @@ namespace Argus.Agent
 				GLib.debug("registration cleared");
 			}
 			this.failure_detail = detail;
+			this.reconnect_until = 0;
 			this.enter_state(State.DISCONNECTED_DEAD);
 		}
 	}

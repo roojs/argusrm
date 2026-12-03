@@ -1,6 +1,6 @@
 # Remote desktop from the machine General tab
 
-**Status:** ⏳ critical — Phases 1–5 are in the tree. The controller compiled. None of this is verified on a machine. Phase 6 is the session tabs. Phase 6.5 is Force and the Disconnect notice. Phase 7 waits until Windows works.
+**Status:** ✅ closed 2026-12-03 — user closed the remote-desktop round. Linux Take control stays. The phone desktop is a gimmick. Session tabs, force, authorization, and other desktops are later refinement, not open work.
 
 **Pointer:** `docs/bug-fix-process.md`, `docs/guide-to-writing-plans.md`, archived plan [5.12-MOVED-remote-desktop.md](../plans/done/5.12-MOVED-remote-desktop.md), missing `relay.status`, server broadcast abort, Windows cert wipe), [`controller/tab/Asset/Machine/General.vala`](../../controller/tab/Asset/Machine/General.vala), [`agent/Win32/Service.vala`](../../agent/Win32/Service.vala), [`server/Net/Download.vala`](../../server/Net/Download.vala)
 
@@ -68,10 +68,10 @@ Windows PC (`snappr-win`), 5:07pm. Lines before that sentence are left out. ✔�
 - ✔️ **Phase 2 — Second connection, same port.** No other port and no other listener. The server registers `Relay.join` and `Relay.write`. The proof still uses the test listen.
 - ✔️ **Phase 3 — Enable Windows Remote Desktop.** Edition check, logged-in check, and the tray balloon are in. The button is Phase 5.
 - ✔️ **Phase 4 — Start the flow.** In the tree. Not verified on a machine. The agent streams. The server tells the controller. Bytes are dropped until the controller connects, then forwarded from the start of a connection. A late controller gets a new connection from the first byte.
-- 🔷 ⏳ **Phase 5 — Viewer.** A touch and hold of the screen button on General opens the RDP page in this window.
-- 🔷 ⏳ **Phase 6 — Session tabs.** The selected tab is the live feed. The X on a tab disconnects it.
-- 🔷 ⏳ **Phase 6.5 — Takeover edges.** Force. The tray asks before Remote Desktop is turned on, and the controller is told so the page is not blank. The tray names who has the screen and can disconnect.
-- 💩 ⏳ **Phase 7 — Linux desktops.** After Windows works. GNOME Remote Desktop and xrdp speak this protocol.
+- ℹ️ **Phase 5 — Viewer.** Linux Take control is in the product. The phone page is a gimmick.
+- ℹ️ **Phase 6 — Session tabs.** Refinement. Not open work.
+- ℹ️ **Phase 6.5 — Takeover edges.** Refinement. Not open work. See `2026-12-01-CLOSED-desktop-takeover-user-authorization.md`.
+- ℹ️ **Phase 7 — Linux desktops.** Refinement. Not open work.
 
 Phase 2 adds no port and no listener.
 

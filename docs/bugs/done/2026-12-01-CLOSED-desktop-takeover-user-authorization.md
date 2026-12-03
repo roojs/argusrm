@@ -1,12 +1,10 @@
 # User-side policy when staff take control of a desktop
 
-**Status:** ⏳
+**Status:** ✅ closed 2026-12-03 — parked with the remote-desktop round. The permission layer is not built. Default stays always allow. Reopen only as refinement.
 
 ### User decisions required
 
-- 💩 **Permission levels** — user proposed **Always allow** (default) and **Requires authorization**. Confirm that two-level model, or add others (e.g. **Never allow**, **Allow when idle**, per-controller trust).
-- 💩 **Where the setting lives** — local only (tray / agent on the machine), server-pushed policy for managers, or both (server may tighten but not loosen below user choice).
-- 💩 **What “Requires authorization” means** — every **Take control** request, only when someone is at the keyboard, and whether **30 minutes idle** still auto-allows without a prompt (Phase 6.5 in `docs/bugs/2026-11-17-remote-desktop.md`).
+None. Parked with the remote-desktop round. The questions below stay for a later refinement.
 
 ### User reported
 
@@ -38,7 +36,7 @@
 
 ### Codebase observed behavior
 
-- [`docs/bugs/2026-11-17-remote-desktop.md`](2026-11-17-remote-desktop.md) Phase 6.5 — tray ask before Remote Desktop when someone is at the keyboard; idle auto-allow; controller notice while waiting; optional operator **Force** off by default.
+- `2026-11-17-CLOSED-remote-desktop.md` Phase 6.5 — tray ask before Remote Desktop when someone is at the keyboard; idle auto-allow; controller notice while waiting; optional operator **Force** off by default.
 - [`docs/bugs/done/2026-11-30-CLOSED-windows-rdp-session-takeover.md`](done/2026-11-30-CLOSED-windows-rdp-session-takeover.md) — takeover via sharing session shipped; pre-takeover tray consent described but not re-enabled after prompt removal.
 - [`server/Rdp/Relay.vala`](../../server/Rdp/Relay.vala) + [`shared/Rdp.vala`](../../shared/Rdp.vala) — `relay.status` steps; may need a new state or message for “waiting for authorization” / “user denied”.
 - Linux agent — no equivalent tray policy UI yet (Phase 7 in remote-desktop plan).
@@ -79,7 +77,7 @@
 ### LLM
 
 - ℹ️ Process: `docs/bug-fix-process.md`, `docs/guide-to-writing-bug-reports.md`, `docs/rpc-commands.md` on any wire change.
-- ℹ️ Related: `docs/bugs/2026-11-17-remote-desktop.md` Phase 6.5; `docs/plans/5.15-windows-desktop-takeover-architecture.md`.
+- ℹ️ Related: `2026-11-17-CLOSED-remote-desktop.md` Phase 6.5; `docs/plans/5.15-windows-desktop-takeover-architecture.md`.
 - ℹ️ Distinct from `2026-11-30-ISSUE-android-rdp-take-control-crash.md` (false **desktop active** / relay timing) — this feature is consent policy, not Android stability.
 - 🚫 Do not re-enable mandatory tray ask for everyone — only when user selects **Requires authorization** or server policy demands it.
 - ⏳ **Force** override for operators stays out of scope until user asks; Phase 6.5 listed it as separate.

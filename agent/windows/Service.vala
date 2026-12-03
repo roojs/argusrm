@@ -16,6 +16,9 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
+[CCode (cname = "argus_hkey_local_machine", cheader_filename = "bindings.h")]
+private extern void* argus_hkey_local_machine ();
+
 namespace Argus.Agent.Windows
 {
 	using Win32;
@@ -207,9 +210,6 @@ namespace Argus.Agent.Windows
 		internal void relay_start()
 		{
 			if (this.tunnel != null) {
-				if (this.tunnel.rpc != null && this.tunnel.rpc.connected) {
-					return;
-				}
 				this.relay_stop(false);
 			}
 			var session = argus_active_session();

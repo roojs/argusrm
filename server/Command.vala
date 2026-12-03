@@ -311,9 +311,10 @@ namespace Argus.Server
 		 * Append the command line and tell the controller.
 		 *
 		 * The agent sends this after the child has been spawned. The file
-		 * is the stdin name beside {@link stdout}. The controller
-		 * notification method is ''controller.stdin'' when the connection
-		 * that is watching this run is still up.
+		 * is the stdin name beside {@link stdout}. The agent is answered
+		 * first. The controller is told on the next idle turn, so a
+		 * watch cannot stall the command. The notification method is
+		 * ''controller.stdin''.
 		 *
 		 * @param request inbound RPC from the agent
 		 * @param identifier {@link Command.identifier} of the run
@@ -345,14 +346,28 @@ namespace Argus.Server
 			}
 			stream.puts(text);
 			stream.flush();
-			if (Command.controllers != null && Command.controllers.has_key(identifier) && Command.controllers.get(identifier).running) {
-				Command.controllers.get(identifier).write(new OLLMrpc.Notification() {
-					method = "controller.stdin",
-					args = OLLMrpc.args("is", identifier, text)
+			if (Command.controllers == null || !Command.controllers.has_key(identifier)) {
+				request.reply(new OLLMrpc.Response() {
+					msg = "ok"
 				});
+				return;
 			}
+			var watcher = Command.controllers.get(identifier);
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
+			});
+			if (!watcher.running) {
+				return;
+			}
+			var note = new OLLMrpc.Notification() {
+				method = "controller.stdin",
+				args = OLLMrpc.args("is", identifier, text)
+			};
+			GLib.Idle.add(() => {
+				if (watcher.running) {
+					watcher.write(note);
+				}
+				return false;
 			});
 		}
 
@@ -360,9 +375,9 @@ namespace Argus.Server
 		 * Append one stdout chunk and tell the controller.
 		 *
 		 * The file is the day {@link run} stored, named with the machine id,
-		 * the identifier, and ''.stdout''. The controller notification method
-		 * is ''controller.stdout'' when the connection that called
-		 * {@link run} is still up.
+		 * the identifier, and ''.stdout''. The agent is answered first.
+		 * The controller is told on the next idle turn. The notification
+		 * method is ''controller.stdout''.
 		 *
 		 * @param request inbound RPC from the agent
 		 * @param identifier {@link Command.identifier} of the run
@@ -394,23 +409,37 @@ namespace Argus.Server
 			}
 			stream.puts(text);
 			stream.flush();
-			if (Command.controllers != null && Command.controllers.has_key(identifier) && Command.controllers.get(identifier).running) {
-				Command.controllers.get(identifier).write(new OLLMrpc.Notification() {
-					method = "controller.stdout",
-					args = OLLMrpc.args("is", identifier, text)
+			if (Command.controllers == null || !Command.controllers.has_key(identifier)) {
+				request.reply(new OLLMrpc.Response() {
+					msg = "ok"
 				});
+				return;
 			}
+			var watcher = Command.controllers.get(identifier);
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
+			});
+			if (!watcher.running) {
+				return;
+			}
+			var note = new OLLMrpc.Notification() {
+				method = "controller.stdout",
+				args = OLLMrpc.args("is", identifier, text)
+			};
+			GLib.Idle.add(() => {
+				if (watcher.running) {
+					watcher.write(note);
+				}
+				return false;
 			});
 		}
 
 		/**
 		 * Append one stderr chunk and tell the controller.
 		 *
-		 * The file is the stderr name beside {@link stdout}. The controller
-		 * notification method is ''controller.stderr'' when the connection
-		 * that called {@link run} is still up.
+		 * The file is the stderr name beside {@link stdout}. The agent is
+		 * answered first. The controller is told on the next idle turn.
+		 * The notification method is ''controller.stderr''.
 		 *
 		 * @param request inbound RPC from the agent
 		 * @param identifier {@link Command.identifier} of the run
@@ -442,14 +471,28 @@ namespace Argus.Server
 			}
 			stream.puts(text);
 			stream.flush();
-			if (Command.controllers != null && Command.controllers.has_key(identifier) && Command.controllers.get(identifier).running) {
-				Command.controllers.get(identifier).write(new OLLMrpc.Notification() {
-					method = "controller.stderr",
-					args = OLLMrpc.args("is", identifier, text)
+			if (Command.controllers == null || !Command.controllers.has_key(identifier)) {
+				request.reply(new OLLMrpc.Response() {
+					msg = "ok"
 				});
+				return;
 			}
+			var watcher = Command.controllers.get(identifier);
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
+			});
+			if (!watcher.running) {
+				return;
+			}
+			var note = new OLLMrpc.Notification() {
+				method = "controller.stderr",
+				args = OLLMrpc.args("is", identifier, text)
+			};
+			GLib.Idle.add(() => {
+				if (watcher.running) {
+					watcher.write(note);
+				}
+				return false;
 			});
 		}
 
@@ -457,8 +500,9 @@ namespace Argus.Server
 		 * Tell the controller the child is dead.
 		 *
 		 * The exit code is stored on the task target that owns this
-		 * identifier. The controller notification stays ''controller.ended''
-		 * with that identifier.
+		 * identifier. The agent is answered first. The controller is told
+		 * on the next idle turn. The notification stays
+		 * ''controller.ended'' with that identifier.
 		 *
 		 * @param request inbound RPC from the agent
 		 * @param identifier {@link Command.identifier} of the run
@@ -482,14 +526,28 @@ namespace Argus.Server
 			if (this.app != null) {
 				new Argus.Server.SQT.Task.for_rpc(this.app).finish(identifier, exit_code);
 			}
-			if (Command.controllers != null && Command.controllers.has_key(identifier) && Command.controllers.get(identifier).running) {
-				Command.controllers.get(identifier).write(new OLLMrpc.Notification() {
-					method = "controller.ended",
-					args = OLLMrpc.args("i", identifier)
+			if (Command.controllers == null || !Command.controllers.has_key(identifier)) {
+				request.reply(new OLLMrpc.Response() {
+					msg = "ok"
 				});
+				return;
 			}
+			var watcher = Command.controllers.get(identifier);
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
+			});
+			if (!watcher.running) {
+				return;
+			}
+			var note = new OLLMrpc.Notification() {
+				method = "controller.ended",
+				args = OLLMrpc.args("i", identifier)
+			};
+			GLib.Idle.add(() => {
+				if (watcher.running) {
+					watcher.write(note);
+				}
+				return false;
 			});
 		}
 	}

@@ -16,6 +16,13 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
+[CCode (cname = "argus_invalid_handle", cheader_filename = "bindings.h")]
+private extern void* argus_invalid_handle ();
+[CCode (cname = "argus_job_breakaway", cheader_filename = "bindings.h")]
+private extern bool argus_job_breakaway (void* job);
+[CCode (cname = "argus_open_osfhandle", cheader_filename = "bindings.h")]
+private extern int argus_open_osfhandle (void* handle, int flags);
+
 namespace Argus.Agent
 {
 	/**
@@ -27,18 +34,27 @@ namespace Argus.Agent
 	 * installer sets {@link service} and runs as LocalSystem. A
 	 * signed-in user starts any other program on the desktop
 	 * ''winsta0\default''. The process is placed in a job
-	 * before it runs, so the task stays up until every process it starts
-	 * has exited. The working directory and the environment are passed
+	 * before it runs. An installer ends when that installer exits.
+	 * A program it starts keeps running and does not hold the task.
+	 * Any other command stays up until every process it starts has
+	 * exited. The working directory and the environment are passed
 	 * through. Output is read with {@link GLib.IOChannel.win32_poll}. The
 	 * command line goes out as ''Command.stdin'' once the child exists.
 	 * Stdout goes out as ''Command.stdout''. Stderr goes out as
 	 * ''Command.stderr''. While a process in the job is alive and the
 	 * pipes are silent, stderr gets that executable's name and its CPU
-	 * time every five seconds. An empty working directory inherits this
-	 * process. An empty environment for a signed-in user is that user's
+	 * time when that time changes. The same line is not sent again. If
+	 * the CPU time does not change for a minute, every process still in
+	 * the job is stopped and one failure line is sent. When the command
+	 * ran as this service, an install.log one or two folders under
+	 * Program Files that was written during the command is sent as
+	 * ''Command.stdout''. An empty working
+	 * directory inherits this process. An empty environment for a signed-in
+	 * user is that user's
 	 * block, so ''TEMP'' and ''LOCALAPPDATA'' are the user's. No
 	 * signed-in user inherits this service process. The exit code is
-	 * the exit code of the last process that left the job.
+	 * the installer's when this command is an installer, and otherwise
+	 * the last process that left the job.
 	 *
 	 * == Example ==
 	 *
@@ -109,7 +125,10 @@ namespace Argus.Agent
 		private int stdin_fd = -1;
 
 		/**
-		 * Job that holds this command and every process it starts.
+		 * Job that holds this command.
+		 *
+		 * An installer does not keep a program it starts. Any other
+		 * command keeps every process it starts.
 		 */
 		private void* job;
 
@@ -158,6 +177,25 @@ namespace Argus.Agent
 		private uint32 job_code = 1;
 
 		/**
+		 * CPU ticks last read for {@link live}.
+		 */
+		private uint64 cpu_ticks;
+
+		/**
+		 * Monotonic time, in microseconds, when {@link cpu_ticks} last changed.
+		 *
+		 * Zero means no sample yet.
+		 */
+		private int64 cpu_moved;
+
+		/**
+		 * Last idle line sent on ''Command.stderr''.
+		 *
+		 * The same text is not sent again.
+		 */
+		private string cpu_sent = "";
+
+		/**
 		 * Spawn this command and send its output.
 		 *
 		 * Stdout bytes are ''Command.stdout''. Stderr bytes are
@@ -178,12 +216,19 @@ namespace Argus.Agent
 		 *
 		 * Stdin stays open. Stdout bytes are ''Command.stdout''. Stderr bytes
 		 * are ''Command.stderr''. The task ends when the job is empty.
+		 * A service command then sends an install.log under Program
+		 * Files when that file was written during the command. A long
+		 * log is sent in pieces of at most 32000 bytes. One string on
+		 * the connection cannot be longer than 32767 bytes. A longer
+		 * piece drops the connection before the exit code, and the
+		 * task is recorded as failed.
 		 * {@link run} calls this on the command thread.
 		 *
 		 * @param connection server connection already open
 		 */
 		private void spawn(OLLMrpc.Transport.TlsClient connection)
 		{
+			var began = GLib.get_real_time() / 1000000;
 			GLib.debug("command %d %s", this.identifier, this.command);
 			string[] argv;
 			GLib.Pid child;
@@ -344,9 +389,12 @@ namespace Argus.Agent
 				}
 				if (!this.job_done && this.live != null && methods.length == 0 &&
 					now_us - told_running >= 5 * 1000000) {
-					methods += "Command.stderr";
-					texts += this.activity((GLib.Pid) this.live);
+					var line = this.activity((GLib.Pid) this.live);
 					told_running = now_us;
+					if (line != "") {
+						methods += "Command.stderr";
+						texts += line;
+					}
 				}
 				for (var i = 0; i < methods.length; i++) {
 					Command.send_lock.lock();
@@ -380,12 +428,15 @@ namespace Argus.Agent
 					continue;
 				}
 				told_running = now_us;
+				var line = this.activity((GLib.Pid) this.live);
+				if (line == "") {
+					continue;
+				}
 				Command.send_lock.lock();
 				try {
 					connection.call(new OLLMrpc.Request() {
 						method = "Command.stderr",
-						args = OLLMrpc.args("is", this.identifier,
-							this.activity((GLib.Pid) this.live))
+						args = OLLMrpc.args("is", this.identifier, line)
 					});
 				} catch (GLib.Error send_error) {
 					GLib.warning("%s", send_error.message);
@@ -395,7 +446,147 @@ namespace Argus.Agent
 			var code = this.job_code;
 			GLib.debug("command %d ended %u", this.identifier, code);
 			this.close_job();
+			var install_note = "";
+			if (this.service) {
+				var root_w = "";
+				var wide_root = GLib.Environment.get_variable("ProgramW6432");
+				if (wide_root != null) {
+					root_w = wide_root;
+				}
+				if (root_w == "") {
+					var files_root = GLib.Environment.get_variable("ProgramFiles");
+					if (files_root != null) {
+						root_w = files_root;
+					}
+				}
+				var root_x = "";
+				var narrow_root = GLib.Environment.get_variable("ProgramFiles(x86)");
+				if (narrow_root != null) {
+					root_x = narrow_root;
+				}
+				string[] roots = {};
+				if (root_w != "") {
+					roots += root_w;
+				}
+				if (root_x != "" && root_x != root_w) {
+					roots += root_x;
+				}
+				string[] pieces = {};
+				foreach (var root in roots) {
+					GLib.Dir top;
+					try {
+						top = GLib.Dir.open(root);
+					} catch (GLib.Error open_root) {
+						continue;
+					}
+					while (true) {
+						var name = top.read_name();
+						if (name == null) {
+							break;
+						}
+						var folder = GLib.Path.build_filename(root, name);
+						string[] logs = {};
+						logs += GLib.Path.build_filename(folder, "install.log");
+						if (GLib.FileUtils.test(folder, GLib.FileTest.IS_DIR)) {
+							try {
+								var nested = GLib.Dir.open(folder);
+								while (true) {
+									var sub = nested.read_name();
+									if (sub == null) {
+										break;
+									}
+									logs += GLib.Path.build_filename(folder, sub, "install.log");
+								}
+							} catch (GLib.Error open_nested) {
+								GLib.warning("%s", open_nested.message);
+							}
+						}
+						foreach (var log_path in logs) {
+							uint8[] data = {};
+							try {
+								GLib.FileUtils.get_data(log_path, out data);
+							} catch (GLib.Error read_log) {
+								continue;
+							}
+							if (data.length == 0) {
+								continue;
+							}
+							var written_at = (int64) (-1);
+							try {
+								var modified = GLib.File.new_for_path(log_path).query_info(
+									GLib.FileAttribute.TIME_MODIFIED,
+									GLib.FileQueryInfoFlags.NONE, null).get_modification_date_time();
+								if (modified != null) {
+									written_at = modified.to_unix();
+								}
+							} catch (GLib.Error stat_log) {
+								continue;
+							}
+							if (written_at + 2 < began) {
+								continue;
+							}
+							var text = (string) data;
+							var utf16 = data.length >= 2 && data[0] == 255 && data[1] == 254;
+							if (!utf16 && data.length >= 4 && data[1] == 0 && data[3] == 0) {
+								utf16 = true;
+							}
+							if (utf16) {
+								var start = 0;
+								if (data[0] == 255 && data[1] == 254) {
+									start = 2;
+								}
+								var units = (data.length - start) / 2;
+								if (units < 1) {
+									continue;
+								}
+								var wide = new uint16[units + 1];
+								var raw = data[start:start + units * 2];
+								GLib.Memory.copy((uint8[]) wide, raw, units * 2);
+								wide[units] = 0;
+								try {
+									unowned string16 view = (string16) wide;
+									text = view.to_utf8((long) units);
+								} catch (GLib.Error convert_log) {
+									continue;
+								}
+							}
+							if (text == "") {
+								continue;
+							}
+							if (!text.has_suffix("\n")) {
+								text = text + "\n";
+							}
+							pieces += log_path + "\n" + text;
+						}
+					}
+				}
+				install_note = string.joinv("\n", pieces);
+			}
 			Command.send_lock.lock();
+			if (install_note != "") {
+				var rest = install_note;
+				while (rest.length > 0) {
+					var take = rest.length;
+					if (take > 32000) {
+						take = 32000;
+						var break_at = rest.substring(0, take).last_index_of("\n");
+						if (break_at > 0) {
+							take = break_at + 1;
+						}
+					}
+					var piece = rest.substring(0, take);
+					rest = rest.substring(take);
+					try {
+						connection.call(new OLLMrpc.Request() {
+							method = "Command.stdout",
+							args = OLLMrpc.args("is", this.identifier, piece)
+						});
+					} catch (GLib.Error send_log) {
+						GLib.warning("%s", send_log.message);
+						break;
+					}
+				}
+			}
 			try {
 				connection.call(new OLLMrpc.Request() {
 					method = "Command.ended",
@@ -417,7 +608,8 @@ namespace Argus.Agent
 		 * An empty task environment loads that user's environment
 		 * block. The profile is already loaded for the active session.
 		 * The process is created suspended, assigned to a new job, then
-		 * resumed, so every process it starts stays in the job.
+		 * resumed. An installer lets a program it starts leave the job.
+		 * Any other command keeps every process it starts in the job.
 		 * Standard handles are the pipes the caller polls.
 		 *
 		 * @param argv program and arguments from ''GLib.Shell.parse_argv''
@@ -467,7 +659,7 @@ namespace Argus.Agent
 				this.abandon(null, read_in, write_in, read_out, write_out, read_err, write_err, null, null);
 				throw new GLib.IOError.FAILED("job %u".printf(code));
 			}
-			var port = Win32.CreateIoCompletionPort(Win32.invalid_handle(), null, 0, 1);
+			var port = Win32.CreateIoCompletionPort(argus_invalid_handle(), null, 0, 1);
 			if (port == null) {
 				var code = Win32.GetLastError();
 				this.abandon(null, read_in, write_in, read_out, write_out, read_err, write_err, job, null);
@@ -484,9 +676,14 @@ namespace Argus.Agent
 				this.abandon(null, read_in, write_in, read_out, write_out, read_err, write_err, job, port);
 				throw new GLib.IOError.FAILED("job port %u".printf(code));
 			}
+			if (this.service && !argus_job_breakaway(job)) {
+				var code = Win32.GetLastError();
+				this.abandon(null, read_in, write_in, read_out, write_out, read_err, write_err, job, port);
+				throw new GLib.IOError.FAILED("job breakaway %u".printf(code));
+			}
 			void* token = null;
 			if (!this.service) {
-				var session = Win32.argus_active_session();
+				var session = argus_active_session();
 				GLib.debug("command %d session %u", this.identifier, session);
 				if (session != (uint32) 0xFFFFFFFF) {
 					void* user;
@@ -593,13 +790,13 @@ namespace Argus.Agent
 			}
 			GLib.debug("command %d resumed %u", this.identifier, info.pid);
 			Win32.CloseHandle(info.thread);
-			stdin_fd = Win32.open_osfhandle(write_in, Win32.O_WRONLY | Win32.O_BINARY);
+			stdin_fd = argus_open_osfhandle(write_in, Win32.O_WRONLY | Win32.O_BINARY);
 			if (stdin_fd < 0) {
 				var code = Win32.GetLastError();
 				this.abandon(info.process, write_in, read_out, read_err, job, port, null, null, null);
 				throw new GLib.IOError.FAILED("stdin %u".printf(code));
 			}
-			stdout_fd = Win32.open_osfhandle(read_out, Win32.O_RDONLY | Win32.O_BINARY);
+			stdout_fd = argus_open_osfhandle(read_out, Win32.O_RDONLY | Win32.O_BINARY);
 			if (stdout_fd < 0) {
 				var code = Win32.GetLastError();
 				Win32.close_fd(stdin_fd);
@@ -607,7 +804,7 @@ namespace Argus.Agent
 				this.abandon(info.process, read_out, read_err, job, port, null, null, null, null);
 				throw new GLib.IOError.FAILED("stdout %u".printf(code));
 			}
-			stderr_fd = Win32.open_osfhandle(read_err, Win32.O_RDONLY | Win32.O_BINARY);
+			stderr_fd = argus_open_osfhandle(read_err, Win32.O_RDONLY | Win32.O_BINARY);
 			if (stderr_fd < 0) {
 				var code = Win32.GetLastError();
 				Win32.close_fd(stdin_fd);
@@ -663,7 +860,7 @@ namespace Argus.Agent
 		{
 			var count = Win32.wide_length(text);
 			for (uint64 i = 0; i < count; i++) {
-				var unit = Win32.wide_at(text, i);
+				var unit = argus_wide_at(text, i);
 				list.append_val(unit);
 			}
 		}
@@ -784,7 +981,9 @@ namespace Argus.Agent
 				if (bytes == Win32.JOB_OBJECT_MSG_NEW_PROCESS &&
 					!this.job_processes.has_key(pid)) {
 					GLib.debug("command %d pid %u child", this.identifier, pid);
-					var handle = Win32.OpenProcess(Win32.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+					var handle = Win32.OpenProcess(
+						Win32.PROCESS_QUERY_LIMITED_INFORMATION | Win32.PROCESS_TERMINATE,
+						false, pid);
 					if (handle != null) {
 						this.job_processes.set(pid, new JobProcess(handle));
 						this.live = handle;
@@ -847,10 +1046,13 @@ namespace Argus.Agent
 		 * Executable name and CPU time for a live process.
 		 *
 		 * CPU time is kernel plus user time. A number that stays at
-		 * 0.0s is a process that has not run.
+		 * 0.0s is a process that has not run. The same line is not
+		 * returned again. If that time does not change for a minute,
+		 * every process still in the job is stopped and the return
+		 * value is the failure line. An empty return means send nothing.
 		 *
 		 * @param child process handle from the job
-		 * @return one line for ''Command.stderr''
+		 * @return one line for ''Command.stderr'', or empty
 		 */
 		private string activity(GLib.Pid child)
 		{
@@ -869,17 +1071,39 @@ namespace Argus.Agent
 				}
 			}
 			var cpu = "0.0";
+			var ticks = (uint64) 0;
+			var read = false;
 			Win32.FileTime created;
 			Win32.FileTime finished;
 			Win32.FileTime kernel;
 			Win32.FileTime user;
 			if (Win32.GetProcessTimes((void*) child, out created, out finished,
 				out kernel, out user)) {
-				uint64 ticks = ((uint64) kernel.high << 32) | kernel.low;
+				ticks = ((uint64) kernel.high << 32) | kernel.low;
 				ticks += ((uint64) user.high << 32) | user.low;
 				cpu = "%.1f".printf(ticks / 10000000.0);
+				read = true;
 			}
-			return name + " " + cpu + "s cpu\n";
+			var now = GLib.get_monotonic_time();
+			if (read && (this.cpu_moved == 0 || ticks != this.cpu_ticks)) {
+				this.cpu_ticks = ticks;
+				this.cpu_moved = now;
+			}
+			var line = name + " " + cpu + "s cpu\n";
+			if (this.cpu_moved != 0 && now - this.cpu_moved >= 60 * 1000000) {
+				if (this.job_processes != null) {
+					foreach (var tracked in this.job_processes.values) {
+						Win32.TerminateProcess(tracked.handle, 1);
+					}
+				}
+				line = "Stopped. This program is still running but has not " +
+					"used any more CPU, so the task was ended.\n";
+			}
+			if (line == this.cpu_sent) {
+				return "";
+			}
+			this.cpu_sent = line;
+			return line;
 		}
 
 		/**

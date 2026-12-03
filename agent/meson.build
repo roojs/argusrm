@@ -80,6 +80,10 @@ if host_machine.system() == 'windows'
 	deps += meson.get_compiler('c').find_library('uuid')
 	sources += win32_c_sources
 	sources += files(
+		'../shared/windows/session.c',
+		'../shared/windows/rdp.c',
+	)
+	sources += files(
 		'OSQuery/Initialize.vala',
 		'OSQuery/Execute.vala',
 		'OSQuery/Package.vala',
@@ -106,6 +110,7 @@ if host_machine.system() == 'windows'
 	c_args += [
 		'-D_WIN32_WINNT=0x0601',
 		'-D_WIN32_IE=0x0601',
+		'-I' + meson.project_source_root() / 'shared' / 'windows',
 	] + win32_c_args
 	win_mod = import('windows')
 	sources += win_mod.compile_resources(

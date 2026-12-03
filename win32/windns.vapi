@@ -1,7 +1,7 @@
 /* Windows DNS-SD browse. Names match windns.h and winerror.h. */
 
 [CCode (cprefix = "", lower_case_cprefix = "", cheader_filename = "windns-include.h")]
-namespace Argus.Shared.Windows {
+namespace WinDns {
 
 	[CCode (cheader_filename = "windns-include.h")]
 	public const uint16 DNS_TYPE_PTR;

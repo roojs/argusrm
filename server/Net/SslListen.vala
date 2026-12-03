@@ -112,7 +112,9 @@ namespace Argus.Server.Net
 		 * listener continues without one while {@link pin} is set
 		 * or {@link accepting} is set.
 		 * A bad identity flag alone is ignored, the same as
-		 * ''ollmfilesd''.
+		 * ''ollmfilesd''. Socket reads and writes give up after
+		 * 15 seconds without progress, so one peer that stops
+		 * reading cannot freeze the process.
 		 *
 		 * @return true when the app socket is up
 		 */
@@ -162,6 +164,7 @@ namespace Argus.Server.Net
 				return false;
 			}
 			this.service.incoming.connect((conn) => {
+				conn.socket.timeout = 15;
 				GLib.TlsServerConnection tls;
 				try {
 					tls = GLib.TlsServerConnection.@new(conn, server_cert);
@@ -257,9 +260,11 @@ namespace Argus.Server.Net
 						}
 						this.app.broadcast(new OLLMrpc.Notification() {
 							method = "event.agent",
-							action = "connected"
+							action = "connected",
+							args = OLLMrpc.args("s", fingerprint)
 						});
 						this.app.scheduler.reschedule();
+						new Argus.Server.SQT.Task.for_rpc(this.app).sweep();
 					}
 				});
 				return true;

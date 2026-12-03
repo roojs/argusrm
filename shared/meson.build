@@ -106,19 +106,21 @@ if host_machine.system() == 'windows'
 	)
 	shared_client_deps += meson.get_compiler('c').find_library('dnsapi')
 	shared_client_vala_args += [
-		'--vapidir', meson.current_source_dir() / 'windows', '--pkg', 'windns',
+		'--vapidir', meson.project_source_root() / 'win32', '--pkg', 'windns',
 	]
 	shared_client_c_args += [
 		'-DUNICODE', '-D_UNICODE',
-		'-I' + meson.current_source_dir() / 'windows',
+		'-I' + meson.project_source_root() / 'win32',
 	]
 elif host_machine.system() == 'android'
 	shared_register_sources += files(
 		'android/Browse.vala',
 		'android/freerdp-android.c',
+		'android/openssl-legacy.c',
 		'android/pair-browse.c',
 		'TunnelScan.vala',
 	)
+	shared_client_deps += meson.get_compiler('c').find_library('log')
 	shared_client_vala_args += [
 		'--vapidir', meson.current_source_dir() / 'android',
 		'--pkg', 'pair-browse', '--pkg', 'posix', '--pkg', 'linux',

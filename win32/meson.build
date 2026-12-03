@@ -1,10 +1,10 @@
-# Windows FFI and small C helpers (win32.vapi, pe-authenticode, register-pipe).
+# Windows library bindings and small C helpers (win32.vapi, windns.vapi,
+# pe-authenticode, adapter-row, desktop-share).
 # Linked into the Windows agent; not agent product code.
 
 win32_src = meson.current_source_dir()
 win32_c_sources = files(
 	'pe-authenticode.c',
-	'register-pipe.c',
 	'adapter-row.c',
 	'desktop-share.c',
 )

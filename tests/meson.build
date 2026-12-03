@@ -424,6 +424,40 @@ elif host_machine.system() == 'android'
 		],
 		install: false,
 	)
+	pkgconfig = find_program('pkg-config', native: false)
+	freerdp_cflags = run_command(pkgconfig, '--cflags', 'freerdp3', check: true).stdout().split()
+	freerdp_libs = run_command(pkgconfig, '--libs', 'freerdp3', check: true).stdout().split()
+	freerdp_client_cflags = run_command(pkgconfig, '--cflags', 'freerdp-client3', check: true).stdout().split()
+	freerdp_client_libs = run_command(pkgconfig, '--libs', 'freerdp-client3', check: true).stdout().split()
+	winpr_cflags = run_command(pkgconfig, '--cflags', 'winpr3', check: true).stdout().split()
+	winpr_libs = run_command(pkgconfig, '--libs', 'winpr3', check: true).stdout().split()
+	freerdp_probe_dep = declare_dependency(
+		compile_args: freerdp_cflags + freerdp_client_cflags + winpr_cflags,
+		link_args: freerdp_libs + freerdp_client_libs + winpr_libs,
+	)
+	shared_library(
+		'argus-freerdp-android-probe',
+		files(
+			'freerdp-android-probe.vala',
+			'freerdp-android-app/probe-jni.c',
+			'../shared/android/freerdp-android.c',
+		),
+		dependencies: [
+			dependency('glib-2.0'),
+			dependency('gobject-2.0'),
+			freerdp_probe_dep,
+		],
+		vala_args: [
+			'--vapidir', meson.project_source_root() / 'server' / 'vapi',
+			'--pkg', 'freerdp',
+		],
+		c_args: [
+			'-I' + meson.project_source_root() / 'shared' / 'android',
+			'-I' + meson.project_source_root() / 'tests' / 'freerdp-android-app',
+		],
+		link_args: ['-llog'],
+		install: false,
+	)
 endif
 
 if host_machine.system() == 'windows'

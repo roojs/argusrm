@@ -50,13 +50,13 @@ None.
 #### Link down on a registered machine
 
 - Left-click status offers **Register** and **Restart** when disconnected (`Tray.on_timer`).
-- Spec: no registration on link drop; left click **The agent is not connected**, body **Disconnected**, hint to use menu for **Reset registration**, single **Restart** button.
+- Spec: no registration on link drop. For 30 seconds the dialog says **Trying to reconnect** and counts down. After that, left click **The agent is not connected**, body **Disconnected**, hint to use menu for **Reset registration**, single **Restart** button.
 - Menu lacks **Reset registration** when disconnected; no RPC to clear cert and return to listening. Spec: **Reset registration** only on the menu in disconnected (registered-but-not-linked) states, not while unregistered listening.
 
 #### Boot and silent **Connecting** in the tray
 
 - No distinct **Connecting** hover/menu line while the management link is coming up after boot.
-- Spec: registered boot matches link drop → tray **Disconnected**, then **Connecting** in hover/menu only (no window until click); click shows server id and attempt countdown (**Trying for 8 seconds**); success auto-closes; failure becomes not-connected dialog.
+- Spec: registered boot matches link drop → hover says **Trying to reconnect** for 30 seconds (no window until click); click shows **Trying to reconnect** and the time left; success auto-closes; after 30 seconds the click dialog is not-connected.
 
 #### Connect / disconnect balloons and flapping
 
@@ -1205,6 +1205,7 @@ None.
 ### Proposed fix (summary)
 
 - **✔️ Applied:** Phases **1–4** (§0–§19) in the tree by agent; **not tested** on a Windows machine yet.
+- **✔️ Close-up:** PIN notification click opens the six-digit window (`NIN_BALLOONUSERCLICK`). The listening window keeps **Listening for server broadcast** (tray tip is not copied onto that line). A browse record with TTL 0 clears the hit and the tray returns to **Not registered — listening for server broadcast**. Bulk left click does not open registration. **Reject** drops ticked rows. **Accept** shows **pending agent completion**. `event.pair` `stalled` sets **failed**. A later `0000` from an already accepted fingerprint is enrolled without a new tick (`event.pair` `resumed`). `event.agent` `connected` carries the fingerprint and that row leaves the list.
 - **Order landed:** §1–§5, §6–§16, §17–§19 (controller Pending) together with Windows tray work.
 - **Post-apply RPC:** `agent.status` / `AgentService.status` use packed flags `i` + tip (`is` / `retval` `i` + `msg`); see `docs/rpc-commands.md` (fences in §7 / §3b still show older `bsi` / `as` in places — wire matches rpc doc).
 

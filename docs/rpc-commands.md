@@ -80,10 +80,10 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 
 ### `AgentService.hello` / `AgentService.status` / `AgentService.register`
 
-- Socket: loopback `tcp://127.0.0.1:4142` (`OLLMrpc.Transport.TcpListen` inside the Windows service).
+- Socket: loopback TCP on `127.0.0.1`, ports 4142 through 4151. The service binds the first free port. The tray tries those ports in order. (`OLLMrpc.Transport.TcpListen` inside the Windows service.)
 - Direction: `argus-tray.exe` calls `argus-agent.exe`.
 - `AgentService.hello` `is`: protocol version, client name. Reply `msg`: `ok`.
-- `AgentService.status`: no arguments. Reply `retval` `i`: status flags (`bit 0` connected, `bit 1` server newer than this agent (`Connection.client_newer`), `bits 2–6` `Argus.Shared.Register.Status`). Reply `msg`: tray tip (same string as `tray_tip`).
+- `AgentService.status`: no arguments. Reply `retval` `i`: status flags (`bit 0` connected, `bit 1` server newer than this agent (`Connection.client_newer`), `bits 2–6` `Argus.Shared.Register.Status`, `bit 7` the tray should say it is trying to reconnect). Bit 7 stays set for 30 seconds after a saved server link drops. Reply `msg`: tray tip (same string as `tray_tip`). Reply `args` `si`: the attempt host, then seconds left in that 30 seconds (both empty / `0` when bit 7 is clear).
 - `AgentService.retry`: no arguments. Reply `msg`: `ok`. Tries the management server again and leaves the registration as it is.
 - `AgentService.register` `ss`: six-digit PIN, `host:port` (or empty to use browse). Reply `retval` `i`: `0` on success or `OLLMrpc.RpcErrorCode`.
 - `AgentService.disconnect`: no arguments. Ends an active remote control session immediately at the signed-in user's request, stops the sharing helper, reports `FAIL_USER_DISCONNECTED`, and broadcasts `agent.desktop_active` `(false)`. Reply `msg`: `ok`.
@@ -401,13 +401,13 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 ### `event.pair`
 
 - 🔷 Broadcast. `Offering.enroll` sends it.
-- 💩 Action `done` means the pin was accepted. Action `rejected` means the pin was refused. Action `pending` means a flagged `0000` was queued. Its arguments are the `agent_pending` id, the peer address, and the machine name.
+- 💩 Action `done` means the pin was accepted. Action `rejected` means the pin was refused. Action `pending` means a flagged `0000` was queued. Its arguments are the `agent_pending` id, the peer address, the machine name, and the certificate fingerprint. Action `resumed` means that fingerprint was already accepted and enrolled again while bulk registration is open. Argument `s` is the fingerprint. Action `stalled` means the accepted agent did not connect. Argument `s` is the fingerprint.
 - ℹ️ The pairing dialog and `argusrm-controller --pin` listen for it. The agent page reloads on `done`.
 
 ### `event.agent`
 
 - 🔷 Broadcast. The app socket sends it.
-- 💩 Action `connected` is a known certificate joining. Action `disconnected` is that socket stopping. Action `accepted` is `Offering.accept` making a pending certificate permanent.
+- 💩 Action `connected` is a known certificate joining. Argument `s` is that certificate fingerprint. Action `disconnected` is that socket stopping. Action `accepted` is `Offering.accept` making a pending certificate permanent.
 - ℹ️ The agent page reloads on this notification.
 
 ### `event.task`
@@ -445,8 +445,8 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 
 ### `agent.status`
 
-- 🔷 Broadcast from `AgentService` over loopback TCP (`127.0.0.1:4142`) to connected `argus-tray.exe` clients.
-- 💩 Arguments `is`: status flags `i` (same bit layout as `AgentService.status` `retval`), then tip `s`.
+- 🔷 Broadcast from `AgentService` over the loopback TCP port the service bound (4142 through 4151) to connected `argus-tray.exe` clients.
+- 💩 Arguments `issi`: status flags `i` (same bit layout as `AgentService.status` `retval`), tip `s`, attempt host `s`, seconds left `i`. Bit 7 is the 30 second reconnect window. The host is empty and the seconds are `0` when bit 7 is clear.
 
 ## Server, after those calls
 
@@ -629,13 +629,13 @@ Controller calls for the script library and tasks. Defined in [7.1](plans/7.1-ta
 - `Distributable.complete` `i` — upload id. The stored length must equal the size from `begin`. The server reads the NSIS installer. The product name and version come from the PE version resource; when that resource has no name, a deflate-compressed script still supplies `DisplayName` and `DisplayVersion`. LZMA scripts are not read. It then moves the file to `packages/distributables/{sha256}.exe`, and inserts the `distributable` and `distributable_version` rows. Reply `o`: that `distributable`, with `version`, `size`, and `version_id`. A live row with the same platform and name gets another version. The same bytes on that row return the version already stored. A file that is not NSIS, or that has no product name and version, is deleted and the reply is an error.
 - `Distributable.cancel` `i` — upload id. Deletes the partial file.
 - `Script.create` `ss`, `update` `is`, `read` `i`, `list` `i`, `search` `sss` (`platform`, `app`, `action` -> `o` array), `enable` `ii`, `disable` `ii`, `agents` `i`
-- `Task.create` `o`, `update` `o`, `list`, `target` `iai`, `watch` `i`, `approve` `ib`, `submit` `oaib` (`task`, `ai` `agent_ids`, `watch` -> `o` targets), `duplicate` `i`, `targets` `i`, `all_targets` (no args -> `o` joined targets), `logs` `i` (`target_id` -> `as` `[stdout, stderr, stdin]`), `agent_boot` (no arguments)
+- `Task.create` `o`, `update` `o`, `list`, `target` `iai`, `watch` `i`, `approve` `ib`, `submit` `oaib` (`task`, `ai` `agent_ids`, `watch` -> `o` targets), `duplicate` `i`, `targets` `i`, `all_targets` (no args -> `o` joined targets), `logs` `i` (`target_id` -> `as` `[stdout, stderr, stdin]`), `agent_boot` (no registered arguments; an optional `s` install log may be present on the request)
 - `Task.submit` stores `dist_version_id` on `task`. `0` means the task has no installer file. A non-zero value must be a live `distributable_version.id`. The id is not stored on `task_target`.
 - `ai` in `args()` is the array, then its length. `Task.submit` is `OLLMrpc.args("oaib", task, ids, ids.length, false)`. `Task.target` is `OLLMrpc.args("iai", task_id, agents, agents.length)`. The method still receives `int[]`.
 
 ### `Task.agent_boot`
 
 - Socket: the app socket. The agent calls the server at the end of `Execute.send_startup`. This process has no child yet.
-- No arguments.
-- The server ends this agent's targets with `started > 0`, `ended = 0`, and `is_cancelled = 0`. The stored exit code is 127. Stderr is `agent started and this task was not running`. `event.task` `ended` is broadcast. That command is not dispatched again.
+- No registered arguments. The request may carry one string: the Argus `install.log`, when this process was just replaced and that log shows the service is running.
+- The server ends this agent's targets with `started > 0`, `ended = 0`, and `is_cancelled = 0`. With that log, the stored exit code is 0 and the log is stdout. Without it, the stored exit code is 127 and stderr is `agent started and this task was not running`. `event.task` `ended` is broadcast. That command is not dispatched again.
 - Reply: `ok`. A controller caller is refused.

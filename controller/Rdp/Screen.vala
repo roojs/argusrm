@@ -409,6 +409,7 @@ namespace Argus.Controller.Rdp
 			settings.set_uint32(FreeRDP.SettingsUint32.ServerPort, port);
 			settings.set_bool(FreeRDP.SettingsBool.RemoteAssistanceRequestControl, true);
 			settings.set_bool(FreeRDP.SettingsBool.NlaSecurity, false);
+			settings.set_bool(FreeRDP.SettingsBool.ExtSecurity, false);
 			return true;
 		}
 

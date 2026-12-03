@@ -26,11 +26,12 @@ namespace Argus.Shared
 	 * waits, with a spinner, until the Windows service opens the
 	 * registration pipe. The broadcast starts after that. Android sends
 	 * {@link Browse.label} as the requester. Linux and Windows send
-	 * the host name. While it listens, it names the server command
-	 * that turns on broadcast and prints the number. When a VPN
-	 * tunnel is up, {@link TunnelScan} runs beside browse. Enter
-	 * IP/domain reveals an address. Connect checks that address
-	 * every twenty seconds.
+	 * the host name. The listening line has an information icon.
+	 * Its tooltip says to turn on registration broadcast on the
+	 * server. The window does not show a command to type. When a
+	 * VPN tunnel is up, {@link TunnelScan} runs beside browse.
+	 * Enter IP/domain reveals an address. Connect checks that
+	 * address every twenty seconds.
 	 */
 	public class RegisterWindow : Adw.Dialog
 	{
@@ -155,6 +156,9 @@ namespace Argus.Shared
 		}
 
 		public Gtk.Label listen_label;
+		private Gtk.Label status_heading;
+		private Gtk.Image listen_timer;
+		private Gtk.Button listen_info;
 		private Gtk.Label pin_label;
 		private Gtk.Spinner service_spinner;
 		private Gtk.Entry pin_entry;
@@ -163,6 +167,8 @@ namespace Argus.Shared
 		private Gtk.Box address_box;
 		private Gtk.Box offer_box;
 		private Gtk.Button address_button;
+		private Gtk.Button register_local_button;
+		private Gtk.Label cli_hint;
 		private TunnelScan tunnel_scan { get; default = new TunnelScan (); }
 		private Gtk.Box tunnel_box;
 		private Gtk.Spinner tunnel_spinner;
@@ -223,6 +229,11 @@ namespace Argus.Shared
 		 * Registration wrote the certificate files.
 		 */
 		public signal void certificate_received();
+
+		/**
+		 * The user asked to register with the server on this machine.
+		 */
+		public signal void register_local();
 
 		/**
 		 * Six digits for the service to register.
@@ -306,7 +317,26 @@ namespace Argus.Shared
 				margin_top = 12,
 				margin_bottom = 12
 			};
-			body.append(this.listen_label);
+			this.status_heading = new Gtk.Label("Disconnected") {
+				visible = false,
+				css_classes = {"title-2"}
+			};
+			body.append(this.status_heading);
+			var listen_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				halign = Gtk.Align.CENTER
+			};
+			this.listen_timer = new Gtk.Image.from_icon_name("alarm-symbolic") {
+				visible = false
+			};
+			this.listen_info = new Gtk.Button.from_icon_name("dialog-information-symbolic") {
+				tooltip_text = "Turn on registration broadcast on the server.",
+				css_classes = {"flat"},
+				visible = false
+			};
+			listen_row.append(this.listen_timer);
+			listen_row.append(this.listen_label);
+			listen_row.append(this.listen_info);
+			body.append(listen_row);
 			this.tunnel_spinner = new Gtk.Spinner() {
 				halign = Gtk.Align.CENTER,
 				visible = false
@@ -325,25 +355,11 @@ namespace Argus.Shared
 			this.tunnel_box.append(this.tunnel_spinner);
 			this.tunnel_box.append(this.tunnel_label);
 			body.append(this.tunnel_box);
-			var server_hint = new Gtk.Label(
-				"Run this on the server to turn on broadcast and display the number.") {
-				wrap = true,
-				xalign = 0.5f,
-				justify = Gtk.Justification.CENTER,
-				css_classes = {"dim-label"}
-			};
-			var server_command = new Gtk.Label("sudo argusrm-controller-cli") {
-				selectable = true,
-				xalign = 0.5f,
-				css_classes = {"monospace"}
-			};
 			this.address_button = new Gtk.Button.with_label("Enter IP/domain to connect to") {
 				halign = Gtk.Align.CENTER,
 				margin_top = 12,
 			};
 			this.offer_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 12);
-			this.offer_box.append(server_hint);
-			this.offer_box.append(server_command);
 			this.offer_box.append(this.address_button);
 			body.append(this.offer_box);
 			this.address_entry = new Gtk.Entry() {
@@ -503,6 +519,9 @@ namespace Argus.Shared
 					}
 					this.offer_box.visible = false;
 					this.address_box.visible = false;
+					this.status_heading.visible = false;
+					this.listen_timer.visible = false;
+					this.listen_info.visible = false;
 					this.pin_box.visible = true;
 					this.pin_entry.grab_focus();
 				}
@@ -533,8 +552,11 @@ namespace Argus.Shared
 			if (this.use_pipe && this.listening_ui) {
 				this.title = "Argus RM Agent";
 				this.offer_box.visible = false;
+				this.status_heading.visible = true;
+				this.listen_timer.visible = true;
+				this.listen_info.visible = true;
 				this.listen_label.label = "Listening for server broadcast";
-				this.listen_label.add_css_class("title-2");
+				this.listen_label.remove_css_class("title-2");
 				this.address_button.label = "Manual connect";
 				this.address_button.visible = true;
 				this.pin_box.visible = false;
@@ -542,9 +564,58 @@ namespace Argus.Shared
 				this.service_spinner.visible = false;
 				return;
 			}
+			if (this.is_controller) {
+				this.title = "Argus Remote Manager " + Argus.VERSION;
+				this.status_heading.label = "Not registered";
+				this.status_heading.visible = true;
+				this.listen_timer.visible = true;
+				this.listen_info.visible = true;
+				this.listen_info.tooltip_text = "sudo argusrm-controller-cli";
+				this.listen_label.label = "Looking for a management server";
+				if (this.cli_hint == null) {
+					this.cli_hint = new Gtk.Label(
+						"Issue a registration PIN on another controller.") {
+						wrap = true,
+						xalign = 0.5f,
+						justify = Gtk.Justification.CENTER
+					};
+					this.offer_box.prepend(this.cli_hint);
+				}
+				this.cli_hint.visible = true;
+				this.address_button.label = "Manual connect";
+				this.address_button.visible = true;
+				this.pin_box.visible = false;
+				this.address_box.visible = false;
+				this.offer_box.visible = true;
+				if (this.service_spinner.spinning) {
+					this.service_spinner.stop();
+				}
+				this.service_spinner.visible = false;
+#if !ANDROID
+				if (this.register_local_button == null) {
+					this.register_local_button = new Gtk.Button.with_label(
+						"Register on this machine") {
+						halign = Gtk.Align.CENTER
+					};
+					this.register_local_button.clicked.connect(() => {
+						this.register_local();
+					});
+					this.offer_box.append(this.register_local_button);
+				}
+				this.register_local_button.visible = true;
+#endif
+				if (this.tunnel_scan.has_tunnel()) {
+					this.tunnel_scan.start();
+				}
+				this.state.reg.start_browse();
+				return;
+			}
 			this.pin_label.label = "Enter registration PIN";
 			this.pin_entry.text = "";
 			this.pin_box.visible = false;
+			this.status_heading.visible = false;
+			this.listen_timer.visible = false;
+			this.listen_info.visible = false;
 			this.address_entry.text = "";
 			this.address_box.visible = false;
 			this.address_button.visible = true;

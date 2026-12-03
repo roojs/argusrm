@@ -123,8 +123,8 @@ namespace Argus.Controller.Tab
 				item.child.set_data<GLib.Binding>("argus-column-binding", null);
 			});
 			grid.append_column(new Gtk.ColumnViewColumn("", checks) {
-				fixed_width = 48,
-				resizable = false
+				fixed_width = 160,
+				resizable = true
 			});
 			var addresses = new Gtk.SignalListItemFactory();
 			addresses.setup.connect((obj) => {

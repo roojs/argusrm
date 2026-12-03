@@ -21,26 +21,15 @@ namespace Argus.Controller.Dialog
 	/**
 	 * Startup window for saved server connections.
 	 *
-	 * The page starts as ''Connecting'' with ''Attempt *n* of 10''.
-	 * One server that answers opens {@link Window}. Several answers
-	 * ask which server to use. None offers local deregister, retry,
-	 * and registration. Each failed TCP or TLS hello bumps the
-	 * attempt (up to ten) and keeps ''Deregister locally'' and
-	 * ''Connect a remote machine'' on screen while the probe runs.
-	 * An empty list offers registration only. The header X closes the
-	 * window. With no saved server the page is titled
-	 * ''Argus Remote Manager'' and offers a local login or a
-	 * remote connection. ''Log in to local machine'' runs the
-	 * Polkit certificate command and stores it in the user
-	 * keyring. ''Connect a remote machine'' opens
-	 * {@link Argus.Shared.RegisterWindow}. Closing that returns
-	 * here. A saved server is used only when that certificate
-	 * is present. Success shows ''Server registered'', then
-	 * probes the saved addresses and opens the main window.
-		 * {@link Tab.Settings} opens this again. Pass ''add'' to
-		 * register another server. Pass ''choose'' after disconnect
-		 * so one live server stays a choice. Pass a saved name to
-		 * open that server and replace the window on screen.
+	 * With saved servers the page is ''Connecting'' and a timer.
+	 * The first saved server is tried, then the next, until one
+	 * answers and opens {@link Window}. Buttons wait until every
+	 * saved server has failed. With no saved server, or when
+	 * adding one, {@link Argus.Shared.RegisterWindow} is already
+	 * looking for a management server. ''Register on this machine''
+	 * on Linux runs the Polkit certificate command. Pass ''add''
+	 * to open that hunt for another server. Pass a saved name to
+	 * open that server and replace the window on screen.
 	 *
 	 * == Example ==
 	 *
@@ -55,6 +44,7 @@ namespace Argus.Controller.Dialog
 		public bool opened = false;
 		private Gtk.Label heading;
 		private Gtk.Label body;
+		private Gtk.Label seconds;
 		private Gtk.Box actions;
 		private Gee.ArrayList<Argus.Controller.SQT.Server> servers {
 			get; set; default = new Gee.ArrayList<Argus.Controller.SQT.Server>();
@@ -69,8 +59,9 @@ namespace Argus.Controller.Dialog
 		private int address_index = 0;
 		private int generation = 0;
 		private bool running = true;
-		private const int CONNECT_MAX_ATTEMPTS = 10;
-		private int connect_attempt = 0;
+		private int64 connect_mark = 0;
+		private uint connect_clock_id = 0;
+		private string version_failure = "";
 		private uint connect_retry_id = 0;
 		private bool registration_dialog_open = false;
 		/**
@@ -159,6 +150,11 @@ namespace Argus.Controller.Dialog
 			};
 			body_box.append(this.heading);
 			body_box.append(this.body);
+			this.seconds = new Gtk.Label("0") {
+				visible = false,
+				css_classes = { "title-1" }
+			};
+			body_box.append(this.seconds);
 			body_box.append(this.actions);
 			content.append(body_box);
 			this.set_child(content);
@@ -167,6 +163,10 @@ namespace Argus.Controller.Dialog
 #endif
 			this.closed.connect(() => {
 				this.running = false;
+				if (this.connect_clock_id != 0) {
+					GLib.Source.remove(this.connect_clock_id);
+					this.connect_clock_id = 0;
+				}
 				if (this.opened || this.app.running_window
 					|| this.registration_dialog_open) {
 					return;
@@ -189,7 +189,7 @@ namespace Argus.Controller.Dialog
 		/**
 		 * Load saved servers from SQLite and try each address.
 		 *
-		 * An empty list offers ''Log in to register''.
+		 * An empty list opens the registration hunt.
 		 * An unreadable store offers retry and registration.
 		 */
 		private void check()
@@ -205,20 +205,17 @@ namespace Argus.Controller.Dialog
 				GLib.Source.remove(this.connect_retry_id);
 				this.connect_retry_id = 0;
 			}
-			this.connect_attempt = 0;
-			if (!this.adding) {
-				this.show_connecting("");
-			}
+			this.version_failure = "";
 			try {
 				var store = new Argus.Controller.Store.Server(this.app);
 				this.servers = store.list();
 			} catch (GLib.Error e) {
 #if ANDROID
 				this.page("Could not connect", e.message,
-					{ "Retry", "Connect a remote machine" }, { "retry", "remote" });
+					{ "Retry", "Add new Management server" }, { "retry", "remote" });
 #else
 				this.page("Could not connect", e.message,
-					{ "Retry", "Log in to register" }, { "retry", "register" });
+					{ "Retry", "Register on this machine" }, { "retry", "register" });
 #endif
 				return;
 			}
@@ -229,29 +226,10 @@ namespace Argus.Controller.Dialog
 				}
 			}
 			this.servers = with_pem;
-			if (this.prefer == "" && !this.choose && this.servers.size > 0) {
-				Argus.Controller.SQT.Server? recent = null;
-				foreach (var row in this.servers) {
-					if (recent == null || row.updated_dt > recent.updated_dt) {
-						recent = row;
-					}
-				}
-				if (recent != null) {
-					this.prefer = recent.name;
-				}
-			}
 			if (this.servers.size < 1 || this.adding) {
-#if ANDROID
-				this.page("Argus Remote Manager", "",
-					{ "Connect a remote machine" }, { "remote" });
-#else
-				this.page("Argus Remote Manager", "",
-					{ "Log in to local machine", "Connect a remote machine" },
-					{ "register", "remote" });
-#endif
+				this.connect_remote();
 				return;
 			}
-			this.connect_attempt = 1;
 			this.show_connecting(this.connect_progress_label());
 			this.probe(ticket);
 		}
@@ -261,12 +239,7 @@ namespace Argus.Controller.Dialog
 		 */
 		private string connect_progress_label(string detail = "")
 		{
-			var text = "Attempt " + this.connect_attempt.to_string() +
-				" of " + this.CONNECT_MAX_ATTEMPTS.to_string();
-			if (detail != "") {
-				text += "\n" + detail;
-			}
-			return text;
+			return detail;
 		}
 
 		/**
@@ -292,20 +265,23 @@ namespace Argus.Controller.Dialog
 			this.heading.label = "Connecting";
 			this.body.label = body;
 			this.body.visible = body != "";
-			string[] labels = {
-				"Deregister locally", "Connect a remote machine"
-			};
-			string[] responses = { "local", "remote" };
 			var child = this.actions.get_first_child();
 			while (child != null) {
 				var next = child.get_next_sibling();
 				this.actions.remove(child);
 				child = next;
 			}
-			this.actions.visible = true;
-			this.actions.orientation = Gtk.Orientation.HORIZONTAL;
-			for (var i = 0; i < labels.length; i++) {
-				this.add_button(responses[i], labels[i], i == labels.length - 1);
+			this.actions.visible = false;
+			this.seconds.visible = true;
+			this.connect_mark = GLib.get_monotonic_time();
+			this.seconds.label = "0";
+			if (this.connect_clock_id == 0) {
+				this.connect_clock_id = GLib.Timeout.add_seconds(1, () => {
+					var elapsed = (GLib.get_monotonic_time() - this.connect_mark) /
+						1000000;
+					this.seconds.label = elapsed.to_string();
+					return true;
+				});
 			}
 		}
 
@@ -319,29 +295,18 @@ namespace Argus.Controller.Dialog
 			if (ticket != this.generation || !this.running || this.opened) {
 				return;
 			}
-			if (this.connect_attempt >= this.CONNECT_MAX_ATTEMPTS) {
-				this.connect_give_up();
-				return;
-			}
-			this.connect_attempt++;
-			this.show_connecting(this.connect_progress_label());
 			this.probe(ticket);
 		}
 
 		/**
-		 * No saved address answered after {@link CONNECT_MAX_ATTEMPTS} tries.
+		 * No saved address answered.
 		 */
 		private void connect_give_up()
 		{
-#if ANDROID
-			this.page("Could not connect", "The saved server did not answer.",
-				{ "Deregister locally", "Retry", "Connect a remote machine" },
+			this.page("Could not connect",
+				"None of the saved management servers answered.",
+				{ "Deregister locally", "Retry", "Add new Management server" },
 				{ "local", "retry", "remote" });
-#else
-			this.page("Could not connect", "The saved server did not answer.",
-				{ "Deregister locally", "Retry", "Log in to register" },
-				{ "local", "retry", "register" });
-#endif
 		}
 
 		/**
@@ -414,43 +379,17 @@ namespace Argus.Controller.Dialog
 					} catch (GLib.Error e) {
 						GLib.warning("%s", e.message);
 					}
-					this.reached.add(row);
 					this.answered.set(row.name, connect_host);
-					if (this.prefer != "" && row.name == this.prefer) {
-						this.use(row);
-						return;
-					}
-					this.next++;
-					this.address_index = 0;
-					this.probe(ticket);
+					this.use(row);
 				});
 				return;
 			}
-			if (this.reached.size == 1 && !this.choose) {
-				this.use(this.reached.get(0));
+			if (this.version_failure != "") {
+				this.page("Could not connect", this.version_failure,
+					{ "Retry" }, { "retry" });
 				return;
 			}
-			if (this.reached.size > 0) {
-				string[] labels = {};
-				string[] responses = {};
-				foreach (var row in this.reached) {
-					labels += row.name;
-					responses += row.name;
-				}
-				if (this.choose) {
-					labels += "Add a connection";
-					responses += "remote";
-				}
-				this.page("Choose a server", "", labels, responses);
-				return;
-			}
-			if (this.connect_attempt >= this.CONNECT_MAX_ATTEMPTS) {
-				this.connect_give_up();
-				return;
-			}
-			this.next = 0;
-			this.address_index = 0;
-			this.probe(ticket);
+			this.connect_give_up();
 		}
 
 		/**
@@ -468,6 +407,11 @@ namespace Argus.Controller.Dialog
 				this.connect_retry_id = 0;
 			}
 			this.heading.label = heading;
+			this.seconds.visible = false;
+			if (this.connect_clock_id != 0) {
+				GLib.Source.remove(this.connect_clock_id);
+				this.connect_clock_id = 0;
+			}
 			this.body.label = body;
 			this.body.visible = body != "";
 			var child = this.actions.get_first_child();
@@ -522,23 +466,6 @@ namespace Argus.Controller.Dialog
 				}
 				if (response == "recover") {
 					this.recover_local_registration();
-					return;
-				}
-				if (response == "another") {
-					string[] labels = {};
-					string[] responses = {};
-					foreach (var row in this.servers) {
-						if (row.name == "" || !row.has_certificate) {
-							continue;
-						}
-						labels += row.name;
-						responses += row.name;
-					}
-					if (labels.length == 0) {
-						this.connect_remote();
-						return;
-					}
-					this.page("Choose a server", "", labels, responses);
 					return;
 				}
 				foreach (var connection in this.reached) {
@@ -633,7 +560,7 @@ namespace Argus.Controller.Dialog
 					GLib.SubprocessFlags.STDOUT_PIPE | GLib.SubprocessFlags.STDERR_PIPE);
 			} catch (GLib.Error e) {
 				this.page("Could not request administrator access", e.message,
-					{ "Retry", "Log in to register" }, { "retry", "register" });
+					{ "Retry", "Register on this machine" }, { "retry", "register" });
 				return;
 			}
 			proc.communicate_utf8_async.begin(null, null, (obj, res) => {
@@ -646,7 +573,7 @@ namespace Argus.Controller.Dialog
 					proc.communicate_utf8_async.end(res, out stdout_text, out stderr_text);
 				} catch (GLib.Error e) {
 					this.page("Could not request administrator access", e.message,
-						{ "Retry", "Log in to register" }, { "retry", "register" });
+						{ "Retry", "Register on this machine" }, { "retry", "register" });
 					return;
 				}
 				var output = stdout_text != null ? stdout_text.strip() : "";
@@ -657,7 +584,7 @@ namespace Argus.Controller.Dialog
 						message = "Administrator access was not granted.";
 					}
 					this.page(failed, message,
-						{ "Retry", "Log in to register" }, { "retry", "register" });
+						{ "Retry", "Register on this machine" }, { "retry", "register" });
 					return;
 				}
 				var data = new Argus.Shared.SQT.Server() {
@@ -675,17 +602,15 @@ namespace Argus.Controller.Dialog
 				if (option == "--deregister") {
 					if (data.error != "") {
 						this.page(failed, data.error,
-							{ "Retry", "Log in to register" }, { "retry", "register" });
+							{ "Retry", "Register on this machine" }, { "retry", "register" });
 						return;
 					}
 					if (prior_error != "") {
 						this.page(failed, prior_error,
-							{ "Retry", "Log in to register" }, { "retry", "register" });
+							{ "Retry", "Register on this machine" }, { "retry", "register" });
 						return;
 					}
-					this.page("Argus Remote Manager", "",
-						{ "Log in to local machine", "Connect a remote machine" },
-						{ "register", "remote" });
+					this.connect_remote();
 					return;
 				}
 				if (data.error != "" || data.name == "" || data.port < 1
@@ -704,7 +629,7 @@ namespace Argus.Controller.Dialog
 						return;
 					}
 					this.page(failed, message,
-						{ "Retry", "Log in to register" }, { "retry", "register" });
+						{ "Retry", "Register on this machine" }, { "retry", "register" });
 					return;
 				}
 				var reg = new Argus.Shared.Register() {
@@ -756,14 +681,14 @@ namespace Argus.Controller.Dialog
 					if (old_fp != fingerprint) {
 						this.page("Could not register",
 							"The saved server certificate does not match.",
-							{ "Retry", "Log in to register" }, { "retry", "register" });
+							{ "Retry", "Register on this machine" }, { "retry", "register" });
 						return;
 					}
 					break;
 				}
 			} catch (GLib.Error e) {
 				this.page("Could not register", e.message,
-					{ "Retry", "Log in to register" }, { "retry", "register" });
+					{ "Retry", "Register on this machine" }, { "retry", "register" });
 				return;
 			}
 			}
@@ -773,11 +698,11 @@ namespace Argus.Controller.Dialog
 #if ANDROID
 				this.page("Could not register",
 					"The registration could not be saved.",
-					{ "Retry", "Connect a remote machine" }, { "retry", "remote" });
+					{ "Retry", "Add new Management server" }, { "retry", "remote" });
 #else
 				this.page("Could not register",
 					"The registration could not be saved.",
-					{ "Retry", "Log in to register" }, { "retry", "register" });
+					{ "Retry", "Register on this machine" }, { "retry", "register" });
 #endif
 				return;
 			}
@@ -882,11 +807,10 @@ namespace Argus.Controller.Dialog
 			var local_error = this.clear_local_saved();
 			if (local_error != "") {
 				this.page("Could not deregister", local_error,
-					{ "Retry", "Connect a remote machine" }, { "retry", "remote" });
+					{ "Retry", "Add new Management server" }, { "retry", "remote" });
 				return;
 			}
-			this.page("Argus Remote Manager", "",
-				{ "Connect a remote machine" }, { "remote" });
+			this.connect_remote();
 #else
 			var local_error = this.clear_local_saved();
 			this.exe_root("--deregister", GLib.Environment.get_user_name(),
@@ -935,22 +859,16 @@ namespace Argus.Controller.Dialog
 			};
 			this.registration_dialog_open = true;
 			this.can_close = false;
+			window.register_local.connect(() => {
+				this.exe_root("--give-me-a-certificate", "controller",
+					"Registering server", "");
+			});
 			var done = false;
 			window.certificate_received.connect(() => {
 				done = true;
 				var reg = window.registration;
 				if (reg == null || reg.server_row == null || !reg.server_row.has_certificate) {
 					this.registration_dialog_open = false;
-#if ANDROID
-					this.page("Could not register",
-						"The server did not return a connection.",
-						{ "Connect a remote machine" }, { "remote" });
-#else
-					this.page("Could not register",
-						"The server did not return a connection.",
-						{ "Log in to local machine", "Connect a remote machine" },
-						{ "register", "remote" });
-#endif
 					return;
 				}
 				reg.client_db = this.app.client_db;
@@ -965,14 +883,15 @@ namespace Argus.Controller.Dialog
 				if (done || this.opened || !this.running) {
 					return;
 				}
-#if ANDROID
-				this.page("Argus Remote Manager", "",
-					{ "Connect a remote machine" }, { "remote" });
-#else
-				this.page("Argus Remote Manager", "",
-					{ "Log in to local machine", "Connect a remote machine" },
-					{ "register", "remote" });
-#endif
+				if (this.app.running_window) {
+					this.request_close();
+					return;
+				}
+				if (this.servers.size > 0) {
+					this.connect_give_up();
+					return;
+				}
+				this.request_close();
 			});
 			window.present(this);
 			window.show_add();
@@ -993,15 +912,7 @@ namespace Argus.Controller.Dialog
 			var host = this.answered.get(server.name);
 			if (host == null || host == "") {
 				this.opened = false;
-#if ANDROID
-				this.page("Could not connect", "The saved server did not answer.",
-					{ "Deregister locally", "Retry", "Connect a remote machine" },
-					{ "local", "retry", "remote" });
-#else
-				this.page("Could not connect", "The saved server did not answer.",
-					{ "Deregister locally", "Retry", "Log in to register" },
-					{ "local", "retry", "register" });
-#endif
+				this.connect_give_up();
 				return;
 			}
 			GLib.TlsCertificate certificate;
@@ -1025,10 +936,10 @@ namespace Argus.Controller.Dialog
 				this.opened = false;
 #if ANDROID
 				this.page("Could not connect", e.message,
-					{ "Retry", "Connect a remote machine" }, { "retry", "remote" });
+					{ "Retry", "Add new Management server" }, { "retry", "remote" });
 #else
 				this.page("Could not connect", e.message,
-					{ "Retry", "Log in to register" }, { "retry", "register" });
+					{ "Retry", "Register on this machine" }, { "retry", "register" });
 #endif
 				return;
 			}
@@ -1044,6 +955,10 @@ namespace Argus.Controller.Dialog
 			rpc.configure_tls.connect((tls) => {
 				tls.certificate = certificate;
 				tls.database = trust;
+				var base_stream = tls.base_io_stream as GLib.SocketConnection;
+				if (base_stream != null && rpc.call_timeout_seconds > 0) {
+					base_stream.socket.timeout = rpc.call_timeout_seconds;
+				}
 			});
 			rpc.connect.begin(new OLLMrpc.Request() {
 				method = "RPC-Daemon.hello",
@@ -1067,58 +982,16 @@ namespace Argus.Controller.Dialog
 						host, (uint) server.port, rpc.connect_error);
 					var mismatch = rpc.connect_error.has_prefix("The server is ") &&
 						rpc.connect_error.contains(". This client is ");
-					if (!mismatch &&
-						this.connect_attempt < this.CONNECT_MAX_ATTEMPTS) {
-						this.connect_attempt++;
-						this.show_connecting(this.connect_progress_label(
-							"Opening " + host + "…"));
-						var retry_server = server;
-						var retry_ticket = this.generation;
-						if (this.connect_retry_id != 0) {
-							GLib.Source.remove(this.connect_retry_id);
-						}
-						this.connect_retry_id = GLib.Timeout.add_seconds(1, () => {
-							this.connect_retry_id = 0;
-							if (retry_ticket != this.generation
-								|| !this.running || this.opened) {
-								return false;
-							}
-							this.use(retry_server);
-							return false;
-						});
-						return;
-					}
 					if (mismatch) {
-						var where = host;
-						if (where == "") {
-							where = server.name;
-						}
 						var detail = rpc.connect_error;
-						if (server.name != "" && server.name != where) {
+						if (server.name != "" && server.name != host) {
 							detail = server.name + "\n" + rpc.connect_error;
 						}
-						var kept = new Gee.ArrayList<Argus.Controller.SQT.Server>();
-						foreach (var row in this.servers) {
-							if (row.name == server.name) {
-								continue;
-							}
-							kept.add(row);
-						}
-						this.servers = kept;
-						this.page("Could not connect to " + where, detail,
-							{ "Retry", "Select another server" },
-							{ "retry", "another" });
-						return;
+						this.version_failure = detail;
 					}
-#if ANDROID
-					this.page("Could not connect", rpc.connect_error,
-						{ "Deregister locally", "Retry", "Connect a remote machine" },
-						{ "local", "retry", "remote" });
-#else
-					this.page("Could not connect", rpc.connect_error,
-						{ "Deregister locally", "Retry", "Log in to register" },
-						{ "local", "retry", "register" });
-#endif
+					this.next++;
+					this.address_index = 0;
+					this.probe(this.generation);
 					return;
 				}
 				var app = this.app;

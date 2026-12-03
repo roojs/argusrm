@@ -44,20 +44,29 @@ namespace Argus.Shared
 		/**
 		 * Latest line from {@link poll}. Empty until a service
 		 * with TXT ''id'' is found, or ''none'' after a failure.
+		 * Empty again when that service's browse record expires.
 		 */
 		private string found = "";
+
+		/**
+		 * Instance name stored in {@link found}.
+		 *
+		 * A browse record with TTL 0 for this name clears the line,
+		 * so a closed registration broadcast is no longer a hit.
+		 */
+		private string instance = "";
 		private bool client_up = false;
 		private bool busy = false;
 		private string16 query_name;
 		private string16 resolve_name;
-		private Windows.DNS_SERVICE_CANCEL cancel;
-		private Windows.DNS_SERVICE_CANCEL resolve_cancel;
+		private WinDns.DNS_SERVICE_CANCEL cancel;
+		private WinDns.DNS_SERVICE_CANCEL resolve_cancel;
 
-		private static Windows.DNS_SERVICE_BROWSE_CALLBACK browse_proc = (status, context, record) => {
+		private static WinDns.DNS_SERVICE_BROWSE_CALLBACK browse_proc = (status, context, record) => {
 			((Browse) context).browse(status, record);
 		};
 
-		private static Windows.DNS_SERVICE_RESOLVE_COMPLETE resolve_proc = (status, context, instance) => {
+		private static WinDns.DNS_SERVICE_RESOLVE_COMPLETE resolve_proc = (status, context, instance) => {
 			((Browse) context).resolve(status, instance);
 		};
 
@@ -70,18 +79,18 @@ namespace Argus.Shared
 		 * @param status result status from ''DnsServiceBrowse''
 		 * @param record records for one service, freed here
 		 */
-		private void browse(uint32 status, Windows.DNS_RECORDW* record)
+		private void browse(uint32 status, WinDns.DNS_RECORDW* record)
 		{
-			if (status == Windows.ERROR_CANCELLED) {
+			if (status == WinDns.ERROR_CANCELLED) {
 				if (record != null) {
-					Windows.DnsFree(record, Windows.DNS_FREE_TYPE.DnsFreeRecordList);
+					WinDns.DnsFree(record, WinDns.DNS_FREE_TYPE.DnsFreeRecordList);
 				}
 				return;
 			}
-			if (status != Windows.ERROR_SUCCESS) {
+			if (status != WinDns.ERROR_SUCCESS) {
 				GLib.warning("broadcast browse failed: %u", status);
 				if (record != null) {
-					Windows.DnsFree(record, Windows.DNS_FREE_TYPE.DnsFreeRecordList);
+					WinDns.DnsFree(record, WinDns.DNS_FREE_TYPE.DnsFreeRecordList);
 				}
 				GLib.Idle.add(() => {
 					this.found = "none";
@@ -89,21 +98,40 @@ namespace Argus.Shared
 				});
 				return;
 			}
-			if (this.found != "" || record == null) {
-				if (record != null) {
-					Windows.DnsFree(record, Windows.DNS_FREE_TYPE.DnsFreeRecordList);
-				}
+			if (record == null) {
 				return;
 			}
-			unowned Windows.DNS_RECORDW* walk = record;
+			unowned WinDns.DNS_RECORDW* walk = record;
 			var saw = false;
 			while (walk != null) {
-				if (walk.wType != Windows.DNS_TYPE_PTR || walk.dwTtl == 0 || walk.DataPTR.pNameHost == null) {
+				if (walk.wType == WinDns.DNS_TYPE_PTR && walk.dwTtl == 0 &&
+					walk.DataPTR.pNameHost != null && this.instance != "") {
+					try {
+						var gone = ((string16) walk.DataPTR.pNameHost).to_utf8();
+						if (gone == this.instance) {
+							GLib.Idle.add(() => {
+								if (this.instance != gone) {
+									return false;
+								}
+								this.found = "";
+								this.instance = "";
+								return false;
+							});
+						}
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+					}
+					walk = walk.pNext;
+					continue;
+				}
+				if (this.found != "" || walk.wType != WinDns.DNS_TYPE_PTR ||
+					walk.dwTtl == 0 || walk.DataPTR.pNameHost == null) {
 					walk = walk.pNext;
 					continue;
 				}
 				try {
 					var instance_name = ((string16) walk.DataPTR.pNameHost).to_utf8();
+					this.instance = instance_name;
 					this.resolve_name = instance_name.to_utf16();
 				} catch (GLib.Error e) {
 					GLib.warning("%s", e.message);
@@ -113,20 +141,20 @@ namespace Argus.Shared
 				saw = true;
 				break;
 			}
-			Windows.DnsFree(record, Windows.DNS_FREE_TYPE.DnsFreeRecordList);
+			WinDns.DnsFree(record, WinDns.DNS_FREE_TYPE.DnsFreeRecordList);
 			if (!saw) {
 				return;
 			}
 			this.busy = true;
-			var request = Windows.DNS_SERVICE_RESOLVE_REQUEST();
-			request.Version = Windows.DNS_QUERY_REQUEST_VERSION1;
+			var request = WinDns.DNS_SERVICE_RESOLVE_REQUEST();
+			request.Version = WinDns.DNS_QUERY_REQUEST_VERSION1;
 			request.InterfaceIndex = 0;
 			request.QueryName = this.resolve_name;
 			request.pResolveCompletionCallback = Browse.resolve_proc;
 			request.pQueryContext = this;
-			this.resolve_cancel = Windows.DNS_SERVICE_CANCEL();
-			var resolve_status = Windows.DnsServiceResolve(ref request, ref this.resolve_cancel);
-			if (resolve_status != Windows.DNS_REQUEST_PENDING) {
+			this.resolve_cancel = WinDns.DNS_SERVICE_CANCEL();
+			var resolve_status = WinDns.DnsServiceResolve(ref request, ref this.resolve_cancel);
+			if (resolve_status != WinDns.DNS_REQUEST_PENDING) {
 				GLib.warning("broadcast resolve failed: %d", resolve_status);
 				this.busy = false;
 			}
@@ -141,17 +169,19 @@ namespace Argus.Shared
 		 * @param status result status from ''DnsServiceResolve''
 		 * @param instance resolved service, freed here
 		 */
-		private void resolve(uint32 status, Windows.DNS_SERVICE_INSTANCE* instance)
+		private void resolve(uint32 status, WinDns.DNS_SERVICE_INSTANCE* instance)
 		{
-			if (status != Windows.ERROR_SUCCESS || instance == null) {
+			if (status != WinDns.ERROR_SUCCESS || instance == null) {
 				if (instance != null) {
-					Windows.DnsServiceFreeInstance(instance);
+					WinDns.DnsServiceFreeInstance(instance);
 				}
+				this.instance = "";
 				this.busy = false;
 				return;
 			}
 			if (instance.ip4Address == null || instance.keys == null || instance.values == null) {
-				Windows.DnsServiceFreeInstance(instance);
+				WinDns.DnsServiceFreeInstance(instance);
+				this.instance = "";
 				this.busy = false;
 				return;
 			}
@@ -171,7 +201,8 @@ namespace Argus.Shared
 				index++;
 			}
 			if (id == "") {
-				Windows.DnsServiceFreeInstance(instance);
+				WinDns.DnsServiceFreeInstance(instance);
+				this.instance = "";
 				this.busy = false;
 				return;
 			}
@@ -179,9 +210,10 @@ namespace Argus.Shared
 			var host = "%u.%u.%u.%u".printf(raw & 0xff, (raw >> 8) & 0xff,
 				(raw >> 16) & 0xff, (raw >> 24) & 0xff);
 			var line = id + "\n" + host + ":" + instance.wPort.to_string();
-			Windows.DnsServiceFreeInstance(instance);
+			var name = this.instance;
+			WinDns.DnsServiceFreeInstance(instance);
 			GLib.Idle.add(() => {
-				if (this.found != "") {
+				if (this.instance != name || this.found != "") {
 					return false;
 				}
 				this.found = line;
@@ -205,6 +237,7 @@ namespace Argus.Shared
 				return;
 			}
 			this.found = "";
+			this.instance = "";
 			this.busy = false;
 			try {
 				this.query_name = "_rpc._tcp.local".to_utf16();
@@ -213,15 +246,15 @@ namespace Argus.Shared
 				this.found = "none";
 				return;
 			}
-			var request = Windows.DNS_SERVICE_BROWSE_REQUEST();
-			request.Version = Windows.DNS_QUERY_REQUEST_VERSION1;
+			var request = WinDns.DNS_SERVICE_BROWSE_REQUEST();
+			request.Version = WinDns.DNS_QUERY_REQUEST_VERSION1;
 			request.InterfaceIndex = 0;
 			request.QueryName = this.query_name;
 			request.pBrowseCallback = Browse.browse_proc;
 			request.pQueryContext = this;
-			this.cancel = Windows.DNS_SERVICE_CANCEL();
-			var status = Windows.DnsServiceBrowse(ref request, ref this.cancel);
-			if (status != Windows.DNS_REQUEST_PENDING) {
+			this.cancel = WinDns.DNS_SERVICE_CANCEL();
+			var status = WinDns.DnsServiceBrowse(ref request, ref this.cancel);
+			if (status != WinDns.DNS_REQUEST_PENDING) {
 				GLib.warning("broadcast browse failed: %d", status);
 				this.found = "none";
 				return;
@@ -232,8 +265,9 @@ namespace Argus.Shared
 		/**
 		 * Latest browse line.
 		 *
-		 * Empty while waiting. ''none'' when browse failed.
-		 * Otherwise the id, a newline, and ''host:port''.
+		 * Empty while waiting, and empty after the service record
+		 * expires. ''none'' when browse failed. Otherwise the id,
+		 * a newline, and ''host:port''.
 		 *
 		 * @return the line described above
 		 */
@@ -254,8 +288,8 @@ namespace Argus.Shared
 				return;
 			}
 			this.client_up = false;
-			var status = Windows.DnsServiceBrowseCancel(ref this.cancel);
-			if (status != Windows.ERROR_SUCCESS) {
+			var status = WinDns.DnsServiceBrowseCancel(ref this.cancel);
+			if (status != WinDns.ERROR_SUCCESS) {
 				GLib.warning("broadcast browse cancel failed: %d", status);
 			}
 		}

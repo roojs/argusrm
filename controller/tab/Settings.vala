@@ -21,12 +21,12 @@ namespace Argus.Controller.Tab
 	/**
 	 * Settings page.
 	 *
-	 * The Servers group lists each saved server. The server
+	 * The Companies group lists each saved company. The company
 	 * this window has open shows a green circle. Expanding
 	 * that row offers deregister and disconnect via
 	 * {@link Argus.Controller.Widget.HoldButton}. Holding for two
-	 * seconds closes this window
-	 * and returns to the startup check, which waits for a choice.
+	 * seconds removes that saved company, closes this window,
+	 * and walks the remaining companies.
 	 * Expanding another row offers connect. Add a connection is
 	 * the last row in that group. Connect and add open
 	 * {@link Dialog.Bootstrap}.
@@ -46,7 +46,7 @@ namespace Argus.Controller.Tab
 		public Argus.Controller.Window window;
 
 		/**
-		 * Build the Servers group for one open window.
+		 * Build the Companies group for one open window.
 		 *
 		 * @param window the controller window this page belongs to
 		 */
@@ -56,7 +56,7 @@ namespace Argus.Controller.Tab
 			this.hexpand = true;
 			this.vexpand = true;
 			var servers = new Adw.PreferencesGroup() {
-				title = "Servers"
+				title = "Companies"
 			};
 			var saved = new Gee.ArrayList<Argus.Controller.SQT.Server>();
 			var broken = false;
@@ -94,16 +94,22 @@ namespace Argus.Controller.Tab
 						hexpand = true
 					};
 					disconnect.tooltip_text = "Press and hold to disconnect";
+					var open_row = row;
 					disconnect.confirmed.connect(() => {
 						this.window.app.running_window = false;
 						this.window.app.rpc.disconnect();
+						try {
+							open_row.remove(this.window.app.client_db);
+						} catch (GLib.Error e) {
+							GLib.warning("%s", e.message);
+						}
 #if ANDROID
 						this.window.unload();
-						new Dialog.Bootstrap(this.window.app, "choose").present(this.window);
+						new Dialog.Bootstrap(this.window.app).present(this.window);
 #else
 						this.window.leaving = true;
 						this.window.close();
-						new Dialog.Bootstrap(this.window.app, "choose").present(null);
+						new Dialog.Bootstrap(this.window.app).present(null);
 #endif
 					});
 					server.add_row(disconnect);

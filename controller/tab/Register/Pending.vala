@@ -116,7 +116,42 @@ namespace Argus.Controller.Tab.Register
 			this.append(this.stop_bulk);
 			this.append(this.toasts);
 			this.window.app.rpc.notification.connect((notification) => {
+				if (notification.method == "event.agent" &&
+					notification.action == "connected" &&
+					notification.args.size >= 1) {
+					var fp = notification.args.get(0).get_string();
+					var row_at = 0;
+					while (row_at < this.queue.store.items.size) {
+						if (this.queue.store.items.get(row_at).fingerprint != fp) {
+							row_at++;
+							continue;
+						}
+						var pending_id = (int) this.queue.store.items.get(row_at).id;
+						this.queue.store.completion.unset(pending_id);
+						this.queue.store.drop(pending_id);
+					}
+					return;
+				}
 				if (notification.method != "event.pair") {
+					return;
+				}
+				if ((notification.action == "stalled" ||
+					notification.action == "resumed") &&
+					notification.args.size >= 1) {
+					var fp = notification.args.get(0).get_string();
+					var status = "failed";
+					if (notification.action == "resumed") {
+						status = "pending agent completion";
+					}
+					for (var row_at = 0; row_at < this.queue.store.items.size; row_at++) {
+						if (this.queue.store.items.get(row_at).fingerprint != fp) {
+							continue;
+						}
+						var pending_id = (int) this.queue.store.items.get(row_at).id;
+						this.queue.store.completion.set(pending_id, status);
+						this.queue.store.picked.unset(pending_id);
+						this.queue.store.items_changed((uint) row_at, 1, 1);
+					}
 					return;
 				}
 				if (notification.action != "pending") {
@@ -132,6 +167,10 @@ namespace Argus.Controller.Tab.Register
 					name = notification.args.get(2).get_string();
 				}
 				this.queue.add_machine(id, ip, name);
+				if (notification.args.size > 3 && this.queue.store.items.size > 0) {
+					this.queue.store.items.get(this.queue.store.items.size - 1).fingerprint =
+						notification.args.get(3).get_string();
+				}
 			});
 		}
 
@@ -167,9 +206,21 @@ namespace Argus.Controller.Tab.Register
 					return;
 				}
 				for (var i = 0; i < ids.length; i++) {
-					this.queue.store.completion.set(ids[i],
+					if (!accept) {
+						this.queue.store.drop((int64) ids[i]);
+						continue;
+					}
+					var pending_id = (int) ids[i];
+					this.queue.store.completion.set(pending_id,
 						"pending agent completion");
-					this.queue.store.picked.unset(ids[i]);
+					this.queue.store.picked.unset(pending_id);
+					for (var row_at = 0; row_at < this.queue.store.items.size; row_at++) {
+						if ((int) this.queue.store.items.get(row_at).id != pending_id) {
+							continue;
+						}
+						this.queue.store.items_changed((uint) row_at, 1, 1);
+						break;
+					}
 				}
 			});
 		}

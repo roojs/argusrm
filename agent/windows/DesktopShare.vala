@@ -16,6 +16,9 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
+[CCode (cname = "argus_wide_at", cheader_filename = "bindings.h")]
+private extern uint16 argus_wide_at (string16 text, uint64 index);
+
 namespace Argus.Agent.Windows
 {
 	using Win32;
@@ -237,7 +240,7 @@ namespace Argus.Agent.Windows
 			var cmd_buf = new GLib.Array<uint16>();
 			var cmd_len = wide_length(wide_cmd);
 			for (var idx = (uint64) 0; idx < cmd_len; idx++) {
-				var unit = wide_at(wide_cmd, idx);
+				var unit = argus_wide_at(wide_cmd, idx);
 				cmd_buf.append_val(unit);
 			}
 			var nul = (uint16) 0;

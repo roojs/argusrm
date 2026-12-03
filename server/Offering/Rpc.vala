@@ -272,6 +272,32 @@ namespace Argus.Server.Offering
 				}
 			}
 			if (queued) {
+				var prior = new Gee.ArrayList<Argus.Shared.Agent>();
+				var prior_int = new Gee.HashMap<string, int>();
+				var prior_text = new Gee.HashMap<string, string>();
+				prior_int.set("status", 1);
+				prior_text.set("fingerprint", signed.fingerprint);
+				try {
+					Argus.Shared.Agent.query(this.app.db).selectWhere(
+						"WHERE fingerprint = $fingerprint AND status = $status",
+						prior_int, prior_text, prior);
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+					request.reply(new OLLMrpc.Response() {
+						error = new OLLMrpc.Error.INTERNAL_ERROR(
+							"could not read registration")
+					});
+					return;
+				}
+				if (prior.size > 0) {
+					this.enroll_success(request, signed, family, null, null, false);
+					this.app.broadcast(new OLLMrpc.Notification() {
+						method = "event.pair",
+						action = "resumed",
+						args = OLLMrpc.args("s", signed.fingerprint)
+					});
+					return;
+				}
 				var pending_row = new Argus.Shared.AgentPending() {
 					fingerprint = signed.fingerprint,
 					ip = peer,
@@ -324,12 +350,23 @@ namespace Argus.Server.Offering
 			this.enroll_success(request, signed, family, null, agent_row);
 		}
 
+		/**
+		 * Reply to a successful enroll and tell controllers.
+		 *
+		 * @param request the enroll call
+		 * @param signed certificate that was just signed
+		 * @param family agent OS family
+		 * @param pending_row bulk queue row, or null when the machine is live
+		 * @param agent_row live agent row, or null for a bulk queue
+		 * @param announce_done false skips ''event.pair'' action ''done''
+		 */
 		private void enroll_success(
 			OLLMrpc.Request request,
 			Certificate signed,
 			string family,
 			Argus.Shared.AgentPending? pending_row,
-			Argus.Shared.Agent? agent_row
+			Argus.Shared.Agent? agent_row,
+			bool announce_done = true
 		)
 		{
 			var is_controller = agent_row != null && agent_row.is_controller;
@@ -391,9 +428,12 @@ namespace Argus.Server.Offering
 				this.app.broadcast(new OLLMrpc.Notification() {
 					method = "event.pair",
 					action = "pending",
-					args = OLLMrpc.args(
-						"iss", (int) pending_row.id, pending_row.ip, name)
+					args = OLLMrpc.args("isss", (int) pending_row.id,
+						pending_row.ip, name, pending_row.fingerprint)
 				});
+				return;
+			}
+			if (!announce_done) {
 				return;
 			}
 			this.app.broadcast(new OLLMrpc.Notification() {

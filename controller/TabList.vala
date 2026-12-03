@@ -153,7 +153,7 @@ namespace Argus.Controller
 				margin_end = 12
 			};
 			settings_box.append(new Gtk.Image.from_icon_name("preferences-system-symbolic"));
-			settings_box.append(new Gtk.Label("Settings") {
+			settings_box.append(new Gtk.Label("Switch company") {
 				xalign = 0,
 				hexpand = true
 			});
@@ -187,7 +187,7 @@ namespace Argus.Controller
 						break;
 
 					default:
-						this.chosen("settings", "Settings");
+						this.chosen("settings", "Switch company");
 						break;
 				}
 			});
@@ -207,7 +207,7 @@ namespace Argus.Controller
 						break;
 
 					default:
-						this.chosen("settings", "Settings");
+						this.chosen("settings", "Switch company");
 						break;
 				}
 			});
