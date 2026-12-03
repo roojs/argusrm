@@ -220,6 +220,8 @@ namespace Argus.Agent
 
 		private void on_connecting()
 		{
+			this.app.status_notice = "Connecting";
+			this.app.state_changed();
 			this.connect_attempt_until = GLib.get_monotonic_time() + (int64) 8 * 1000 * 1000;
 			this.attempt_generation++;
 			var generation = this.attempt_generation;
@@ -354,6 +356,8 @@ namespace Argus.Agent
 		{
 			this.client_newer = false;
 			Application.connection_down = false;
+			this.app.status_notice = "";
+			this.app.state_changed();
 			this.failure_detail = "";
 			this.reconnect_at = 0;
 			this.connect_attempt_until = 0;

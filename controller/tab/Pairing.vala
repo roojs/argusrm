@@ -82,7 +82,31 @@ namespace Argus.Controller.Tab
 			checks.bind.connect((obj) => {
 				var item = (Gtk.ListItem) obj;
 				var row = (Argus.Shared.AgentPending) item.item;
+				var pending_id = (int) row.id;
+				if (this.store.completion.has_key(pending_id)) {
+					var status = this.store.completion.get(pending_id);
+					if (item.child == null || !(item.child is Gtk.Label)) {
+						item.child = new Gtk.Label(status) {
+							halign = Gtk.Align.CENTER,
+							wrap = true,
+							wrap_mode = Pango.WrapMode.WORD_CHAR,
+						};
+					} else {
+						((Gtk.Label) item.child).label = status;
+					}
+					return;
+				}
+				if (item.child == null || !(item.child is Gtk.CheckButton)) {
+					item.child = new Gtk.CheckButton() {
+						halign = Gtk.Align.CENTER,
+						valign = Gtk.Align.CENTER,
+					};
+				}
 				var check = (Gtk.CheckButton) item.child;
+				var existing = check.get_data<GLib.Binding>("argus-column-binding");
+				if (existing != null) {
+					existing.unbind();
+				}
 				check.set_data("argus-column-binding", row.bind_property(
 					"picked", check, "active",
 					GLib.BindingFlags.BIDIRECTIONAL | GLib.BindingFlags.SYNC_CREATE));
@@ -187,10 +211,11 @@ namespace Argus.Controller.Tab
 				if (!this.filter.match(row)) {
 					return;
 				}
-				if (this.store.picked.has_key(row.id)) {
+				var pending_id = (int) row.id;
+				if (this.store.picked.has_key(pending_id)) {
 					this.shown_picked++;
 				}
-				if (!this.store.picked.has_key(row.id)) {
+				if (!this.store.picked.has_key(pending_id)) {
 					this.shown_picked--;
 				}
 				this.mark_select();
@@ -200,7 +225,7 @@ namespace Argus.Controller.Tab
 				var n = 0;
 				for (var i = (uint) 0; i < total; i++) {
 					var row = (Argus.Shared.AgentPending) this.listed.get_item(i);
-					if (this.store.picked.has_key(row.id)) {
+					if (this.store.picked.has_key((int) row.id)) {
 						n++;
 					}
 				}

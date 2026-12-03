@@ -83,10 +83,11 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: loopback `tcp://127.0.0.1:4142` (`OLLMrpc.Transport.TcpListen` inside the Windows service).
 - Direction: `argus-tray.exe` calls `argus-agent.exe`.
 - `AgentService.hello` `is`: protocol version, client name. Reply `msg`: `ok`.
-- `AgentService.status`: no arguments. Reply `retval` `as`: `["1"|"0" registered, "1"|"0" connected, tip]`.
+- `AgentService.status`: no arguments. Reply `retval` `i`: status flags (`bit 0` connected, `bit 1` server newer than this agent (`Connection.client_newer`), `bits 2–6` `Argus.Shared.Register.Status`). Reply `msg`: tray tip (same string as `tray_tip`).
 - `AgentService.retry`: no arguments. Reply `msg`: `ok`. Tries the management server again and leaves the registration as it is.
 - `AgentService.register` `ss`: six-digit PIN, `host:port` (or empty to use browse). Reply `retval` `i`: `0` on success or `OLLMrpc.RpcErrorCode`.
 - `AgentService.disconnect`: no arguments. Ends an active remote control session immediately at the signed-in user's request, stops the sharing helper, reports `FAIL_USER_DISCONNECTED`, and broadcasts `agent.desktop_active` `(false)`. Reply `msg`: `ok`.
+- `AgentService.reset_registration`: no args, reply `msg`: `ok`. Clears saved registration and resumes browse listen.
 - Notification `agent.desktop_active` `b`: `active` flag. Sent when remote control starts (`true`) and ends (`false`). While active, the tray updates its tooltip and adds a `Disconnect remote control` action.
 - ℹ️ The handlers are in `agent/windows/TrayServer.vala`, called from `agent/windows/tray/Tray.vala`.
 
@@ -445,7 +446,7 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 ### `agent.status`
 
 - 🔷 Broadcast from `AgentService` over loopback TCP (`127.0.0.1:4142`) to connected `argus-tray.exe` clients.
-- 💩 Arguments `bbs`: `registered`, `connected`, `tip`.
+- 💩 Arguments `is`: status flags `i` (same bit layout as `AgentService.status` `retval`), then tip `s`.
 
 ## Server, after those calls
 

@@ -177,6 +177,8 @@ namespace Argus.Shared
 		 */
 		public bool use_pipe = false;
 
+		public bool listening_ui { get; set; default = false; }
+
 		/**
 		 * True stores this registration as a controller.
 		 *
@@ -528,6 +530,18 @@ namespace Argus.Shared
 			this.tunnel_scan.stop();
 			this.state = this.state.renew(this);
 			this.wire_register_state();
+			if (this.use_pipe && this.listening_ui) {
+				this.title = "Argus RM Agent";
+				this.offer_box.visible = false;
+				this.listen_label.label = "Listening for server broadcast";
+				this.listen_label.add_css_class("title-2");
+				this.address_button.label = "Manual connect";
+				this.address_button.visible = true;
+				this.pin_box.visible = false;
+				this.address_box.visible = false;
+				this.service_spinner.visible = false;
+				return;
+			}
 			this.pin_label.label = "Enter registration PIN";
 			this.pin_entry.text = "";
 			this.pin_box.visible = false;

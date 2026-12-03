@@ -117,12 +117,7 @@ namespace Argus.Controller.Dialog
 				if (rpc == null || !rpc.connected) {
 					return;
 				}
-				int[] ids = new int[this.queue.store.picked.size];
-				var n = 0;
-				foreach (var row in this.queue.store.picked.values) {
-					ids[n] = (int) row.id;
-					n++;
-				}
+				var ids = this.queue.store.picked.keys.to_array();
 				rpc.call.begin(new OLLMrpc.Request() {
 					method = "Offering.reject",
 					args = OLLMrpc.args("ai", ids, ids.length)
@@ -151,12 +146,7 @@ namespace Argus.Controller.Dialog
 				if (rpc == null || !rpc.connected) {
 					return;
 				}
-				int[] ids = new int[this.queue.store.picked.size];
-				var n = 0;
-				foreach (var row in this.queue.store.picked.values) {
-					ids[n] = (int) row.id;
-					n++;
-				}
+				var ids = this.queue.store.picked.keys.to_array();
 				rpc.call.begin(new OLLMrpc.Request() {
 					method = "Offering.accept",
 					args = OLLMrpc.args("ai", ids, ids.length)

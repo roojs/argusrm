@@ -149,12 +149,7 @@ namespace Argus.Controller.Tab.Register
 			if (rpc == null || !rpc.connected) {
 				return;
 			}
-			int[] ids = new int[this.queue.store.picked.size];
-			var n = 0;
-			foreach (var row in this.queue.store.picked.values) {
-				ids[n] = (int) row.id;
-				n++;
-			}
+			var ids = this.queue.store.picked.keys.to_array();
 			var method = accept ? "Offering.accept" : "Offering.reject";
 			rpc.call.begin(new OLLMrpc.Request() {
 				method = method,
@@ -172,7 +167,9 @@ namespace Argus.Controller.Tab.Register
 					return;
 				}
 				for (var i = 0; i < ids.length; i++) {
-					this.queue.store.drop((int64) ids[i]);
+					this.queue.store.completion.set(ids[i],
+						"pending agent completion");
+					this.queue.store.picked.unset(ids[i]);
 				}
 			});
 		}

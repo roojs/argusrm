@@ -8,6 +8,12 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.85] - Unreleased
+
+### Changed
+
+- Android builds use the stable Pixie release list. Snapshot and unstable pins are left out.
+
 ## [0.1.84] - 2026-12-02
 
 ### Added

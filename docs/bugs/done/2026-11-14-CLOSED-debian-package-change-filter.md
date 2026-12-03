@@ -1,6 +1,6 @@
 # Debian Software grid: Change / Recent changes filter
 
-**Status:** ⏳ opened — data is stored; bar control not built
+**Status:** ✅ closed 2026-12-03 — declined. Recent-changes dropdown will not be built. Install/remove timestamps stay on the rows; the bar keeps search, section, and Versions differ. Not useful enough, and not on a critical path. Reopen only if package churn becomes something the grid has to show.
 
 **Pointer:** `docs/bug-fix-process.md`, [5.9.1-DONE-assets-software-data.md](../plans/done/5.9.1-DONE-assets-software-data.md), `controller/filter/DebPackages.vala`, `controller/tab/Asset/DebPackages.vala`, `controller/tab/Asset/SystemInfo.vala` (Status dropdown pattern)
 
@@ -40,8 +40,7 @@
 
 ## Next
 
-- ⏳ Confirm time window and whether filtering is server-side (preferred for large fleets) or client-side on loaded rows.
-- ⏳ Implement and verify on a host with a known package add/remove.
+- ✔️ Closed without a control. Time window and server-side vs client-side filter are moot.
 
 ---
 

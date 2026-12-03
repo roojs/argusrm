@@ -44,8 +44,15 @@ namespace Argus.Controller.Store
 		/**
 		 * Ticked rows, keyed by {@link Argus.Shared.AgentPending.id}.
 		 */
-		public Gee.HashMap<int64?, Argus.Shared.AgentPending> picked {
-			get; private set; default = new Gee.HashMap<int64?, Argus.Shared.AgentPending>();
+		public Gee.HashMap<int, Argus.Shared.AgentPending> picked {
+			get; private set; default = new Gee.HashMap<int, Argus.Shared.AgentPending>();
+		}
+
+		/**
+		 * Post-accept status text, keyed by pending row id.
+		 */
+		public Gee.HashMap<int, string> completion {
+			get; set; default = new Gee.HashMap<int, string>();
 		}
 
 		/**
@@ -108,7 +115,7 @@ namespace Argus.Controller.Store
 		 */
 		public void drop(int64 id)
 		{
-			this.picked.unset(id);
+			this.picked.unset((int) id);
 			for (var i = 0; i < this.items_store.size; i++) {
 				if (this.items_store.get(i).id != id) {
 					continue;
@@ -134,14 +141,15 @@ namespace Argus.Controller.Store
 				hostname = name
 			};
 			row.notify["picked"].connect(() => {
-				var was = this.picked.has_key(row.id);
+				var pending_id = (int) row.id;
+				var was = this.picked.has_key(pending_id);
 				if (row.picked && !was) {
-					this.picked.set(row.id, row);
+					this.picked.set(pending_id, row);
 				}
 				if (!row.picked && was) {
-					this.picked.unset(row.id);
+					this.picked.unset(pending_id);
 				}
-				if (was == this.picked.has_key(row.id)) {
+				if (was == this.picked.has_key(pending_id)) {
 					return;
 				}
 				this.changed(row);

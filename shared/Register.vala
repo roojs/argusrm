@@ -126,6 +126,19 @@ namespace Argus.Shared
 		public Phase phase { get; private set; default = Phase.IDLE; }
 
 		/**
+		 * Tray and service enrollment line (Windows ''agent.status'').
+		 */
+		public enum Status {
+			IDLE,
+			LISTENING,
+			NEED_PIN,
+			BULK_PENDING,
+			REGISTERED,
+		}
+
+		public Status status { get; set; default = Status.IDLE; }
+
+		/**
 		 * Registration host (from browse, manual entry, or
 		 * {@link hostport} setter).
 		 */

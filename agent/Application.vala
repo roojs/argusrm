@@ -586,6 +586,8 @@ namespace Argus.Agent
 			}
 			var cert = GLib.Path.build_filename(GLib.Environment.get_user_data_dir(), "argus", "client.pem");
 			if (!GLib.FileUtils.test(cert, GLib.FileTest.EXISTS)) {
+				this.browse.start();
+				this.state_changed();
 				this.hold();
 				return 0;
 			}

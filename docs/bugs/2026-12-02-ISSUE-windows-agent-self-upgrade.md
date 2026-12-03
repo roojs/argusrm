@@ -41,10 +41,25 @@ None.
 
 ### Proposed fix
 
-None yet. The next step is to run the 0.1.84 installer over the agent that is on snappr-win and read `install.log`.
+Near term only: extend `packaging/windows/argusrm-agent.nsi` with an Apache Maka–style rollback (sibling full-tree backup on the same volume, swap back on `.onInstFailed` / `Abort`, witness `argus-agent.exe`, version marker). No separate C watchdog and no VSS/ReFS clone APIs — Win32 file ops and existing `sc.exe` only.
+
+**Success before backup cleanup**
+
+1. **Required (NSIS):** After `sc start`, poll until `argus-agent` is `RUNNING` (bounded timeout, logged). If not, trigger the rollback swap and fail the install (`Abort` where possible so `.onInstFailed` runs).
+2. **Optional (agent):** Leave the sibling backup until the new service reaches a connected management-server state, then delete the backup and clear a pending-upgrade marker. Defers cleanup until the controller sees the machine again without a second helper process.
+
+**Scope**
+
+- Backup `$INSTDIR` only. Registration and `server.sqlite` stay under the user data dir and are not part of the tree swap.
+- Maka-style rollback covers installer-time failures. `Quit` paths without `Abort` may still leave a broken partial tree; retention + marker allows a cautious re-run adoption (same idea as Maka RECOVERY).
+- A pure-C post-install watchdog (Datadog-style) is out of scope until this path is exercised on snappr-win.
+
+**Still separate:** stopping the service during install can end the distributable task before `Command.ended` on the controller.
 
 ### LLM
 
 - ℹ️ Closed distributable reports: `2026-12-02-FIXED-distributable-task-exits-immediately.md`, `2026-11-30-FIXED-windows-distributable-install-flow.md`.
 - ℹ️ The installer is a child of the service. Stopping that service during the install can end the task before `Command.ended`.
 - 🚫 Do not take the signed-in user's token for this install.
+- ⏳ Validate baseline on snappr-win: run current installer over the running agent and read `install.log` before or in parallel with NSIS rollback work.
+- ⏳ Reference pattern: Apache Maka NSIS rollback (merged PR on `apache/maka`, issue 2142) — adopt mechanics, not their product-specific registry layout.
