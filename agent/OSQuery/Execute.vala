@@ -158,16 +158,16 @@ namespace Argus.Agent.OSQuery
 		 *
 		 * After that sync, this process has no child. Ask the server to
 		 * close the tasks it still has as started for this machine.
+		 * The report is sent even when osquery is not installed.
 		 * A Windows agent that was just replaced sends its install log
-		 * when that log shows the service is running. The server then
-		 * records the task as completed.
+		 * when that log shows the service is running. A fresh log that
+		 * does not say that yet is read again for up to twenty seconds.
+		 * The server then records the task as completed.
 		 */
 		public void send_startup()
 		{
 			Execute.init();
-			if (Execute.osqueryi == "") {
-				return;
-			}
+			if (Execute.osqueryi != "") {
 			var code = 0;
 			code += this.sync_table("system_info", "SystemInfo");
 			code += this.sync_table("cpu_info", "CpuInfo");
@@ -192,6 +192,7 @@ namespace Argus.Agent.OSQuery
 			}
 #endif
 			GLib.debug("osquery %d", code);
+			}
 			var connection = this.application.connection;
 			if (connection == null) {
 				return;
@@ -204,55 +205,63 @@ namespace Argus.Agent.OSQuery
 			}
 			if (program_dir != null && program_dir != "") {
 				var log_path = GLib.Path.build_filename(program_dir, "Argus", "install.log");
-				uint8[] data = {};
-				try {
-					GLib.FileUtils.get_data(log_path, out data);
-				} catch (GLib.Error read_log) {
-					data = {};
-				}
-				var written_at = (int64) (-1);
-				if (data.length > 0) {
+				var waits = 0;
+				while (install_log == "" && waits < 21) {
+					uint8[] data = {};
 					try {
-						var modified = GLib.File.new_for_path(log_path).query_info(
-							GLib.FileAttribute.TIME_MODIFIED,
-							GLib.FileQueryInfoFlags.NONE, null).get_modification_date_time();
-						if (modified != null) {
-							written_at = modified.to_unix();
-						}
-					} catch (GLib.Error stat_log) {
-						written_at = -1;
+						GLib.FileUtils.get_data(log_path, out data);
+					} catch (GLib.Error read_log) {
+						data = {};
 					}
-				}
-				var now = GLib.get_real_time() / 1000000;
-				if (data.length > 0 && written_at > 0 && now - written_at < 600) {
-					var text = (string) data;
-					var utf16 = data.length >= 2 && data[0] == 255 && data[1] == 254;
-					if (!utf16 && data.length >= 4 && data[1] == 0 && data[3] == 0) {
-						utf16 = true;
-					}
-					if (utf16) {
-						var start = 0;
-						if (data[0] == 255 && data[1] == 254) {
-							start = 2;
+					var written_at = (int64) (-1);
+					if (data.length > 0) {
+						try {
+							var modified = GLib.File.new_for_path(log_path).query_info(
+								GLib.FileAttribute.TIME_MODIFIED,
+								GLib.FileQueryInfoFlags.NONE, null).get_modification_date_time();
+							if (modified != null) {
+								written_at = modified.to_unix();
+							}
+						} catch (GLib.Error stat_log) {
+							written_at = -1;
 						}
-						var units = (data.length - start) / 2;
-						if (units > 0) {
-							var wide = new uint16[units + 1];
-							var raw = data[start:start + units * 2];
-							GLib.Memory.copy((uint8[]) wide, raw, units * 2);
-							wide[units] = 0;
-							try {
-								unowned string16 view = (string16) wide;
-								text = view.to_utf8((long) units);
-							} catch (GLib.Error convert_log) {
-								text = "";
+					}
+					var now = GLib.get_real_time() / 1000000;
+					if (data.length > 0 && written_at > 0 && now - written_at < 600) {
+						var text = (string) data;
+						var utf16 = data.length >= 2 && data[0] == 255 && data[1] == 254;
+						if (!utf16 && data.length >= 4 && data[1] == 0 && data[3] == 0) {
+							utf16 = true;
+						}
+						if (utf16) {
+							var start = 0;
+							if (data[0] == 255 && data[1] == 254) {
+								start = 2;
+							}
+							var units = (data.length - start) / 2;
+							if (units > 0) {
+								var wide = new uint16[units + 1];
+								var raw = data[start:start + units * 2];
+								GLib.Memory.copy((uint8[]) wide, raw, units * 2);
+								wide[units] = 0;
+								try {
+									unowned string16 view = (string16) wide;
+									text = view.to_utf8((long) units);
+								} catch (GLib.Error convert_log) {
+									text = "";
+								}
 							}
 						}
+						var running_at = text.index_of("service is RUNNING");
+						if (running_at >= 0 && text.index_of("install failed", running_at) < 0) {
+							install_log = log_path + "\n" + text;
+						}
 					}
-					var running_at = text.index_of("service is RUNNING");
-					if (running_at >= 0 && text.index_of("install failed", running_at) < 0) {
-						install_log = log_path + "\n" + text;
+					if (install_log != "" || written_at < 0 || now - written_at >= 600) {
+						break;
 					}
+					waits++;
+					GLib.Thread.usleep(1000 * 1000);
 				}
 			}
 #endif

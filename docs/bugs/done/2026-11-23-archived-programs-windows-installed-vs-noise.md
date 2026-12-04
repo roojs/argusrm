@@ -1,6 +1,6 @@
 # Windows Software fleet — installed vs inventory noise
 
-**Status:** ⏳
+**Status:** 📦 archived 2026-12-04 — Windows installed inventory is enough for an audit. Hashlookup, the signer ignore set, and the default hide filter stay parked.
 
 **Pointer:** [`shared/OSQuery/Programs.vala`](../../shared/OSQuery/Programs.vala), `docs/bug-fix-process.md`, external corpus **CIRCL hashlookup** (`https://hashlookup.circl.lu`, bulk `/bulk/sha256`, Bloom filters).
 
@@ -333,3 +333,4 @@ powershell -File tests\programs-authenticode-compare.ps1 `
 - User (2026-11-24): one class `ExeEnrichment`; `locate` then `enrich`; no work in the constructor; fixed regex is not try/catched; locate ifs continue early.
 - User (2026-11-24): certification / publisher-vs-cert validation and hash corpus (CIRCL, etc.) are **server-centralized**; server keeps SHA256 DB fleet-wide; clients must not keep re-authenticating — agent cache + one-time enrichment per file change is enough.
 - User (2026-11-24): server **`hashlookup`** reference table by SHA256; background **`Hashlookup`** thread (~1 query / 30s); **`system_confidence`** 0 / 5 / 10; **`user_determined`** operator override; corpus publisher primary signal for “system library”; out-of-band API testing before product scorer.
+- User (2026-12-04): stop here. The installed inventory is enough to audit. Do not continue workstreams B–E until this is taken back out of the archive.

@@ -41,6 +41,14 @@ namespace Argus.Server.Offering
 			get; set; default = new Gee.HashSet<string>();
 		}
 
+		private Gee.HashMap<string, Argus.Shared.AgentPending> received {
+			get; set; default = new Gee.HashMap<string, Argus.Shared.AgentPending>();
+		}
+
+		private Gee.HashSet<string> rejected_request {
+			get; set; default = new Gee.HashSet<string>();
+		}
+
 		public Rpc.for_rpc(Application app, Network network)
 		{
 			Object();
@@ -68,6 +76,7 @@ namespace Argus.Server.Offering
 			}
 			var net = this.network;
 			if (pending) {
+				this.rejected_request.clear();
 				if (!net.update_bulk(DeskState.OPEN)) {
 					request.reply(new OLLMrpc.Response() {
 						error = new OLLMrpc.Error.INTERNAL_ERROR(
@@ -298,6 +307,17 @@ namespace Argus.Server.Offering
 					});
 					return;
 				}
+				if (this.rejected_request.contains(csr)) {
+					request.reply(new OLLMrpc.Response() {
+						error = new OLLMrpc.Error.INVALID_REQUEST("rejected")
+					});
+					return;
+				}
+				if (this.received.has_key(csr)) {
+					this.enroll_success(
+						request, signed, family, this.received.get(csr), null, false);
+					return;
+				}
 				var pending_row = new Argus.Shared.AgentPending() {
 					fingerprint = signed.fingerprint,
 					ip = peer,
@@ -308,6 +328,7 @@ namespace Argus.Server.Offering
 				};
 				pending_row.id = Argus.Shared.AgentPending.query(this.app.db)
 					.insert(pending_row);
+				this.received.set(csr, pending_row);
 				this.app.db.backupDB();
 				net.pin = "";
 				net.accepting = true;
@@ -405,14 +426,18 @@ namespace Argus.Server.Offering
 				addresses.add(address);
 			}
 			var reply_msg = "ok";
+			var client_pem = signed.crt_pem;
 			if (pending_row != null) {
 				reply_msg = "pending";
+			}
+			if (pending_row != null && !announce_done) {
+				client_pem = pending_row.certificate;
 			}
 			var row = new Argus.Shared.SQT.Server() {
 				port = int.parse(port_text),
 				addresses = string.joinv("\n", addresses.to_array()),
 				download_path = path,
-				pem_client_certificate = signed.crt_pem,
+				pem_client_certificate = client_pem,
 				pem_ca_certificate = signed.ca_pem
 			};
 			request.reply(new OLLMrpc.Response() {
@@ -421,6 +446,9 @@ namespace Argus.Server.Offering
 				msg = reply_msg
 			});
 			if (pending_row != null) {
+				if (!announce_done) {
+					return;
+				}
 				var name = pending_row.hostname;
 				if (name == "") {
 					name = pending_row.requester;
@@ -468,6 +496,16 @@ namespace Argus.Server.Offering
 					this.rejected_provisional.add(row.fingerprint);
 				}
 				Argus.Shared.AgentPending.query(this.app.db).deleteId(id);
+				var forget = new Gee.ArrayList<string>();
+				foreach (var key in this.received.keys) {
+					if ((int) this.received.get(key).id == id) {
+						forget.add(key);
+					}
+				}
+				foreach (var key in forget) {
+					this.rejected_request.add(key);
+					this.received.unset(key);
+				}
 			}
 			this.app.db.backupDB();
 			request.reply(new OLLMrpc.Response() {
@@ -516,6 +554,15 @@ namespace Argus.Server.Offering
 					});
 				}
 				Argus.Shared.AgentPending.query(this.app.db).deleteId(row.id);
+				var forget = new Gee.ArrayList<string>();
+				foreach (var key in this.received.keys) {
+					if ((int) this.received.get(key).id == row.id) {
+						forget.add(key);
+					}
+				}
+				foreach (var key in forget) {
+					this.received.unset(key);
+				}
 				if (row.fingerprint != "") {
 					var stalled_fingerprint = row.fingerprint;
 					GLib.Timeout.add_seconds(30 * 60, () => {

@@ -76,6 +76,8 @@ namespace Argus.Agent
 				GLib.Source.remove(this.scheduler_source_id);
 				this.scheduler_source_id = 0;
 			}
+			this.reconnect_until = 0;
+			this.app.status_notice = "";
 		}
 
 		public Connection(Application application)
@@ -216,7 +218,8 @@ namespace Argus.Agent
 				Argus.Agent.SQT.Server.query(this.app.client_db).selectWhere(
 					"WHERE deleted_dt = 0", int_binds, text_binds, rows);
 				if (rows.size < 1) {
-					throw new GLib.IOError.FAILED("no saved server");
+					this.enter_dead("", false);
+					return;
 				}
 				row = rows.get(0);
 				row.data_dir = this.app.data_dir;

@@ -59,6 +59,7 @@ shared_sqv_sources = files(
 	'SQV/namespace.vala',
 	'SQV/DistributeMachine.vala',
 	'SQV/PackageMachine.vala',
+	'SQV/ProgramMatrix.vala',
 	'SQV/AptDepends.vala',
 )
 shared_core_sources = files(

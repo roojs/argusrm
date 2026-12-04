@@ -185,6 +185,8 @@ namespace Argus.Shared
 
 		public bool listening_ui { get; set; default = false; }
 
+		public string listen_heading { get; set; default = "Not registered"; }
+
 		/**
 		 * True stores this registration as a controller.
 		 *
@@ -552,10 +554,15 @@ namespace Argus.Shared
 			if (this.use_pipe && this.listening_ui) {
 				this.title = "Argus RM Agent";
 				this.offer_box.visible = false;
+				this.status_heading.label = this.listen_heading;
 				this.status_heading.visible = true;
+				this.listen_label.label = "Listening for server broadcast";
 				this.listen_timer.visible = true;
 				this.listen_info.visible = true;
-				this.listen_label.label = "Listening for server broadcast";
+				if (this.listen_heading == "Waiting for approval") {
+					this.listen_label.label = "Bulk registration pending";
+					this.listen_info.visible = false;
+				}
 				this.listen_label.remove_css_class("title-2");
 				this.address_button.label = "Manual connect";
 				this.address_button.visible = true;

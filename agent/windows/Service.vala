@@ -295,21 +295,32 @@ namespace Argus.Agent.Windows
 				}
 			}
 			this.tunnel = new Argus.Agent.Rdp.Tunnel();
+			var tunnel = this.tunnel;
+			tunnel.ended.connect(() => {
+				GLib.Idle.add(() => {
+					if (this.tunnel != tunnel) {
+						return false;
+					}
+					this.relay_stop(false);
+					return false;
+				});
+			});
 			this.tunnel.app = this.application;
 			this.tunnel.adapter.target_host = "127.0.0.1";
 			this.tunnel.adapter.target_port = 3389;
 			this.tunnel.adapter.skip_logoff = false;
+			var opened = false;
 			var refused = false;
 			try {
-				this.tunnel.open_windows(rpc);
+				opened = this.tunnel.open_windows(rpc);
 			} catch (GLib.Error e) {
 				GLib.warning("%s", e.message);
 				refused = true;
 			}
-			if (!refused) {
+			if (opened) {
 				return;
 			}
-			if (this.application.connection != null) {
+			if (refused && this.application.connection != null) {
 				try {
 					this.application.connection.call(new OLLMrpc.Request() {
 						method = "Relay.report",
@@ -319,7 +330,7 @@ namespace Argus.Agent.Windows
 					GLib.warning("%s", e.message);
 				}
 			}
-			this.tunnel = null;
+			this.relay_stop(false);
 		}
 
 		/**
@@ -520,12 +531,23 @@ namespace Argus.Agent.Windows
 					}
 				}
 				this.tunnel = new Argus.Agent.Rdp.Tunnel();
+				var tunnel = this.tunnel;
+				tunnel.ended.connect(() => {
+					GLib.Idle.add(() => {
+						if (this.tunnel != tunnel) {
+							return false;
+						}
+						this.relay_stop(false);
+						return false;
+					});
+				});
 				this.tunnel.app = this.application;
 				this.tunnel.adapter.target_host = host;
 				this.tunnel.adapter.target_port = port;
 				this.tunnel.adapter.skip_logoff = true;
+				var opened = false;
 				try {
-					this.tunnel.open_windows(rpc);
+					opened = this.tunnel.open_windows(rpc);
 				} catch (GLib.Error e) {
 					GLib.warning("%s", e.message);
 					this.relay_stop(false);
@@ -539,6 +561,10 @@ namespace Argus.Agent.Windows
 							GLib.warning("%s", err.message);
 						}
 					}
+					return;
+				}
+				if (!opened) {
+					this.relay_stop(false);
 					return;
 				}
 				this.tray.local_listen.broadcast(new OLLMrpc.Notification() {

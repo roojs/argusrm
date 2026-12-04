@@ -363,6 +363,18 @@ namespace Argus.Server
 			note(prov_a != null && prov_a.error == null,
 				"provisional enroll no error");
 
+			var again = enroll_tls(reg_port, "0000", csr_bulk_a,
+				"provisional-a", true);
+			note(again != null && again.msg == "pending",
+				"same request stays pending");
+			var first_row = prov_a != null ?
+				prov_a.retval.get_object() as Argus.Shared.SQT.Server : null;
+			var again_row = again != null ?
+				again.retval.get_object() as Argus.Shared.SQT.Server : null;
+			note(first_row != null && again_row != null &&
+				first_row.pem_client_certificate == again_row.pem_client_certificate,
+				"same request returns the stored certificate");
+
 			var prov_b = enroll_tls(reg_port, "0000", csr_bulk_b,
 				"provisional-b", true);
 			note(prov_b != null && prov_b.msg == "pending",

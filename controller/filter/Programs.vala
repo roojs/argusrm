@@ -21,9 +21,9 @@ namespace Argus.Controller.Filters
 	/**
 	 * Local filter for the Windows program grid.
 	 *
-	 * Search, version spread, and can uninstall are properties here.
-	 * Can uninstall starts off. Off shows every installed program.
-	 * A change to one of them refilters the grid.
+	 * Search, version spread, and show system are properties here.
+	 * Show system starts off, so a row marked system stays off
+	 * the list. A change to one of them refilters the grid.
 	 *
 	 * == Example ==
 	 *
@@ -44,11 +44,9 @@ namespace Argus.Controller.Filters
 		 */
 		public bool spread { get; set; default = false; }
 		/**
-		 * True keeps a row that has an uninstall command.
-		 * A machine row matches on ''uninstall_string''. An aggregate
-		 * row matches on ''uninstall_count''. Starts off.
+		 * True keeps a row marked system. Starts off.
 		 */
-		public bool can_uninstall { get; set; default = false; }
+		public bool show_system { get; set; default = false; }
 
 		/**
 		 * Refilter when a setting changes.
@@ -61,39 +59,33 @@ namespace Argus.Controller.Filters
 		}
 
 		/**
-		 * The Filters menu for this grid.
+		 * The pull-down for this grid.
 		 *
-		 * A menu model of one boolean action. ''MenuButton'' draws
-		 * it as a check item. Can uninstall starts off.
+		 * The same {@link Gtk.DropDown} as the other lists. Hide
+		 * system is selected. Show system keeps those rows.
 		 *
-		 * @return the menu button
+		 * @return the pull-down
 		 */
-		public Gtk.MenuButton menu()
+		public Gtk.DropDown menu()
 		{
-			var menu = new GLib.Menu();
-			menu.append("Can uninstall", "filters.can-uninstall");
-			var group = new GLib.SimpleActionGroup();
-			var uninstall_action = new GLib.SimpleAction.stateful(
-				"can-uninstall", null, new GLib.Variant.boolean(false));
-			uninstall_action.change_state.connect((value) => {
-				uninstall_action.set_state(value);
-				this.can_uninstall = value.get_boolean();
+			var names = new Gtk.StringList(null);
+			names.append("Hide system");
+			names.append("Show system");
+			var drop = new Gtk.DropDown(
+				names,
+				new Gtk.PropertyExpression(typeof(Gtk.StringObject), null, "string"));
+			drop.selected = 0;
+			drop.notify["selected"].connect(() => {
+				this.show_system = drop.selected == 1;
 			});
-			group.add_action(uninstall_action);
-			var button = new Gtk.MenuButton() {
-				label = "Filters",
-				menu_model = menu
-			};
-			button.insert_action_group("filters", group);
-			return button;
+			return drop;
 		}
 
 		/**
 		 * Whether this row stays on the grid.
 		 *
 		 *  * Spread keeps a row whose two version cells differ.
-		 *  * Can uninstall keeps a row with an uninstall command.
-		 *    Off leaves that part open.
+		 *  * Show system off drops a row marked system.
 		 *  * Search looks at the program name and the publisher.
 		 *
 		 * @param item a ''programs'' row
@@ -105,9 +97,8 @@ namespace Argus.Controller.Filters
 			if (this.spread && row.min_version == row.max_version) {
 				return false;
 			}
-			if (this.can_uninstall &&
-				row.uninstall_string.strip() == "" &&
-				row.uninstall_count < 1) {
+			if (!this.show_system &&
+				row.rating == Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM) {
 				return false;
 			}
 			var query = this.search.strip().down();
@@ -125,7 +116,7 @@ namespace Argus.Controller.Filters
 		 */
 		public override Gtk.FilterMatch get_strictness()
 		{
-			if (this.search.strip() == "" && !this.spread && !this.can_uninstall) {
+			if (this.search.strip() == "" && !this.spread && this.show_system) {
 				return Gtk.FilterMatch.ALL;
 			}
 			return Gtk.FilterMatch.SOME;

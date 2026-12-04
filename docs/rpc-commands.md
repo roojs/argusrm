@@ -34,7 +34,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: the registration socket. The client certificate does not exist yet. The app socket stays on its certificate check.
 - Direction: agent calls the server.
 - Arguments `ssssbbss`: the pin, certificate request PEM, requester, OS family, controller flag, batch flag, username, and hostname.
-  - The batch flag with pin `0000`, while the registration window is open, appends `agent_pending` and replies `msg` `pending`. The reply object is the same as a finished registration. The first of those clears the issued number and broadcasts `event.pair` with action `pending`. The registration socket stays open, and a later flagged `0000` still queues. A typed pin after that is `number rejected`. The app firewall is not changed. `0000` without the flag is `number rejected`.
+  - The batch flag with pin `0000`, while the registration window is open, appends `agent_pending` and replies `msg` `pending`. The reply object is the same as a finished registration. The first of those clears the issued number and broadcasts `event.pair` with action `pending`. The registration socket stays open. A later enroll with the same certificate request replies `pending` again, sends the certificate already stored on that row, and does not insert another row or broadcast `pending` again. A different request still queues. `Offering.reject` remembers that request until the next `Offering.open` with `pending` true. A repeat enroll until then is `rejected` and does not insert a row. `Offering.accept` drops the remembered request. The server restart drops it too. A typed pin after the first queued enroll is `number rejected`. The app firewall is not changed. `0000` without the flag is `number rejected`.
   - Windows sends `windows`. Android sends `android`.
   - Linux reads `/etc/os-release` before the call, through `GLib.Environment.get_os_info` for `ID` and `ID_LIKE`. Debian and Ubuntu send `debian`. Fedora, RHEL, CentOS, and SUSE send `rpm`.
   - When that file does not decide, `dpkg` on `PATH` sends `debian` and `rpm` on `PATH` sends `rpm`.
@@ -47,7 +47,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
   - The download address is not in the reply. The agent writes `download` as the host it connected to and `Argus.DOWNLOAD_PORT`.
 - A matching pin replaces an active controller row for that username and hostname. The old row is removed, a live connection for it is closed, and the new certificate is saved. The server log says `replaced registration` with the login and machine name.
 - ℹ️ The method is `server/Offering/Rpc.vala`. The agent calls it from `shared/Register.vala`.
-- A matching pin broadcasts `event.pair` with action `done`. A rejected pin broadcasts `event.pair` with action `rejected`. A queued `0000` broadcasts `event.pair` with action `pending`.
+- A matching pin broadcasts `event.pair` with action `done`. A rejected pin broadcasts `event.pair` with action `rejected`. The first queued `0000` for a certificate request broadcasts `event.pair` with action `pending`. A repeat of that request does not.
 
 ### `Offering.open`
 
@@ -83,7 +83,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: loopback TCP on `127.0.0.1`, ports 4142 through 4151. The service binds the first free port. The tray tries those ports in order. (`OLLMrpc.Transport.TcpListen` inside the Windows service.)
 - Direction: `argus-tray.exe` calls `argus-agent.exe`.
 - `AgentService.hello` `is`: protocol version, client name. Reply `msg`: `ok`.
-- `AgentService.status`: no arguments. Reply `retval` `i`: status flags (`bit 0` connected, `bit 1` server newer than this agent (`Connection.client_newer`), `bits 2–6` `Argus.Shared.Register.Status`, `bit 7` the tray should say it is trying to reconnect). Bit 7 stays set for 30 seconds after a saved server link drops. Reply `msg`: tray tip (same string as `tray_tip`). Reply `args` `si`: the attempt host, then seconds left in that 30 seconds (both empty / `0` when bit 7 is clear).
+- `AgentService.status`: no arguments. Reply `retval` `i`: status flags (`bit 0` connected, `bit 1` server newer than this agent (`Connection.client_newer`), `bits 2–6` `Argus.Shared.Register.Status`, `bit 7` the tray should say it is trying to reconnect, `bit 8` a remote desktop read is still running). Bit 7 stays set for 30 seconds after a saved server link drops. Bit 8 is clear when no desktop tunnel is open, and the tray hides **Disconnect remote control**. Reply `msg`: tray tip (same string as `tray_tip`). Reply `args` `si`: the attempt host, then seconds left in that 30 seconds (both empty / `0` when bit 7 is clear).
 - `AgentService.retry`: no arguments. Reply `msg`: `ok`. Tries the management server again and leaves the registration as it is.
 - `AgentService.register` `ss`: six-digit PIN, `host:port` (or empty to use browse). Reply `retval` `i`: `0` on success or `OLLMrpc.RpcErrorCode`.
 - `AgentService.disconnect`: no arguments. Ends an active remote control session immediately at the signed-in user's request, stops the sharing helper, reports `FAIL_USER_DISCONNECTED`, and broadcasts `agent.desktop_active` `(false)`. Reply `msg`: `ok`.
@@ -303,7 +303,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Direction: controller calls the server.
 - Arguments `ii`: `agent_id`, `since`. `since` zero is the current list, one row per `source` and `name`. `agent_id` zero is every agent. Greater than zero is that one machine. Programs that share a certificate, a version, and a file hash are one row, and `name` joins those names. Services that share a file hash are one row, and `name` joins those names. The reply includes that `agent_id`, `version` (the highest version in the group), and `file_sha256`, `signing_result`, `signer_cert_sha256`, `signer_subject_key_id`, `signer_publisher`, `signer_issuer`, and `signer_serial`. A group with more than one distinct value joins them. `since` zero leaves out a row whose `deleted_dt` is set. A later `since` returns every stored row whose `added_dt`, `updated_dt`, or `deleted_dt` is after that time, including a deleted row. That reply is not the added-up list.
 - Reply `retval` `o`: an array of `Programs` rows. On the every-agent list, a host whose `agent_id` is not in `agent` is left out.
-- When `since` is zero, the reply fills `source`, `publisher`, `language`, `identifying_number`, `install_date`, `install_location`, `install_source`, `uninstall_string`, `architecture`, `scope`, `user_account`, `extra`, `min_version`, `max_version`, `installed`, and `uninstall_count`. Rows are grouped by `source` and `name`. The added columns are not stored. `uninstall_count` is how many of those machines have an uninstall string, or an Appx install location. On one machine that count is `0` or `1`, and the reply also fills `file_sha256`, `signing_result`, `signer_cert_sha256`, `signer_subject_key_id`, `signer_publisher`, `signer_issuer`, and `signer_serial`. When `agent_id` is zero, the reply also fills `rating` from `program_class`. That is a `Rating` number: `1` system, `2` installed, `3` unknown, `4` bad. A row with no category is `0`.
+- When `since` is zero, the reply fills `source`, `publisher`, `language`, `identifying_number`, `install_date`, `install_location`, `install_source`, `uninstall_string`, `architecture`, `scope`, `user_account`, `extra`, `min_version`, `max_version`, `installed`, and `uninstall_count`. Rows are grouped by `source` and `name`. The added columns are not stored. `uninstall_count` is how many of those machines have an uninstall string, or an Appx install location. On one machine that count is `0` or `1`, and the reply also fills `file_sha256`, `signing_result`, `signer_cert_sha256`, `signer_subject_key_id`, `signer_publisher`, `signer_issuer`, and `signer_serial`. Both current lists also fill `rating` from `program_class`. That is a `Rating` number: `1` system, `2` installed, `3` unknown, `4` bad. A row with no category is `0`.
 - A caller that is not a controller is `controller only`.
 - ℹ️ The method is `shared/OSQuery/Programs.vala`. `Store.Programs` calls it. The columns are `columns/programs.csv`. [5.9](plans/done/5.9-DONE-assets-software.md).
 
@@ -315,6 +315,15 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `retval` `o`: an array of live `Programs` rows (`deleted_dt = 0`) for that `name` and `source` whose `agent_id` is in `agent`, ordered by `agent_id`, with `uninstall_count` set to `1` when `uninstall_string` is non-empty.
 - A caller that is not a controller is `controller only`.
 - ℹ️ The method is `shared/OSQuery/Programs.vala`.
+
+### `ProgramMatrix.matrix`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments: none.
+- Reply `retval` `o`: an array of `ProgramMatrix` rows. One row per `agent_id`, `source`, and `name`. `version` is the highest version on that machine. `machine` is `system_info.computer_name`, or the agent hostname, requester, or id. `logged_in_users` is the distinct live sessions, excluding `login`, `reboot`, and `runlevel`. `operating_system` is the joined `os_version` name and version. `publisher` is filled. `rating` comes from `program_class` (`0` when that pair has no category). The same rows `Programs.list` leaves out stay out. A host whose `agent_id` is not in `agent` is left out. A Windows machine with no remaining package is one row with an empty `source` and `name`. Ordered by `source`, `name`, then `agent_id`, with those empty machine rows after the packages.
+- A caller that is not a controller is `controller only`.
+- ℹ️ The method is `shared/SQV/ProgramMatrix.vala`. The Windows Software page uses it to write the version spreadsheet.
 
 ### `ProgramClass.classify`
 
@@ -470,7 +479,7 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 ### `agent.status`
 
 - 🔷 Broadcast from `AgentService` over the loopback TCP port the service bound (4142 through 4151) to connected `argus-tray.exe` clients.
-- 💩 Arguments `issi`: status flags `i` (same bit layout as `AgentService.status` `retval`), tip `s`, attempt host `s`, seconds left `i`. Bit 7 is the 30 second reconnect window. The host is empty and the seconds are `0` when bit 7 is clear.
+- 💩 Arguments `issi`: status flags `i` (same bit layout as `AgentService.status` `retval`), tip `s`, attempt host `s`, seconds left `i`. Bit 7 is the 30 second reconnect window. Bit 8 is a live remote desktop read. The host is empty and the seconds are `0` when bit 7 is clear.
 
 ## Server, after those calls
 

@@ -112,10 +112,21 @@ namespace Argus.Agent.SQT
 		public override void clear_registration() throws GLib.Error
 		{
 			if (this.data_dir != "") {
-				GLib.FileUtils.remove(GLib.Path.build_filename(this.data_dir, "ollmrpc-ca.pem"));
-				GLib.FileUtils.remove(GLib.Path.build_filename(this.data_dir, "client.pem"));
-				GLib.FileUtils.remove(GLib.Path.build_filename(this.data_dir, "client-key.pem"));
-				GLib.FileUtils.remove(GLib.Path.build_filename(this.data_dir, "client.csr"));
+				string[] names = {
+					"ollmrpc-ca.pem",
+					"client.pem",
+					"client-key.pem",
+					"client.csr"
+				};
+				foreach (var name in names) {
+					var path = GLib.Path.build_filename(this.data_dir, name);
+					if (!GLib.FileUtils.test(path, GLib.FileTest.EXISTS)) {
+						continue;
+					}
+					if (GLib.FileUtils.remove(path) != 0) {
+						GLib.warning("could not remove %s", path);
+					}
+				}
 			}
 			this.pem_private_key = "";
 			this.pem_client_certificate = "";

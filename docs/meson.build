@@ -95,6 +95,7 @@ valadoc_sources += files(
   '../shared/SQV/namespace.vala',
   '../shared/SQV/DistributeMachine.vala',
   '../shared/SQV/PackageMachine.vala',
+  '../shared/SQV/ProgramMatrix.vala',
   '../shared/SQV/AptDepends.vala',
   '../shared/Browse.vala',
   # agent sources

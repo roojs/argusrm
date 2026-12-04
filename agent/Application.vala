@@ -316,10 +316,13 @@ namespace Argus.Agent
 				var code = new OSQuery.Initialize(this).run();
 				GLib.debug("osquery %d", code);
 				GLib.Idle.add(() => {
-					if (code != 0 || this.connection == null || Application.connection_down) {
+					if (this.connection == null || Application.connection_down) {
 						return false;
 					}
 					this.osquery.send_startup();
+					if (code != 0) {
+						return false;
+					}
 					this.monitor = new PackageMonitor(this);
 					this.monitor.start();
 					this.user_monitor = new UserMonitor(this);
@@ -428,6 +431,7 @@ namespace Argus.Agent
 		{
 			OLLMrpc.rpc_register();
 			Argus.Shared.OSQuery.rpc_register();
+			Argus.Shared.SQT.rpc_register();
 			Command.rpc_register();
 			Argus.Agent.SQT.Task.rpc_register();
 			opt_debug = false;
@@ -593,8 +597,21 @@ namespace Argus.Agent
 			if (!this.ensure_client_db()) {
 				GLib.warning("Could not open the client database");
 			}
-			var cert = GLib.Path.build_filename(GLib.Environment.get_user_data_dir(), "argus", "client.pem");
-			if (!GLib.FileUtils.test(cert, GLib.FileTest.EXISTS)) {
+			var known = false;
+			if (this.client_db != null) {
+				try {
+					var rows = new Gee.ArrayList<Argus.Agent.SQT.Server>();
+					var int_binds = new Gee.HashMap<string, int>();
+					var text_binds = new Gee.HashMap<string, string>();
+					Argus.Agent.SQT.Server.query(this.client_db).selectWhere(
+						"WHERE deleted_dt = 0", int_binds, text_binds, rows);
+					known = rows.size > 0;
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+				}
+			}
+			var cert = GLib.Path.build_filename(this.data_dir, "client.pem");
+			if (!known && !GLib.FileUtils.test(cert, GLib.FileTest.EXISTS)) {
 				this.browse.start();
 				this.state_changed();
 				this.hold();

@@ -123,7 +123,7 @@ namespace Argus.Shared
 			FAILED
 		}
 
-		public Phase phase { get; private set; default = Phase.IDLE; }
+		public Phase phase { get; set; default = Phase.IDLE; }
 
 		/**
 		 * Tray and service enrollment line (Windows ''agent.status'').

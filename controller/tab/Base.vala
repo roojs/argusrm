@@ -953,11 +953,15 @@ namespace Argus.Controller.Tab
 						break;
 
 					case "rating":
-						Argus.Shared.OSQuery.ProgramClass.Rating rating = 0;
-						if (prop.value_type.is_enum()) {
-							rating = (Argus.Shared.OSQuery.ProgramClass.Rating) value.get_enum();
-						}
-						rating.show(item.child);
+						item.child.set_data("argus-column-binding",
+							((GLib.Object) row).bind_property(
+								lookup, item.child, "icon-name",
+								GLib.BindingFlags.SYNC_CREATE,
+								(binding, from_value, ref to_value) => {
+									var mark = (Argus.Shared.OSQuery.ProgramClass.Rating) from_value.get_int();
+									mark.show(item.child);
+									return false;
+								}));
 						break;
 
 					case "kind":

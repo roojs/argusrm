@@ -20,6 +20,8 @@
 private extern void* argus_invalid_handle ();
 [CCode (cname = "argus_job_breakaway", cheader_filename = "bindings.h")]
 private extern bool argus_job_breakaway (void* job);
+[CCode (cname = "argus_create_in_job", cheader_filename = "bindings.h")]
+private extern bool argus_create_in_job (void* job, string16? app, [CCode (array_length = false)] uint16[] command, [CCode (array_length = false)] uint16[]? env, string16? cwd, Win32.StartupInfo* startup, uint32 flags, out Win32.ProcessInfo info);
 [CCode (cname = "argus_open_osfhandle", cheader_filename = "bindings.h")]
 private extern int argus_open_osfhandle (void* handle, int flags);
 
@@ -34,7 +36,9 @@ namespace Argus.Agent
 	 * installer sets {@link service} and runs as LocalSystem. A
 	 * signed-in user starts any other program on the desktop
 	 * ''winsta0\default''. The process is placed in a job
-	 * before it runs. An installer ends when that installer exits.
+	 * before it runs. An installer is placed in that job instead of
+	 * the service job, so stopping the service does not kill it.
+	 * An installer ends when that installer exits.
 	 * A program it starts keeps running and does not hold the task.
 	 * Any other command stays up until every process it starts has
 	 * exited. The working directory and the environment are passed
@@ -754,10 +758,21 @@ namespace Argus.Agent
 				cwd = this.cwd.to_utf16();
 			}
 			var started = false;
+			var placed = false;
 			if (token != null) {
 				GLib.debug("command %d launch user", this.identifier);
 				started = Win32.CreateProcessAsUserW(token, app, line.data,
 					null, null, true, flags, env, cwd, &si, out info);
+			} else if (this.service) {
+				GLib.debug("command %d launch service", this.identifier);
+				started = argus_create_in_job(job, app, line.data, env, cwd, &si, flags, out info);
+				placed = started;
+				if (!started) {
+					var breakaway_code = Win32.GetLastError();
+					GLib.warning("command %d breakaway %u", this.identifier, breakaway_code);
+					started = Win32.CreateProcessW(app, line.data,
+						null, null, true, flags, env, cwd, &si, out info);
+				}
 			} else {
 				GLib.debug("command %d launch service", this.identifier);
 				started = Win32.CreateProcessW(app, line.data,
@@ -778,7 +793,7 @@ namespace Argus.Agent
 			read_in = null;
 			write_out = null;
 			write_err = null;
-			if (!Win32.AssignProcessToJobObject(job, info.process)) {
+			if (!placed && !Win32.AssignProcessToJobObject(job, info.process)) {
 				var code = Win32.GetLastError();
 				this.abandon(info.process, info.thread, write_in, read_out, read_err, job, port, null, null);
 				throw new GLib.IOError.FAILED("assign %u".printf(code));

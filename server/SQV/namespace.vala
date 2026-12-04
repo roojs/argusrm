@@ -18,6 +18,7 @@ namespace Argus.Server.SQV
 	{
 		DistributeMachine.rpc_register();
 		PackageMachine.rpc_register();
+		Argus.Shared.SQV.ProgramMatrix.rpc_register();
 		AptDepends.rpc_register();
 	}
 
@@ -30,6 +31,8 @@ namespace Argus.Server.SQV
 	{
 		OLLMrpc.Request.register("DistributeMachine", new DistributeMachine.for_rpc(app));
 		OLLMrpc.Request.register("PackageMachine", new PackageMachine.for_rpc(app));
+		Argus.Shared.SQV.ProgramMatrix.init_db(app.db);
+		OLLMrpc.Request.register("ProgramMatrix", new Argus.Shared.SQV.ProgramMatrix());
 		OLLMrpc.Request.register("AptDepends", new AptDepends.for_rpc(app));
 	}
 }

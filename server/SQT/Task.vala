@@ -927,7 +927,10 @@ namespace Argus.Server.SQT
 		 * a dropped command socket leaves the row Running. Exit 127.
 		 * The Tasks grid shows Failed. A command this process is still
 		 * running is left alone. A disconnected agent is left alone
-		 * until it connects.
+		 * until it connects. A command that already started is left
+		 * alone too. The agent that comes back closes it from
+		 * {@link agent_boot}. Self-upgrade stops this process, and
+		 * closing the row here records a failure before that report.
 		 */
 		public void sweep()
 		{
@@ -955,6 +958,14 @@ namespace Argus.Server.SQT
 				var agent = this.app.ssl_listen.by_id.get((int) target.agent_id);
 				if (agent == null || !agent.running) {
 					continue;
+				}
+				if (target.log_dir != "" && target.identifier > 0) {
+					var stdin_name = target.agent_id.to_string() + "-" +
+						target.identifier.to_string() + ".stdin";
+					var stdin_path = GLib.Path.build_filename(target.log_dir, stdin_name);
+					if (GLib.FileUtils.test(stdin_path, GLib.FileTest.IS_REGULAR)) {
+						continue;
+					}
 				}
 				if (target.log_dir != "" && target.identifier > 0) {
 					var name = target.agent_id.to_string() + "-" +

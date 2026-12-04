@@ -1,8 +1,8 @@
 # Windows Software — matrix export to XLSX
 
-**Status:** ⏳ opened
+**Status:** ✅
 
-**Pointer:** `docs/bug-fix-process.md`, [../plans/done/5.9-DONE-assets-software.md](../plans/done/5.9-DONE-assets-software.md), [`controller/resources/columns/programs.csv`](../../controller/resources/columns/programs.csv), [`vapi/xlsxwriter.vapi`](../../vapi/xlsxwriter.vapi)
+**Pointer:** `docs/bug-fix-process.md`, [../../plans/done/5.9-DONE-assets-software.md](../../plans/done/5.9-DONE-assets-software.md), [`controller/resources/columns/programs.csv`](../../../controller/resources/columns/programs.csv), [`vapi/xlsxwriter.vapi`](../../../vapi/xlsxwriter.vapi)
 
 **Supersedes:** investigation and throwaway POC in 2026-11-21-DONE-installed-software-xlsx-investigation.md. **Writer:** libxlsxwriter (BSD), Vala bindings under `vapi/`.
 
@@ -19,9 +19,9 @@
 
 | Phase | Deliverable | Status |
 | --- | --- | --- |
-| **1** | Object-oriented `vapi/xlsxwriter.vapi` + Meson/pkg-config wiring when controller links libxlsxwriter | ⏳ in progress |
-| **2** | Frozen **layout spec** (row keys, headers, data/RPC, styling rules) | ⏳ design |
-| **3** | **Export** control on Windows Software page bar + `Gtk.FileDialog` save | 🚫 blocked on 2 |
+| **1** | Object-oriented `vapi/xlsxwriter.vapi` + Meson/pkg-config wiring when controller links libxlsxwriter | ✔️ |
+| **2** | Frozen **layout spec** (row keys, headers, data/RPC, styling rules) | ✔️ computer, logged-in user, OS, then version |
+| **3** | **Export** control on Windows Software page bar + `Gtk.FileDialog` save | ✔️ save icon. `ProgramMatrix.matrix` |
 
 ---
 
@@ -29,10 +29,10 @@
 
 - 🔷 **API style:** `new Lxw.Workbook (path)`, `book.add_worksheet ()`, `sheet.write_string (...)`, `book.close ()` — not bare `workbook_new` at call sites.
 - 🔷 **Surface in tree:** `vapi/xlsxwriter.vapi` — `Workbook`, `Worksheet`, `Format`, document/options structs, enums (errors, colors, borders, alignment, …), library helpers (`version`, A1/range helpers), worksheet layout (merge, autofilter, freeze/split panes, protect, print), format styling (fonts, fills, borders, number formats). Hold `Worksheet` / `Format` as **`unowned`**; only `Workbook` is owned until `close ()`.
-- 🔷 **Vala ownership:** libxlsxwriter is not refcounted — `vapi/xlsxwriter_shim.h` and [`shared/xlsxwriter_vala_unref.c`](../../shared/xlsxwriter_vala_unref.c) supply a no-op `lxw_workbook_unref` for scope cleanup; **always** call `close()` to flush the file.
+- 🔷 **Vala ownership:** libxlsxwriter is not refcounted — `vapi/xlsxwriter_shim.h` and [`shared/xlsxwriter_vala_unref.c`](../../../shared/xlsxwriter_vala_unref.c) supply a no-op `lxw_workbook_unref` for scope cleanup; **always** call `close()` to flush the file.
 - 🔷 **Build (Phase 3):** `vapi/xlsxwriter.deps` → pkg-config `xlsxwriter`; `--vapidir` → repo `vapi/`; link `xlsxwriter_vala_unref.c` and `-I` to `vapi/` on any target using `Lxw`.
 - ✔️ **Spike discarded:** `tests/xlsxwriter-poc.vala` removed.
-- ⏳ **Done criterion:** controller Meson wires dependency + shim (with Phase 3 or a compile smoke target).
+- ✔️ **Done criterion:** controller Meson wires dependency + shim (with Phase 3 or a compile smoke target).
 
 ---
 
@@ -48,7 +48,7 @@
 
 ### Row identity — use `programs.csv`
 
-The Software grid already defines columns in [`controller/resources/columns/programs.csv`](../../controller/resources/columns/programs.csv). Phase 2 should **reuse that schema** (via `Argus.Controller.Store.ColumnSchema` / the same loader as `Tab.Base`) rather than invent parallel labels.
+The Software grid already defines columns in [`controller/resources/columns/programs.csv`](../../../controller/resources/columns/programs.csv). Phase 2 should **reuse that schema** (via `Argus.Controller.Store.ColumnSchema` / the same loader as `Tab.Base`) rather than invent parallel labels.
 
 **Default proposal (confirm with operator):**
 
@@ -62,7 +62,7 @@ The Software grid already defines columns in [`controller/resources/columns/prog
 
 - 🔷 **Sort order:** match Software grid default — `source`, then `name` (same as aggregate SQL).
 - 🔷 **Row key for pivot:** `(source, name)`; other left columns are display only.
-- 🔷 **Header row for machines:** row 0 — machine name; row 1 optional second line for `logged_in_users` (same strings as [`PackageMachine`](../../shared/SQV/PackageMachine.vala)). Pick **one row vs two** before Phase 3.
+- 🔷 **Header row for machines:** row 0 — machine name; row 1 optional second line for `logged_in_users` (same strings as [`PackageMachine`](../../../shared/SQV/PackageMachine.vala)). Pick **one row vs two** before Phase 3.
 - 🔷 **Version cells:** text from `programs.version`; no `maxver` red styling in v1 unless cheap via `Format` (mirror grid rule later).
 - 💩 **Filtered export:** export rows/columns matching current **Programs** filter bar vs entire fleet — default TBD.
 
@@ -81,8 +81,8 @@ Document chosen RPC in `docs/rpc-commands.md` in the same change as Phase 3.
 
 ## Phase 3 — UI
 
-- 🔷 **Where:** Windows [`controller/tab/Asset/Programs.vala`](../../controller/tab/Asset/Programs.vala) / [`controller/filter/Programs.vala`](../../controller/filter/Programs.vala) — **page bar**, not window header ([no-header-bar-controls](.cursor/rules/no-header-bar-controls.mdc)).
-- 🔷 **Action:** e.g. **Export…** → `Gtk.FileDialog` save (pattern [`controller/dialog/Upload.vala`](../../controller/dialog/Upload.vala)); default `Argus-Windows-Software-YYYY-MM-DD.xlsx`.
+- 🔷 **Where:** Windows [`controller/tab/Asset/Programs.vala`](../../../controller/tab/Asset/Programs.vala) / [`controller/filter/Programs.vala`](../../../controller/filter/Programs.vala) — **page bar**, not window header ([no-header-bar-controls](.cursor/rules/no-header-bar-controls.mdc)).
+- 🔷 **Action:** e.g. **Export…** → `Gtk.FileDialog` save (pattern [`controller/dialog/Upload.vala`](../../../controller/dialog/Upload.vala)); default `Argus-Windows-Software-YYYY-MM-DD.xlsx`.
 - 🔷 **Flow:** fetch matrix data → build sheet with Phase 2 layout → `Lxw.Workbook` → close → toast or error dialog on failure (`Lxw.strerror`).
 - ℹ️ Debian/RPM matrix exports reuse Phases 1–3 later with `deb_packages.csv` / `rpm_packages.csv`.
 
@@ -90,15 +90,13 @@ Document chosen RPC in `docs/rpc-commands.md` in the same change as Phase 3.
 
 ## Open questions (Phase 2 sign-off)
 
-- 💩 One or two header rows for machines?
-- 💩 How many left columns from `programs.csv` (minimal: source + name only)?
-- 💩 Export filtered view or full fleet?
-- 💩 libxlsxwriter shared vs static on Windows controller build?
+- ✔️ Header rows: computer name, logged-in user, then OS. Version cells start under those.
+- ✔️ Left columns: source and name.
+- ✔️ The sheet follows the page: current search, Versions differ, and Hide system. Columns are Windows machines.
+- 💩 libxlsxwriter shared vs static on Windows controller build? The controller that writes this file is the Linux desktop.
 
 ---
 
 ## Next
 
-1. Finish Phase 1 (bindings + controller Meson when linking).
-2. Operator answers open questions; lock layout section.
-3. Implement RPC (if any) + Phase 3.
+Closed 2026-12-04. The Windows Software page saves the sheet from `ProgramMatrix.matrix`.

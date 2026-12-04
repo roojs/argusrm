@@ -75,8 +75,70 @@ Var ServiceUp
   Sleep 500
 !macroend
 
+; The agent starts this exe inside the service job. Stopping the
+; service kills that job. A scheduled task is outside the job, so
+; the copy can stop the service and start it again. A launch that
+; is already that task, or is not silent, installs here.
+Function RelaunchOutsideService
+  ${StrLoc} $0 $CMDLINE "/RELAUNCHED" ">"
+  ${If} $0 != ""
+    Return
+  ${EndIf}
+  ${StrLoc} $0 $CMDLINE " /S" ">"
+  ${If} $0 == ""
+    Return
+  ${EndIf}
+  Delete "$TEMP\argus-upgrade-done.txt"
+  FileOpen $9 "$TEMP\argus-upgrade.cmd" w
+  FileWrite $9 '@echo off$\r$\n'
+  FileWrite $9 '"$EXEPATH" /S /RELAUNCHED$\r$\n'
+  FileClose $9
+  nsExec::ExecToStack 'schtasks /Create /F /TN ArgusAgentUpgrade /SC ONCE /ST 23:59 /RU SYSTEM /RL HIGHEST /TR "cmd /c $TEMP\argus-upgrade.cmd"'
+  Pop $0
+  Pop $1
+  ${If} $0 != 0
+    Return
+  ${EndIf}
+  nsExec::ExecToStack 'schtasks /Run /TN ArgusAgentUpgrade'
+  Pop $0
+  Pop $1
+  ${If} $0 != 0
+    Return
+  ${EndIf}
+  StrCpy $3 0
+  relaunch_wait:
+    IfFileExists "$TEMP\argus-upgrade-done.txt" relaunch_read
+    IntCmp $3 300 relaunch_giveup
+    Sleep 1000
+    IntOp $3 $3 + 1
+    Goto relaunch_wait
+  relaunch_giveup:
+    Abort
+  relaunch_read:
+    FileOpen $9 "$TEMP\argus-upgrade-done.txt" r
+    FileRead $9 $R8
+    FileClose $9
+    nsExec::ExecToStack 'schtasks /Delete /F /TN ArgusAgentUpgrade'
+    Pop $0
+    Pop $1
+    Delete "$TEMP\argus-upgrade.cmd"
+    ${StrLoc} $0 $R8 "failed" ">"
+    ${If} $0 != ""
+      Abort
+    ${EndIf}
+    Quit
+FunctionEnd
+
+Function WriteUpgradeMarker
+  Pop $R8
+  FileOpen $9 "$TEMP\argus-upgrade-done.txt" w
+  FileWrite $9 "$R8$\r$\n"
+  FileClose $9
+FunctionEnd
+
 Function .onInit
   StrCpy $RollbackArmed "0"
+  Call RelaunchOutsideService
   CreateDirectory "$INSTDIR"
   LogSet on
   LogText "${PRODUCT_NAME} ${PRODUCT_VERSION}"
@@ -162,10 +224,14 @@ Section "Uninstall"
 SectionEnd
 
 Function .onInstSuccess
+  Push "ok"
+  Call WriteUpgradeMarker
   Exec '"$INSTDIR\argus-tray.exe"'
 FunctionEnd
 
 Function .onInstFailed
+  Push "failed"
+  Call WriteUpgradeMarker
   ${If} $RollbackArmed != "1"
     LogText "install failed, no rollback"
     Return

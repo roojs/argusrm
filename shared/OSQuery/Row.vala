@@ -196,6 +196,9 @@ namespace Argus.Shared.OSQuery
 					break;
 
 				default:
+					if (prop.value_type.is_enum() && val.get_enum() == def.get_enum()) {
+						return;
+					}
 					break;
 			}
 			this.bin_default_write_prop(ctx, prop);

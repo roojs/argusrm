@@ -292,7 +292,7 @@ namespace Argus.Shared.OSQuery
 		 * are one row the same way. The one-machine reply keeps that
 		 * ''agent_id'', the highest ''version'' in the group,
 		 * and the file hash, signing result, and certificate
-		 * fields. The every-agent reply also fills ''rating''
+		 * fields. Both current lists also fill ''rating''
 		 * from ''program_class''. A row whose
 		 * ''agent_id'' is not in ''agent'' is absent from the
 		 * every-agent list. A caller that is not a controller is
@@ -494,9 +494,14 @@ namespace Argus.Shared.OSQuery
 									AND install_location != ''
 								)
 							THEN agent_id
-						END) AS uninstall_count
+						END) AS uninstall_count,
+						NULLIF(MAX(program_class.rating), 0) AS rating
 					FROM
 						programs
+					LEFT JOIN
+						program_class
+					ON
+						program_class.ref = programs.source || char(10) || programs.name
 					WHERE
 						agent_id = $(id_text)
 					AND
@@ -750,10 +755,10 @@ namespace Argus.Shared.OSQuery
 		 */
 		public int uninstall_count { get; set; default = 0; }
 		/**
-		 * Software-tab category. Zero when the row has not been
-		 * categorized. Filled by ''list'' from ''program_class''.
-		 * Not a ''programs'' column.
+		 * Software-tab category. A {@link ProgramClass.Rating} number.
+		 * Zero when the row has not been categorized. Filled by
+		 * ''list'' from ''program_class''. Not a ''programs'' column.
 		 */
-		public ProgramClass.Rating rating { get; set; default = 0; }
+		public int rating { get; set; default = 0; }
 	}
 }

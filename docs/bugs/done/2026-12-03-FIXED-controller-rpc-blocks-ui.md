@@ -1,6 +1,6 @@
 # The controller window freezes when a server call does not return
 
-**Status:** ✔️
+**Status:** ✅ (2026-12-04 — user has not seen the freeze since the socket timeouts landed.)
 
 ### User decisions required
 
@@ -28,12 +28,12 @@ None.
 
 ### Codebase observed behavior
 
-- [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) opens the management session with `call_timeout_seconds` 5.
-- [`libocrpc/Client/TlsSession.vala`](../../../OLLMchat/libocrpc/Client/TlsSession.vala) `send_head` sets the socket blocking and then parses the reply on the calling thread. That thread is the GTK thread.
-- [`libocrpc/Client/Session.vala`](../../../OLLMchat/libocrpc/Client/Session.vala) `wait_response` arms a main-loop timeout. That source does not run while `send_head` is blocked in the read.
-- [`libocrpc/Transport/ReplyInputStream.vala`](../../../OLLMchat/libocrpc/Transport/ReplyInputStream.vala) only applies its deadline when a read returns `WOULD_BLOCK`. A blocking socket read does not return that.
+- [`controller/dialog/Bootstrap.vala`](../../../controller/dialog/Bootstrap.vala) opens the management session with `call_timeout_seconds` 5.
+- [`libocrpc/Client/TlsSession.vala`](../../../../OLLMchat/libocrpc/Client/TlsSession.vala) `send_head` sets the socket blocking and then parses the reply on the calling thread. That thread is the GTK thread.
+- [`libocrpc/Client/Session.vala`](../../../../OLLMchat/libocrpc/Client/Session.vala) `wait_response` arms a main-loop timeout. That source does not run while `send_head` is blocked in the read.
+- [`libocrpc/Transport/ReplyInputStream.vala`](../../../../OLLMchat/libocrpc/Transport/ReplyInputStream.vala) only applies its deadline when a read returns `WOULD_BLOCK`. A blocking socket read does not return that.
 - GLib applies `GSocket.timeout` inside `g_socket_condition_timed_wait`, including when the caller passes no deadline.
-- [`server/Net/SslListen.vala`](../../server/Net/SslListen.vala) accepts app-socket connections and [`libocrpc/Transport/Connection.vala`](../../../OLLMchat/libocrpc/Transport/Connection.vala) `write` flushes on that same thread. A flush that waits forever never returns to the main loop.
+- [`server/Net/SslListen.vala`](../../../server/Net/SslListen.vala) accepts app-socket connections and [`libocrpc/Transport/Connection.vala`](../../../../OLLMchat/libocrpc/Transport/Connection.vala) `write` flushes on that same thread. A flush that waits forever never returns to the main loop.
 
 ### Debugging
 
@@ -113,3 +113,4 @@ Copy `call_timeout_seconds` onto the underlying socket.
 - ℹ️ The server stall matches a socket wait that started after `backupDB` returned: the agent had already received `event.osquery`, the process used no CPU, and context switches stayed still. A 15 second socket timeout makes that wait fail the one connection. `Connection.write` already closes on that error.
 - 🚫 Do not treat a process restart as the fix.
 - ℹ️ Unix-socket clients of `SocketListen` are unchanged. The stall observed here was on the TLS app socket, after the Unix broadcast had already returned.
+- ✅ 2026-12-04: user closed this. The freeze has not come back. Both timeouts are in tree: `SslListen` 15s, `Bootstrap` `call_timeout_seconds`.

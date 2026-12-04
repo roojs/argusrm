@@ -138,6 +138,14 @@ namespace Argus.Agent.Rdp
 		public OLLMrpc.Transport.TlsClient? rpc;
 		public Argus.Agent.Application? app;
 		public bool again;
+		/**
+		 * The desktop read stopped without {@link retire}.
+		 *
+		 * The service drops the tunnel and clears the tray disconnect
+		 * button. A user disconnect has already set the dropped flag,
+		 * so this does not fire for that stop.
+		 */
+		public signal void ended();
 		private bool dropped;
 		private bool streaming;
 		private bool reading;
@@ -188,7 +196,7 @@ namespace Argus.Agent.Rdp
 		 *
 		 * @param rpc the agent's second connection
 		 */
-		public void open_windows(OLLMrpc.Transport.TlsClient rpc) throws GLib.Error
+		public bool open_windows(OLLMrpc.Transport.TlsClient rpc) throws GLib.Error
 		{
 			this.adapter.logoff();
 			this.plain = this.adapter.connect();
@@ -254,7 +262,7 @@ namespace Argus.Agent.Rdp
 				} catch (GLib.Error e) {
 					GLib.warning("%s", e.message);
 				}
-				return;
+				return false;
 			}
 			try {
 				this.app.connection.call(new OLLMrpc.Request() {
@@ -266,6 +274,7 @@ namespace Argus.Agent.Rdp
 			}
 			this.rpc.watch();
 			this.read_desktop(false);
+			return true;
 		}
 
 		/**
@@ -302,9 +311,7 @@ namespace Argus.Agent.Rdp
 				this.buf = new uint8[65536];
 			}
 			if (cut && !this.fresh_dial()) {
-				this.read_lock.lock();
-				this.reading = false;
-				this.read_lock.unlock();
+				this.finish_read();
 				return;
 			}
 			while (true) {
@@ -314,20 +321,38 @@ namespace Argus.Agent.Rdp
 				var pending = this.again;
 				if (pending) {
 					this.again = false;
-				} else {
-					this.reading = false;
 				}
 				this.read_lock.unlock();
 				if (!pending) {
+					this.finish_read();
 					return;
 				}
 				if (!this.fresh_dial()) {
-					this.read_lock.lock();
-					this.reading = false;
-					this.read_lock.unlock();
+					this.finish_read();
 					return;
 				}
 			}
+		}
+
+		/**
+		 * The desktop thread is done.
+		 *
+		 * A stop that {@link retire} already asked for does not emit
+		 * {@link ended}. Any other stop does, on the main loop.
+		 */
+		private void finish_read()
+		{
+			this.read_lock.lock();
+			var stopped = this.dropped;
+			this.reading = false;
+			this.read_lock.unlock();
+			if (stopped) {
+				return;
+			}
+			GLib.Idle.add(() => {
+				this.ended();
+				return false;
+			});
 		}
 
 		/**

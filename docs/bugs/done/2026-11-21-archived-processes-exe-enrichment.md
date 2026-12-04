@@ -1,6 +1,6 @@
 # Running processes: osquery sync and executable enrichment
 
-**Status:** ⏳ opened — design only; no implementation
+**Status:** 📦 archived 2026-12-04 — process executable enrichment is on hold. Design only; nothing was implemented.
 
 **Pointer:** `docs/bug-fix-process.md`, `docs/rpc-commands.md`, `agent/linux/Apt/PackageExeValidator.vala`, `docs/plans/5.10-data-enrichment.md`
 
@@ -169,8 +169,7 @@ flowchart LR
 
 ## Next
 
-- ⏳ User confirms contracts and **`docs/bugs/2026-11-21-processes-exe-enrichment.md`** as the implementation pointer
-- ⏳ Implement Phase 1 after confirmation
+- 📦 On hold 2026-12-04. Leave this archived until process enrichment is picked up again.
 
 ---
 

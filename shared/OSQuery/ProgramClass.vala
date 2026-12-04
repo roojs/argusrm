@@ -36,12 +36,19 @@ namespace Argus.Shared.OSQuery
 		/**
 		 * Category stored for one software-tab row.
 		 *
-		 * The number is ''program_class.rating''. Zero is not stored.
-		 * A row with no ''program_class'' entry has no category.
+		 * The number is ''program_class.rating''. {@link Rating.NONE}
+		 * is not stored. A row with no ''program_class'' entry has
+		 * no category.
 		 */
 	 
 		public enum Rating
 		{
+			/**
+			 * No category. This is the property default, so the
+			 * flag column can install. It is not written to
+			 * ''program_class''.
+			 */
+			NONE = 0,
 			SYSTEM = 1,
 			INSTALLED = 2,
 			UNKNOWN = 3,
