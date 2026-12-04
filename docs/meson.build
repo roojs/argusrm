@@ -159,6 +159,7 @@ valadoc_sources += files(
   '../server/SQT/Scheduler.vala',
   '../server/SQT/Task.vala',
   '../server/SQT/Agent.vala',
+  '../server/SQT/Process.vala',
   '../server/Git/Callbacks.vala',
   '../server/Win/namespace.vala',
   '../server/Win/Installer.vala',

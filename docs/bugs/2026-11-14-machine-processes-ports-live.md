@@ -97,8 +97,281 @@ sequenceDiagram
 
 ---
 
+## Phases
+
+Sockets are later (phase 5 or so). Not planned in this pass. The listening-ports sketch above stays where it was.
+
+The live process rows are not stored. No `processes` table, no `OSQuery.sync`, no `Processes.list`. Memory on the agent, the server, and the open tab, dropped when the last viewer leaves. The flow diagram above is the old stored loop.
+
+### ✔️ Phase 1 — watching signal
+
+The tab tells the server it is looking. The server tells the agent to start. The agent only keeps going when the reply to its list says so.
+
+A controller that crashes, or forgets to turn the watch off, stops being counted. The server drops a watcher whose last signal is more than 2 minutes old. The agent is not left streaming.
+
+```mermaid
+sequenceDiagram
+  participant C as Controller
+  participant S as Server
+  participant A as Agent
+
+  C->>S: Process.watch(agent_id, true)
+  S->>A: agent.osquery_watch start
+  loop every 2 minutes while the tab is open
+    C->>S: Process.watch(agent_id, true)
+  end
+  A->>S: process list
+  S-->>A: keep sending, or stop
+  C->>S: Process.watch(agent_id, false)
+  S-->>A: stop, on the next list
+```
+
+- Enable when the Processes tab is shown for a machine. The same call is repeated every 2 minutes while that tab stays open. Disable when it is hidden, the machine changes, or the detail closes.
+- The server remembers each controller that has asked, and the time of its last signal. Start the agent when the first fresh signal arrives. Stop when none are fresher than 2 minutes, or when the last one sends false.
+- The agent sends the list (phase 2a is what is in that list). The server's reply is keep sending, or stop. Stop means drop the watch and do not poll again. A lost stop notification does not matter. The next list gets the same answer.
+- No fresh watcher: the reply is stop, and the server drops its in-memory set.
+
+`server/SQT/Process.vala`. One `Process` type. `watch` and `report` are on it. The row fields are on it. `watching` and `started` are not written on the wire. Phase 1 replies with no rows. Phase 2a puts the process rows on the same call.
+
+```vala
+public class Process : GLib.Object, OLLMrpc.Bin.Serializable {
+	public Application app { get; private set; }
+	private Gee.HashMap<int, Gee.HashMap<int, int>> watching;
+	private Gee.HashMap<int, bool> started;
+
+	public static void rpc_register() {
+		OLLMrpc.Request.add_class(
+			"Process", typeof(Process),
+			"watch", "ib",
+			"report", "");
+	}
+
+	public void watch(OLLMrpc.Request request, int agent_id, bool enable) {
+		if (!Argus.Shared.Agent.is_a_controller(request)) {
+			return;
+		}
+		var now = (int) (GLib.get_real_time() / 1000000);
+		var caller = (Argus.Server.Net.SslConnection) request.connection;
+		var controller_id = (int) caller.user.id;
+		if (!this.watching.has_key(agent_id)) {
+			this.watching.set(agent_id, new Gee.HashMap<int, int>());
+		}
+		var seen = this.watching.get(agent_id);
+		if (!enable) {
+			seen.unset(controller_id);
+		}
+		if (enable) {
+			seen.set(controller_id, now);
+		}
+		var fresh = 0;
+		var stale = new Gee.ArrayList<int>();
+		foreach (var entry in seen.entries) {
+			if (now - entry.value > 120) {
+				stale.add(entry.key);
+				continue;
+			}
+			fresh++;
+		}
+		foreach (var id in stale) {
+			seen.unset(id);
+		}
+		if (fresh > 0 && !this.started.has_key(agent_id)) {
+			var open = this.app.ssl_listen.by_id.get(agent_id);
+			if (open != null) {
+				open.write(new OLLMrpc.Notification() {
+					method = "agent.osquery_watch",
+					action = "start"
+				});
+				this.started.set(agent_id, true);
+			}
+		}
+		if (fresh == 0) {
+			this.started.unset(agent_id);
+		}
+		request.reply(new OLLMrpc.Response() {
+			msg = "ok"
+		});
+	}
+
+	public void report(OLLMrpc.Request request) {
+		var connection = (Argus.Server.Net.SslConnection) request.connection;
+		if (connection.user.is_controller || connection.user.id < 1) {
+			request.reply(new OLLMrpc.Response() {
+				error = new OLLMrpc.Error.INVALID_REQUEST("agent only")
+			});
+			return;
+		}
+		var agent_id = (int) connection.user.id;
+		var now = (int) (GLib.get_real_time() / 1000000);
+		var keep = false;
+		if (this.watching.has_key(agent_id)) {
+			foreach (var when in this.watching.get(agent_id).values) {
+				if (now - when > 120) {
+					continue;
+				}
+				keep = true;
+				break;
+			}
+		}
+		if (!keep) {
+			this.started.unset(agent_id);
+		}
+		var response = new OLLMrpc.Response();
+		response.msg = "stop";
+		if (keep) {
+			response.msg = "keep";
+		}
+		request.reply(response);
+	}
+}
+```
+
+`agent/Application.vala`, inside `notification`. Start begins a one-minute tick. The tick calls `Process.report`. A `stop` reply removes the tick. There is no stop notification.
+
+```vala
+case "agent.osquery_watch":
+	if (notification.action != "start" || this.process_watch != 0) {
+		return;
+	}
+	this.process_watch = GLib.Timeout.add_seconds(60, () => {
+		var client = this.connection;
+		if (client == null) {
+			this.process_watch = 0;
+			return false;
+		}
+		try {
+			var response = client.call(new OLLMrpc.Request() {
+				method = "Process.report"
+			});
+			if (response.error != null || response.msg != "keep") {
+				this.process_watch = 0;
+				return false;
+			}
+		} catch (GLib.Error e) {
+			GLib.warning("%s", e.message);
+			this.process_watch = 0;
+			return false;
+		}
+		return true;
+	});
+	return;
+```
+
+The controller calls `Process.watch` directly. Shown: one call now, then the same call every 2 minutes. Hidden: remove that timeout and call with false. Phase 2b is the tab that does this. No wrapper around the call.
+
+```vala
+this.rpc.call.begin(new OLLMrpc.Request() {
+	method = "Process.watch",
+	args = OLLMrpc.args("ib", agent_id, true)
+}, (obj, res) => {
+	try {
+		this.rpc.call.end(res);
+	} catch (GLib.Error e) {
+		GLib.warning("%s", e.message);
+	}
+});
+this.process_watch = GLib.Timeout.add_seconds(120, () => {
+	this.rpc.call.begin(new OLLMrpc.Request() {
+		method = "Process.watch",
+		args = OLLMrpc.args("ib", agent_id, true)
+	}, (obj, res) => {
+		try {
+			this.rpc.call.end(res);
+		} catch (GLib.Error e) {
+			GLib.warning("%s", e.message);
+		}
+	});
+	return true;
+});
+```
+
+```vala
+if (this.process_watch != 0) {
+	GLib.Source.remove(this.process_watch);
+	this.process_watch = 0;
+}
+this.rpc.call.begin(new OLLMrpc.Request() {
+	method = "Process.watch",
+	args = OLLMrpc.args("ib", agent_id, false)
+}, (obj, res) => {
+	try {
+		this.rpc.call.end(res);
+	} catch (GLib.Error e) {
+		GLib.warning("%s", e.message);
+	}
+});
+```
+
+### Phase 2 — live process data
+
+The row fields on `Argus.Server.SQT.Process`. Not a second type. No CPU percentage and no sample time. The controller works those out in phase 2b. `app`, `watching`, and `started` are not on the wire.
+
+```vala
+public class Process : GLib.Object, OLLMrpc.Bin.Serializable {
+	public int pid { get; set; default = 0; }
+	public int start_time { get; set; default = 0; }
+	public string name { get; set; default = ""; }
+	public string path { get; set; default = ""; }
+	public int parent { get; set; default = 0; }
+	public int uid { get; set; default = 0; }
+	public string state { get; set; default = ""; }
+	public int64 resident_size { get; set; default = 0; }
+	public int64 total_size { get; set; default = 0; }
+	public int64 user_time { get; set; default = 0; }
+	public int64 system_time { get; set; default = 0; }
+}
+```
+
+- Key is `pid` and `start_time`. A restart is a remove and an add.
+- `path` is the executable. `cmdline` stays off the row.
+- `resident_size` and `total_size` are bytes. `user_time` and `system_time` are cumulative CPU milliseconds since the process started.
+
+```text
+snapshot  first picture for a watcher, every current row
+added     key present now, absent last poll
+removed   key gone, pid and start_time only
+updated   same key, and CPU time gained is at least 1% of one core
+```
+
+#### Phase 2a — agent and server relay
+
+The agent polls osquery `processes` once a minute while the phase 1 watch is on. That interval can be tightened later. Osquery still returns a full result each poll. The diff starts at the agent.
+
+- The agent keeps the last `user_time` and `system_time` it sent for that key. It sends the row again only when the CPU time gained since then is at least 1% of one core. Over the minute poll that is 600 ms. A smaller tick stays on the agent. On a 20 second sample of this machine, that cutoff was 18 processes out of 635.
+- The server holds the current set in memory for the watchers and forwards `snapshot`, `added`, `removed`, and `updated` to those controllers only. The reply to the agent is still keep sending, or stop. This relay is the small part.
+
+#### Phase 2b — UI
+
+The Processes tab on the machine. It applies the four messages to the grid.
+
+- The CPU percentage is the difference in `user_time` plus `system_time`, divided by the time since the controller last updated that row. That is `top`'s `%CPU`. One full core is 100%. The first picture has no previous totals, so there is no percentage yet.
+- That percentage is the average across the poll. A spike that starts and ends between two polls is only there as its share of the whole gap. A shorter interval is how a peak gets seen.
+
+### Phase 3 — tagging
+
+Per machine, keyed by `path`. Not global.
+
+- Uncategorised: question mark. Opens a dialog.
+- Permitted: green. Not permitted: red.
+- Two ticks on that dialog: permitted, not permitted.
+
+### Later
+
+- A log of processes that ran. Windows can watch process start. Linux polls and remembers last seen. That is stored. The live grid is not.
+- Assets rollup of processes across machines. Windows and Linux as sub-tabs. A server is a search filter.
+- Sockets.
+
+---
+
 ## LLM notes
 
 - 🚫 Do not ship full-table startup sync for these tables.
-- 🚫 Do not implement approved/baseline diff in the same change as watch RPC unless explicitly scoped.
-- 🔷 Reuse `OSQuery.sync` / `sync_rows` — new work is watch lifecycle + UI tabs + notifications.
+- 🚫 Do not plan sockets in this pass. Phase 5 or later. The listening-ports sketch above is left in place. Do not extend it.
+- 🚫 Do not put user-facing notes after this section.
+- ℹ️ Unix times are `(int) (GLib.get_real_time() / 1000000)`, as in `shared/SQT/Server.vala`. Do not store that clock as `int64`. Byte sizes and cumulative CPU milliseconds stay `int64` because they do not fit in `int`.
+- ✔️ 2026-12-04 Phase 1: `server/SQT/Process.vala` (`Process.watch`, `Process.report`) and `agent/Application.vala` (`agent.osquery_watch`). The handler maps are skipped in `bin_write_prop`. The controller calls stay in this section until the Processes tab in phase 2b.
+- ℹ️ `event.osquery` already exists in `server/OSQuery.vala` and broadcasts after a stored sync. Phase 2 does not use it.
+- ℹ️ Windows `percent_processor_time` is a running total in 100-nanosecond ticks, not a 0–100 percent.
+- ℹ️ Watch lifetime is the controller repeat every 2 minutes. Agent keeps polling only while the list reply says keep sending.
+- ℹ️ No `cpu_percent` and no sample time on the wire. The controller subtracts the totals it already has and divides by the time since it last updated that row. An update is sent when CPU time gained since the last send is at least 1% of one core (600 ms on the 60 second poll).
+- ℹ️ Process poll starts at 60 seconds. CPU percent is the average over that gap, so peaks inside the minute are diluted. Tighten the interval if that matters. Controller keepalive stays 2 minutes.

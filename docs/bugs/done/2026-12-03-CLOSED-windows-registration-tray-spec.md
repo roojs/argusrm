@@ -1,6 +1,6 @@
 # Windows tray registration — match spec in windows-registration.md
 
-**Status:** ✔️
+**Status:** ✅ (2026-12-04 — user confirmed the tray registration matches the spec.)
 
 ### User decisions required
 
@@ -1204,14 +1204,14 @@ None.
 
 ### Proposed fix (summary)
 
-- **✔️ Applied:** Phases **1–4** (§0–§19) in the tree by agent; **not tested** on a Windows machine yet.
+- **✅ Closed:** Phases **1–4** (§0–§19) are in the tree. User confirmed 2026-12-04 that Windows tray registration already matches the spec.
 - **✔️ Close-up:** PIN notification click opens the six-digit window (`NIN_BALLOONUSERCLICK`). The listening window keeps **Listening for server broadcast** (tray tip is not copied onto that line). A browse record with TTL 0 clears the hit and the tray returns to **Not registered — listening for server broadcast**. Bulk left click does not open registration. **Reject** drops ticked rows. **Accept** shows **pending agent completion**. `event.pair` `stalled` sets **failed**. A later `0000` from an already accepted fingerprint is enrolled without a new tick (`event.pair` `resumed`). `event.agent` `connected` carries the fingerprint and that row leaves the list.
 - **Order landed:** §1–§5, §6–§16, §17–§19 (controller Pending) together with Windows tray work.
 - **Post-apply RPC:** `agent.status` / `AgentService.status` use packed flags `i` + tip (`is` / `retval` `i` + `msg`); see `docs/rpc-commands.md` (fences in §7 / §3b still show older `bsi` / `as` in places — wire matches rpc doc).
 
 ### LLM
 
-- ✔️ **Applied, not tested** — agent landed Phases 1–4 (Dec 2026); user has not verified on device; report stays **✔️** in `docs/bugs/` until confirmed.
+- ✅ **Closed** — user confirmed 2026-12-04 that tray registration matches `docs/windows-registration.md`. Phases 1–4 were already in the tree.
 - ℹ️ Target spec: `docs/windows-registration.md`
 - ℹ️ Linux browse precedent: `Application.vala` ~514–561.
 - 🚫 No prose-only “replace X with Y” without matching fences in this log.

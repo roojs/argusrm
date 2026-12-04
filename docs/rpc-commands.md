@@ -342,6 +342,25 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - A caller that is not a controller is `controller only`.
 - ℹ️ The method is `server/SQV/AptDepends.vala`. `Store.AptDepends` calls it. Holding Remove on the Debian Software grid opens `controller/dialog/AptDepends.vala`.
 
+### `Process.watch`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments `ib`: `agent_id`, then enable. True refreshes that controller's watch time. False drops that controller.
+- Reply `msg` `ok`. Nothing is written to the database.
+- A signal older than two minutes is forgotten. The first fresh watcher sends `agent.osquery_watch` with action `start` to that agent, when the agent's app socket is open.
+- A caller that is not a controller is `controller only`.
+- ℹ️ The method is `server/SQT/Process.vala`. The Processes tab calls it when that tab exists.
+
+### `Process.report`
+
+- Socket: the app socket.
+- Direction: agent calls the server.
+- Arguments: none.
+- Reply `msg` `keep` while a controller signal for this agent is fresher than two minutes. Otherwise `msg` `stop`.
+- A controller, or an agent id below one, is `agent only`.
+- ℹ️ The method is `server/SQT/Process.vala`. The agent calls it once a minute after `agent.osquery_watch` start.
+
 ---
 
 ## Downloads
@@ -436,6 +455,11 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 
 - 🔷 Direct command (tests / legacy). Not used by the task scheduler.
 - 💩 Arguments: one `Argus.Command`.
+
+### `agent.osquery_watch`
+
+- 🔷 Client notification on the agent a controller has started watching.
+- 💩 Action `start`. No arguments. The agent calls `Process.report` once a minute. `keep` continues. `stop`, or a lost socket, ends the tick. There is no stop notification.
 
 ### `agent.send`
 

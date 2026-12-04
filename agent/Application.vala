@@ -111,6 +111,15 @@ namespace Argus.Agent
 		internal OSQuery.Execute osquery;
 
 		/**
+		 * Source id of the process-watch tick.
+		 *
+		 * Zero when the tick is not running. ''agent.osquery_watch''
+		 * start sets it. A ''stop'' reply from ''Process.report''
+		 * clears it.
+		 */
+		private uint process_watch = 0;
+
+		/**
 		 * Startup ''os_version'' row. {@link OSQuery.Execute.send_packages}
 		 * reads {@link Argus.Shared.OSQuery.OsVersion.package_manager}.
 		 */
@@ -604,7 +613,8 @@ namespace Argus.Agent
 		 * ''Argus.Command'' to {@link Command.run}. ''agent.send'' writes its text to
 		 * the stdin of the command with that id.
 		 * ''agent.removed'' deletes the stored certificate.
-		 * Any other method returns.
+		 * ''agent.osquery_watch'' start asks ''Process.report''
+		 * once a minute. Any other method returns.
 		 *
 		 * @param notification notification from the server connection
 		 */
@@ -712,6 +722,32 @@ namespace Argus.Agent
 					}
 					Windows.Service.current.tunnel.reopen();
 #endif
+					return;
+				case "agent.osquery_watch":
+					if (notification.action != "start" || this.process_watch != 0) {
+						return;
+					}
+					this.process_watch = GLib.Timeout.add_seconds(60, () => {
+						var client = this.connection;
+						if (client == null) {
+							this.process_watch = 0;
+							return false;
+						}
+						try {
+							var response = client.call(new OLLMrpc.Request() {
+								method = "Process.report"
+							});
+							if (response.error != null || response.msg != "keep") {
+								this.process_watch = 0;
+								return false;
+							}
+						} catch (GLib.Error e) {
+							GLib.warning("%s", e.message);
+							this.process_watch = 0;
+							return false;
+						}
+						return true;
+					});
 					return;
 				default:
 					return;

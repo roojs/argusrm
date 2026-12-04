@@ -66,6 +66,7 @@ sources = files(
 	'SQT/Scheduler.vala',
 	'SQT/Task.vala',
 	'SQT/Agent.vala',
+	'SQT/Process.vala',
 	'Git/Callbacks.vala',
 	'Win/namespace.vala',
 	'Win/Installer.vala',
