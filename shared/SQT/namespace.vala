@@ -57,7 +57,7 @@ namespace Argus.Shared.SQT
 	}
 
 	/**
-	 * Create the task and script tables.
+	 * Create the task, script, package, and monitor check tables.
 	 *
 	 * @param db Argus database
 	 */
@@ -73,5 +73,6 @@ namespace Argus.Shared.SQT
 		AptUrl.init_db(db);
 		AptPkg.init_db(db);
 		AptPkgDepends.init_db(db);
+		MonitorCheck.init_db(db);
 	}
 }

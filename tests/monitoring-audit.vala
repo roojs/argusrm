@@ -1,0 +1,37 @@
+/*
+ * Copyright (C) 2026 Alan Knowles <alan@roojs.com>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA
+ * 02110-1301 USA
+ */
+
+private int main(string[] args)
+{
+	if (args.length > 2) {
+		GLib.printerr("Usage: %s [NRPE_CONFIG_OR_DIRECTORY]\n", args[0]);
+		return 64;
+	}
+
+	var audit = new Argus.Agent.Monitoring.Audit();
+	if (args.length == 2) {
+		audit.path = args[1];
+	}
+	if (!audit.scan()) {
+		GLib.printerr("Could not scan NRPE configuration at %s\n", audit.path);
+		return 1;
+	}
+	GLib.print("%s\n", new GLib.Variant.strv(audit.checks).print(false));
+	return 0;
+}

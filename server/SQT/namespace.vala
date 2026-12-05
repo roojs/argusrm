@@ -21,6 +21,7 @@ namespace Argus.Server.SQT
 		Script.rpc_register();
 		Task.rpc_register();
 		Agent.rpc_register();
+		MonitorCheck.rpc_register();
 		Process.rpc_register();
 	}
 
@@ -36,6 +37,7 @@ namespace Argus.Server.SQT
 		OLLMrpc.Request.register("Task", new Task.for_rpc(app));
 		OLLMrpc.Request.register("Distributable", new Distributable.for_rpc(app));
 		OLLMrpc.Request.register("Agent", new Agent.for_rpc(app));
+		OLLMrpc.Request.register("MonitorCheck", new MonitorCheck.for_rpc(app));
 		OLLMrpc.Request.register("Process", new Process.for_rpc(app));
 	}
 }

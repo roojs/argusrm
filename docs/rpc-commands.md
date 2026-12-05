@@ -174,6 +174,17 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - An empty list is `nothing selected`. A caller that is not a controller is `controller only`.
 - ℹ️ The method is `server/Offering/Rpc.vala`. The pairing dialog calls it from **Accept**.
 
+### `MonitorCheck.sync`
+
+- Socket: agents send this on the app socket. The client certificate selects `agent.id`. The server accepts only active, non-controller agents.
+- Direction: agent calls the server.
+- Arguments `as`: the full list of available check names. The agent sends no ID, configuration files, or commands.
+  - An empty name is rejected.
+- Adds new names, restores returning names, and marks missing names deleted. Unchanged rows are not rewritten. An empty list marks all checks for that agent deleted.
+- The Linux agent sends its audit when it connects, including at startup. It sends nothing if the scan fails or finds no checks.
+- Reply `msg`: `ok` after applying the list. The updates are not wrapped in a transaction. Repeating the full list can repair a partially applied audit.
+- ℹ️ The method is `server/SQT/MonitorCheck.vala`. The agent calls it from `agent/Connection.vala`.
+
 ### `OSQuery.sync`
 
 - Socket: the app socket. The client certificate is already on that connection. That certificate selects `agent.id`. The snapshot is stored against it.

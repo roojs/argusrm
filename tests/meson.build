@@ -39,6 +39,35 @@ if host_machine.system() != 'android'
 endif
 
 if host_machine.system() == 'linux'
+	monitoring_audit_live = custom_target(
+		'monitoring-audit-vala',
+		input: files('../agent/Monitoring/Audit.vala'),
+		output: 'monitoring-Audit.vala',
+		command: ['cp', '@INPUT@', '@OUTPUT@'],
+	)
+	executable(
+		'argus-monitoring-audit',
+		files('monitoring-audit.vala'),
+		monitoring_audit_live,
+		dependencies: [dependency('gio-2.0'), dependency('gee-0.8')],
+		vala_args: ['--pkg', 'gio-2.0', '--pkg', 'gee-0.8'],
+		install: false,
+	)
+	monitoring_client_live = custom_target(
+		'monitoring-client-vala',
+		input: files('../agent/Monitoring/Client.vala'),
+		output: 'monitoring-Client.vala',
+		command: ['cp', '@INPUT@', '@OUTPUT@'],
+	)
+	executable(
+		'argus-monitoring-client',
+		files('monitoring-client.vala'),
+		monitoring_client_live,
+		dependencies: [dependency('gio-2.0')],
+		vala_args: ['--pkg', 'gio-2.0'],
+		install: false,
+	)
+
 	# Valac writes C for a source outside this directory somewhere
 	# other than Meson looks. Copy the live file into this build
 	# so both agree.

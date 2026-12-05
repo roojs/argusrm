@@ -86,7 +86,7 @@ None.
 
 ### Proposed fix
 
-Phases 1 to 3 are applied. Phases 4 to 7 are [`docs/bugs/2026-12-05-ISSUE-bulk-registration-connection.md`](../2026-12-05-ISSUE-bulk-registration-connection.md).
+Phases 1 to 3 are applied. Phases 4 to 7 are [`docs/bugs/done/2026-12-05-FIXED-bulk-registration-connection.md`](2026-12-05-FIXED-bulk-registration-connection.md).
 
 ### ✔️ Phase 1 — certificate at startup
 
@@ -608,7 +608,7 @@ Protocol steps **8.4**, **8.5**, and **8.6**.
 - ℹ️ A changed `Request.add_class` method or notification method is written in [`docs/rpc-commands.md`](../../rpc-commands.md) in the same change.
 - ℹ️ Related, already applied: [`docs/bugs/2026-12-04-ISSUE-bulk-registration-same-machine.md`](../2026-12-04-ISSUE-bulk-registration-same-machine.md). That report is the duplicate pending row. This report is the certificate, the broadcast kind, and the already-accepted reply.
 - ℹ️ The draft plan `docs/plans/2.7-registration-protocol.md` was removed when this report was opened.
-- ℹ️ 2026-12-05: phases 1 to 3 are applied. Phases 4 to 7 are [`docs/bugs/2026-12-05-ISSUE-bulk-registration-connection.md`](../2026-12-05-ISSUE-bulk-registration-connection.md).
+- ℹ️ 2026-12-05: phases 1 to 3 are applied. Phases 4 to 7 are [`docs/bugs/done/2026-12-05-FIXED-bulk-registration-connection.md`](2026-12-05-FIXED-bulk-registration-connection.md).
 - ℹ️ 2026-12-05: `PairPublish.txt` is already on this machine. Pin open sets `is-bulk` to `0`. Bulk open sets it to `1`.
 - ℹ️ 2026-12-05: `event.pair` `pending` arguments are `isssb`. The bool is the re-registration flag.
 - ✔️ 2026-12-05: `server/argusrm-server`, `agent/argusrm-agent`, and `controller/argusrm-controller` compiled.

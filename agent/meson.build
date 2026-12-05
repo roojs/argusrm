@@ -34,6 +34,8 @@ if host_machine.system() == 'linux'
 		},
 	)
 	sources += files(
+		'Monitoring/Audit.vala',
+		'Monitoring/Client.vala',
 		'OSQuery/Initialize.vala',
 		'OSQuery/Execute.vala',
 		'OSQuery/LoggedInUsers.vala',
@@ -149,6 +151,8 @@ else
 				'Download.vala',
 				'SQT/Server.vala',
 				'SQT/Task.vala',
+				'Monitoring/Audit.vala',
+				'Monitoring/Client.vala',
 				'OSQuery/Initialize.vala',
 				'OSQuery/Execute.vala',
 				'OSQuery/LoggedInUsers.vala',

@@ -66,6 +66,7 @@ sources = files(
 	'SQT/Scheduler.vala',
 	'SQT/Task.vala',
 	'SQT/Agent.vala',
+	'SQT/MonitorCheck.vala',
 	'SQT/Process.vala',
 	'Git/Callbacks.vala',
 	'Win/namespace.vala',
@@ -123,6 +124,17 @@ packages_test = executable(
 	install: false,
 )
 test('packages', packages_test, timeout: 30)
+monitoring_audit_test = executable(
+	'argus-monitoring-audit-rpc',
+	sources,
+	files('tests/monitoring-audit.vala'),
+	dependencies: deps,
+	c_args: ocsqlite_c_args,
+	export_dynamic: true,
+	vala_args: server_vala_args,
+	install: false,
+)
+test('monitoring-audit-rpc', monitoring_audit_test, timeout: 30)
 apt_catalog_test = executable(
 	'argus-apt-catalog-test',
 	files(

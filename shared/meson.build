@@ -53,6 +53,11 @@ shared_sqt_sources = files(
 	'SQT/AptUrl.vala',
 	'SQT/AptPkg.vala',
 	'SQT/AptPkgDepends.vala',
+	'SQT/MonitorGroup.vala',
+	'SQT/MonitorGroupMember.vala',
+	'SQT/MonitorService.vala',
+	'SQT/MonitorCheck.vala',
+	'SQT/MonitorState.vala',
 	'SQT/Server.vala',
 )
 shared_sqv_sources = files(

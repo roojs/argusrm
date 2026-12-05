@@ -1,6 +1,6 @@
 # Bulk registration does not keep the waiting connection open
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -41,12 +41,12 @@ None.
 
 ### Codebase observed behavior
 
-- [`agent/windows/TrayServer.vala`](../../agent/windows/TrayServer.vala) `browse_enroll_thread` sleeps 20 seconds and calls `Offering.status` on a new connection.
-- [`shared/Register.vala`](../../shared/Register.vala) `try_batch` calls `try_connection` again, then polls `RPC-Daemon.hello` on the management socket, then deletes the certificate.
-- [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `accept()` and `reject()` call `AgentPending.deleteId` in that same call.
-- [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `close()` with `pending` true calls `update_bulk(POLLING)` and replies `ok`.
+- [`agent/windows/TrayServer.vala`](../../../agent/windows/TrayServer.vala) `browse_enroll_thread` sleeps 20 seconds and calls `Offering.status` on a new connection.
+- [`shared/Register.vala`](../../../shared/Register.vala) `try_batch` calls `try_connection` again, then polls `RPC-Daemon.hello` on the management socket, then deletes the certificate.
+- [`server/Offering/Rpc.vala`](../../../server/Offering/Rpc.vala) `accept()` and `reject()` call `AgentPending.deleteId` in that same call.
+- [`server/Offering/Rpc.vala`](../../../server/Offering/Rpc.vala) `close()` with `pending` true calls `update_bulk(POLLING)` and replies `ok`.
   - It does not notify the pending machines.
-- [`server/Offering/Network.vala`](../../server/Offering/Network.vala) `DeskState.ARM` starts a 250 millisecond watch on `supervising_connection`.
+- [`server/Offering/Network.vala`](../../../server/Offering/Network.vala) `DeskState.ARM` starts a 250 millisecond watch on `supervising_connection`.
   - A dropped owner calls `update_bulk(POLLING)` when pending rows remain, otherwise `CLOSED`.
 
 ```vala
@@ -66,14 +66,14 @@ None.
 
 ### Proposed fix
 
-The steps are [`docs/registration-protocol.md`](../registration-protocol.md). Apply these phases in order.
+The steps are [`docs/registration-protocol.md`](../../registration-protocol.md). Apply these phases in order.
 
 ### Phase 4 — bulk connection stays open ✔️
 
 Protocol steps **8.1**, **8.7**, **8.8**, **8.9**, and **8.10**.
 
 - **Why:** pending, ping, reconnect, and the verdict all use one registration connection.
-- **Where:** [`shared/Register.vala`](../../shared/Register.vala) `try_connection` and `try_batch`, [`agent/windows/TrayServer.vala`](../../agent/windows/TrayServer.vala) `browse_enroll_thread`, [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `ping`, [`server/Net/SslConnection.vala`](../../server/Net/SslConnection.vala) `allow_request`. The accept and reject writes are in phase 5.
+- **Where:** [`shared/Register.vala`](../../../shared/Register.vala) `try_connection` and `try_batch`, [`agent/windows/TrayServer.vala`](../../../agent/windows/TrayServer.vala) `browse_enroll_thread`, [`server/Offering/Rpc.vala`](../../../server/Offering/Rpc.vala) `ping`, [`server/Net/SslConnection.vala`](../../../server/Net/SslConnection.vala) `allow_request`. The accept and reject writes are in phase 5.
 - The agent is not registering until the pending reply.
 - After `pending`, the connection stays open and the agent calls `Offering.ping` on it.
 - A dropped connection sends the bulk enroll again.
@@ -91,7 +91,7 @@ Protocol steps **8.1**, **8.7**, **8.8**, **8.9**, and **8.10**.
 - The loop stays in `try_connection`. Each pass calls `await_verdict`. A non-zero return enrolls again.
 - `pin`, `csr`, `device`, `family`, and `connection` are fields on `Register`. `await_verdict` takes no arguments.
 
-#### Add — [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala), directly after `rejected_request`
+#### Add — [`server/Offering/Rpc.vala`](../../../server/Offering/Rpc.vala), directly after `rejected_request`
 
 ```vala
 		/**
@@ -182,7 +182,7 @@ Protocol steps **8.1**, **8.7**, **8.8**, **8.9**, and **8.10**.
 				this.waiting.set((int) pending_row.id, request.connection);
 ```
 
-#### Add — [`docs/rpc-commands.md`](../rpc-commands.md), directly after `Offering.status`
+#### Add — [`docs/rpc-commands.md`](../../rpc-commands.md), directly after `Offering.status`
 
 ```markdown
 ### `Offering.ping`
@@ -195,7 +195,7 @@ Protocol steps **8.1**, **8.7**, **8.8**, **8.9**, and **8.10**.
 - ℹ️ The method is `server/Offering/Rpc.vala`.
 ```
 
-#### Remove — [`shared/Register.vala`](../../shared/Register.vala) `try_connection`, the enroll call
+#### Remove — [`shared/Register.vala`](../../../shared/Register.vala) `try_connection`, the enroll call
 
 ```vala
 			OLLMrpc.Response response;
@@ -333,7 +333,7 @@ Protocol steps **8.1**, **8.7**, **8.8**, **8.9**, and **8.10**.
 		 * Each pass calls {@link await_verdict}.
 ```
 
-#### Add — [`shared/Register.vala`](../../shared/Register.vala) `await_verdict`, directly before `try_connection`
+#### Add — [`shared/Register.vala`](../../../shared/Register.vala) `await_verdict`, directly before `try_connection`
 
 ```vala
 		/**
@@ -371,7 +371,7 @@ Protocol steps **8.1**, **8.7**, **8.8**, **8.9**, and **8.10**.
 		}
 ```
 
-#### Add — [`shared/Register.vala`](../../shared/Register.vala), directly after `pending`
+#### Add — [`shared/Register.vala`](../../../shared/Register.vala), directly after `pending`
 
 ```vala
 		/**
@@ -408,7 +408,7 @@ Protocol steps **8.1**, **8.7**, **8.8**, **8.9**, and **8.10**.
 		private string family = "";
 ```
 
-#### Remove — [`shared/Register.vala`](../../shared/Register.vala) `pending`
+#### Remove — [`shared/Register.vala`](../../../shared/Register.vala) `pending`
 
 ```vala
 		 * The certificate files are stored. This attempt does not
@@ -586,13 +586,13 @@ Protocol steps **8.1**, **8.7**, **8.8**, **8.9**, and **8.10**.
 			return 0;
 ```
 
-#### Remove — [`agent/windows/TrayServer.vala`](../../agent/windows/TrayServer.vala) `browse_poll`, the enroll phase before the thread
+#### Remove — [`agent/windows/TrayServer.vala`](../../../agent/windows/TrayServer.vala) `browse_poll`, the enroll phase before the thread
 
 ```vala
 			reg.phase = Argus.Shared.Register.Phase.ENROLLING;
 ```
 
-#### Remove — [`server/Net/SslConnection.vala`](../../server/Net/SslConnection.vala) `allow_request`
+#### Remove — [`server/Net/SslConnection.vala`](../../../server/Net/SslConnection.vala) `allow_request`
 
 ```vala
 			if (request.method == "Offering.enroll" ||
@@ -776,7 +776,7 @@ Protocol steps **8.1**, **8.7**, **8.8**, **8.9**, and **8.10**.
 Protocol steps **8.11** and **8.12**. Each ticked row is notified, then that row waits two seconds. The controller reply is immediate.
 
 - **Why:** the machine needs time to process the notification before the row is gone.
-- **Where:** [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `accept()`, `accept_single()`, `reject()`, and `reject_single()`, and [`server/tests/offering-registration.vala`](../../server/tests/offering-registration.vala).
+- **Where:** [`server/Offering/Rpc.vala`](../../../server/Offering/Rpc.vala) `accept()`, `accept_single()`, `reject()`, and `reject_single()`, and [`server/tests/offering-registration.vala`](../../../server/tests/offering-registration.vala).
 
 #### Remove — `accept`
 
@@ -1124,7 +1124,7 @@ Protocol steps **8.11** and **8.12**. Each ticked row is notified, then that row
 		}
 ```
 
-#### Remove — [`docs/rpc-commands.md`](../rpc-commands.md) `Offering.reject`
+#### Remove — [`docs/rpc-commands.md`](../../rpc-commands.md) `Offering.reject`
 
 ```markdown
 - Deletes those rows. The registration window stays open. The app firewall is not changed.
@@ -1148,7 +1148,7 @@ Protocol steps **8.11** and **8.12**. Each ticked row is notified, then that row
 - Writes `Offering.accept` on each ticked row's open registration connection and replies `ok`. Two seconds later each row becomes an `agent` row with `status` `1`, that fingerprint, and that address. The pending row is deleted. The app firewall is rebuilt from the allowlist. The registration window stays open.
 ```
 
-#### Remove — [`server/tests/offering-registration.vala`](../../server/tests/offering-registration.vala), after the accept call
+#### Remove — [`server/tests/offering-registration.vala`](../../../server/tests/offering-registration.vala), after the accept call
 
 ```vala
 			note(accept.error == null, "Offering.accept");
@@ -1191,7 +1191,7 @@ Protocol steps **8.11** and **8.12**. Each ticked row is notified, then that row
 Protocol step **8.13**. **8.10** already waits two seconds before the row drop in **8.12**, so this close notifies every open connection, enters polling immediately, and drops those pending rows two seconds later.
 
 - **Why:** a waiting machine must hear that bulk stopped.
-- **Where:** [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `close()` with `pending` true. Each pending row calls `reject_single`.
+- **Where:** [`server/Offering/Rpc.vala`](../../../server/Offering/Rpc.vala) `close()` with `pending` true. Each pending row calls `reject_single`.
 
 #### Remove — `close`
 
@@ -1244,7 +1244,7 @@ Protocol step **8.13**. **8.10** already waits two seconds before the row drop i
 		}
 ```
 
-#### Remove — [`docs/rpc-commands.md`](../rpc-commands.md) `Offering.close`
+#### Remove — [`docs/rpc-commands.md`](../../rpc-commands.md) `Offering.close`
 
 ```markdown
 - Arguments `b`: `pending` false closes the PIN window; `pending` true closes bulk broadcast and enters polling (registration TLS stays up; `agent_pending` rows are kept).
@@ -1261,7 +1261,7 @@ Protocol step **8.13**. **8.10** already waits two seconds before the row drop i
 Protocol step **3.4**. The PIN arm in `update_pin` keeps its own watch.
 
 - **Why:** bulk stays open until **8.13**.
-- **Where:** [`server/Offering/Network.vala`](../../server/Offering/Network.vala) `update_bulk`, `DeskState.ARM`.
+- **Where:** [`server/Offering/Network.vala`](../../../server/Offering/Network.vala) `update_bulk`, `DeskState.ARM`.
 
 #### Remove — `update_bulk`, `DeskState.ARM`
 
@@ -1293,6 +1293,6 @@ Protocol step **3.4**. The PIN arm in `update_pin` keeps its own watch.
 
 ### LLM
 
-- ℹ️ Split from [`docs/bugs/done/2026-12-05-FIXED-registration-protocol.md`](done/2026-12-05-FIXED-registration-protocol.md). That report applied the certificate, the broadcast kind, and the already-accepted reply.
+- ℹ️ Split from [`docs/bugs/done/2026-12-05-FIXED-registration-protocol.md`](2026-12-05-FIXED-registration-protocol.md). That report applied the certificate, the broadcast kind, and the already-accepted reply.
 - ℹ️ Phases 6 and 7 came with 4 and 5 so they stay open. Phase 6 writes `Offering.reject` on the waiting map from phase 4.
-- ℹ️ A changed `Request.add_class` method or notification method is written in [`docs/rpc-commands.md`](../rpc-commands.md) in the same change. `Offering.ping` is the phase 4 entry. Accept, reject, and close are updated in phases 5 and 6.
+- ℹ️ A changed `Request.add_class` method or notification method is written in [`docs/rpc-commands.md`](../../rpc-commands.md) in the same change. `Offering.ping` is the phase 4 entry. Accept, reject, and close are updated in phases 5 and 6.
