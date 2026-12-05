@@ -85,11 +85,43 @@ namespace Argus.Shared
 		/**
 		 * True when the reply was ''pending''.
 		 *
-		 * The certificate files are stored. This attempt does not
-		 * call the registration port again. {@link try_batch}
-		 * polls the normal port when this is set.
+		 * The certificate files are stored. The same registration
+		 * connection stays open until accept or reject.
 		 */
 		public bool pending = false;
+
+		/**
+		 * 0 waiting, 1 accepted, -1 rejected.
+		 *
+		 * The handler on the registration client sets this when
+		 * the client is constructed.
+		 */
+		public int verdict = 0;
+
+		/**
+		 * Open registration client for this attempt.
+		 */
+		private OLLMrpc.Transport.TlsClient? connection = null;
+
+		/**
+		 * Pin sent with the enroll.
+		 */
+		private string pin = "";
+
+		/**
+		 * Certificate request sent with the enroll.
+		 */
+		private string csr = "";
+
+		/**
+		 * Requester name sent with the enroll.
+		 */
+		private string device = "";
+
+		/**
+		 * Operating-system family sent with the enroll.
+		 */
+		private string family = "";
 
 		/**
 		 * Operating-system login name for a controller registration.
@@ -374,8 +406,15 @@ namespace Argus.Shared
 			this.server_id = hit.substring(0, nl);
 			this.hostport = hit.substring(nl + 1);
 			this.probe_by_address = false;
-			this.detail = "Management server found at " + this.host +
-				". Enter the six-digit PIN.";
+			if (this.browse.bulk) {
+				if (this.is_controller) {
+					this.detail = "This registration is for agents only.";
+					this.phase = Phase.FAILED;
+					return false;
+				}
+				return false;
+			}
+			this.detail = "Management server found at " + this.host + ". Enter the six-digit PIN.";
 			this.phase = Phase.AWAITING_PIN;
 			return false;
 		}
@@ -470,6 +509,86 @@ namespace Argus.Shared
 		public signal void remove_row_deleted();
 
 		/**
+		 * Create ''registration.pem'' and ''registration.cer'' when both are absent.
+		 *
+		 * Startup calls this before enroll. An existing file is left in place.
+		 * Reset does not delete the pair. {@link OLLMrpc.Transport.Cert.ensure}
+		 * writes the key, a self-signed file, and ''registration.csr''. This
+		 * copies the request over ''registration.cer'' and deletes
+		 * ''registration.csr''.
+		 *
+		 * @param dir directory that holds the pair
+		 */
+		public static void certificate(string dir)
+		{
+			if (GLib.DirUtils.create_with_parents(dir, 0700) != 0) {
+				GLib.warning("Could not create the data directory");
+				return;
+			}
+			var reg_key = GLib.Path.build_filename(dir, "registration.pem");
+			var reg_cer = GLib.Path.build_filename(dir, "registration.cer");
+			if (GLib.FileUtils.test(reg_key, GLib.FileTest.EXISTS) ||
+				GLib.FileUtils.test(reg_cer, GLib.FileTest.EXISTS)) {
+				return;
+			}
+			var made = new OLLMrpc.Transport.Cert() {
+				dir = dir,
+				cert_pem = "registration.cer",
+				key_pem = "registration.pem",
+				cn = "argus-agent",
+			};
+			made.ensure();
+			var request_text = "";
+			try {
+				GLib.FileUtils.get_contents(GLib.Path.build_filename(dir, "registration.csr"), out request_text);
+			} catch (GLib.Error e) {
+				GLib.warning("%s", e.message);
+				return;
+			}
+			try {
+				GLib.FileUtils.set_contents(reg_cer, request_text);
+			} catch (GLib.Error e) {
+				GLib.warning("%s", e.message);
+				return;
+			}
+			GLib.FileUtils.remove(GLib.Path.build_filename(dir, "registration.csr"));
+		}
+
+		/**
+		 * Ping the open registration connection once.
+		 *
+		 * Returns when {@link verdict} is already set. Otherwise
+		 * sleeps five seconds. A missed call returns an error code.
+		 *
+		 * @return zero to keep waiting, otherwise an
+		 *   {@link OLLMrpc.RpcErrorCode} value
+		 */
+		private int await_verdict()
+		{
+			var connection = this.connection;
+			if (connection == null) {
+				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
+			}
+			try {
+				var ping = connection.call(new OLLMrpc.Request() {
+					method = "Offering.ping"
+				});
+				if (ping.error != null) {
+					GLib.warning("%s", ping.error.message);
+					return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
+				}
+			} catch (GLib.Error e) {
+				GLib.warning("%s", e.message);
+				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
+			}
+			if (this.verdict != 0) {
+				return 0;
+			}
+			GLib.Thread.usleep(5 * 1000 * 1000); // 5s
+			return 0;
+		}
+
+		/**
 		 * Register this machine while the Argus RM window is open.
 		 *
 		 * Sends ''pin'', the certificate request, ''requester'',
@@ -486,7 +605,7 @@ namespace Argus.Shared
 		 * host this call connected to and {@link Argus.DOWNLOAD_PORT}.
 		 * A stored certificate is replaced. A ''pending'' reply
 		 * stores those files and sets {@link pending}.
-		 * {@link try_batch} polls the normal port after that.
+		 * Each pass calls {@link await_verdict}.
 		 *
 		 * @param host Argus Remote Manager address
 		 * @param port Argus Remote Manager port
@@ -512,16 +631,9 @@ namespace Argus.Shared
 				dir = GLib.Path.build_filename(
 					GLib.Environment.get_user_data_dir(), "argus");
 			}
-			var tls_files = new OLLMrpc.Transport.Cert() {
-				dir = dir,
-				cert_pem = "client.pem",
-				key_pem = "client-key.pem",
-				cn = "argus-agent",
-			};
-			tls_files.ensure();
 			var csr = "";
 			try {
-				GLib.FileUtils.get_contents(GLib.Path.build_filename(dir, "client.csr"), out csr);
+				GLib.FileUtils.get_contents(GLib.Path.build_filename(dir, "registration.cer"), out csr);
 			} catch (GLib.Error e) {
 				GLib.warning("%s", e.message);
 				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
@@ -565,15 +677,28 @@ namespace Argus.Shared
 				GLib.warning("os-release did not name debian or rpm");
 				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
 			}
+			this.pin = pin;
+			this.csr = csr;
+			this.device = device;
+			this.family = family;
+			this.verdict = 0;
+			this.connection = new OLLMrpc.Transport.TlsClient(host, port) {
+				accept_any = true
+			};
+			this.connection.notification.connect((notif) => {
+				if (notif.method == "Offering.accept") {
+					this.verdict = 1;
+				}
+				if (notif.method == "Offering.reject") {
+					this.verdict = -1;
+				}
+			});
 			OLLMrpc.Response response;
 			try {
-				var connection = new OLLMrpc.Transport.TlsClient(host, port) {
-					accept_any = true
-				};
-				response = connection.call(new OLLMrpc.Request() {
+				response = this.connection.call(new OLLMrpc.Request() {
 					method = "Offering.enroll",
-					args = OLLMrpc.args("ssssbbss", pin, csr, device,
-						family, this.is_controller, this.batch, this.username, this.hostname)
+					args = OLLMrpc.args("ssssbbss", this.pin, this.csr, this.device,
+						this.family, this.is_controller, this.batch, this.username, this.hostname)
 				});
 			} catch (GLib.Error e) {
 				GLib.warning("%s", e.message);
@@ -603,8 +728,7 @@ namespace Argus.Shared
 			}
 			var key_pem = "";
 			try {
-				GLib.FileUtils.get_contents(
-					GLib.Path.build_filename(dir, "client-key.pem"), out key_pem);
+				GLib.FileUtils.get_contents(GLib.Path.build_filename(dir, "registration.pem"), out key_pem);
 			} catch (GLib.Error e) {
 				GLib.warning("%s", e.message);
 				this.detail = e.message;
@@ -618,9 +742,60 @@ namespace Argus.Shared
 				row.download = host + ":" + Argus.DOWNLOAD_PORT.to_string();
 			}
 			this.server_row = row;
-			if (response.msg == "pending") {
-				this.pending = true;
+			if (response.msg != "pending") {
+				return 0;
 			}
+			this.pending = true;
+			this.phase = Phase.ENROLLING;
+			this.status = Status.BULK_PENDING;
+			while (this.verdict == 0) {
+				var code = this.await_verdict();
+				if (code == 0) {
+					continue;
+				}
+				var again_host = this.connection.host;
+				var again_port = this.connection.port;
+				this.connection = new OLLMrpc.Transport.TlsClient(again_host, again_port) {
+					accept_any = true
+				};
+				this.connection.notification.connect((notif) => {
+					if (notif.method == "Offering.accept") {
+						this.verdict = 1;
+					}
+					if (notif.method == "Offering.reject") {
+						this.verdict = -1;
+					}
+				});
+				try {
+					response = this.connection.call(new OLLMrpc.Request() {
+						method = "Offering.enroll",
+						args = OLLMrpc.args("ssssbbss", this.pin, this.csr, this.device,
+							this.family, this.is_controller, this.batch, this.username, this.hostname)
+					});
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+					this.detail = "Registration failed";
+					this.pending = false;
+					return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
+				}
+				if (response.error != null) {
+					this.detail = response.error.message;
+					this.pending = false;
+					return response.error.code;
+				}
+				if (response.msg != "pending" && this.verdict == 0) {
+					this.verdict = 1;
+				}
+			}
+			if (this.verdict < 0) {
+				this.detail = "The server rejected this machine. Ask the server to restart registration if it should be let in.";
+				this.phase = Phase.FAILED;
+				this.pending = false;
+				return (int) OLLMrpc.RpcErrorCode.INVALID_REQUEST;
+			}
+			this.pending = false;
+			this.phase = Phase.SUCCEEDED;
+			this.status = Status.REGISTERED;
 			return 0;
 		}
 
@@ -629,17 +804,14 @@ namespace Argus.Shared
 		 *
 		 * Sends pin ''0000'' with the batch flag. A closed
 		 * registration port is tried again every ten seconds for
-		 * about three minutes. A pending reply is polled on the
-		 * stored normal port every twenty seconds, fifteen times.
-		 * Stdout is one line, rewritten in place. If none of those
-		 * connects, the stored certificate is deleted.
+		 * about three minutes. A pending reply stays on that
+		 * connection until accept or reject.
 		 *
 		 * @param host Argus Remote Manager address
 		 * @param port registration port
 		 * @param requester device string stored with the machine
 		 * @return zero when the certificate is accepted, otherwise
-		 *   an {@link OLLMrpc.RpcErrorCode} value, or 1 when the
-		 *   wait ends without approval
+		 *   an {@link OLLMrpc.RpcErrorCode} value
 		 */
 		public int try_batch(string host, uint16 port, string requester = "")
 		{
@@ -662,6 +834,10 @@ namespace Argus.Shared
 				if (code == 0) {
 					break;
 				}
+				if (this.detail == "Registration failed") {
+					GLib.stderr.printf("Registration failed: %d\n", code);
+					return code;
+				}
 				if (code != (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR) {
 					GLib.stderr.printf("Registration failed: %d\n", code);
 					return code;
@@ -673,100 +849,6 @@ namespace Argus.Shared
 				GLib.stdout.printf("Registration is not open.\n");
 				GLib.stdout.flush();
 				GLib.Thread.usleep(10 * 1000 * 1000);
-			}
-			if (!this.pending) {
-				return 0;
-			}
-			if (this.server_row == null || !this.server_row.has_certificate) {
-				GLib.stderr.printf("Registration was not approved.\n");
-				return 1;
-			}
-			GLib.InetSocketAddress poll;
-			try {
-				poll = this.server_row.socket(0);
-			} catch (GLib.Error e) {
-				GLib.warning("%s", e.message);
-				GLib.stderr.printf("Registration was not approved.\n");
-				return 1;
-			}
-			var poll_host = poll.get_address().to_string();
-			var poll_port = poll.get_port();
-			GLib.TlsCertificate tls_cert;
-			try {
-				tls_cert = this.server_row.tls_certificate();
-			} catch (GLib.Error e) {
-				GLib.warning("%s", e.message);
-				GLib.stderr.printf("Registration was not approved.\n");
-				return 1;
-			}
-			var approved = false;
-			var attempt = 0;
-			var polled = GLib.get_monotonic_time();
-			while (attempt < 15) {
-				attempt++;
-				GLib.stdout.printf(
-					"\rWaiting for registration to be approved, try %d of 15",
-					attempt);
-				GLib.stdout.flush();
-				var opened = new OLLMrpc.Transport.TlsClient(poll_host, (uint16) poll_port) {
-					accept_any = true,
-					tls_certificate = tls_cert
-				};
-				opened.timeout = 5;
-				var connected = false;
-				try {
-					opened.open();
-					connected = true;
-				} catch (GLib.Error e) {
-					GLib.warning("%s", e.message);
-				}
-				OLLMrpc.Response? response = null;
-				if (connected) {
-					try {
-						response = opened.call(new OLLMrpc.Request() {
-							method = "RPC-Daemon.hello",
-							args = OLLMrpc.args("iss", 1, "argus-agent", Argus.VERSION)
-						});
-					} catch (GLib.Error e) {
-						GLib.warning("%s", e.message);
-					}
-				}
-				if (response != null && response.error != null) {
-					GLib.warning("%s", response.error.message);
-				} else if (response != null) {
-					var daemon = new OLLMrpc.Daemon();
-					daemon.version = response.retval.get_string();
-					var order = daemon.compare(Argus.VERSION, 2);
-					if (order < 0) {
-						GLib.stdout.printf("\n");
-						GLib.stderr.printf("The server is %s. This client is %s.\n", daemon.version, Argus.VERSION);
-						this.server_row = null;
-						return 1;
-					}
-					if (order > 0) {
-						GLib.warning("This client is %s. The server is %s.", Argus.VERSION, daemon.version);
-					}
-					approved = true;
-				}
-				if (approved) {
-					break;
-				}
-				if (attempt >= 15) {
-					break;
-				}
-				var wait_until = polled + (int64) attempt * 20 * 1000 * 1000;
-				var now = GLib.get_monotonic_time();
-				if (now >= wait_until) {
-					continue;
-				}
-				GLib.Thread.usleep((ulong) (wait_until - now));
-			}
-			GLib.stdout.printf("\n");
-			GLib.stdout.flush();
-			if (!approved) {
-				this.server_row = null;
-				GLib.stderr.printf("Registration was not approved.\n");
-				return 1;
 			}
 			return 0;
 		}

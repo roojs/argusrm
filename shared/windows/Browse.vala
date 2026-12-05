@@ -47,6 +47,7 @@ namespace Argus.Shared
 		 * Empty again when that service's browse record expires.
 		 */
 		private string found = "";
+		public bool bulk = false;
 
 		/**
 		 * Instance name stored in {@link found}.
@@ -186,6 +187,8 @@ namespace Argus.Shared
 				return;
 			}
 			var id = "";
+			var saw = false;
+			var bulk = false;
 			var index = 0;
 			while (index < (int) instance.dwPropertyCount) {
 				try {
@@ -193,19 +196,23 @@ namespace Argus.Shared
 					var value = ((string16) instance.values[index]).to_utf8();
 					if (key == "id" && value != "") {
 						id = value;
-						break;
+					}
+					if (key == "is-bulk") {
+						saw = true;
+						bulk = value == "1";
 					}
 				} catch (GLib.Error e) {
 					GLib.warning("%s", e.message);
 				}
 				index++;
 			}
-			if (id == "") {
+			if (id == "" || !saw) {
 				WinDns.DnsServiceFreeInstance(instance);
 				this.instance = "";
 				this.busy = false;
 				return;
 			}
+			this.bulk = bulk;
 			var raw = instance.ip4Address[0];
 			var host = "%u.%u.%u.%u".printf(raw & 0xff, (raw >> 8) & 0xff,
 				(raw >> 16) & 0xff, (raw >> 24) & 0xff);

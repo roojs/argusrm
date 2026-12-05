@@ -47,6 +47,12 @@ namespace Argus.Shared
 		 * The registration list sets this. It is not a column.
 		 */
 		public bool picked { get; set; default = false; }
+		/**
+		 * True when this request replaces an accepted row.
+		 *
+		 * The registration list sets this. It is not a column.
+		 */
+		public bool again { get; set; default = false; }
 
 		/**
 		 * Rows in ''agent_pending''.

@@ -145,6 +145,10 @@ namespace Argus.Controller.Tab
 				}
 				label.label = text;
 				label.tooltip_text = text;
+				label.remove_css_class("error");
+				if (row.again) {
+					label.add_css_class("error");
+				}
 			});
 			var address_expr = new Gtk.PropertyExpression(
 				typeof(Argus.Shared.AgentPending), null, "ip");

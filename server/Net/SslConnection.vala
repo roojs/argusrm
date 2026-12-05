@@ -22,8 +22,8 @@ namespace Argus.Server.Net
 	 * Bin connection on the app socket.
 	 *
 	 * {@link SslListen} constructs one after the TLS handshake.
-	 * An unknown certificate may only call
-	 * ''Offering.enroll'' and ''Offering.status''.
+	 * An unknown certificate may only call ''Offering.enroll'',
+	 * ''Offering.status'', and ''Offering.ping''.
 	 *
 	 * == Example ==
 	 *
@@ -88,8 +88,8 @@ namespace Argus.Server.Net
 		}
 
 		/**
-		 * Unknown certificates may only call
-		 * ''Offering.enroll'' and ''Offering.status''.
+		 * Unknown certificates may only call ''Offering.enroll'',
+		 * ''Offering.status'', and ''Offering.ping''.
 		 *
 		 * A stored row with status 1 may call the other methods.
 		 * A pending controller row becomes active on its first
@@ -102,7 +102,8 @@ namespace Argus.Server.Net
 		public override bool allow_request(OLLMrpc.Request request)
 		{
 			if (request.method == "Offering.enroll" ||
-				request.method == "Offering.status") {
+				request.method == "Offering.status" ||
+				request.method == "Offering.ping") {
 				return true;
 			}
 			if (this.cert_fingerprint == "") {

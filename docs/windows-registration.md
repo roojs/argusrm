@@ -192,7 +192,7 @@ When the controller rejects this machine, the desktop says so. A notification ap
 └──────────────────────────────────────────────┘
 ```
 
-The hover and the grey line leave **2.7**. If **2.8** is open, its large line becomes **Registration rejected**. Under it, the line is **This registration is no longer open.** That window then returns to **3**. The machine does not send another registration while this bulk registration stays open. The next open is **2.10**.
+The hover and the grey line leave **2.7**. If **2.8** is open, its large line becomes **Registration rejected**. Under it, the line is **The server rejected this machine. Ask the server to restart registration if it should be let in.** The window stays on that text. The machine does not send another registration while this bulk registration stays open. The next open is **2.10**.
 
 ### 2.10 Reject and register again
 

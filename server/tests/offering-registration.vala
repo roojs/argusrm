@@ -396,6 +396,11 @@ namespace Argus.Server
 				args = OLLMrpc.args("ai", accept_ids, accept_ids.length)
 			});
 			note(accept.error == null, "Offering.accept");
+			GLib.Timeout.add_seconds(2, () => {
+				run.callback();
+				return false;
+			});
+			yield;
 			agents.clear();
 			Argus.Shared.Agent.query(server.app.db).select("", agents);
 			note(agents.size == 2, "accept promotes row to agent");
@@ -409,6 +414,11 @@ namespace Argus.Server
 				args = OLLMrpc.args("ai", reject_ids, reject_ids.length)
 			});
 			note(reject.error == null, "Offering.reject");
+			GLib.Timeout.add_seconds(2, () => {
+				run.callback();
+				return false;
+			});
+			yield;
 			pending = pending_rows(server.app.db);
 			note(pending.size == pending_before_reject - 1,
 				"reject drops one pending row");

@@ -44,6 +44,7 @@ namespace Argus.Shared
 		 * with TXT ''id'' is found, or ''none'' after a failure.
 		 */
 		private string found = "";
+		public bool bulk = false;
 		private bool client_up = false;
 		private bool browser_up = false;
 		private Avahi.Client client = new Avahi.Client(Avahi.ClientFlags.NO_FAIL);
@@ -105,23 +106,28 @@ namespace Argus.Shared
 						}
 						GLib.debug("resolved %s %s:%u", rname, address.to_string(), (uint) port);
 						unowned Avahi.StringList? list = txt;
+						var id = "";
+						var saw = false;
+						var bulk = false;
 						while (list != null) {
 							var entry = (string) list.text;
 							var eq = entry.index_of("=");
-							if (eq < 1 || entry.substring(0, eq) != "id") {
-								list = list.next;
-								continue;
+							if (eq > 0 && entry.substring(0, eq) == "id") {
+								id = entry.substring(eq + 1);
 							}
-							var id = entry.substring(eq + 1);
-							if (id == "") {
-								list = list.next;
-								continue;
+							if (eq > 0 && entry.substring(0, eq) == "is-bulk") {
+								saw = true;
+								bulk = entry.substring(eq + 1) == "1";
 							}
-							this.found = id + "\n" + address.to_string() + ":" + port.to_string();
-							GLib.debug("broadcast %s", this.found.replace("\n", " "));
+							list = list.next;
+						}
+						if (id == "" || !saw) {
+							GLib.debug("resolved %s has no id", rname);
 							return;
 						}
-						GLib.debug("resolved %s has no id", rname);
+						this.bulk = bulk;
+						this.found = id + "\n" + address.to_string() + ":" + port.to_string();
+						GLib.debug("broadcast %s", this.found.replace("\n", " "));
 					});
 					resolver.failure.connect((err) => {
 						GLib.warning("%s", err.message);

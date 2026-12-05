@@ -462,7 +462,12 @@ namespace Argus.Agent.Windows
 			if (!this.browse_line_address(line, out host, out port)) {
 				return true;
 			}
-			reg.phase = Argus.Shared.Register.Phase.ENROLLING;
+			if (!this.application.browse.bulk) {
+				reg.phase = Argus.Shared.Register.Phase.AWAITING_PIN;
+				reg.status = Argus.Shared.Register.Status.NEED_PIN;
+				this.application.state_changed();
+				return true;
+			}
 			var tray = this;
 			new GLib.Thread<int>("win-browse-enroll", () => {
 				tray.browse_enroll_thread(host, port);
@@ -477,46 +482,15 @@ namespace Argus.Agent.Windows
 			var app = this.application;
 			reg.batch = true;
 			var code = reg.try_connection(host, port, "0000");
-			var verdict = "";
-			if (code == 0 && reg.pending) {
+			var signed = GLib.Path.build_filename(app.data_dir, "client.pem");
+			if (code != 0 &&
+				reg.detail == "This machine is already registered." &&
+				GLib.FileUtils.test(signed, GLib.FileTest.EXISTS)) {
 				GLib.Idle.add(() => {
-					reg.status = Argus.Shared.Register.Status.BULK_PENDING;
-					app.state_changed();
+					app.attach_connection();
 					return false;
 				});
-			}
-			GLib.TlsCertificate? tls_cert = null;
-			if (code == 0 && reg.pending && reg.server_row != null) {
-				try {
-					tls_cert = reg.server_row.tls_certificate();
-				} catch (GLib.Error e) {
-					GLib.warning("%s", e.message);
-				}
-			}
-			while (code == 0 && reg.pending && tls_cert != null && verdict == "") {
-				GLib.Thread.usleep(20 * 1000 * 1000);
-				var opened = new OLLMrpc.Transport.TlsClient(host, port) {
-					accept_any = true,
-					tls_certificate = tls_cert
-				};
-				OLLMrpc.Response? response = null;
-				try {
-					response = opened.call(new OLLMrpc.Request() {
-						method = "Offering.status"
-					});
-				} catch (GLib.Error e) {
-					GLib.warning("%s", e.message);
-				}
-				if (response == null) {
-					continue;
-				}
-				if (response.error != null) {
-					GLib.warning("%s", response.error.message);
-					continue;
-				}
-				if (response.msg == "accepted" || response.msg == "rejected") {
-					verdict = response.msg;
-				}
+				return;
 			}
 			GLib.Idle.add(() => {
 				if (reg.detail == "number rejected") {
@@ -526,21 +500,19 @@ namespace Argus.Agent.Windows
 					app.state_changed();
 					return false;
 				}
+				if (reg.detail == "The server rejected this machine. Ask the server to restart registration if it should be let in.") {
+					app.state_changed();
+					return false;
+				}
+				if (reg.detail == "Registration failed") {
+					reg.phase = Argus.Shared.Register.Phase.BROWSING;
+					reg.status = Argus.Shared.Register.Status.LISTENING;
+					app.state_changed();
+					return false;
+				}
 				if (code != 0) {
 					reg.phase = Argus.Shared.Register.Phase.FAILED;
 					reg.status = Argus.Shared.Register.Status.LISTENING;
-					app.state_changed();
-					return false;
-				}
-				if (verdict == "rejected" || reg.detail == "rejected") {
-					reg.phase = Argus.Shared.Register.Phase.FAILED;
-					reg.status = Argus.Shared.Register.Status.LISTENING;
-					app.state_changed();
-					return false;
-				}
-				if (reg.pending && verdict != "accepted") {
-					reg.phase = Argus.Shared.Register.Phase.ENROLLING;
-					reg.status = Argus.Shared.Register.Status.BULK_PENDING;
 					app.state_changed();
 					return false;
 				}
@@ -556,6 +528,7 @@ namespace Argus.Agent.Windows
 				}
 				reg.phase = Argus.Shared.Register.Phase.SUCCEEDED;
 				reg.status = Argus.Shared.Register.Status.REGISTERED;
+				app.state_changed();
 				app.attach_connection();
 				return false;
 			});

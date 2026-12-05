@@ -49,6 +49,26 @@ namespace Argus.Server.Offering
 			get; set; default = new Gee.HashSet<string>();
 		}
 
+		/**
+		 * Registration connection for each waiting pending id.
+		 *
+		 * ''Offering.enroll'' stores it. Accept, reject, and close
+		 * write the notification on it.
+		 */
+		private Gee.HashMap<int, OLLMrpc.Transport.Connection> waiting {
+			get; set; default = new Gee.HashMap<int, OLLMrpc.Transport.Connection>();
+		}
+
+		/**
+		 * Certificate request for each pending id.
+		 *
+		 * ''received'' is keyed by that request. Accept and reject
+		 * use this id to drop the entry.
+		 */
+		private Gee.HashMap<int, string> request_key {
+			get; set; default = new Gee.HashMap<int, string>();
+		}
+
 		public Rpc.for_rpc(Application app, Network network)
 		{
 			Object();
@@ -64,6 +84,7 @@ namespace Argus.Server.Offering
 				"close", "b",
 				"enroll", "ssssbbss",
 				"status", "",
+				"ping", "",
 				"accept", "ai",
 				"reject", "ai"
 			);
@@ -127,11 +148,20 @@ namespace Argus.Server.Offering
 			}
 			var net = this.network;
 			net.supervising_connection = null;
-			if (pending) {
-				net.update_bulk(DeskState.POLLING);
-			} else {
+			if (!pending) {
 				net.update_pin(DeskState.CLOSED);
+				request.reply(new OLLMrpc.Response() {
+					msg = "ok"
+				});
+				return;
 			}
+			var pending_rows = new Gee.ArrayList<Argus.Shared.AgentPending>();
+			Argus.Shared.AgentPending.query(this.app.db).select("", pending_rows);
+			foreach (var row in pending_rows) {
+				this.reject_single(row);
+			}
+			this.waiting.clear();
+			net.update_bulk(DeskState.POLLING);
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
 			});
@@ -183,6 +213,21 @@ namespace Argus.Server.Offering
 			}
 			request.reply(new OLLMrpc.Response() {
 				error = new OLLMrpc.Error.INVALID_REQUEST("unknown registration")
+			});
+		}
+
+		/**
+		 * Keep the registration connection that is waiting.
+		 *
+		 * The agent calls this on the same connection that
+		 * received ''pending''. The reply is ''ok''.
+		 *
+		 * @param request the ping call
+		 */
+		public void ping(OLLMrpc.Request request)
+		{
+			request.reply(new OLLMrpc.Response() {
+				msg = "ok"
 			});
 		}
 
@@ -299,11 +344,8 @@ namespace Argus.Server.Offering
 					return;
 				}
 				if (prior.size > 0) {
-					this.enroll_success(request, signed, family, null, null, false);
-					this.app.broadcast(new OLLMrpc.Notification() {
-						method = "event.pair",
-						action = "resumed",
-						args = OLLMrpc.args("s", signed.fingerprint)
+					request.reply(new OLLMrpc.Response() {
+						error = new OLLMrpc.Error.INVALID_REQUEST("This machine is already registered.")
 					});
 					return;
 				}
@@ -314,8 +356,10 @@ namespace Argus.Server.Offering
 					return;
 				}
 				if (this.received.has_key(csr)) {
+					var queued_row = this.received.get(csr);
+					this.waiting.set((int) queued_row.id, request.connection);
 					this.enroll_success(
-						request, signed, family, this.received.get(csr), null, false);
+						request, signed, family, queued_row, null, false);
 					return;
 				}
 				var pending_row = new Argus.Shared.AgentPending() {
@@ -332,6 +376,8 @@ namespace Argus.Server.Offering
 				this.app.db.backupDB();
 				net.pin = "";
 				net.accepting = true;
+				this.request_key.set((int) pending_row.id, csr);
+				this.waiting.set((int) pending_row.id, request.connection);
 				this.enroll_success(
 					request, signed, family, pending_row, null);
 				return;
@@ -453,11 +499,28 @@ namespace Argus.Server.Offering
 				if (name == "") {
 					name = pending_row.requester;
 				}
+				var again = false;
+				if (pending_row.hostname != "") {
+					var old_rows = new Gee.ArrayList<Argus.Shared.Agent>();
+					var old_int = new Gee.HashMap<string, int>();
+					var old_text = new Gee.HashMap<string, string>();
+					old_int.set("status", 1);
+					old_text.set("hostname", pending_row.hostname);
+					old_text.set("fingerprint", pending_row.fingerprint);
+					try {
+						Argus.Shared.Agent.query(this.app.db).selectWhere(
+							"WHERE hostname = $hostname AND status = $status AND fingerprint != $fingerprint",
+							old_int, old_text, old_rows);
+						again = old_rows.size > 0;
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+					}
+				}
 				this.app.broadcast(new OLLMrpc.Notification() {
 					method = "event.pair",
 					action = "pending",
-					args = OLLMrpc.args("isss", (int) pending_row.id,
-						pending_row.ip, name, pending_row.fingerprint)
+					args = OLLMrpc.args("isssb", (int) pending_row.id,
+						pending_row.ip, name, pending_row.fingerprint, again)
 				});
 				return;
 			}
@@ -467,6 +530,41 @@ namespace Argus.Server.Offering
 			this.app.broadcast(new OLLMrpc.Notification() {
 				method = "event.pair",
 				action = "done"
+			});
+		}
+
+		/**
+		 * Reject one pending row.
+		 *
+		 * Writes ''Offering.reject'' on its open connection.
+		 * Two seconds later the row is dropped. An empty
+		 * fingerprint returns after that drop. A fingerprint is
+		 * remembered until the next bulk open.
+		 *
+		 * @param row the pending machine
+		 */
+		private void reject_single(Argus.Shared.AgentPending row)
+		{
+			var live = this.waiting.get((int) row.id);
+			if (live != null && live.running) {
+				live.write(new OLLMrpc.Notification() {
+					method = "Offering.reject"
+				});
+			}
+			GLib.Timeout.add_seconds(2, () => {
+				Argus.Shared.AgentPending.query(this.app.db).deleteId(row.id);
+				if (this.request_key.has_key((int) row.id)) {
+					var csr = this.request_key.get((int) row.id);
+					this.rejected_request.add(csr);
+					this.received.unset(csr);
+					this.request_key.unset((int) row.id);
+				}
+				this.app.db.backupDB();
+				if (row.fingerprint == "") {
+					return false;
+				}
+				this.rejected_provisional.add(row.fingerprint);
+				return false;
 			});
 		}
 
@@ -491,25 +589,86 @@ namespace Argus.Server.Offering
 				if (!pending_by_id.has_key(id)) {
 					continue;
 				}
-				var row = pending_by_id.get(id);
-				if (row.fingerprint != "") {
-					this.rejected_provisional.add(row.fingerprint);
-				}
-				Argus.Shared.AgentPending.query(this.app.db).deleteId(id);
-				var forget = new Gee.ArrayList<string>();
-				foreach (var key in this.received.keys) {
-					if ((int) this.received.get(key).id == id) {
-						forget.add(key);
-					}
-				}
-				foreach (var key in forget) {
-					this.rejected_request.add(key);
-					this.received.unset(key);
-				}
+				this.reject_single(pending_by_id.get(id));
 			}
-			this.app.db.backupDB();
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
+			});
+		}
+
+		/**
+		 * Turn one pending row into an agent.
+		 *
+		 * Deletes an older accepted row with the same hostname.
+		 * Drops this pending row. An empty fingerprint returns
+		 * after that. A fingerprint arms the stalled timer.
+		 *
+		 * @param row the pending machine
+		 */
+		private void accept_single(Argus.Shared.AgentPending row)
+		{
+			if (row.hostname != "") {
+				var old_rows = new Gee.ArrayList<Argus.Shared.Agent>();
+				var old_int = new Gee.HashMap<string, int>();
+				var old_text = new Gee.HashMap<string, string>();
+				old_int.set("status", 1);
+				old_text.set("hostname", row.hostname);
+				old_text.set("fingerprint", row.fingerprint);
+				Argus.Shared.Agent.query(this.app.db).selectWhere(
+					"WHERE hostname = $hostname AND status = $status AND fingerprint != $fingerprint",
+					old_int, old_text, old_rows);
+				foreach (var old in old_rows) {
+					var old_live = this.app.ssl_listen.by_id.get((int) old.id);
+					if (old_live != null) {
+						old_live.write(new OLLMrpc.Notification() {
+							method = "agent.removed"
+						});
+						old_live.stop();
+					}
+					Argus.Shared.Agent.query(this.app.db).deleteId((int) old.id);
+				}
+			}
+			var existing = new Gee.ArrayList<Argus.Shared.Agent>();
+			var have_int = new Gee.HashMap<string, int>();
+			var have_text = new Gee.HashMap<string, string>();
+			have_text.set("fingerprint", row.fingerprint);
+			Argus.Shared.Agent.query(this.app.db).selectWhere(
+				"WHERE fingerprint = $fingerprint",
+				have_int, have_text, existing);
+			if (existing.size < 1) {
+				Argus.Shared.Agent.query(this.app.db).insert(new Argus.Shared.Agent() {
+					fingerprint = row.fingerprint,
+					status = 1,
+					ip = row.ip,
+					created = new GLib.DateTime.now_utc().to_unix(),
+					requester = row.requester,
+					hostname = row.hostname
+				});
+			}
+			Argus.Shared.AgentPending.query(this.app.db).deleteId(row.id);
+			if (this.request_key.has_key((int) row.id)) {
+				var csr = this.request_key.get((int) row.id);
+				this.received.unset(csr);
+				this.request_key.unset((int) row.id);
+			}
+			this.app.db.backupDB();
+			this.app.firewall.apply(
+				SQT.Agent.allowlist(this.app.db, this.app.interfaces));
+			this.app.broadcast(new OLLMrpc.Notification() {
+				method = "event.agent",
+				action = "accepted"
+			});
+			if (row.fingerprint == "") {
+				return;
+			}
+			var stalled_fingerprint = row.fingerprint;
+			GLib.Timeout.add_seconds(30 * 60, () => {
+				this.app.broadcast(new OLLMrpc.Notification() {
+					method = "event.pair",
+					action = "stalled",
+					args = OLLMrpc.args("s", stalled_fingerprint)
+				});
+				return false;
 			});
 		}
 
@@ -524,7 +683,6 @@ namespace Argus.Server.Offering
 				});
 				return;
 			}
-			var changed = false;
 			var pending_rows = new Gee.ArrayList<Argus.Shared.AgentPending>();
 			Argus.Shared.AgentPending.query(this.app.db).select("", pending_rows);
 			var pending_by_id = new Gee.HashMap<int, Argus.Shared.AgentPending>();
@@ -536,62 +694,21 @@ namespace Argus.Server.Offering
 					continue;
 				}
 				var row = pending_by_id.get(id);
-				var existing = new Gee.ArrayList<Argus.Shared.Agent>();
-				var have_int = new Gee.HashMap<string, int>();
-				var have_text = new Gee.HashMap<string, string>();
-				have_text.set("fingerprint", row.fingerprint);
-				Argus.Shared.Agent.query(this.app.db).selectWhere(
-					"WHERE fingerprint = $fingerprint",
-					have_int, have_text, existing);
-				if (existing.size < 1) {
-					Argus.Shared.Agent.query(this.app.db).insert(new Argus.Shared.Agent() {
-						fingerprint = row.fingerprint,
-						status = 1,
-						ip = row.ip,
-						created = new GLib.DateTime.now_utc().to_unix(),
-						requester = row.requester,
-						hostname = row.hostname
+				var live = this.waiting.get(id);
+				if (live != null && live.running) {
+					live.write(new OLLMrpc.Notification() {
+						method = "Offering.accept"
 					});
 				}
-				Argus.Shared.AgentPending.query(this.app.db).deleteId(row.id);
-				var forget = new Gee.ArrayList<string>();
-				foreach (var key in this.received.keys) {
-					if ((int) this.received.get(key).id == row.id) {
-						forget.add(key);
-					}
-				}
-				foreach (var key in forget) {
-					this.received.unset(key);
-				}
-				if (row.fingerprint != "") {
-					var stalled_fingerprint = row.fingerprint;
-					GLib.Timeout.add_seconds(30 * 60, () => {
-						this.app.broadcast(new OLLMrpc.Notification() {
-							method = "event.pair",
-							action = "stalled",
-							args = OLLMrpc.args("s", stalled_fingerprint)
-						});
-						return false;
-					});
-				}
-				changed = true;
-			}
-			if (!changed) {
-				request.reply(new OLLMrpc.Response() {
-					msg = "ok"
+				GLib.Timeout.add_seconds(2, () => {
+					this.accept_single(row);
+					return false;
 				});
-				return;
 			}
-			this.app.db.backupDB();
-			this.app.firewall.apply(
-				SQT.Agent.allowlist(this.app.db, this.app.interfaces));
-			this.app.broadcast(new OLLMrpc.Notification() {
-				method = "event.agent",
-				action = "accepted"
-			});
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
 			});
 		}
+
 	}
 }

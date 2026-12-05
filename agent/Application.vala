@@ -393,6 +393,7 @@ namespace Argus.Agent
 				GLib.warning("Could not create the data directory");
 				return false;
 			}
+			Argus.Shared.Register.certificate(this.data_dir);
 			var path = GLib.Path.build_filename(this.data_dir, "server.sqlite");
 			this.client_db = new SQ.Database(path, true);
 			Argus.Shared.SQT.Server.init_db(this.client_db);
@@ -501,6 +502,14 @@ namespace Argus.Agent
 				};
 				var code = registration.try_connection(this.host, (uint16) this.port, this.pin);
 				if (code != 0) {
+					var signed = GLib.Path.build_filename(this.data_dir, "client.pem");
+					if (registration.detail == "This machine is already registered." &&
+						GLib.FileUtils.test(signed, GLib.FileTest.EXISTS)) {
+						this.attach_connection();
+						GLib.debug("staying up");
+						this.hold();
+						return 0;
+					}
 					command_line.printerr("registration failed: %d\n", code);
 					return code;
 				}
@@ -560,6 +569,12 @@ namespace Argus.Agent
 					};
 					var code = registration.try_connection(this.host, (uint16) this.port, this.pin);
 					if (code != 0) {
+						var signed = GLib.Path.build_filename(this.data_dir, "client.pem");
+						if (registration.detail == "This machine is already registered." &&
+							GLib.FileUtils.test(signed, GLib.FileTest.EXISTS)) {
+							this.attach_connection();
+							return false;
+						}
 						GLib.printerr("registration failed: %d\n", code);
 					}
 					if (code == 0) {

@@ -8,6 +8,18 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.107] - Unreleased
+
+### Fixed
+
+- Bulk registration stays on the open connection until the server accepts or rejects it. Stopping bulk tells the waiting machines. A dropped controller does not close bulk.
+
+## [0.1.106] - Unreleased
+
+### Fixed
+
+- Registration keeps one certificate for the machine, follows whether the broadcast is a PIN or bulk, and an already accepted machine connects instead of enrolling again.
+
 ## [0.1.105] - Unreleased
 
 ### Fixed

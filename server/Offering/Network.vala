@@ -218,6 +218,7 @@ namespace Argus.Server.Offering
 					}
 					GLib.debug("publishing %s port %d",
 						string.joinv(" ", addrs), Argus.REGISTER_PORT);
+					this.pair_publish.txt.set("is-bulk", "0");
 					this.pair_publish.start(addrs, (uint16) Argus.REGISTER_PORT);
 					this.firewall.disable();
 					string[] nets = {};
@@ -342,25 +343,12 @@ namespace Argus.Server.Offering
 					}
 					GLib.debug("publishing %s port %d",
 						string.joinv(" ", addrs), Argus.REGISTER_PORT);
+					this.pair_publish.txt.set("is-bulk", "1");
 					this.pair_publish.start(addrs, (uint16) Argus.REGISTER_PORT);
 					this.firewall.disable();
 					return true;
 
 				case DeskState.ARM:
-					GLib.Timeout.add(250, () => {
-						if (this.pin == "" && !this.accepting) {
-							return false;
-						}
-						var owner = this.supervising_connection;
-						if (owner != null && owner.running) {
-							return true;
-						}
-						var pending_rows = new Gee.ArrayList<Argus.Shared.AgentPending>();
-						Argus.Shared.AgentPending.query(this.app.db).select("", pending_rows);
-						this.update_bulk(pending_rows.size > 0 ? DeskState.POLLING : DeskState.CLOSED);
-						GLib.debug("registration closed after controller disconnected");
-						return false;
-					});
 					return true;
 
 				case DeskState.POLLING:

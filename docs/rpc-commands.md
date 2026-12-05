@@ -65,7 +65,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
-- Arguments `b`: `pending` false closes the PIN window; `pending` true closes bulk broadcast and enters polling (registration TLS stays up; `agent_pending` rows are kept).
+- Arguments `b`: `pending` false closes the PIN window. `pending` true writes `Offering.reject` on every open registration connection, withdraws the broadcast, and leaves the registration socket up. Those pending rows are deleted two seconds later.
 - A caller that is not a controller is `controller only`.
 - ℹ️ The method is `server/Offering/Rpc.vala`. The pairing dialog calls it when the header X closes the PIN window (`pending` false).
 
@@ -76,6 +76,15 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments: none.
 - Reply `msg`: `pending` while the fingerprint is in `agent_pending`; `accepted` after `Offering.accept` promoted the row to `agent` with `status = 1`; `rejected` after `Offering.reject` removed that pending row (client wipes local cert).
 - No client certificate: `provisional certificate required`. Unknown fingerprint: `unknown registration`.
+- ℹ️ The method is `server/Offering/Rpc.vala`.
+
+### `Offering.ping`
+
+- Socket: the registration connection that received `pending`.
+- Direction: agent calls the server.
+- Arguments: none.
+- Reply `msg`: `ok`.
+- The same connection stays open. Accept and reject write `Offering.accept` or `Offering.reject` on it.
 - ℹ️ The method is `server/Offering/Rpc.vala`.
 
 ### `AgentService.hello` / `AgentService.status` / `AgentService.register`
@@ -151,7 +160,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
 - Arguments `ai`: the ticked `agent_pending.id` values.
-- Deletes those rows. The registration window stays open. The app firewall is not changed.
+- Writes `Offering.reject` on each ticked row's open registration connection, replies `ok`, then deletes those rows two seconds later. The certificate request is remembered until the next bulk open. The registration window stays open. The app firewall is not changed.
 - An empty list is `nothing selected`. A caller that is not a controller is `controller only`.
 - ℹ️ The method is `server/Offering/Rpc.vala`. The pairing dialog calls it from **Reject**.
 
@@ -160,7 +169,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
 - Arguments `ai`: the ticked `agent_pending.id` values.
-- Each row becomes an `agent` row with `status` `1`, that fingerprint, and that address. The pending row is deleted. The app firewall is rebuilt from the allowlist. The registration window stays open.
+- Writes `Offering.accept` on each ticked row's open registration connection and replies `ok`. Two seconds later each row becomes an `agent` row with `status` `1`, that fingerprint, and that address. The pending row is deleted. The app firewall is rebuilt from the allowlist. The registration window stays open.
 - Broadcasts `event.agent` with action `accepted`.
 - An empty list is `nothing selected`. A caller that is not a controller is `controller only`.
 - ℹ️ The method is `server/Offering/Rpc.vala`. The pairing dialog calls it from **Accept**.
@@ -429,7 +438,7 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 ### `event.pair`
 
 - 🔷 Broadcast. `Offering.enroll` sends it.
-- 💩 Action `done` means the pin was accepted. Action `rejected` means the pin was refused. Action `pending` means a flagged `0000` was queued. Its arguments are the `agent_pending` id, the peer address, the machine name, and the certificate fingerprint. Action `resumed` means that fingerprint was already accepted and enrolled again while bulk registration is open. Argument `s` is the fingerprint. Action `stalled` means the accepted agent did not connect. Argument `s` is the fingerprint.
+- 💩 Action `done` means the pin was accepted. Action `rejected` means the pin was refused. Action `pending` means a flagged `0000` was queued. Arguments `isssb`: the `agent_pending` id, the peer address, the machine name, the certificate fingerprint, and true when this request replaces an accepted agent with the same hostname. An already stored fingerprint is not enrolled again. The reply is `This machine is already registered.` Action `stalled` means the accepted agent did not connect. Argument `s` is the fingerprint.
 - ℹ️ The pairing dialog and `argusrm-controller --pin` listen for it. The agent page reloads on `done`.
 
 ### `event.agent`
