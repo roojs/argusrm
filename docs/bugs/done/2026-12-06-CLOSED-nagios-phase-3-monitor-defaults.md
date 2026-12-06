@@ -1,6 +1,6 @@
 # Edit global monitor defaults in the desktop controller
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -44,8 +44,8 @@ None.
 
 ### Codebase observed behavior
 
-- [`controller/Window.vala`](../../controller/Window.vala) opens the Monitoring page.
-- [`shared/SQT/namespace.vala`](../../shared/SQT/namespace.vala) creates `monitor_check` and `monitor_service` at startup.
+- [`controller/Window.vala`](../../../controller/Window.vala) opens the Monitoring page.
+- [`shared/SQT/namespace.vala`](../../../shared/SQT/namespace.vala) creates `monitor_check` and `monitor_service` at startup.
 
 ### Debugging
 
@@ -59,9 +59,9 @@ None.
 
 ### Proposed fix
 
-#### 1. Create the settings table
+#### ✅ 1. Create the settings table
 
-- In [`shared/SQT/namespace.vala`](../../shared/SQT/namespace.vala), create `monitor_service` when the server opens its database.
+- In [`shared/SQT/namespace.vala`](../../../shared/SQT/namespace.vala), create `monitor_service` when the server opens its database.
 
 ##### Add — after `MonitorCheck.init_db(db);` in `init_db()`
 
@@ -69,7 +69,7 @@ None.
 		MonitorService.init_db(db);
 ```
 
-#### 2. Return one monitor summary per check name
+#### ✅ 2. Return one monitor summary per check name
 
 - `MonitorSummary` runs two queries on the server:
   1. Group live `monitor_check` rows by name. Count available and enabled machines.
@@ -79,14 +79,14 @@ None.
   - Only **Assets** loads machine names.
 - Send the combined rows to `Store.Monitoring.Services`.
 
-#### 3. Save defaults for one check name
+#### ✅ 3. Save defaults for one check name
 
 - **Edit Monitor** applies its fields to a `MonitorService` object and sends it directly. The store only loads the grid.
 - Apply editable properties to the global row matched by check name, using the shared SQL layer.
   - Always save the timing values from the dialog, even if the fields are hidden.
 - Validate the settings. Reply `ok` after saving or return an error for the editor.
 
-#### 4. Build the Monitoring page and stores
+#### ✅ 4. Build the Monitoring page and stores
 
 - `Tab.Monitoring.Page` switches between the two tabs. Keep controls on the page.
   - `Tab.Monitoring.Issues` is **Active Problems**. `Store.Monitoring.Issues` stays empty and makes no calls.
@@ -97,7 +97,7 @@ None.
     - **Available** counts machines that offer the check. This column is implemented.
     - **Enabled** counts machines after applying global defaults and per-machine overrides.
 
-#### 5. Edit Monitor dialog
+#### ✅ 5. Edit Monitor dialog
 
 - Click the edit icon, double-click the row, or touch and hold it to open **Edit Monitor** for that check name.
   - `monitor_services.csv` uses the shared `edit` format. The tab opens the dialog on `action_confirmed`.
@@ -107,13 +107,13 @@ None.
 - Tick **Enabled** to show the timing fields. Unticking hides them without clearing their values.
 - Timing fields block letters and other non-digit input, including pasted text.
 - Leave day and time out of the Phase 3 dialog.
-- Start with saved values or the built-in [`MonitorService`](../../shared/SQT/MonitorService.vala) defaults.
+- Start with saved values or the built-in [`MonitorService`](../../../shared/SQT/MonitorService.vala) defaults.
 - Refresh the row after saving. On error, keep the dialog open with the entered values.
 
 ##### Cancel with unsaved changes
 
 - If nothing has changed, **Cancel** closes the dialog on a click.
-- If **Settings** or **Assets** has unsaved changes, use the existing [`HoldButton`](../../controller/widget/HoldButton.vala).
+- If **Settings** or **Assets** has unsaved changes, use the existing [`HoldButton`](../../../controller/widget/HoldButton.vala).
   - `short_click`: show “All changes will be lost. Press and hold to cancel.” Keep the dialog open.
   - `confirmed`: discard unsaved changes and close the dialog.
   - Keep the button row from expanding vertically when **Cancel** switches to the hold button.

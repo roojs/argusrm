@@ -40,6 +40,10 @@ namespace Argus.Agent
 		private uint attempt_generation = 0;
 		private uint scheduler_source_id = 0;
 		private OLLMrpc.Transport.TlsClient? tls_client;
+		private int64 schedule_cutoff = 0;
+		internal Gee.HashMap<string, Argus.Shared.SQT.MonitorService> monitor_schedule {
+			get; private set; default = new Gee.HashMap<string, Argus.Shared.SQT.MonitorService>();
+		}
 		private OLLMrpc.Transport.TlsClient? pending_tls_client;
 		internal string attempt_host { get; private set; default = ""; }
 		private uint16 attempt_port = 0;
@@ -428,23 +432,57 @@ namespace Argus.Agent
 			this.enter_state(State.CONNECTED);
 #if LINUX
 			var audit = new Monitoring.Audit();
-			if (!audit.scan() || audit.checks.length == 0) {
+			if (audit.scan() && audit.checks.length > 0) {
+				try {
+					var response = opened.call(new OLLMrpc.Request() {
+						method = "MonitorCheck.sync",
+						args = OLLMrpc.args("as", audit.checks)
+					});
+					if (response.error != null) {
+						GLib.warning("Monitoring audit was not saved: %s", response.error.message);
+					}
+				} catch (GLib.Error e) {
+					GLib.warning("Could not send monitoring audit: %s", e.message);
+				}
+			}
+#endif
+			this.pull_schedule();
+		}
+
+		/**
+		 * Fetch and apply schedule changes on the current connection.
+		 */
+		internal void pull_schedule()
+		{
+			var opened = this.client();
+			if (opened == null) {
 				return;
 			}
+			var response = (OLLMrpc.Response?) null;
 			try {
 				response = opened.call(new OLLMrpc.Request() {
-					method = "MonitorCheck.sync",
-					args = OLLMrpc.args("as", audit.checks)
+					method = "MonitorCheck.schedule",
+					args = OLLMrpc.args("x", this.schedule_cutoff)
 				});
-				if (response.error != null) {
-					GLib.warning("Monitoring audit was not saved: %s", response.error.message);
-				}
 			} catch (GLib.Error e) {
-				GLib.warning("Could not send monitoring audit: %s", e.message);
+				GLib.warning("Could not pull the monitoring schedule: %s", e.message);
 				return;
 			}
-			
-#endif
+			if (response.error != null) {
+				GLib.warning("Monitoring schedule was not returned: %s", response.error.message);
+				return;
+			}
+			if (response.retval.type() != GLib.Type.INVALID) {
+				foreach (var row in (Gee.ArrayList<Argus.Shared.SQT.MonitorService>)
+						response.retval.get_object()) {
+					if (row.enabled == 0) {
+						this.monitor_schedule.unset(row.check_name);
+						continue;
+					}
+					this.monitor_schedule.set(row.check_name, row);
+				}
+			}
+			this.schedule_cutoff = response.args.get(0).get_int64();
 		}
 
 		internal void schedule_retry(bool immediate)

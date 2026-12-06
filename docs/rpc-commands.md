@@ -185,6 +185,15 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `msg`: `ok` after applying the list. The updates are not wrapped in a transaction. Repeating the full list can repair a partially applied audit.
 - ℹ️ The method is `server/SQT/MonitorCheck.vala`. The agent calls it from `agent/Connection.vala`.
 
+### `MonitorCheck.schedule`
+
+- Socket: the app socket. The client certificate selects `agent.id`. The server accepts only active, non-controller agents.
+- Direction: agent calls the server.
+- Argument `x`: `0` for the full enabled schedule, or the server cutoff from the last successful reply. A refresh includes changes in the cutoff second.
+- Reply `msg`: `ok`. Reply `args` `x`: the new cutoff in Unix seconds, even when there are no rows.
+- Reply `retval` `o`: an array of `Argus.MonitorService` rows, omitted when empty. Rows contain the machine's `check_id`, `check_name`, and effective timing settings. In a refresh, `enabled = 0` removes a check from the schedule.
+- ℹ️ The handler is `server/SQT/MonitorCheck.vala`. The agent calls it from `agent/Connection.vala` on connect and after [`agent.monitor_refresh`](#agentmonitor_refresh).
+
 ### `MonitorSummary.list`
 
 - Socket: Unix socket or controller TLS connection. Agents cannot call it.
@@ -201,6 +210,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
   - The server finds the global row by `check_name` and applies the description, `enabled` (`0` or `1`), and timing settings. It ignores client-supplied IDs and audit fields.
   - For asset rows, only `check_id` and `enabled` are used. Send `-1` to save a disable or `0` to remove the override and follow the global setting.
 - Reply `msg`: `ok` after saving the defaults and machine changes. Invalid settings or stale check IDs return an error before writing.
+- After a change, sends [`agent.monitor_refresh`](#agentmonitor_refresh) to connected agents. Machine-only changes notify only the affected machines.
 
 ### `MonitorSummary.assets`
 
@@ -513,6 +523,12 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 
 - 🔷 Client notification on the agent a controller has started watching.
 - 💩 Action `start`. No arguments. The agent calls `Process.report` once a minute. `keep` continues. `stop`, or a lost socket, ends the tick. There is no stop notification.
+
+### `agent.monitor_refresh`
+
+- Socket: the connected agent's app socket. Direction: server to agent.
+- Arguments: none. Reply: none.
+- Sent after `MonitorService.save` changes defaults or a machine override. The agent queues a [`MonitorCheck.schedule`](#monitorcheckschedule) pull using its last cutoff.
 
 ### `agent.send`
 

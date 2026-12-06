@@ -26,11 +26,15 @@ namespace Argus.Server.SQT
 		}
 
 		/**
-		 * Register ''MonitorCheck.sync'' for the report's string array.
+		 * Register the audit sync and schedule pull.
 		 */
 		public static void rpc_register()
 		{
-			OLLMrpc.Request.add_class("MonitorCheck", typeof(MonitorCheck), "sync", "S");
+			OLLMrpc.Request.add_class(
+				"MonitorCheck", typeof(MonitorCheck),
+				"sync", "S",
+				"schedule", "x"
+			);
 		}
 
 		/**
@@ -93,6 +97,102 @@ namespace Argus.Server.SQT
 				this.app.db.backupDB();
 			}
 			request.reply(new OLLMrpc.Response() { msg = "ok" });
+		}
+
+		/**
+		 * Reply with the effective schedule for the calling machine.
+		 *
+		 * @param request inbound RPC from a registered agent
+		 * @param since last server cutoff, or zero for a full schedule
+		 */
+		public void schedule(OLLMrpc.Request request, int64 since)
+		{
+			var agent = Argus.Shared.Agent.user(request);
+			if (agent.status != 1 || agent.is_controller) {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_REQUEST("registered agent only")
+				});
+				return;
+			}
+			var cutoff = new GLib.DateTime.now_utc().to_unix();
+			var checks = new Gee.ArrayList<Argus.Shared.SQT.MonitorCheck>();
+			Argus.Shared.SQT.MonitorCheck.query(this.app.db).select(
+				"WHERE agent_id = " + agent.id.to_string(), checks);
+
+			var services = new Gee.ArrayList<Argus.Shared.SQT.MonitorService>();
+			Argus.Shared.SQT.MonitorService.query(this.app.db).select(@"
+				WHERE
+					(
+						check_id = 0 AND
+						agent_group_id = 0 AND
+						check_name IN (
+							SELECT
+								check_name
+							FROM
+								monitor_check
+							WHERE
+								agent_id = $(agent.id)
+						)
+					) OR
+					check_id IN (
+						SELECT
+							id
+						FROM
+							monitor_check
+						WHERE
+							agent_id = $(agent.id)
+					)
+				", services);
+
+			var defaults = new Gee.HashMap<string, Argus.Shared.SQT.MonitorService>();
+			var overrides = new Gee.HashMap<string, Argus.Shared.SQT.MonitorService>();
+			foreach (var service in services) {
+				if (service.check_id == 0) {
+					defaults.set(service.check_name, service);
+					continue;
+				}
+				overrides.set(service.check_id.to_string(), service);
+			}
+
+			var rows = new Gee.ArrayList<Argus.Shared.SQT.MonitorService>();
+			foreach (var check in checks) {
+				var changed = check.added_dt >= since || check.updated_dt >= since || check.deleted_dt >= since;
+				var row = new Argus.Shared.SQT.MonitorService() {
+					check_id = check.id,
+					check_name = check.check_name
+				};
+				if (defaults.has_key(check.check_name)) {
+					var settings = defaults.get(check.check_name);
+					row.copy_from(settings, {
+						"id", "check-id", "check-name", "agent-group-id", "service-description",
+						"anchor-dow", "anchor-min", "enabled", "added-dt", "updated-dt", "deleted-dt"
+					});
+					row.enabled = settings.deleted_dt == 0 ? settings.enabled : 0;
+					changed = changed || settings.added_dt >= since ||
+						settings.updated_dt >= since || settings.deleted_dt >= since;
+				}
+				var key = check.id.to_string();
+				if (overrides.has_key(key)) {
+					var machine = overrides.get(key);
+					if (machine.deleted_dt == 0 && machine.enabled == -1) {
+						row.enabled = 0;
+					}
+					changed = changed || machine.added_dt >= since ||
+						machine.updated_dt >= since || machine.deleted_dt >= since;
+				}
+				if (check.deleted_dt != 0) {
+					row.enabled = 0;
+				}
+				if ((since == 0 && row.enabled == 0) || (since > 0 && !changed)) {
+					continue;
+				}
+				rows.add(row);
+			}
+			request.reply(new OLLMrpc.Response() {
+				msg = "ok",
+				args = OLLMrpc.args("x", cutoff),
+				retval = OLLMrpc.val("o", rows)
+			});
 		}
 	}
 }

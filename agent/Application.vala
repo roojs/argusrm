@@ -118,6 +118,7 @@ namespace Argus.Agent
 		 * clears it.
 		 */
 		private uint process_watch = 0;
+		private uint monitor_refresh_id = 0;
 
 		/**
 		 * Startup ''os_version'' row. {@link OSQuery.Execute.send_packages}
@@ -646,7 +647,8 @@ namespace Argus.Agent
 		 * the stdin of the command with that id.
 		 * ''agent.removed'' deletes the stored certificate.
 		 * ''agent.osquery_watch'' start asks ''Process.report''
-		 * once a minute. Any other method returns.
+		 * once a minute. ''agent.monitor_refresh'' queues one schedule
+		 * pull. Any other method returns.
 		 *
 		 * @param notification notification from the server connection
 		 */
@@ -779,6 +781,16 @@ namespace Argus.Agent
 							return false;
 						}
 						return true;
+					});
+					return;
+				case "agent.monitor_refresh":
+					if (this.monitor_refresh_id != 0) {
+						return;
+					}
+					this.monitor_refresh_id = GLib.Idle.add(() => {
+						this.monitor_refresh_id = 0;
+						this.server.pull_schedule();
+						return false;
 					});
 					return;
 				default:

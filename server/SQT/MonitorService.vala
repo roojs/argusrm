@@ -84,6 +84,7 @@ namespace Argus.Server.SQT
 			var names = new Gee.HashMap<string, string>();
 			var edits = (Gee.ArrayList<GLib.Object>) assets;
 			var overrides = new Gee.HashMap<string, Argus.Shared.SQT.MonitorService>();
+			var checks_by_id = new Gee.HashMap<string, Argus.Shared.SQT.MonitorCheck>();
 			names.set("name", settings.check_name);
 			if (edits.size > 0) {
 				var checks = new Gee.ArrayList<Argus.Shared.SQT.MonitorCheck>();
@@ -93,6 +94,7 @@ namespace Argus.Server.SQT
 				var available = new Gee.HashSet<string>();
 				foreach (var check in checks) {
 					available.add(check.id.to_string());
+					checks_by_id.set(check.id.to_string(), check);
 				}
 				foreach (var item in edits) {
 					var edit = item as Argus.Shared.SQV.MonitorAsset;
@@ -121,22 +123,35 @@ namespace Argus.Server.SQT
 				});
 			}
 			var row = rows.get(0);
-			row.copy_from(settings, {
-				"id", "check-id", "agent-group-id", "anchor-dow", "anchor-min",
-				"added-dt", "updated-dt", "deleted-dt"
-			});
-			if (row.id == 0) {
-				query.insert(row);
-			} else {
-				row.deleted_dt = 0;
-				row.updated_dt = now;
-				query.updateById(row);
+			var defaults_changed = row.id == 0 || row.deleted_dt != 0 ||
+				row.enabled != settings.enabled || row.service_description != settings.service_description ||
+				row.check_interval_sec != settings.check_interval_sec ||
+				row.timeout_sec != settings.timeout_sec ||
+				row.retry_interval_sec != settings.retry_interval_sec ||
+				row.max_check_attempts != settings.max_check_attempts;
+			if (defaults_changed) {
+				row.copy_from(settings, {
+					"id", "check-id", "agent-group-id", "anchor-dow", "anchor-min",
+					"added-dt", "updated-dt", "deleted-dt"
+				});
+				if (row.id == 0) {
+					query.insert(row);
+				} else {
+					row.deleted_dt = 0;
+					row.updated_dt = now;
+					query.updateById(row);
+				}
 			}
+			var changed_agents = new Gee.HashSet<int>();
 			foreach (var item in edits) {
 				var edit = (Argus.Shared.SQV.MonitorAsset) item;
 				var key = edit.check_id.to_string();
 				if (edit.enabled == 0) {
 					if (overrides.has_key(key)) {
+						var check = checks_by_id.get(key);
+						check.updated_dt = now;
+						Argus.Shared.SQT.MonitorCheck.query(this.app.db).updateById(check);
+						changed_agents.add((int) check.agent_id);
 						query.deleteId(overrides.get(key).id);
 					}
 					continue;
@@ -147,18 +162,35 @@ namespace Argus.Server.SQT
 						enabled = edit.enabled,
 						added_dt = now
 					});
+					changed_agents.add((int) checks_by_id.get(key).agent_id);
 					continue;
 				}
 				var machine = overrides.get(key);
+				if (machine.enabled == edit.enabled && machine.deleted_dt == 0) {
+					continue;
+				}
 				machine.deleted_dt = 0;
 				machine.updated_dt = now;
 				machine.enabled = edit.enabled;
 				query.updateById(machine);
+				changed_agents.add((int) checks_by_id.get(key).agent_id);
 			}
 			this.app.db.backupDB();
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
 			});
+			if (!defaults_changed && changed_agents.size == 0) {
+				return;
+			}
+			foreach (var connection in this.app.ssl_listen.by_id.values.to_array()) {
+				if (connection.user.is_controller ||
+						(!defaults_changed && !changed_agents.contains((int) connection.user.id))) {
+					continue;
+				}
+				connection.write(new OLLMrpc.Notification() {
+					method = "agent.monitor_refresh"
+				});
+			}
 		}
 	}
 }
