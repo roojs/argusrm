@@ -32,7 +32,8 @@ namespace Argus.Shared.SQT
 	 * Argus.Shared.SQT.Script.query(db).select("", rows);
 	 * }}}
 	 */
-	public class Script : GLib.Object, SQ.Interface, OLLMrpc.Bin.Serializable, Json.Serializable
+	public class Script : GLib.Object, 
+		SQ.Interface, OLLMrpc.Bin.Serializable, Json.Serializable
 	{
 		public int64 id { get; set; default = 0; }
 		public int64 script_repository_id { get; set; default = 0; }

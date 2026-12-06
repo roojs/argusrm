@@ -431,19 +431,19 @@ namespace Argus.Agent
 			if (!audit.scan() || audit.checks.length == 0) {
 				return;
 			}
-			var response = (OLLMrpc.Response) null;
 			try {
 				response = opened.call(new OLLMrpc.Request() {
 					method = "MonitorCheck.sync",
 					args = OLLMrpc.args("as", audit.checks)
 				});
+				if (response.error != null) {
+					GLib.warning("Monitoring audit was not saved: %s", response.error.message);
+				}
 			} catch (GLib.Error e) {
 				GLib.warning("Could not send monitoring audit: %s", e.message);
 				return;
 			}
-			if (response.error != null) {
-				GLib.warning("Monitoring audit was not saved: %s", response.error.message);
-			}
+			
 #endif
 		}
 

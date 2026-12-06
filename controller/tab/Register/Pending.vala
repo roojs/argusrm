@@ -169,10 +169,11 @@ namespace Argus.Controller.Tab.Register
 				this.queue.add_machine(id, ip, name);
 				if (notification.args.size > 3 && this.queue.store.items.size > 0) {
 					this.queue.store.items.get(this.queue.store.items.size - 1).fingerprint =
-						notification.args.get(3).get_string();
+							notification.args.get(3).get_string();
 				}
 				if (notification.args.size > 4 && this.queue.store.items.size > 0) {
-					this.queue.store.items.get(this.queue.store.items.size - 1).again = notification.args.get(4).get_boolean();
+					this.queue.store.items.get(this.queue.store.items.size - 1).again = 
+							notification.args.get(4).get_boolean();
 				}
 			});
 		}

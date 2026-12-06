@@ -71,7 +71,9 @@ namespace Argus.Server.SQT
 				return;
 			}
 			if (settings.check_interval_sec < 1 || settings.timeout_sec < 1 ||
-				settings.timeout_sec > uint.MAX || settings.retry_interval_sec < 1 || settings.max_check_attempts < 1) {
+					settings.timeout_sec > uint.MAX || settings.retry_interval_sec < 1 || 
+					settings.max_check_attempts < 1) {
+						
 				request.reply(new OLLMrpc.Response() {
 					error = new OLLMrpc.Error.INVALID_PARAMS("Use positive timing values and a timeout of at most 4294967295 seconds.")
 				});
