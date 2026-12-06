@@ -185,6 +185,30 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `msg`: `ok` after applying the list. The updates are not wrapped in a transaction. Repeating the full list can repair a partially applied audit.
 - ℹ️ The method is `server/SQT/MonitorCheck.vala`. The agent calls it from `agent/Connection.vala`.
 
+### `MonitorSummary.list`
+
+- Socket: Unix socket or controller TLS connection. Agents cannot call it.
+- Arguments: none.
+- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorSummary` rows, omitted when empty.
+  - Each row gives the check name, distinct machine count, and enabled machine count. Get machine names from `MonitorSummary.assets`.
+  - `service_description` is the saved global description, or empty before defaults are saved.
+  - `settings` is an `Argus.MonitorService` object. An ID of `0` means no global defaults have been saved and the check starts disabled.
+
+### `MonitorService.save`
+
+- Socket: Unix socket or controller TLS connection. Agents cannot call it.
+- Arguments `oo`: the global `Argus.MonitorService` settings and an array of changed `Argus.MonitorAsset` rows. Send an empty array to change only the global defaults.
+  - The server finds the global row by `check_name` and applies the description, `enabled` (`0` or `1`), and timing settings. It ignores client-supplied IDs and audit fields.
+  - For asset rows, only `check_id` and `enabled` are used. Send `-1` to save a disable or `0` to remove the override and follow the global setting.
+- Reply `msg`: `ok` after saving the defaults and machine changes. Invalid settings or stale check IDs return an error before writing.
+
+### `MonitorSummary.assets`
+
+- Socket: Unix socket or controller TLS connection. Agents cannot call it.
+- Argument `s`: exact check name.
+- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorAsset` rows, empty when no machine offers the check. Each row has `check_id`, `machine`, and `enabled`.
+  - `enabled`: `0` follows the global setting and `-1` disables the check on that machine.
+
 ### `OSQuery.sync`
 
 - Socket: the app socket. The client certificate is already on that connection. That certificate selects `agent.id`. The snapshot is stored against it.

@@ -1,0 +1,143 @@
+/*
+ * Copyright (C) 2026 Alan Knowles <alan@roojs.com>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ */
+
+namespace Argus.Server.SQV
+{
+	/**
+	 * Controller list of checks and their saved global settings.
+	 *
+	 * Extends the {@link Argus.Shared.SQV.MonitorSummary} reply row.
+	 */
+	public class MonitorSummary : Argus.Shared.SQV.MonitorSummary
+	{
+		private Application app;
+
+		/**
+		 * Create the handler for the server database.
+		 *
+		 * @param app running server
+		 */
+		public MonitorSummary.for_rpc(Application app)
+		{
+			this.app = app;
+		}
+
+		/**
+		 * Register the reply types and the controller list call.
+		 */
+		public static new void rpc_register()
+		{
+			Argus.Shared.SQV.MonitorSummary.rpc_register();
+			OLLMrpc.Request.add_class(
+				"MonitorSummary", typeof(MonitorSummary),
+				"list", "",
+				"assets", "s"
+			);
+		}
+
+		/**
+		 * List available checks, overlaid with defaults by name.
+		 *
+		 * @param request inbound RPC from a controller
+		 */
+		public void list(OLLMrpc.Request request)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			var rows = new Gee.ArrayList<Argus.Shared.SQV.MonitorSummary>();
+			new SQ.Query<Argus.Shared.SQV.MonitorSummary>(this.app.db, "monitor_check").selectQuery(@"
+				SELECT
+					monitor_check.check_name,
+					COUNT(DISTINCT monitor_check.agent_id) AS machine_count,
+					SUM(CASE WHEN monitor_service.enabled = -1 THEN 0 ELSE COALESCE((
+						SELECT
+							monitor_service.enabled
+						FROM
+							monitor_service
+						WHERE
+							monitor_service.check_id = 0 AND
+							monitor_service.agent_group_id = 0 AND
+							monitor_service.check_name = monitor_check.check_name AND
+							monitor_service.deleted_dt = 0
+					), 0) END) AS enabled_count
+				FROM
+					monitor_check
+				JOIN
+					agent ON agent.id = monitor_check.agent_id
+				LEFT JOIN
+					monitor_service ON monitor_service.check_id = monitor_check.id AND
+						monitor_service.deleted_dt = 0
+				WHERE
+					monitor_check.deleted_dt = 0
+				GROUP BY
+					monitor_check.check_name
+				ORDER BY
+					monitor_check.check_name
+				", rows);
+			var settings = new Gee.ArrayList<Argus.Shared.SQT.MonitorService>();
+			Argus.Shared.SQT.MonitorService.query(this.app.db).select(
+				"WHERE check_id = 0 AND agent_group_id = 0 AND deleted_dt = 0", settings);
+			var by_name = new Gee.HashMap<string, Argus.Shared.SQT.MonitorService>();
+			foreach (var row in settings) {
+				by_name.set(row.check_name, row);
+			}
+			foreach (var row in rows) {
+				if (by_name.has_key(row.check_name)) {
+					row.settings = by_name.get(row.check_name);
+					row.service_description = row.settings.service_description;
+				}
+			}
+			var response = new OLLMrpc.Response() { msg = "ok" };
+			if (rows.size > 0) {
+				response.retval = OLLMrpc.val("o", rows);
+			}
+			request.reply(response);
+		}
+
+		/**
+		 * List machines that offer one check, with their enabled choices.
+		 *
+		 * @param request inbound RPC from a controller
+		 * @param check_name exact check name
+		 */
+		public void assets(OLLMrpc.Request request, string check_name)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			var rows = new Gee.ArrayList<Argus.Shared.SQV.MonitorAsset>();
+			var query = new SQ.Query<Argus.Shared.SQV.MonitorAsset>(this.app.db, "monitor_check");
+			var stmt = query.selectPrepare("""
+				SELECT
+					monitor_check.id AS check_id,
+					COALESCE(NULLIF(agent.hostname, ''), NULLIF(agent.requester, ''),
+						CAST(agent.id AS TEXT)) AS machine,
+					CASE WHEN monitor_service.enabled = -1 THEN -1 ELSE 0 END AS enabled
+				FROM
+					monitor_check
+				JOIN
+					agent ON agent.id = monitor_check.agent_id
+				LEFT JOIN
+					monitor_service ON monitor_service.check_id = monitor_check.id AND
+						monitor_service.deleted_dt = 0
+				WHERE
+					monitor_check.check_name = $name AND monitor_check.deleted_dt = 0
+				ORDER BY
+					machine COLLATE NOCASE, check_id
+				""");
+			stmt.bind_text(stmt.bind_parameter_index("$name"), check_name);
+			query.selectExecute(stmt, rows);
+			request.reply(new OLLMrpc.Response() {
+				msg = "ok",
+				retval = OLLMrpc.val("o", rows)
+			});
+		}
+	}
+}

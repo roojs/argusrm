@@ -1,0 +1,7 @@
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+Check,check-name,ON,160,text,ON
+Description,service-description,ON,220,text,ON
+Available,machine-count,ON,50,number,ON
+Enabled,enabled-count,ON,50,number,ON
+Edit,edit,ON,56,edit,off

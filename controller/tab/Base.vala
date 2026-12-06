@@ -80,11 +80,21 @@ namespace Argus.Controller.Tab
 		public signal void remove_confirmed(GLib.Object row);
 
 		/**
-		 * Emitted when an ''install'' format cell is clicked.
+		 * Emitted when an ''install'' or ''edit'' cell is clicked, or
+		 * when a row in a grid with an ''edit'' column is activated.
 		 *
 		 * @param row model item bound to that grid row
 		 */
 		public signal void action_confirmed(GLib.Object row);
+
+		/**
+		 * Emitted when the user changes a ''check'' cell.
+		 *
+		 * @param row model item bound to that grid row
+		 * @param column property name from the column definition
+		 * @param active requested checkbox state
+		 */
+		public signal void toggle_changed(GLib.Object row, string column, bool active);
 
 		/**
 		 * Build the shared vertical {@link content} container inside
@@ -129,6 +139,8 @@ namespace Argus.Controller.Tab
 		 *  * The menu stays open so several columns can be chosen.
 		 *  * A right-click on a column header opens the menu.
 		 *  * Hiding the last visible column does nothing.
+		 *  * An ''edit'' column enables row activation by double click,
+		 *    keyboard, or touch and hold.
 		 *
 		 * @return the group whose actions show and hide columns
 		 */
@@ -144,8 +156,12 @@ namespace Argus.Controller.Tab
 			menu_popup.set_parent(this.grid);
 			var group = new GLib.SimpleActionGroup();
 			var first = true;
+			var editable = false;
 			this.insert_action_group(this.table, group);
 			foreach (var col in this.read_columns(this.table)) {
+				if (col.format == "edit") {
+					editable = true;
+				}
 				var header_column = false;
 				if (this.bold_header) {
 					if (this.expand_column != "") {
@@ -244,6 +260,35 @@ namespace Argus.Controller.Tab
 				menu_popup.popup();
 			});
 			this.grid.add_controller(open);
+			if (!editable) {
+				return group;
+			}
+
+			this.grid.activate.connect((position) => {
+				if (this.refreshing) {
+					return;
+				}
+				var row = this.grid.model.get_item(position);
+				if (row != null) {
+					this.action_confirmed(row);
+				}
+			});
+			var hold = new Gtk.GestureLongPress() {
+				touch_only = true,
+				propagation_phase = Gtk.PropagationPhase.CAPTURE
+			};
+			hold.pressed.connect((x, y) => {
+				if (this.refreshing) {
+					return;
+				}
+				var item = this.pick(x, y);
+				if (item == null || item.child is Gtk.Button || item.child is Gtk.CheckButton) {
+					return;
+				}
+				hold.set_state(Gtk.EventSequenceState.CLAIMED);
+				this.grid.activate(item.position);
+			});
+			this.grid.add_controller(hold);
 			return group;
 		}
 
@@ -419,6 +464,12 @@ namespace Argus.Controller.Tab
 		 *  * ''install'' is an install icon button. A click emits
 		 *    {@link action_confirmed}. When the row has ''version-id'' and
 		 *    ''filename'', the button is off if either is empty.
+		 *  * ''edit'' is an icon button that emits
+		 *    {@link action_confirmed} and is disabled during refresh.
+		 *  * ''check'' displays a boolean row property and emits
+		 *    {@link toggle_changed} for user changes.
+		 *  * ''edit-preview'' is an inactive edit icon shown when its
+		 *    boolean row property is true.
 		 *  * ''status'' is a centered circle. If the row has a
 		 *    ''tooltip-<name>'' string property, it is used as the
 		 *    mouseover tooltip.
@@ -434,7 +485,7 @@ namespace Argus.Controller.Tab
 		 * @param format text, dim-text, controller-kind, recent-created,
 		 *   recent-last-connected, tick-registered, tick-connected, number,
 		 *   bytes, mhz, date, elapsed, cidr, status, tick, leaf, bin, remove,
-		 *   archive, install, rating, or kind
+		 *   archive, install, edit, edit-preview, check, rating, or kind
 		 * @param header_column true for the row header
 		 * @return the factory that sets up each cell
 		 */
@@ -478,18 +529,54 @@ namespace Argus.Controller.Tab
 						};
 						break;
 
-					case "install":
-						item.child = new Gtk.Button.from_icon_name(
-							"system-software-install-symbolic") {
+					case "check":
+						var check = new Gtk.CheckButton() {
+							halign = Gtk.Align.CENTER,
+							valign = Gtk.Align.CENTER
+						};
+						check.toggled.connect(() => {
+							var row = item.item;
+							if (row == null) {
+								return;
+							}
+							var value = GLib.Value(GLib.Type.BOOLEAN);
+							row.get_property(name, ref value);
+							if (check.active != value.get_boolean()) {
+								this.toggle_changed(row, name, check.active);
+							}
+						});
+						item.child = check;
+						break;
+
+					case "edit-preview":
+						item.child = new Gtk.Button.from_icon_name("document-edit-symbolic") {
 							halign = Gtk.Align.CENTER,
 							valign = Gtk.Align.CENTER,
-							tooltip_text = "Install"
+							css_classes = { "flat" },
+							sensitive = false,
+							visible = false
 						};
-						((Gtk.Button) item.child).clicked.connect(() => {
+						break;
+
+					case "install":
+					case "edit":
+						var button = new Gtk.Button.from_icon_name(format == "edit" ?
+							"document-edit-symbolic" : "system-software-install-symbolic") {
+							halign = Gtk.Align.CENTER,
+							valign = Gtk.Align.CENTER,
+							tooltip_text = format == "edit" ? "Edit" : "Install"
+						};
+						if (format == "edit") {
+							button.add_css_class("flat");
+							this.bind_property("refreshing", button, "sensitive",
+								GLib.BindingFlags.SYNC_CREATE | GLib.BindingFlags.INVERT_BOOLEAN);
+						}
+						button.clicked.connect(() => {
 							if (item.item != null) {
 								this.action_confirmed((GLib.Object) item.item);
 							}
 						});
+						item.child = button;
 						break;
 
 					case "bin":
@@ -608,15 +695,23 @@ namespace Argus.Controller.Tab
 						item.child.add_css_class("dim-label");
 					}
 				}
-				if (format == "dim-text") {
-					item.child.add_css_class("dim-label");
-				}
-				if (format == "install") {
-					var install_button = (Gtk.Button) item.child;
-					install_button.sensitive = true;
-					var version_prop = row.get_class().find_property("version-id");
-					var file_prop = row.get_class().find_property("filename");
-					if (version_prop != null && file_prop != null) {
+				var lookup = name;
+				switch (format) {
+					case "dim-text":
+						item.child.add_css_class("dim-label");
+						break;
+
+					case "edit":
+						return;
+
+					case "install": //FIXME = this logic shoudl not really be here
+						var install_button = (Gtk.Button) item.child;
+						install_button.sensitive = true;
+						var version_prop = row.get_class().find_property("version-id");
+						var file_prop = row.get_class().find_property("filename");
+						if (version_prop == null || file_prop == null) {
+							return;
+						}
 						var version_val = GLib.Value(version_prop.value_type);
 						var file_val = GLib.Value(GLib.Type.STRING);
 						row.get_property("version-id", ref version_val);
@@ -632,20 +727,30 @@ namespace Argus.Controller.Tab
 						if (filename == null) {
 							filename = "";
 						}
-						install_button.sensitive =
-							version_id > 0 && filename != "";
-					}
-					return;
-				}
-				var lookup = name;
-				if (format == "remove") {
-					lookup = "installed";
-				}
-				if (format == "archive") {
-					lookup = "id";
-				}
-				if (format == "kind") {
-					lookup = "source";
+						install_button.sensitive = version_id > 0 && filename != "";
+						return;
+
+					case "remove":
+						lookup = "installed";
+						break;
+
+					case "archive":
+						lookup = "id";
+						break;
+
+					case "kind":
+						lookup = "source";
+						break;
+
+					case "check":
+					case "edit-preview":
+						if (row.get_class().find_property(name) == null) {
+							return;
+						}
+						item.child.set_data("argus-column-binding", row.bind_property(
+							name, item.child, format == "check" ? "active" : "visible",
+							GLib.BindingFlags.SYNC_CREATE));
+						return;
 				}
 				var prop = row.get_class().find_property(lookup);
 				if (prop == null) {

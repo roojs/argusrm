@@ -20,6 +20,8 @@ namespace Argus.Server.SQV
 		PackageMachine.rpc_register();
 		Argus.Shared.SQV.ProgramMatrix.rpc_register();
 		AptDepends.rpc_register();
+		Argus.Shared.SQV.MonitorAsset.rpc_register();
+		MonitorSummary.rpc_register();
 	}
 
 	/**
@@ -34,5 +36,6 @@ namespace Argus.Server.SQV
 		Argus.Shared.SQV.ProgramMatrix.init_db(app.db);
 		OLLMrpc.Request.register("ProgramMatrix", new Argus.Shared.SQV.ProgramMatrix());
 		OLLMrpc.Request.register("AptDepends", new AptDepends.for_rpc(app));
+		OLLMrpc.Request.register("MonitorSummary", new MonitorSummary.for_rpc(app));
 	}
 }

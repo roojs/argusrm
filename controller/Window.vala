@@ -126,7 +126,7 @@ namespace Argus.Controller
 			this.server = server;
 			this.host = host;
 			this.title = "Argus RM " + Argus.VERSION;
-			this.set_default_size(960, 640);
+			this.set_default_size(1152, 640);
 			var header = new Adw.HeaderBar();
 			this.title_label = new Gtk.Label("Argus RM " + Argus.VERSION) {
 				css_classes = { "title" }
@@ -255,6 +255,10 @@ namespace Argus.Controller
 				if (key == "tasks") {
 					this.tasks_page = new Tab.Tasks(this);
 					pages.add_named(this.tasks_page, key);
+					continue;
+				}
+				if (key == "monitoring") {
+					pages.add_named(new Tab.Monitoring.Page(this), key);
 					continue;
 				}
 				pages.add_named(new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {

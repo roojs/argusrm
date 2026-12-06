@@ -53,11 +53,12 @@ namespace Argus.Shared.SQT
 		ScriptRepository.rpc_register();
 		Distributable.rpc_register();
 		DistributableVersion.rpc_register();
+		MonitorService.rpc_register();
 		Server.rpc_register();
 	}
 
 	/**
-	 * Create the task, script, package, and monitor check tables.
+	 * Create the task, script, package, and monitoring tables.
 	 *
 	 * @param db Argus database
 	 */
@@ -74,5 +75,6 @@ namespace Argus.Shared.SQT
 		AptPkg.init_db(db);
 		AptPkgDepends.init_db(db);
 		MonitorCheck.init_db(db);
+		MonitorService.init_db(db);
 	}
 }

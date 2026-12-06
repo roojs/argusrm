@@ -18,25 +18,28 @@
 namespace Argus.Shared.SQT
 {
 	/**
-	 * One scheduled check assigned to a machine or monitoring group.
+	 * Settings for a named check or for one machine's check.
 	 *
-	 * The check name refers to the local daemon's configured command.
-	 * The machine reports its latest result as a {@link MonitorState}.
+	 * Defaults are saved by name. A machine can override them with a row
+	 * that points to its {@link MonitorCheck}.
 	 */
-	public class MonitorService : GLib.Object, SQ.Interface
+	public class MonitorService : GLib.Object, SQ.Interface, OLLMrpc.Bin.Serializable
 	{
 		public int64 id { get; set; default = 0; }
 
 		/**
-		 * Assigned machine, or zero when the SQL column is NULL.
+		 * ID of the machine's check, or zero for defaults.
 		 */
-		public int64 agent_id { get; set; default = 0; }
+		public int64 check_id { get; set; default = 0; }
 
 		/**
-		 * Assigned group, or zero when the SQL column is NULL.
+		 * Zero until group settings are supported.
 		 */
 		public int64 agent_group_id { get; set; default = 0; }
 
+		/**
+		 * Check name for defaults. Empty for a machine override.
+		 */
 		public string check_name { get; set; default = ""; }
 		public string service_description { get; set; default = ""; }
 		public int64 check_interval_sec { get; set; default = 300; }
@@ -45,15 +48,25 @@ namespace Argus.Shared.SQT
 		public int64 max_check_attempts { get; set; default = 3; }
 		public int anchor_dow { get; set; default = -1; }
 		public int anchor_min { get; set; default = -1; }
-		public bool enabled { get; set; default = true; }
+		/**
+		 * Global rows use zero or one. A machine disable is stored as
+		 * minus one. Following the defaults needs no machine row.
+		 */
+		public int enabled { get; set; default = 0; }
 		public int added_dt { get; set; default = 0; }
 		public int updated_dt { get; set; default = 0; }
 		public int deleted_dt { get; set; default = 0; }
 
 		/**
+		 * Register the wire name ''Argus.MonitorService''.
+		 */
+		public static void rpc_register()
+		{
+			OLLMrpc.Bin.register("Argus.MonitorService", typeof(MonitorService));
+		}
+
+		/**
 		 * Select rows from ''monitor_service''.
-		 *
-		 * A write must bind SQL NULL for the unassigned target.
 		 *
 		 * @param db server monitoring database
 		 * @return the row query
@@ -64,40 +77,35 @@ namespace Argus.Shared.SQT
 		}
 
 		/**
-		 * Create ''monitor_service'' and its assignment indexes.
+		 * Create ''monitor_service'' and its indexes.
 		 *
-		 * @param db server monitoring database with ''monitor_group''
-		 * @throws GLib.Error if table or index creation fails
+		 * @param db server monitoring database
 		 */
-		public static void init_db(SQ.Database db) throws GLib.Error
+		public static void init_db(SQ.Database db)
 		{
-			var errmsg = "";
-			var ddl = @"
+			db.exec("""
 				CREATE TABLE IF NOT EXISTS monitor_service (
 					id                    INTEGER PRIMARY KEY AUTOINCREMENT,
-					agent_id              INTEGER CHECK (agent_id > 0),
-					agent_group_id        INTEGER REFERENCES monitor_group(id) ON DELETE CASCADE,
-					check_name            TEXT NOT NULL CHECK (check_name <> ''),
+					check_id              INT64 NOT NULL DEFAULT 0,
+					agent_group_id        INT64 NOT NULL DEFAULT 0 CHECK (agent_group_id = 0),
+					check_name            TEXT NOT NULL DEFAULT '',
 					service_description   TEXT NOT NULL DEFAULT '',
-					check_interval_sec    INTEGER NOT NULL DEFAULT 300 CHECK (check_interval_sec > 0),
-					timeout_sec           INTEGER NOT NULL DEFAULT 10 CHECK (timeout_sec BETWEEN 1 AND 4294967295),
-					retry_interval_sec    INTEGER NOT NULL DEFAULT 60 CHECK (retry_interval_sec > 0),
-					max_check_attempts    INTEGER NOT NULL DEFAULT 3 CHECK (max_check_attempts > 0),
+					check_interval_sec    INT64 NOT NULL DEFAULT 300 CHECK (check_interval_sec > 0),
+					timeout_sec           INT64 NOT NULL DEFAULT 10 CHECK (timeout_sec BETWEEN 1 AND 4294967295),
+					retry_interval_sec    INT64 NOT NULL DEFAULT 60 CHECK (retry_interval_sec > 0),
+					max_check_attempts    INT64 NOT NULL DEFAULT 3 CHECK (max_check_attempts > 0),
 					anchor_dow            INTEGER NOT NULL DEFAULT -1 CHECK (anchor_dow BETWEEN -1 AND 6),
 					anchor_min            INTEGER NOT NULL DEFAULT -1 CHECK (anchor_min BETWEEN -1 AND 1439),
-					enabled               INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
-					CHECK ((agent_id IS NULL) <> (agent_group_id IS NULL)),
+					enabled               INTEGER NOT NULL DEFAULT 0
+						CHECK (enabled BETWEEN -1 AND 1 AND (check_id > 0 OR enabled >= 0)),
+					CHECK ((check_id = 0 AND check_name <> '') OR (check_id > 0 AND check_name = '')),
 					CHECK (anchor_dow = -1 OR anchor_min >= 0)
 				);
-
-				CREATE UNIQUE INDEX IF NOT EXISTS monitor_service_agent_check
-					ON monitor_service(agent_id, check_name) WHERE agent_id IS NOT NULL;
-				CREATE UNIQUE INDEX IF NOT EXISTS monitor_service_group_check
-					ON monitor_service(agent_group_id, check_name) WHERE agent_group_id IS NOT NULL;
-				";
-			if (db.db.exec(ddl, null, out errmsg) != Sqlite.OK) {
-				throw new GLib.IOError.FAILED("Could not create monitor_service or its indexes: %s", errmsg);
-			}
+				CREATE UNIQUE INDEX IF NOT EXISTS monitor_service_default
+					ON monitor_service(check_name) WHERE check_id = 0;
+				CREATE UNIQUE INDEX IF NOT EXISTS monitor_service_check
+					ON monitor_service(check_id) WHERE check_id > 0;
+				""");
 			Argus.Shared.init_db_audit(db, "monitor_service");
 		}
 	}

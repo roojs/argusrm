@@ -43,5 +43,7 @@ namespace Argus.Shared.SQV
 		PackageMachine.rpc_register();
 		ProgramMatrix.rpc_register();
 		AptDepends.rpc_register();
+		MonitorAsset.rpc_register();
+		MonitorSummary.rpc_register();
 	}
 }
