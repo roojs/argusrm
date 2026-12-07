@@ -19,13 +19,18 @@
 namespace Argus.Server.Apt
 {
 	/**
-	 * Periodic {@link CatalogImport.run_update} on the main context.
+	 * Periodic {@link CatalogImport.run_update} off the main loop.
+	 *
+	 * {@link start} runs one refresh on a worker, then again every
+	 * twenty-four hours. {@link CatalogImport.import} skips a
+	 * repository synced within the last day.
 	 */
 	public class CatalogRefresh : GLib.Object
 	{
 		public Application app { get; private set; }
 
 		private uint source_id = 0;
+		private bool refreshing = false;
 
 		public CatalogRefresh(Application app)
 		{
@@ -34,17 +39,41 @@ namespace Argus.Server.Apt
 		}
 
 		/**
-		 * Refresh once, then every twenty-four hours.
+		 * Refresh once on a worker, then daily.
+		 *
+		 * Returns before the catalog is fetched.
+		 * The main loop stays free for sockets.
 		 */
 		public void start()
 		{
 			if (this.source_id != 0) {
 				return;
 			}
-			CatalogImport.run_update(this.app.db);
+			this.refresh();
 			this.source_id = GLib.Timeout.add_seconds(24 * 60 * 60, () => {
-				CatalogImport.run_update(this.app.db);
+				this.refresh();
 				return true;
+			});
+		}
+
+		/**
+		 * Start {@link CatalogImport.run_update} when idle.
+		 *
+		 * The worker is detached. The flag is cleared on
+		 * the main loop after the update returns.
+		 */
+		private void refresh()
+		{
+			if (this.refreshing) {
+				return;
+			}
+			this.refreshing = true;
+			new GLib.Thread<void>("apt-catalog", () => {
+				CatalogImport.run_update(this.app.db);
+				GLib.Idle.add(() => {
+					this.refreshing = false;
+					return false;
+				});
 			});
 		}
 

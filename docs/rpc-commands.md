@@ -47,7 +47,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
   - The download address is not in the reply. The agent writes `download` as the host it connected to and `Argus.DOWNLOAD_PORT`.
 - A matching pin replaces an active controller row for that username and hostname. The old row is removed, a live connection for it is closed, and the new certificate is saved. The server log says `replaced registration` with the login and machine name.
 - ℹ️ The method is `server/Offering/Rpc.vala`. The agent calls it from `shared/Register.vala`.
-- A matching pin broadcasts `event.pair` with action `done`. A rejected pin broadcasts `event.pair` with action `rejected`. The first queued `0000` for a certificate request broadcasts `event.pair` with action `pending`. A repeat of that request does not.
+- A matching pin broadcasts `event.pair` with action `done` and disconnects that registration client. The registration socket stays up. A rejected pin broadcasts `event.pair` with action `rejected`. The first queued `0000` for a certificate request broadcasts `event.pair` with action `pending`. A repeat of that request does not. The queued connection is not closed for silence. It closes when bulk registration is shut down, or when that row is rejected.
 
 ### `Offering.open`
 
@@ -65,7 +65,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
-- Arguments `b`: `pending` false closes the PIN window. `pending` true writes `Offering.reject` on every open registration connection, withdraws the broadcast, and leaves the registration socket up. Those pending rows are deleted two seconds later.
+- Arguments `b`: `pending` false closes the PIN window and disconnects the registration clients. `pending` true writes `Offering.reject` on every open registration connection, disconnects those clients, withdraws the broadcast, and leaves the registration socket up. Those pending rows are deleted two seconds later. Agent rows that were accepted and have never connected are deleted immediately, and the app firewall is rebuilt.
 - A caller that is not a controller is `controller only`.
 - ℹ️ The method is `server/Offering/Rpc.vala`. The pairing dialog calls it when the header X closes the PIN window (`pending` false).
 
@@ -160,7 +160,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
 - Arguments `ai`: the ticked `agent_pending.id` values.
-- Writes `Offering.reject` on each ticked row's open registration connection, replies `ok`, then deletes those rows two seconds later. The certificate request is remembered until the next bulk open. The registration window stays open. The app firewall is not changed.
+- Writes `Offering.reject` on each ticked row's open registration connection, disconnects that client, and replies `ok`. Those rows are deleted two seconds later. The certificate request is remembered until the next bulk open. The registration window stays open. The app firewall is not changed.
 - An empty list is `nothing selected`. A caller that is not a controller is `controller only`.
 - ℹ️ The method is `server/Offering/Rpc.vala`. The pairing dialog calls it from **Reject**.
 
@@ -169,7 +169,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
 - Arguments `ai`: the ticked `agent_pending.id` values.
-- Writes `Offering.accept` on each ticked row's open registration connection and replies `ok`. Two seconds later each row becomes an `agent` row with `status` `1`, that fingerprint, and that address. The pending row is deleted. The app firewall is rebuilt from the allowlist. The registration window stays open.
+- Each ticked row becomes an `agent` row with `status` `1`, that fingerprint, and that address. The pending row is deleted. The app firewall is rebuilt from the allowlist. `Offering.accept` is then written on that row's open registration connection. The reply is `ok`. The registration window stays open.
 - Broadcasts `event.agent` with action `accepted`.
 - An empty list is `nothing selected`. A caller that is not a controller is `controller only`.
 - ℹ️ The method is `server/Offering/Rpc.vala`. The pairing dialog calls it from **Accept**.

@@ -1,6 +1,6 @@
 # Fetch and run the monitoring schedule on the agent
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -55,15 +55,15 @@ None.
 
 ### Proposed fix
 
-#### ✔️ 1. Pull the initial schedule
+#### ✅ 1. Pull the initial schedule
 
 - Applied in [`agent/Monitoring/Schedule.vala`](../../agent/Monitoring/Schedule.vala) and [`server/SQT/MonitorCheck.vala`](../../server/SQT/MonitorCheck.vala). See [`MonitorCheck.schedule`](../rpc-commands.md#monitorcheckschedule).
 
-#### ✔️ 2. Notify agents and pull changes
+#### ✅ 2. Notify agents and pull changes
 
 - Applied in [`server/SQT/MonitorService.vala`](../../server/SQT/MonitorService.vala) and [`agent/Application.vala`](../../agent/Application.vala). See [`agent.monitor_refresh`](../rpc-commands.md#agentmonitor_refresh).
 
-#### ✔️ 3. Scheduling
+#### ✅ 3. Scheduling
 
 - Implemented in [`agent/Monitoring/Schedule.vala`](../../agent/Monitoring/Schedule.vala). The approved proposal is below.
 

@@ -211,7 +211,10 @@ namespace Argus.Server
 		/**
 		 * Parse arguments, open both sockets, and stay up.
 		 *
-		 * ''--debug'' shows log lines on stderr. ''--socket'' is the
+		 * The process must be root. Otherwise it prints
+		 * ''root is required'' and returns before certificates
+		 * or the firewall. ''--help'' still prints. ''--debug''
+		 * shows log lines on stderr. ''--socket'' is the
 		 * app RPC. ''--download'' is the download socket.
 		 * ''--register'' is the registration socket. When a flag
 		 * is absent, the value is one line in the config under
@@ -270,6 +273,10 @@ namespace Argus.Server
 					command_line, opt_give_certificate);
 				Posix._exit(code);
 				return code;
+			}
+			if (Posix.geteuid() != 0) {
+				command_line.printerr("root is required\n");
+				return 1;
 			}
 			this.socket = opt_socket;
 			this.download = opt_download;

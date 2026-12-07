@@ -8,11 +8,45 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.112] - Unreleased
+
+### Fixed
+
+- A registration read gives up after one second and checks again.
+- Starting the server drops the pending queue and any registration that has never connected.
+- Stopping bulk registration clears waiting rows and registrations that have never connected.
+- A registration connection stays open until bulk registration is shut down or the PIN enrollment is finished. Silence does not close it.
+
+## [0.1.111] - Unreleased
+
+### Fixed
+
+- After the server takes a bulk registration, the Windows tray leaves listening and shows waiting for approval.
+- The Debian package catalog no longer blocks server startup. A repository checked within the last day is not fetched again.
+
+## [0.1.110] - Unreleased
+
+### Fixed
+
+- Every Windows agent dialog title includes the release number.
+- The server exits when it is not root, before certificates or the firewall.
+- An empty monitoring schedule no longer aborts the server.
+
+## [0.1.109] - Unreleased
+
+### Fixed
+
+- The waiting-for-approval window title includes the release number. The mark beside Bulk registration pending is a clock character, so Windows does not show a broken image.
+
 ## [0.1.108] - Unreleased
 
 ### Security
 
 - Argus prefers hybrid post-quantum TLS key exchange on supported GnuTLS runtimes. Existing certificates, system TLS policy, and compatibility with older peers are retained.
+
+### Fixed
+
+- Accept stores the agent before it tells that machine the registration was accepted. The pending row shows pending agent completion.
 
 ## [0.1.107] - Unreleased
 

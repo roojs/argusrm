@@ -157,7 +157,7 @@ namespace Argus.Shared
 
 		public Gtk.Label listen_label;
 		private Gtk.Label status_heading;
-		private Gtk.Image listen_timer;
+		private Gtk.Label listen_timer;
 		private Gtk.Button listen_info;
 		private Gtk.Label pin_label;
 		private Gtk.Spinner service_spinner;
@@ -327,7 +327,7 @@ namespace Argus.Shared
 			var listen_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
 				halign = Gtk.Align.CENTER
 			};
-			this.listen_timer = new Gtk.Image.from_icon_name("alarm-symbolic") {
+			this.listen_timer = new Gtk.Label("⏱") {
 				visible = false
 			};
 			this.listen_info = new Gtk.Button.from_icon_name("dialog-information-symbolic") {
@@ -552,7 +552,7 @@ namespace Argus.Shared
 			this.state = this.state.renew(this);
 			this.wire_register_state();
 			if (this.use_pipe && this.listening_ui) {
-				this.title = "Argus RM Agent";
+				this.title = "Argus RM Agent " + Argus.VERSION;
 				this.offer_box.visible = false;
 				this.status_heading.label = this.listen_heading;
 				this.status_heading.visible = true;

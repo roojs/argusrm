@@ -426,6 +426,9 @@ namespace Argus.Agent.Windows
 		private bool browse_poll()
 		{
 			var reg = this.registration;
+			if (reg.status == Argus.Shared.Register.Status.BULK_PENDING) {
+				this.application.state_changed();
+			}
 			var line = this.application.browse.poll();
 			if (line == "" || line == "none") {
 				if (reg.phase == Argus.Shared.Register.Phase.FAILED ||

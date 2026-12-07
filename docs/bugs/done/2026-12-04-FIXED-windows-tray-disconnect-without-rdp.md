@@ -1,6 +1,6 @@
 # Windows tray shows Disconnect remote control when nothing is connected
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -41,9 +41,9 @@ None.
 
 ### Proposed fix
 
-- ✔️ Return false from `open_windows` when the relay join fails, and do not tell the tray a session started.
-- ✔️ When the desktop read stops on its own, stop the tunnel. That broadcasts `agent.desktop_active` false.
-- ✔️ `AgentService.status` and `agent.status` set bit 8 while the tunnel exists. The tray copies that into `remote_active` so a reconnect does not keep a stale button.
+- ✅ Return false from `open_windows` when the relay join fails, and do not tell the tray a session started.
+- ✅ When the desktop read stops on its own, stop the tunnel. That broadcasts `agent.desktop_active` false.
+- ✅ `AgentService.status` and `agent.status` set bit 8 while the tunnel exists. The tray copies that into `remote_active` so a reconnect does not keep a stale button.
 
 ### LLM
 

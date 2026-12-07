@@ -94,6 +94,12 @@ namespace Argus.Server
 				return 1;
 			}
 
+			url.base_uri = "http://127.0.0.1:1";
+			if (!catalog.import()) {
+				GLib.printerr("fail fresh catalog was checked again\n");
+				return 1;
+			}
+
 			GLib.print(
 				"apt catalog import ok: ubuntu noble main amd64 (%u depends edges)\n",
 				edges.size);

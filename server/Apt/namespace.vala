@@ -19,7 +19,9 @@
 /**
  * Server-side Debian repository catalog.
  *
- * {@link CatalogRefresh} calls {@link CatalogImport.run_update} daily.
+ * {@link CatalogRefresh} calls {@link CatalogImport.run_update} on a
+ * worker, then again every day. A repository synced within the last
+ * day is skipped.
  * {@link CatalogImport} merges Depends and Pre-Depends into
  * {@link Argus.Shared.SQT.AptPkg} and {@link Argus.Shared.SQT.AptPkgDepends}.
  */

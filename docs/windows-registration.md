@@ -6,6 +6,8 @@ What a new Windows machine shows, from an empty computer through to a machine th
 
 Each window and rule has a number, such as **2.8**. A bug that the program does not follow this file cites that number. It does not describe the window again.
 
+Every dialog title includes the release number, as in **Argus RM Agent 0.1.xx**. That is how a build is recognized.
+
 | | | |
 | --- | --- | --- |
 | **1** | A new machine | |
@@ -19,7 +21,7 @@ Each window and rule has a number, such as **2.8**. A bug that the program does 
 | **2.8** | Waiting window | |
 | **2.9** | Rejected | ⏰ It hangs on registering. There is no feedback that it was rejected, or that it is no longer open. Reset, then a restart, and it registers. |
 | **2.10** | Reject and register again | ⏰ After a reject, **Stop bulk registration** and a new **Bulk registration** do not let this agent register. |
-| **2.11** | Accepted | ⏰ Critical. Accept never reaches **7**. The tray does not show **Connected to management server**. |
+| **2.11** | Accepted | ⏰ Critical. The tray stays on **Waiting for approval**. It never shows **Connected to management server**. |
 | **3** | Listening window | ⏰ The large line is **Not registered**, the same window as **10.2**. |
 | **4.1** | Add agent | |
 | **4.2** | Six digits | |
@@ -29,9 +31,10 @@ Each window and rule has a number, such as **2.8**. A bug that the program does 
 | **6.1** | Current list | |
 | **6.2** | Pending, empty | |
 | **6.3** | Pending rows | |
-| **6.4** | After accept | ⏰ **Accept** stores the registration. The row stays ticked. The agent treats that accept as a reject. That Windows result is **2.11**. |
+| **6.4** | After accept | ⏰ The row shows **pending agent completion** and stays there. The Windows machine stays on **Waiting for approval**. That is **2.11**. |
 | **6.5** | Bulk did not start | |
 | **6.6** | One row for one machine | ⏰ A rejected machine enrolls again while bulk registration is still open. A restart stores a second row for the same machine. |
+| **6.7** | Stop bulk registration | ⏰ The row stays. It still says **pending agent completion**. There is no way to clear it. |
 | **7.1** | Connected window | |
 | **7.2** | Connected menu | |
 | **7.3** | Connected balloon | |
@@ -104,7 +107,7 @@ Hearing a PIN does not open the window. A standard Windows notification appears 
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                               │
+│ Argus RM Agent 0.1.xx                        │
 │                                              │
 │ Enter the registration PIN.                  │
 └──────────────────────────────────────────────┘
@@ -133,7 +136,7 @@ Hearing bulk registration enrolls this machine without asking for a number. That
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                               │
+│ Argus RM Agent 0.1.xx                        │
 │                                              │
 │ Bulk registration pending                    │
 └──────────────────────────────────────────────┘
@@ -163,7 +166,7 @@ The tray stays on **2.7** until the controller accepts or rejects the machine, o
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                            ✕  │
+│ Argus RM Agent 0.1.xx                     ✕  │
 │                                              │
 │           Waiting for approval               │
 │                                              │
@@ -174,7 +177,7 @@ The tray stays on **2.7** until the controller accepts or rejects the machine, o
 └──────────────────────────────────────────────┘
 ```
 
-The large line is **Waiting for approval**. Under it, a timer sits beside **Bulk registration pending**. It does not say it is listening for a broadcast. There is no information icon.
+The title is **Argus RM Agent** and the release number, as in **Argus RM Agent 0.1.xx**. The large line is **Waiting for approval**. Under it, a clock character sits beside **Bulk registration pending**. It is not a missing image. It does not say it is listening for a broadcast. There is no information icon.
 
 Accept is **2.11**. Reject is **2.9**.
 
@@ -186,7 +189,7 @@ When the controller rejects this machine, the desktop says so. A notification ap
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                               │
+│ Argus RM Agent 0.1.xx                        │
 │                                              │
 │ Registration rejected                        │
 └──────────────────────────────────────────────┘
@@ -210,7 +213,7 @@ The window listens for the server’s registration broadcast. It does not mentio
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                            ✕  │
+│ Argus RM Agent 0.1.xx                     ✕  │
 │                                              │
 │                Disconnected                  │
 │                                              │
@@ -347,7 +350,7 @@ The PIN entry stays open. On the controller dialog the note says “number rejec
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                            ✕  │
+│ Argus RM Agent 0.1.xx                     ✕  │
 │                                              │
 │                Disconnected                  │
 │                                              │
@@ -463,7 +466,7 @@ When the agent connects, the row leaves this list and the machine is live. The f
 
 If the agent does not complete the connection, the status changes to **failed** and stays there. A later registration from a machine already accepted, while this flow is still open, is accepted on its own. It does not come back as a row that has to be ticked again. The status returns to **pending agent completion** for that new attempt. A machine that was rejected is not that case.
 
-**Stop bulk registration** closes the provisional opening. Rows already waiting stay on the list until they are accepted or rejected. When the list is empty and bulk is stopped, **Pending** hides and the page returns to **Current**.
+**6.7** **Stop bulk registration** closes the provisional opening. It clears every temporary row on this list. That includes a machine still waiting, and a row already showing **pending agent completion**. When the list is empty, **Pending** hides and the page returns to **Current**.
 
 If the controller cannot reach the server, bulk shows **6.5**.
 
@@ -520,7 +523,7 @@ When the link comes up, including this first time, **7.3** appears at the bottom
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                               │
+│ Argus RM Agent 0.1.xx                        │
 │                                              │
 │ Connected to management server               │
 └──────────────────────────────────────────────┘
@@ -565,7 +568,7 @@ A left click while the line is **Connecting**, or while a restart is in progress
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                            ✕  │
+│ Argus RM Agent 0.1.xx                     ✕  │
 │                                              │
 │                 Connecting                   │
 │                                              │
@@ -590,7 +593,7 @@ Left click is **9.1**.
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                            ✕  │
+│ Argus RM Agent 0.1.xx                     ✕  │
 │                                              │
 │        The agent is not connected            │
 │                                              │
@@ -644,7 +647,7 @@ A left click opens **10.2**. The large line is **Not registered**. Under it, the
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                            ✕  │
+│ Argus RM Agent 0.1.xx                     ✕  │
 │                                              │
 │              Not registered                  │
 │                                              │
@@ -724,7 +727,7 @@ Administrator access refused is **12.1**.
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                            ✕  │
+│ Argus RM Agent 0.1.xx                     ✕  │
 │                                              │
 │          Could not restart service           │
 │                                              │
@@ -741,7 +744,7 @@ When the elevated program exits, **12.2** confirms success.
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Argus RM Agent                               │
+│ Argus RM Agent 0.1.xx                        │
 │                                              │
 │ The agent service has been restarted.        │
 └──────────────────────────────────────────────┘

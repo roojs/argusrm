@@ -35,7 +35,8 @@
  * {@link SQV.DistributeMachine}, {@link SQV.PackageMachine}, and
  * {@link SQV.AptDepends} are query results, not tables.
  * {@link SQT.Scheduler} wakes due tasks on the main context.
- * {@link Apt.CatalogRefresh} refreshes the Debian catalog daily.
+ * {@link Apt.CatalogRefresh} refreshes the Debian catalog on a worker.
+ * A repository synced within the last day is skipped.
  * {@link Win.Installer} reads the name and version from an NSIS setup.
  *
  * == Example ==

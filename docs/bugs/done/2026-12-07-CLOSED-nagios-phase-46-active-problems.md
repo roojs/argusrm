@@ -1,6 +1,6 @@
 # Show active issues in the Monitoring tab
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

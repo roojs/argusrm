@@ -16,6 +16,7 @@ None.
 
 ### Success scenario
 
+- This fix was applied in **0.1.97**. Check it on a management server and a Windows agent that are 0.1.97 or newer. The installed copy shows its version; a copy older than 0.1.97 does not have this fix. The current tree is 0.1.108, which includes 0.1.97.
 - A newer Argus installer, started by the running agent, replaces that agent.
 - Stopping the service during that install does not kill the installer.
 - The installer starts `argus-agent` again.
@@ -87,5 +88,5 @@ static inline BOOL argus_create_in_job(HANDLE job, const wchar_t *app,
 - ℹ️ The exit 127 line is only written by `sweep`.
 - ℹ️ `connection_lost` already leaves a target alone when its stdin log exists. `sweep` now does the same.
 - ℹ️ Third-party installers use the same service launch. If the job-list start fails, the old `CreateProcessW` path still runs.
-- ℹ️ The management server has to be running this `sweep` before the next self-upgrade. The Windows installer is 0.1.97.
+- ✔️ Applied in 0.1.97. `CHANGELOG.md` records it under `[0.1.97]`. Later unreleased versions through 0.1.108 include that change. The management server has to be running this `sweep`, and the Windows agent has to be 0.1.97 or newer, before the next self-upgrade can be checked.
 - 🚫 Do not wipe a saved server and start a broadcast search because the certificate was refused during an upgrade. That path was not changed. A machine with a saved row no longer enters the search at startup.

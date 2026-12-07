@@ -164,7 +164,12 @@ namespace Argus.Server.Net
 				return false;
 			}
 			this.service.incoming.connect((conn) => {
-				conn.socket.timeout = 15;
+				if (this.registration) {
+					conn.socket.timeout = 0;
+				}
+				if (!this.registration) {
+					conn.socket.timeout = 15; // 15s
+				}
 				GLib.TlsServerConnection tls;
 				try {
 					tls = GLib.TlsServerConnection.@new(conn, server_cert);

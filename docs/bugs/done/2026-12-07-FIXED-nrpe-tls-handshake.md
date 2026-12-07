@@ -1,6 +1,6 @@
 # NRPE TLS errors appear as monitor results
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 

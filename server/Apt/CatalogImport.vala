@@ -65,7 +65,12 @@ namespace Argus.Server.Apt
 		}
 
 		/**
-		 * @return false when the row is invalid or any step fails
+		 * HEAD the index, and GET it when validators differ.
+		 *
+		 * A row synced within the last day is left alone.
+		 * The network is not contacted.
+		 *
+		 * @return false when the row is invalid or a step fails
 		 */
 		public bool import()
 		{
@@ -73,6 +78,12 @@ namespace Argus.Server.Apt
 				this.mark_error("missing apt_url");
 				return false;
 			}
+			if (this.url.last_synced_dt > 0 &&
+				new GLib.DateTime.now_utc().to_unix() - this.url.last_synced_dt < 24 * 60 * 60) {
+				GLib.debug("apt catalog fresh %s", this.url.url_key);
+				return true;
+			}
+			GLib.debug("apt catalog check %s", this.url.url_key);
 			try {
 				if (this.url.head()) {
 					return true;

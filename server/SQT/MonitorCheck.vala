@@ -105,6 +105,9 @@ namespace Argus.Server.SQT
 		/**
 		 * Reply with the effective schedule for the calling machine.
 		 *
+		 * An empty schedule leaves {@link OLLMrpc.Response.retval}
+		 * unset. Packing an empty list aborts inside ''g_value_init''.
+		 *
 		 * @param request inbound RPC from a registered agent
 		 * @param since last server cutoff, or zero for a full schedule
 		 */
@@ -191,11 +194,14 @@ namespace Argus.Server.SQT
 				}
 				rows.add(row);
 			}
-			request.reply(new OLLMrpc.Response() {
+			var response = new OLLMrpc.Response() {
 				msg = "ok",
-				args = OLLMrpc.args("x", cutoff),
-				retval = OLLMrpc.val("o", rows)
-			});
+				args = OLLMrpc.args("x", cutoff)
+			};
+			if (rows.size > 0) {
+				response.retval = OLLMrpc.val("o", rows);
+			}
+			request.reply(response);
 		}
 
 		/**

@@ -304,11 +304,11 @@ namespace Argus.Agent.Windows
 					this.register_status != this.last_register_status) {
 				switch (this.register_status) {
 					case Argus.Shared.Register.Status.NEED_PIN:
-						this.balloon("Argus RM Agent", "Enter the registration PIN.");
+						this.balloon("Argus RM Agent " + Argus.VERSION, "Enter the registration PIN.");
 						break;
 
 					case Argus.Shared.Register.Status.BULK_PENDING:
-						this.balloon("Argus RM Agent", "Bulk registration pending");
+						this.balloon("Argus RM Agent " + Argus.VERSION, "Bulk registration pending");
 						if (this.window_up) {
 							this.present(true);
 						}
@@ -347,9 +347,9 @@ namespace Argus.Agent.Windows
 				this.management_balloon_suppressed = now < this.management_suppress_until;
 				if (!this.management_balloon_suppressed) {
 					if (this.connected) {
-						this.balloon("Argus RM Agent", "Connected to management server");
+						this.balloon("Argus RM Agent " + Argus.VERSION, "Connected to management server");
 					} else if (!this.link_attempt) {
-						this.balloon("Argus RM Agent", "Disconnected");
+						this.balloon("Argus RM Agent " + Argus.VERSION, "Disconnected");
 					}
 				}
 				this.last_management_connected = this.connected;
@@ -389,7 +389,7 @@ namespace Argus.Agent.Windows
 			}
 			if (this.attempt_open && this.notice_up && this.connected) {
 				this.attempt_open = false;
-				this.status_notice.title = "Argus RM Agent";
+				this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
 				this.status_notice.heading_label.label = "The agent is connected.";
 				this.status_notice.body_label.label = "Connected to the management server.";
 				this.status_notice.body_label.visible = true;
@@ -406,7 +406,7 @@ namespace Argus.Agent.Windows
 					!this.link_attempt && !this.restarting &&
 					this.register_status == Argus.Shared.Register.Status.REGISTERED) {
 				this.attempt_open = false;
-				this.status_notice.title = "Argus RM Agent";
+				this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
 				this.status_notice.heading_label.label = "The agent is not connected";
 				this.status_notice.body_label.label =
 					"Disconnected\n\nUse the menu to reset registration if you need to.";
@@ -755,7 +755,7 @@ namespace Argus.Agent.Windows
 						this.status_notice = new Argus.Shared.Notice(
 							"Connecting",
 							host_line + "Trying for " + left.to_string() + " " + unit);
-						this.status_notice.title = "Argus RM Agent";
+						this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
 						this.attempt_open = true;
 						this.notice_up = true;
 						this.status_notice.responded.connect((response) => {
@@ -830,7 +830,7 @@ namespace Argus.Agent.Windows
 							!this.connected && !version_mismatch && !this.restarting) {
 						this.status_notice = new Argus.Shared.Notice("The agent is not connected",
 							"Disconnected\n\nUse the menu to reset registration if you need to.");
-						this.status_notice.title = "Argus RM Agent";
+						this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
 						this.status_notice.add_response("restart", "Restart");
 						this.notice_up = true;
 						this.status_notice.closed.connect(() => {
@@ -978,7 +978,7 @@ namespace Argus.Agent.Windows
 						}
 						if (!this.notice_up) {
 							this.status_notice = new Argus.Shared.Notice(title, detail);
-							this.status_notice.title = "Argus RM Agent";
+							this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
 							this.status_notice.add_response("ok", "OK");
 							this.notice_up = true;
 							this.status_notice.closed.connect(() => {
@@ -1010,7 +1010,7 @@ namespace Argus.Agent.Windows
 						if (code == 0) {
 							this.set_tip("Argus RM Agent");
 							this.balloon(
-								"Argus RM Agent",
+								"Argus RM Agent " + Argus.VERSION,
 								"The agent service has been restarted.");
 							return false;
 						}
@@ -1254,7 +1254,7 @@ namespace Argus.Agent.Windows
 				this.registration.listening_ui =
 					this.register_status == Argus.Shared.Register.Status.LISTENING ||
 					this.register_status == Argus.Shared.Register.Status.BULK_PENDING;
-				this.registration.title = "Argus RM Agent";
+				this.registration.title = "Argus RM Agent " + Argus.VERSION;
 				this.registration.send_pin.connect((pin, hostport) => {
 					this.submitted = true;
 					if (!this.rpc.connected) {

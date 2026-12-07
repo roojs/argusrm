@@ -74,6 +74,7 @@ namespace Argus.Server.Offering
 			Object();
 			this.app = app;
 			this.network = network;
+			this.drop_unfinished();
 		}
 
 		public static void rpc_register()
@@ -160,6 +161,8 @@ namespace Argus.Server.Offering
 			foreach (var row in pending_rows) {
 				this.reject_single(row);
 			}
+			this.drop_unfinished();
+			this.app.firewall.apply(SQT.Agent.allowlist(this.app.db, this.app.interfaces));
 			this.waiting.clear();
 			net.update_bulk(DeskState.POLLING);
 			request.reply(new OLLMrpc.Response() {
@@ -415,6 +418,7 @@ namespace Argus.Server.Offering
 				SQT.Agent.allowlist(this.app.db, this.app.interfaces));
 			this.app.download_listen.listen();
 			this.enroll_success(request, signed, family, null, agent_row);
+			request.connection.stop();
 		}
 
 		/**
@@ -534,10 +538,33 @@ namespace Argus.Server.Offering
 		}
 
 		/**
+		 * Drop registrations that have not finished.
+		 *
+		 * Clears every ''agent_pending'' row. Deletes agent rows
+		 * that were accepted and have never connected. Controllers
+		 * stay. A machine that has connected stays.
+		 */
+		private void drop_unfinished()
+		{
+			var pending_binds = new Gee.HashMap<string, int>();
+			pending_binds.set("id", 0);
+			Argus.Shared.AgentPending.query(this.app.db).deleteWhere(
+				"WHERE id > $id", pending_binds, null);
+			var open_binds = new Gee.HashMap<string, int>();
+			open_binds.set("status", 1);
+			open_binds.set("connected", 0);
+			open_binds.set("controller", 0);
+			Argus.Shared.Agent.query(this.app.db).deleteWhere(
+				"WHERE status = $status AND last_connected = $connected AND is_controller = $controller",
+				open_binds, null);
+		}
+
+		/**
 		 * Reject one pending row.
 		 *
-		 * Writes ''Offering.reject'' on its open connection.
-		 * Two seconds later the row is dropped. An empty
+		 * Writes ''Offering.reject'' on its open connection and
+		 * disconnects that client. Two seconds later the row is
+		 * dropped. An empty
 		 * fingerprint returns after that drop. A fingerprint is
 		 * remembered until the next bulk open.
 		 *
@@ -550,6 +577,7 @@ namespace Argus.Server.Offering
 				live.write(new OLLMrpc.Notification() {
 					method = "Offering.reject"
 				});
+				live.stop();
 			}
 			GLib.Timeout.add_seconds(2, () => {
 				Argus.Shared.AgentPending.query(this.app.db).deleteId(row.id);
@@ -695,15 +723,12 @@ namespace Argus.Server.Offering
 				}
 				var row = pending_by_id.get(id);
 				var live = this.waiting.get(id);
+				this.accept_single(row);
 				if (live != null && live.running) {
 					live.write(new OLLMrpc.Notification() {
 						method = "Offering.accept"
 					});
 				}
-				GLib.Timeout.add_seconds(2, () => {
-					this.accept_single(row);
-					return false;
-				});
 			}
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"

@@ -683,7 +683,8 @@ namespace Argus.Shared
 			this.family = family;
 			this.verdict = 0;
 			this.connection = new OLLMrpc.Transport.TlsClient(host, port) {
-				accept_any = true
+				accept_any = true,
+				timeout = 1
 			};
 			this.connection.notification.connect((notif) => {
 				if (notif.method == "Offering.accept") {
@@ -756,7 +757,8 @@ namespace Argus.Shared
 				var again_host = this.connection.host;
 				var again_port = this.connection.port;
 				this.connection = new OLLMrpc.Transport.TlsClient(again_host, again_port) {
-					accept_any = true
+					accept_any = true,
+					timeout = 1
 				};
 				this.connection.notification.connect((notif) => {
 					if (notif.method == "Offering.accept") {

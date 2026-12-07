@@ -105,6 +105,8 @@ namespace Argus.Controller.Tab.Register
 						this.toasts.add_toast(new Adw.Toast(response.error.message));
 						return;
 					}
+					this.queue.store.completion.clear();
+					this.queue.clear();
 					this.window.register_page.bulk_on = false;
 				});
 			});
@@ -215,16 +217,31 @@ namespace Argus.Controller.Tab.Register
 						continue;
 					}
 					var pending_id = (int) ids[i];
-					this.queue.store.completion.set(pending_id,
-						"pending agent completion");
-					this.queue.store.picked.unset(pending_id);
+					var ip = "";
+					var name = "";
+					var fingerprint = "";
+					var again = false;
 					for (var row_at = 0; row_at < this.queue.store.items.size; row_at++) {
-						if ((int) this.queue.store.items.get(row_at).id != pending_id) {
+						var row = this.queue.store.items.get(row_at);
+						if ((int) row.id != pending_id) {
 							continue;
 						}
-						this.queue.store.items_changed((uint) row_at, 1, 1);
+						ip = row.ip;
+						name = row.hostname;
+						fingerprint = row.fingerprint;
+						again = row.again;
 						break;
 					}
+					this.queue.store.completion.set(pending_id,
+						"pending agent completion");
+					this.queue.store.drop((int64) pending_id);
+					this.queue.add_machine((int64) pending_id, ip, name);
+					var last = this.queue.store.items.size - 1;
+					if (last < 0) {
+						continue;
+					}
+					this.queue.store.items.get(last).fingerprint = fingerprint;
+					this.queue.store.items.get(last).again = again;
 				}
 			});
 		}
