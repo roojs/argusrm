@@ -20,6 +20,7 @@ namespace Argus.Controller
 {
 	int main(string[] args)
 	{
+		Argus.Shared.Tls.prefer_hybrid();
 		var app = new Application();
 		return app.run(args);
 	}

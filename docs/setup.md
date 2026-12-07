@@ -4,6 +4,14 @@ Install the packages first. [Installing packages](install-packages.md) covers th
 
 The **server** coordinates. The **agent** runs on each managed machine, receives a certificate, and then connects to the server. The **controller** runs on a desktop, where it signs in and manages that server. On the server, `argusrm-controller-cli` opens registration. That command does not use GTK.
 
+For network connections using GIO’s GnuTLS backend, Argus prefers the
+hybrid TLS 1.3 key exchange `X25519MLKEM768` when available. Both ends
+need support to negotiate it. Argus enables this preference with GnuTLS
+3.8.10 or later when its build supports ML-KEM. Older peers can still
+connect using conventional TLS, and existing certificates stay in use.
+An explicit GIO or system GnuTLS policy takes precedence. The Android
+controller uses the defaults of its bundled OpenSSL backend.
+
 ## 1. Start the server
 
 A package install enables and starts the server. After a source install, do that yourself.

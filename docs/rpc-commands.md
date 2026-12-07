@@ -192,7 +192,25 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Argument `x`: `0` for the full enabled schedule, or the server cutoff from the last successful reply. A refresh includes changes in the cutoff second.
 - Reply `msg`: `ok`. Reply `args` `x`: the new cutoff in Unix seconds, even when there are no rows.
 - Reply `retval` `o`: an array of `Argus.MonitorService` rows, omitted when empty. Rows contain the machine's `check_id`, `check_name`, and effective timing settings. In a refresh, `enabled = 0` removes a check from the schedule.
-- ℹ️ The handler is `server/SQT/MonitorCheck.vala`. The agent calls it from `agent/Connection.vala` on connect and after [`agent.monitor_refresh`](#agentmonitor_refresh).
+- ℹ️ The handler is `server/SQT/MonitorCheck.vala`. The agent calls it from `agent/Monitoring/Schedule.vala` on connect and after [`agent.monitor_refresh`](#agentmonitor_refresh).
+
+### `MonitorCheck.report`
+
+- Socket: the app socket. The client certificate selects the agent. The server accepts only active, non-controller agents.
+- Direction: agent calls the server.
+- Argument `o`: one `Argus.MonitorState` with the check ID, latest status, and report sequence.
+- Reply `msg`: `ok` after storing the result or acknowledging a duplicate or obsolete check.
+- The issue start is the first reported non-OK result in the current problem. Confirmation and severity changes do not reset it. A reported OK clears it.
+- ℹ️ The handler is `server/SQT/MonitorCheck.vala`. The agent sends pending results from `agent/Monitoring/Schedule.vala`.
+
+### `MonitorCheck.issues`
+
+- Socket: Unix socket or controller TLS connection. Agents cannot call it.
+- Direction: controller calls the server.
+- Arguments: none (empty signature).
+- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorState` rows, omitted when no enabled check has a current non-OK result.
+  - The displayed severity comes from `current_state`. `hard_state` remains the separately confirmed status and does not gate the list.
+  - The rows include the issue start, last report time, and plugin output. The list also fills in `view_machine`, `view_check_name`, and `view_service_description` from the related tables. Timestamps are Unix seconds.
 
 ### `MonitorSummary.list`
 

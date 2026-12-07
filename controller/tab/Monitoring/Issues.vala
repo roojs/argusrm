@@ -10,12 +10,113 @@
 namespace Argus.Controller.Tab.Monitoring
 {
 	/**
-	 * Empty first tab on the Monitoring page.
+	 * Current monitoring issues and the lower detail tabs.
+	 *
+	 * The list refreshes while this page is visible. The lower pages
+	 * reserve space for output and history without loading either.
 	 */
-	public class Issues : Gtk.Box
+	public class Issues : Argus.Controller.Tab.Base
 	{
-		public Argus.Controller.Store.Monitoring.Issues store {
-			get; private set; default = new Argus.Controller.Store.Monitoring.Issues();
+		private Argus.Controller.Store.Monitoring.Issues store;
+		private Argus.Controller.Filters.MonitorIssues filter;
+		private uint refresh_id = 0;
+
+		/**
+		 * Build the Active Issues grid and its placeholder tabs.
+		 *
+		 * @param window desktop controller window
+		 */
+		public Issues(Argus.Controller.Window window)
+		{
+			base("monitor_issues", "view-status-output");
+			this.add_css_class("monitor-issues");
+			this.store = new Argus.Controller.Store.Monitoring.Issues(window.app);
+			this.filter = new Argus.Controller.Filters.MonitorIssues();
+			this.column_grid(new Gtk.FilterListModel(this.store, this.filter));
+
+			var search = new Gtk.SearchEntry() {
+				placeholder_text = "Search issues…",
+				hexpand = true
+			};
+			search.search_changed.connect(() => {
+				this.filter.search = search.text;
+			});
+			var status = new Adw.ToggleGroup() {
+				orientation = Gtk.Orientation.HORIZONTAL
+			};
+			status.add(new Adw.Toggle() {
+				name = "all",
+				tooltip = "All",
+				child = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					css_classes = { "status-dot", "status-all" },
+					halign = Gtk.Align.CENTER,
+					valign = Gtk.Align.CENTER
+				}
+			});
+			status.add(new Adw.Toggle() {
+				name = "warning",
+				tooltip = "Warning",
+				child = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					css_classes = { "status-dot", "status-warn" },
+					halign = Gtk.Align.CENTER,
+					valign = Gtk.Align.CENTER
+				}
+			});
+			status.add(new Adw.Toggle() {
+				name = "critical",
+				tooltip = "Critical",
+				child = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					css_classes = { "status-dot", "status-bad" },
+					halign = Gtk.Align.CENTER,
+					valign = Gtk.Align.CENTER
+				}
+			});
+			status.active_name = "all";
+			status.bind_property("active-name", this.filter, "status", GLib.BindingFlags.SYNC_CREATE);
+
+			var toolbar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+				margin_top = 8,
+				margin_bottom = 4,
+				margin_start = 12,
+				margin_end = 12
+			};
+			toolbar.append(search);
+			toolbar.append(status);
+			this.content.append(toolbar);
+
+			var pages = new Adw.ViewStack() { vexpand = true };
+			pages.add_titled(new Gtk.Box(Gtk.Orientation.VERTICAL, 0), "output", "Output");
+			pages.add_titled(new Gtk.Box(Gtk.Orientation.VERTICAL, 0), "history", "History");
+			var details = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) { height_request = 96 };
+			details.append(new Adw.ViewSwitcher() {
+				stack = pages,
+				policy = Adw.ViewSwitcherPolicy.WIDE,
+				margin_top = 6,
+				margin_bottom = 4
+			});
+			details.append(pages);
+			this.content.append(new Gtk.Paned(Gtk.Orientation.VERTICAL) {
+				start_child = this.overlay,
+				end_child = details,
+				resize_start_child = true,
+				resize_end_child = false,
+				shrink_end_child = false,
+				vexpand = true
+			});
+			this.store.failed.connect((message) => {
+				this.toasts.add_toast(new Adw.Toast("Could not load active issues: " + message));
+			});
+			this.map.connect(() => {
+				this.store.load.begin();
+				this.refresh_id = GLib.Timeout.add_seconds(30, () => {
+					this.store.load.begin(true);
+					return GLib.Source.CONTINUE;
+				});
+			});
+			this.unmap.connect(() => {
+				GLib.Source.remove(this.refresh_id);
+				this.refresh_id = 0;
+			});
 		}
 	}
 }

@@ -40,10 +40,7 @@ namespace Argus.Agent
 		private uint attempt_generation = 0;
 		private uint scheduler_source_id = 0;
 		private OLLMrpc.Transport.TlsClient? tls_client;
-		private int64 schedule_cutoff = 0;
-		internal Gee.HashMap<string, Argus.Shared.SQT.MonitorService> monitor_schedule {
-			get; private set; default = new Gee.HashMap<string, Argus.Shared.SQT.MonitorService>();
-		}
+		internal Monitoring.Schedule monitor { get; private set; }
 		private OLLMrpc.Transport.TlsClient? pending_tls_client;
 		internal string attempt_host { get; private set; default = ""; }
 		private uint16 attempt_port = 0;
@@ -73,6 +70,7 @@ namespace Argus.Agent
 		 */
 		internal void stand_down()
 		{
+			this.monitor.stop();
 			this.attempt_generation++;
 			this.pending_tls_client = null;
 			this.tls_client = null;
@@ -88,6 +86,7 @@ namespace Argus.Agent
 		{
 			Object();
 			this.app = application;
+			this.monitor = new Monitoring.Schedule(this);
 			this.scheduler_source_id = GLib.Timeout.add_seconds(1, () => {
 				if (this.reconnect_until > 0 &&
 						GLib.get_monotonic_time() >= this.reconnect_until) {
@@ -446,43 +445,8 @@ namespace Argus.Agent
 				}
 			}
 #endif
-			this.pull_schedule();
-		}
-
-		/**
-		 * Fetch and apply schedule changes on the current connection.
-		 */
-		internal void pull_schedule()
-		{
-			var opened = this.client();
-			if (opened == null) {
-				return;
-			}
-			var response = (OLLMrpc.Response?) null;
-			try {
-				response = opened.call(new OLLMrpc.Request() {
-					method = "MonitorCheck.schedule",
-					args = OLLMrpc.args("x", this.schedule_cutoff)
-				});
-			} catch (GLib.Error e) {
-				GLib.warning("Could not pull the monitoring schedule: %s", e.message);
-				return;
-			}
-			if (response.error != null) {
-				GLib.warning("Monitoring schedule was not returned: %s", response.error.message);
-				return;
-			}
-			if (response.retval.type() != GLib.Type.INVALID) {
-				foreach (var row in (Gee.ArrayList<Argus.Shared.SQT.MonitorService>)
-						response.retval.get_object()) {
-					if (row.enabled == 0) {
-						this.monitor_schedule.unset(row.check_name);
-						continue;
-					}
-					this.monitor_schedule.set(row.check_name, row);
-				}
-			}
-			this.schedule_cutoff = response.args.get(0).get_int64();
+			this.monitor.pull();
+			this.monitor.send();
 		}
 
 		internal void schedule_retry(bool immediate)
@@ -501,6 +465,7 @@ namespace Argus.Agent
 
 		private void enter_dead(string detail, bool wipe_registration)
 		{
+			this.monitor.stop();
 			if (wipe_registration && this.app.client_db != null) {
 				try {
 					var rows = new Gee.ArrayList<Argus.Agent.SQT.Server>();

@@ -117,7 +117,11 @@ namespace Argus.Agent.Monitoring
 			// avoid async vala ctor bug
 			var socket_client = new GLib.SocketClient();
 			socket_client.enable_proxy = false;
-			socket_client.tls = !this.plaintext;
+			var local_tls = false;
+#if LINUX
+			local_tls = !this.plaintext && this.host == "localhost";
+#endif
+			socket_client.tls = !this.plaintext && !local_tls;
 			var connection = (GLib.SocketConnection?)null;
 			var frame = new uint8[16];
 			var cancellable = new GLib.Cancellable();
@@ -130,12 +134,23 @@ namespace Argus.Agent.Monitoring
 			});
 			deadline.attach(GLib.MainContext.ref_thread_default());
 			try {
-				connection = yield socket_client.connect_to_host_async(this.host, this.port, cancellable);
+				var endpoint = local_tls ? new GLib.NetworkAddress.loopback(this.port) :
+					GLib.NetworkAddress.parse(this.host, this.port);
+				connection = yield socket_client.connect_async(endpoint, cancellable);
 				var transferred = (size_t)0;
-				yield connection.output_stream.write_all_async(request, GLib.Priority.DEFAULT,
-					cancellable, out transferred);
-				yield connection.input_stream.read_all_async(frame, GLib.Priority.DEFAULT,
-					cancellable, out transferred);
+#if LINUX
+				var tls = local_tls ? new LocalTls(connection.socket) : null;
+				if (tls != null) {
+					yield tls.transfer(request, true, cancellable);
+					transferred = yield tls.transfer(frame, false, cancellable);
+				} else
+#endif
+				{
+					yield connection.output_stream.write_all_async(request, GLib.Priority.DEFAULT,
+						cancellable, out transferred);
+					yield connection.input_stream.read_all_async(frame, GLib.Priority.DEFAULT,
+						cancellable, out transferred);
+				}
 				if (transferred != frame.length) {
 					throw new GLib.IOError.PARTIAL_INPUT("Incomplete NRPE reply header");
 				}
@@ -151,8 +166,15 @@ namespace Argus.Agent.Monitoring
 					throw new GLib.IOError.INVALID_DATA("Invalid NRPE reply length");
 				}
 				frame.resize(16 + (int)payload_length);
-				yield connection.input_stream.read_all_async(frame[16:frame.length], GLib.Priority.DEFAULT,
-					cancellable, out transferred);
+#if LINUX
+				if (tls != null) {
+					transferred = yield tls.transfer(frame[16:frame.length], false, cancellable);
+				} else
+#endif
+				{
+					yield connection.input_stream.read_all_async(frame[16:frame.length], GLib.Priority.DEFAULT,
+						cancellable, out transferred);
+				}
 				if (transferred != payload_length) {
 					throw new GLib.IOError.PARTIAL_INPUT("Incomplete NRPE reply payload");
 				}

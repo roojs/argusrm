@@ -33,7 +33,7 @@ namespace Argus.Controller.Tab.Monitoring
 				spacing: 0
 			);
 			var pages = new Adw.ViewStack() { hexpand = true, vexpand = true };
-			pages.add_titled_with_icon(new Issues(), "issues", "Active Problems",
+			pages.add_titled_with_icon(new Issues(window), "issues", "Active Issues",
 				"dialog-warning-symbolic");
 			pages.add_titled_with_icon(new Services(window), "services", "Monitors",
 				"utilities-system-monitor-symbolic");

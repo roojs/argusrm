@@ -76,6 +76,10 @@ shared_core_sources = files(
 	'AgentPending.vala',
 	'OsReleases.vala',
 )
+if host_machine.system() != 'android'
+	shared_core_sources += files('Tls.vala')
+	shared_deps += dependency('gnutls')
+endif
 shared_core_sources += paths_vala
 shared_core_sources += shared_osquery_sources
 shared_core_sources += shared_sqt_sources

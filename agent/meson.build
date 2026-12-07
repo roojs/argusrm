@@ -10,6 +10,8 @@ sources = files(
 	'namespace.vala',
 	'Application.vala',
 	'Connection.vala',
+	'Monitoring/Client.vala',
+	'Monitoring/Schedule.vala',
 	'Download.vala',
 	'SQT/Server.vala',
 )
@@ -25,7 +27,11 @@ endif
 c_args = ocsqlite_c_args
 
 if host_machine.system() == 'linux'
-	deps += dependency('gio-unix-2.0')
+	nrpe_tls_bindings = files('../vapi/gnutls-extra.vapi')
+	nrpe_tls_sources = nrpe_tls_bindings + files('Monitoring/LocalTls.vala')
+	nrpe_tls_dep = dependency('gnutls')
+	deps += [dependency('gio-unix-2.0'), nrpe_tls_dep]
+	sources += nrpe_tls_sources
 	register_policy = configure_file(
 		input: 'linux/org.roojs.ArgusAgent.register.policy.in',
 		output: 'org.roojs.ArgusAgent.register.policy',
@@ -35,7 +41,6 @@ if host_machine.system() == 'linux'
 	)
 	sources += files(
 		'Monitoring/Audit.vala',
-		'Monitoring/Client.vala',
 		'OSQuery/Initialize.vala',
 		'OSQuery/Execute.vala',
 		'OSQuery/LoggedInUsers.vala',
@@ -153,6 +158,7 @@ else
 				'SQT/Task.vala',
 				'Monitoring/Audit.vala',
 				'Monitoring/Client.vala',
+				'Monitoring/Schedule.vala',
 				'OSQuery/Initialize.vala',
 				'OSQuery/Execute.vala',
 				'OSQuery/LoggedInUsers.vala',
@@ -171,9 +177,11 @@ else
 				'linux/Apt/PackageExeValidator.vala',
 				'linux/main.vala',
 			),
+			nrpe_tls_sources,
 			dependencies: [
 				shared_cli_dep,
 				dependency('gio-unix-2.0'),
+				nrpe_tls_dep,
 			],
 			vala_args: ocrpc_vala_args + ocsqlite_vala_args + [
 				'--pkg', 'gee-0.8', '--pkg', 'libsoup-3.0',

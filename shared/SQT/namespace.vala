@@ -54,6 +54,7 @@ namespace Argus.Shared.SQT
 		Distributable.rpc_register();
 		DistributableVersion.rpc_register();
 		MonitorService.rpc_register();
+		MonitorState.rpc_register();
 		Server.rpc_register();
 	}
 
@@ -76,5 +77,6 @@ namespace Argus.Shared.SQT
 		AptPkgDepends.init_db(db);
 		MonitorCheck.init_db(db);
 		MonitorService.init_db(db);
+		MonitorState.init_db(db);
 	}
 }

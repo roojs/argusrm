@@ -789,7 +789,7 @@ namespace Argus.Agent
 					}
 					this.monitor_refresh_id = GLib.Idle.add(() => {
 						this.monitor_refresh_id = 0;
-						this.server.pull_schedule();
+						this.server.monitor.pull();
 						return false;
 					});
 					return;

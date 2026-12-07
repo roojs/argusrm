@@ -1,0 +1,12 @@
+---
+description: Stop and report unexpected build failures without retrying or working around them.
+alwaysApply: true
+---
+
+# Stop on build failure
+
+- When the requested edit is already clear, make it before starting build verification. Use the project's normal build command and existing build directory.
+- If configuration, compilation, linking, or build verification fails unexpectedly, stop at the first failure. Read the output already captured, then report the command, the first actionable error, what changed, and what remains unverified.
+- Do not retry or work around the failure on your own. Do not switch build directories or toolchains, clean or reconfigure the build, change permissions, install dependencies, or patch unrelated code to make verification pass.
+- A request to build or verify is not a request to repair the build. If the user explicitly asks you to fix a particular build failure, work on that failure only; stop and report any new blocker outside that scope.
+- Example: if Ninja reports `Error writing to deps log: Permission denied`, report that it could not write to the existing build directory. Do not try another directory or run with elevated privileges.

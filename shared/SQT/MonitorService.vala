@@ -57,6 +57,15 @@ namespace Argus.Shared.SQT
 		public int updated_dt { get; set; default = 0; }
 		public int deleted_dt { get; set; default = 0; }
 
+		// Agent runtime state, not database columns or wire properties.
+		public int64 finished_at = 0;
+		public int64 due_at = 0;
+		public int64 attempt = 0;
+		public int current_state = -1;
+		public int hard_state = -1;
+		public string summary = "";
+		public string perfdata = "";
+
 		/**
 		 * Register the wire name ''Argus.MonitorService''.
 		 */

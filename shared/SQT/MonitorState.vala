@@ -22,8 +22,14 @@ namespace Argus.Shared.SQT
 	 *
 	 * Each report updates the same row. This is not a history of runs.
 	 */
-	public class MonitorState : GLib.Object, SQ.Interface
+	public class MonitorState : GLib.Object, SQ.Interface, OLLMrpc.Bin.Serializable
 	{
+		public int64 id { get; set; default = 0; }
+
+		/**
+		 * Agent audit ID sent over RPC. It is not a database column.
+		 */
+		public int64 check_id { get; set; default = 0; }
 		public int64 agent_id { get; set; default = 0; }
 		public int64 service_id { get; set; default = 0; }
 
@@ -43,12 +49,135 @@ namespace Argus.Shared.SQT
 		public int64 received_ts { get; set; default = 0; }
 		public int64 last_state_change_ts { get; set; default = 0; }
 		public int64 last_hard_change_ts { get; set; default = 0; }
+
+		/**
+		 * First reported non-OK result of the current issue, in seconds.
+		 */
+		public int64 issue_since_ts { get; set; default = 0; }
+
 		public int64 execution_time_ms { get; set; default = 0; }
 		public string plugin_output { get; set; default = ""; }
 		public string last_perfdata { get; set; default = ""; }
 		public int added_dt { get; set; default = 0; }
 		public int updated_dt { get; set; default = 0; }
 		public int deleted_dt { get; set; default = 0; }
+
+		// Joined columns for the controller list, not stored on monitor_state.
+		public string view_machine { get; set; default = ""; }
+		public string view_check_name { get; set; default = ""; }
+		public string view_service_description { get; set; default = ""; }
+
+		// Agent-only delivery count, not stored or sent over RPC.
+		public int send_attempts = 0;
+
+		/**
+		 * Prefer the description, with the check name as a fallback.
+		 */
+		public string view_check_label {
+			owned get {
+				var description = this.view_service_description.strip();
+				return description == "" ? this.view_check_name : description;
+			}
+		}
+
+		/**
+		 * Status dot code used by the controller's standard grid.
+		 */
+		public int view_status {
+			get {
+				switch (this.current_state) {
+					case 0:
+						return 1;
+					case 2:
+						return 0;
+					case 1:
+					case 3:
+						return 2;
+					default:
+						return -1;
+				}
+			}
+		}
+
+		/**
+		 * Tooltip for view_status, using the grid's tooltip prefix.
+		 */
+		public string tooltip_view_status {
+			get {
+				switch (this.current_state) {
+					case 0:
+						return "OK";
+					case 1:
+						return "Warning";
+					case 2:
+						return "Critical";
+					default:
+						return "Unknown";
+				}
+			}
+		}
+
+		/**
+		 * First line of the reported output, without a line ending.
+		 */
+		public string view_status_output {
+			owned get {
+				var end = this.plugin_output.index_of_char('\n');
+				return end < 0 ? this.plugin_output : this.plugin_output.substring(0, end).chomp();
+			}
+		}
+
+		/**
+		 * Start timestamp used by the Duration column.
+		 */
+		public int64 view_issue_since_ts {
+			get {
+				if (this.issue_since_ts > 0) {
+					return this.issue_since_ts;
+				}
+				return this.last_state_change_ts > 0 ? this.last_state_change_ts : this.last_hard_change_ts;
+			}
+		}
+
+		/**
+		 * Timestamp used by the Last Report column.
+		 */
+		public int64 view_received_ts {
+			get { return this.received_ts; }
+		}
+
+		/**
+		 * Keep the agent report unchanged and derive grid labels locally.
+		 *
+		 * @param ctx active binary RPC stream
+		 * @param prop property to serialize
+		 * @throws GLib.Error if writing the property fails
+		 */
+		public override void bin_write_prop(OLLMrpc.Bin.Stream ctx, GLib.ParamSpec prop) throws GLib.Error
+		{
+			if ((prop.flags & GLib.ParamFlags.WRITABLE) == 0) {
+				return;
+			}
+			switch (prop.name) {
+				case "view-machine":
+				case "view-check-name":
+				case "view-service-description":
+				case "issue-since-ts":
+					if (this.view_check_name == "") {
+						return;
+					}
+					break;
+			}
+			this.bin_default_write_prop(ctx, prop);
+		}
+
+		/**
+		 * Register the wire name for a monitoring result.
+		 */
+		public static void rpc_register()
+		{
+			OLLMrpc.Bin.register("Argus.MonitorState", typeof(MonitorState));
+		}
 
 		/**
 		 * Select rows from ''monitor_state''.
@@ -65,36 +194,42 @@ namespace Argus.Shared.SQT
 		 * Create ''monitor_state'' and its problem index.
 		 *
 		 * @param db server monitoring database with ''monitor_service''
-		 * @throws GLib.Error if table or index creation fails
 		 */
-		public static void init_db(SQ.Database db) throws GLib.Error
+		public static void init_db(SQ.Database db)
 		{
-			var errmsg = "";
-			var ddl = @"
+			db.exec("""
 				CREATE TABLE IF NOT EXISTS monitor_state (
-					agent_id             INTEGER NOT NULL CHECK (agent_id > 0),
-					service_id           INTEGER NOT NULL REFERENCES monitor_service(id) ON DELETE CASCADE,
+					id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+					agent_id             INT64 NOT NULL CHECK (agent_id > 0),
+					service_id           INT64 NOT NULL REFERENCES monitor_service(id) ON DELETE CASCADE,
 					current_state        INTEGER NOT NULL DEFAULT -1 CHECK (current_state BETWEEN -1 AND 3),
 					hard_state           INTEGER NOT NULL DEFAULT -1 CHECK (hard_state BETWEEN -1 AND 3),
-					attempt              INTEGER NOT NULL DEFAULT 0,
-					last_report_seq      INTEGER NOT NULL DEFAULT 0,
-					observed_ts          INTEGER NOT NULL DEFAULT 0,
-					received_ts          INTEGER NOT NULL DEFAULT 0,
-					last_state_change_ts INTEGER NOT NULL DEFAULT 0,
-					last_hard_change_ts  INTEGER NOT NULL DEFAULT 0,
-					execution_time_ms    INTEGER NOT NULL DEFAULT 0,
+					attempt              INT64 NOT NULL DEFAULT 0,
+					last_report_seq      INT64 NOT NULL DEFAULT 0,
+					observed_ts          INT64 NOT NULL DEFAULT 0,
+					received_ts          INT64 NOT NULL DEFAULT 0,
+					last_state_change_ts INT64 NOT NULL DEFAULT 0,
+					last_hard_change_ts  INT64 NOT NULL DEFAULT 0,
+					issue_since_ts       INT64 NOT NULL DEFAULT 0,
+					execution_time_ms    INT64 NOT NULL DEFAULT 0,
 					plugin_output        TEXT NOT NULL DEFAULT '',
 					last_perfdata        TEXT NOT NULL DEFAULT '',
-					PRIMARY KEY (agent_id, service_id)
-				) WITHOUT ROWID;
+					UNIQUE (agent_id, service_id)
+				);
 
 				CREATE INDEX IF NOT EXISTS monitor_state_problem
 					ON monitor_state(hard_state) WHERE hard_state > 0;
-				";
-			if (db.db.exec(ddl, null, out errmsg) != Sqlite.OK) {
-				throw new GLib.IOError.FAILED("Could not create monitor_state or its index: %s", errmsg);
-			}
+				CREATE INDEX IF NOT EXISTS monitor_state_current_problem
+					ON monitor_state(current_state) WHERE current_state > 0;
+				""");
 			Argus.Shared.init_db_audit(db, "monitor_state");
+			foreach (var column in new SQ.Schema(db).load("monitor_state")) {
+				if (column.name == "issue_since_ts") {
+					return;
+				}
+			}
+			db.exec("ALTER TABLE monitor_state ADD COLUMN issue_since_ts INT64 NOT NULL DEFAULT 0;");
+			db.schema_cache.unset("monitor_state");
 		}
 	}
 }

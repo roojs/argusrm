@@ -59,12 +59,20 @@ if host_machine.system() == 'linux'
 		output: 'monitoring-Client.vala',
 		command: ['cp', '@INPUT@', '@OUTPUT@'],
 	)
+	monitoring_local_tls_live = custom_target(
+		'monitoring-local-tls-vala',
+		input: files('../agent/Monitoring/LocalTls.vala'),
+		output: 'monitoring-LocalTls.vala',
+		command: ['cp', '@INPUT@', '@OUTPUT@'],
+	)
 	executable(
 		'argus-monitoring-client',
 		files('monitoring-client.vala'),
 		monitoring_client_live,
-		dependencies: [dependency('gio-2.0')],
-		vala_args: ['--pkg', 'gio-2.0'],
+		monitoring_local_tls_live,
+		nrpe_tls_bindings,
+		dependencies: [dependency('gio-2.0'), nrpe_tls_dep],
+		vala_args: ['--pkg', 'gio-2.0', '-D', 'LINUX'],
 		install: false,
 	)
 

@@ -20,6 +20,7 @@ namespace Argus.Agent
 {
 	int main(string[] args)
 	{
+		Argus.Shared.Tls.prefer_hybrid();
 		var app = new Windows.Application();
 		return app.run(args);
 	}

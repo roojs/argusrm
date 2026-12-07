@@ -1,6 +1,6 @@
 # Fetch and run the monitoring schedule on the agent
 
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
@@ -16,7 +16,10 @@ None.
 - 🔷 Save the timestamp after the initial pull and each update. Send it with the next refresh request.
 - 🔷 Adjust the running schedule from the data returned.
 - 🔷 Keep a reference and next check time for each service. Sort by next check time and wait only until the first one is due.
-- 🔷 Leave reporting and how to show a disconnected agent as a service failure to Phase 4.5.
+- 🔷 When a check finishes, update only the service that just ran.
+- 🔷 Leave result reporting to Phase 4.5.
+- 🔷 Move agent-side history to a later phase and use a local SQL database. Do not write code for it now.
+- 🔷 Limit how many times the agent tries to send the same result.
 
 ### Success scenario
 
@@ -31,15 +34,14 @@ None.
 
 ### Current behavior
 
-- The desktop controller can save monitoring settings. Agents do not yet run those settings on a schedule.
+- Before sections 3 and 4, agents could fetch monitoring settings but did not yet run the checks or report results.
 
 ### Codebase observed behavior
 
-- [`agent/Connection.vala`](../../agent/Connection.vala) sends the Linux agent's check inventory when it connects. It does not fetch a schedule.
+- [`agent/Connection.vala`](../../agent/Connection.vala) sends the Linux agent's check inventory and fetches the schedule on connect.
 - [`agent/Monitoring/Client.vala`](../../agent/Monitoring/Client.vala) runs one named check asynchronously against NRPE.
 - [`server/SQT/MonitorCheck.vala`](../../server/SQT/MonitorCheck.vala) marks checks missing from the audit with `deleted_dt`.
-- [`server/SQT/MonitorService.vala`](../../server/SQT/MonitorService.vala) saves the global defaults and per-machine disables. It does not notify agents of those changes.
-  - Restoring **Use Default** deletes the override row outright, so that row cannot provide a `deleted_dt` for a later refresh.
+- [`server/SQT/MonitorService.vala`](../../server/SQT/MonitorService.vala) notifies agents when settings change. Restoring **Use Default** marks the override deleted so the agent can pick up the change.
 
 ### Debugging
 
@@ -55,26 +57,42 @@ None.
 
 #### ✔️ 1. Pull the initial schedule
 
-- Applied in [`agent/Connection.vala`](../../agent/Connection.vala) and [`server/SQT/MonitorCheck.vala`](../../server/SQT/MonitorCheck.vala). See [`MonitorCheck.schedule`](../rpc-commands.md#monitorcheckschedule).
+- Applied in [`agent/Monitoring/Schedule.vala`](../../agent/Monitoring/Schedule.vala) and [`server/SQT/MonitorCheck.vala`](../../server/SQT/MonitorCheck.vala). See [`MonitorCheck.schedule`](../rpc-commands.md#monitorcheckschedule).
 
 #### ✔️ 2. Notify agents and pull changes
 
 - Applied in [`server/SQT/MonitorService.vala`](../../server/SQT/MonitorService.vala) and [`agent/Application.vala`](../../agent/Application.vala). See [`agent.monitor_refresh`](../rpc-commands.md#agentmonitor_refresh).
 
-#### 3. Scheduling
+#### ✔️ 3. Scheduling
 
-- Keep a list with one entry per check. Each entry holds its service settings, last result, retry count, and next due time.
-  - Use the agent's monotonic clock for due times. The server timestamp is only for pulling changes.
-- Sort the list by next due time after a check finishes or the schedule changes. Look at the first entry.
-  - If it is due, run it asynchronously through NRPE. Run only one check at a time.
-  - If it is not due, set one timer to wake at its due time. With an empty list, set no timer.
-  - When a check finishes, record its result and set its next due time from completion. Use the retry interval while retrying and the normal interval otherwise.
-- Apply service changes to the list.
-  - Add newly enabled checks as due now. Remove disabled or deleted checks so they do not run again.
-  - Recalculate the next due time when timing changes. Leave unchanged entries alone, including ones received again at the timestamp boundary.
-  - Replace any waiting timer if the earliest due time changes. If a check is running, pick the next one after it finishes.
-  - A check that finishes after its entry was removed must not put itself back on the schedule.
-- Keep using the last schedule while disconnected.
+- Implemented in [`agent/Monitoring/Schedule.vala`](../../agent/Monitoring/Schedule.vala). The approved proposal is below.
+
+- Keep one list of `MonitorService` objects. Each service holds its next check time.
+- `pull()` fetches schedule changes, saves the server cutoff, and applies the changes to the existing list.
+  - It replaces the wake-up only if the queue or a due time changed.
+- `run()` takes no arguments. It sorts the list in place and picks the first service itself.
+  - If it is due, run that check. Otherwise, set one timer to call `run()` when it is due.
+  - Update only that service's result and next check time, then call `run()` again.
+  - Stop if the queue is empty. If a check is already in flight, let it finish before picking another.
+- Checks keep running while disconnected.
+- `stop()` cancels the wake-up and discards the old registration's queue, pending reports, and cutoff.
+
+##### `shared/SQT/MonitorService.vala` — keep runtime state on the service
+
+- Use plain fields so scheduling state stays out of the database, RPC payload, and `copy_from()`.
+
+###### Add — after `deleted_dt`, keep the agent's scheduling state
+
+```vala
+		// Agent runtime state, not database columns or wire properties.
+		public int64 finished_at = 0;
+		public int64 due_at = 0;
+		public int64 attempt = 0;
+		public int current_state = -1;
+		public int hard_state = -1;
+		public string summary = "";
+		public string perfdata = "";
+```
 
 ##### `agent/Monitoring/Schedule.vala` — keep and run the due list
 
@@ -86,200 +104,166 @@ namespace Argus.Agent.Monitoring
 	/**
 	 * Run one downloaded check at a time through the local NRPE client.
 	 *
-	 * Apply the rows from the server with {@link apply}. The schedule
-	 * keeps running without the management connection.
+	 * {@link pull} applies the services from the server's reply.
+	 * The schedule keeps running while disconnected.
 	 */
 	internal class Schedule : GLib.Object
 	{
-		internal class Entry : GLib.Object
-		{
-			internal Argus.Shared.SQT.MonitorService settings {
-				get; set; default = new Argus.Shared.SQT.MonitorService();
-			}
-			internal int64 finished_at = 0;
-			internal int64 attempt = 0;
-			internal int current_state = -1;
-			internal int hard_state = -1;
-			internal string summary = "";
-			internal string perfdata = "";
-
-			internal int64 due_at {
-				get {
-					if (this.finished_at == 0) {
-						return 0;
-					}
-					var interval = this.settings.check_interval_sec;
-					if (this.current_state != this.hard_state) {
-						interval = this.settings.retry_interval_sec;
-					}
-					return this.finished_at + int64.min(interval,
-						(int64.MAX - this.finished_at) / GLib.TimeSpan.SECOND) * GLib.TimeSpan.SECOND;
-				}
-			}
+		private Gee.ArrayList<Argus.Shared.SQT.MonitorService> services {
+			get; set; default = new Gee.ArrayList<Argus.Shared.SQT.MonitorService>();
 		}
-
-		private Gee.HashMap<string, Entry> entries { get; set; default = new Gee.HashMap<string, Entry>(); }
+		private int64 cutoff = 0;
 		private uint wake_id = 0;
 		private bool running = false;
 
 		/**
-		 * Apply the changed rows from a schedule reply.
-		 *
-		 * @param rows enabled settings and explicit removals
+		 * Fetch and apply schedule changes on the current connection.
 		 */
-		internal void apply(Gee.ArrayList<Argus.Shared.SQT.MonitorService> rows)
+		internal void pull()
 		{
-			var changed = false;
-			foreach (var row in rows) {
+			var opened = this.connection.client();
+			if (opened == null) {
+				return;
+			}
+			var request = new OLLMrpc.Request() {
+				method = "MonitorCheck.schedule",
+				args = OLLMrpc.args("x", this.cutoff)
+			};
+			var response = (OLLMrpc.Response?) null;
+			try {
+				response = opened.call(request);
+			} catch (GLib.Error e) {
+				GLib.warning("Could not pull the monitoring schedule: %s", e.message);
+				return;
+			}
+			if (response.error != null) {
+				GLib.warning("Monitoring schedule was not returned: %s", response.error.message);
+				return;
+			}
+			this.cutoff = response.args.get(0).get_int64();
+			if (response.retval.type() == GLib.Type.INVALID) {
+				return;
+			}
+			var reschedule = false;
+			foreach (var row in (Gee.ArrayList<Argus.Shared.SQT.MonitorService>) response.retval.get_object()) {
+				var index = 0;
+				while (index < this.services.size && this.services.get(index).check_name != row.check_name) {
+					index++;
+				}
 				if (row.enabled == 0) {
-					changed = this.entries.unset(row.check_name) || changed;
+					if (index < this.services.size) {
+						this.services.remove_at(index);
+						reschedule = true;
+					}
 					continue;
 				}
-				if (!this.entries.has_key(row.check_name) ||
-						this.entries.get(row.check_name).settings.check_id != row.check_id) {
-					this.entries.set(row.check_name, new Entry() {
-						settings = row
-					});
-					changed = true;
+				if (index == this.services.size) {
+					row.due_at = GLib.get_monotonic_time();
+					this.services.add(row);
+					reschedule = true;
 					continue;
 				}
-				var entry = this.entries.get(row.check_name);
-				if (entry.settings.check_interval_sec == row.check_interval_sec &&
-						entry.settings.retry_interval_sec == row.retry_interval_sec &&
-						entry.settings.timeout_sec == row.timeout_sec &&
-						entry.settings.max_check_attempts == row.max_check_attempts) {
+				var service = this.services.get(index);
+				if (service.check_id != row.check_id) {
+					row.due_at = GLib.get_monotonic_time();
+					this.services.set(index, row);
+					reschedule = true;
 					continue;
 				}
-				entry.settings = row;
-				changed = true;
+				var previous_interval = service.check_interval_sec;
+				var interval = row.check_interval_sec;
+				if (service.current_state != service.hard_state) {
+					previous_interval = service.retry_interval_sec;
+					interval = row.retry_interval_sec;
+				}
+				service.copy_from(row, {});
+				if (service.finished_at == 0 || interval == previous_interval) {
+					continue;
+				}
+				service.due_at = service.finished_at + int64.min(interval,
+					(int64.MAX - service.finished_at) / GLib.TimeSpan.SECOND) * GLib.TimeSpan.SECOND;
+				reschedule = true;
 			}
-			if (changed) {
-				this.arm();
+			if (!reschedule) {
+				return;
 			}
-		}
-
-		/**
-		 * Stop scheduling checks after registration is stood down.
-		 */
-		internal void clear()
-		{
-			this.entries.clear();
-			this.arm();
-		}
-
-		private void arm()
-		{
 			if (this.wake_id != 0) {
 				GLib.Source.remove(this.wake_id);
 				this.wake_id = 0;
 			}
-			if (this.running || this.entries.size == 0) {
+			this.run.begin();
+		}
+
+		/**
+		 * Take the next check from the queue, or wait until it is due.
+		 */
+		private async void run()
+		{
+			if (this.running || this.services.size == 0) {
 				return;
 			}
-			var due = new Gee.ArrayList<Entry>();
-			due.add_all(this.entries.values);
-			due.sort((a, b) => {
+			this.services.sort((a, b) => {
 				if (a.due_at < b.due_at) {
 					return -1;
 				}
 				return a.due_at == b.due_at ? 0 : 1;
 			});
-			var entry = due.get(0);
-			var wake = new GLib.TimeoutSource(0);
-			wake.set_ready_time(entry.due_at);
-			wake.set_callback(() => {
-				this.wake_id = 0;
-				this.running = true;
-				this.run.begin(entry);
-				return GLib.Source.REMOVE;
-			});
-			this.wake_id = wake.attach(null);
-		}
-
-		private async void run(Entry entry)
-		{
+			var service = this.services.get(0);
+			if (service.due_at > GLib.get_monotonic_time()) {
+				var wake = new GLib.TimeoutSource(0);
+				wake.set_ready_time(service.due_at);
+				wake.set_callback(() => {
+					this.wake_id = 0;
+					this.run.begin();
+					return GLib.Source.REMOVE;
+				});
+				this.wake_id = wake.attach(null);
+				return;
+			}
+			this.running = true;
 			// avoid async vala ctor bug
 			var client = new Client();
-			client.timeout_sec = (uint) entry.settings.timeout_sec;
+			client.timeout_sec = (uint) service.timeout_sec;
 			var status = 3;
 			var failure = "";
 			try {
-				status = yield client.run(entry.settings.check_name);
+				status = yield client.run(service.check_name);
 			} catch (GLib.Error e) {
 				failure = e.message;
 			}
-			this.running = false;
-			if (this.entries.get(entry.settings.check_name) != entry) {
-				this.arm();
+			if (!this.services.contains(service)) {
+				this.running = false;
+				this.run.begin();
 				return;
 			}
 			var attempt = (int64) 1;
-			if (status == entry.current_state && status != entry.hard_state) {
-				attempt = entry.attempt + 1;
+			if (status == service.current_state && status != service.hard_state) {
+				attempt = service.attempt + 1;
 			}
-			entry.current_state = status;
-			entry.attempt = attempt;
-			if (status == 0 || attempt >= entry.settings.max_check_attempts) {
-				entry.hard_state = status;
+			service.current_state = status;
+			service.attempt = attempt;
+			if (status == 0 || attempt >= service.max_check_attempts) {
+				service.hard_state = status;
 			}
-			entry.summary = failure != "" ? failure : client.summary;
-			entry.perfdata = client.perfdata;
-			entry.finished_at = GLib.get_monotonic_time();
-			this.arm();
+			service.summary = failure != "" ? failure : client.summary;
+			service.perfdata = client.perfdata;
+			service.finished_at = GLib.get_monotonic_time();
+			var interval = service.current_state != service.hard_state ?
+				service.retry_interval_sec : service.check_interval_sec;
+			service.due_at = service.finished_at + int64.min(interval,
+				(int64.MAX - service.finished_at) / GLib.TimeSpan.SECOND) * GLib.TimeSpan.SECOND;
+			this.running = false;
+			this.run.begin();
 		}
 	}
 }
 ```
 
-##### `agent/Connection.vala` — hand schedule replies to `Monitoring.Schedule`
+##### Agent lifecycle
 
-###### Remove — the `monitor_schedule` map declaration
-
-```vala
-		internal Gee.HashMap<string, Argus.Shared.SQT.MonitorService> monitor_schedule {
-			get; private set; default = new Gee.HashMap<string, Argus.Shared.SQT.MonitorService>();
-		}
-```
-
-###### Replace with — keep one schedule for the lifetime of the connection manager
-
-```vala
-		internal Monitoring.Schedule monitor_schedule { get; private set; default = new Monitoring.Schedule(); }
-```
-
-###### Remove — the row loop inside the `retval` check in `pull_schedule()`
-
-```vala
-				foreach (var row in (Gee.ArrayList<Argus.Shared.SQT.MonitorService>)
-						response.retval.get_object()) {
-					if (row.enabled == 0) {
-						this.monitor_schedule.unset(row.check_name);
-						continue;
-					}
-					this.monitor_schedule.set(row.check_name, row);
-				}
-```
-
-###### Replace with — apply the complete batch before saving the cutoff
-
-```vala
-				this.monitor_schedule.apply(
-					(Gee.ArrayList<Argus.Shared.SQT.MonitorService>) response.retval.get_object());
-```
-
-###### Add — first in `stand_down()`, clear the schedule when intentionally stopping the connection manager
-
-```vala
-			this.monitor_schedule.clear();
-			this.schedule_cutoff = 0;
-```
-
-###### Add — first in `enter_dead()`, clear the schedule when the connection manager stops permanently
-
-```vala
-			this.monitor_schedule.clear();
-			this.schedule_cutoff = 0;
-```
+- [`Connection.vala`](../../agent/Connection.vala) keeps one `monitor`. On connect it calls `monitor.pull()`, then `monitor.send()`.
+- [`Application.vala`](../../agent/Application.vala) queues `monitor.pull()` when the server asks for a refresh.
+- Connection shutdown for registration or a permanent disconnect calls `monitor.stop()`. An ordinary reconnect leaves the monitor running.
 
 ##### `agent/meson.build` and `docs/meson.build` — include the runner
 
@@ -310,26 +294,40 @@ namespace Argus.Agent.Monitoring
   '../agent/Monitoring/Schedule.vala',
 ```
 
-#### 4. Result reporting (Phase 4.5)
+#### ✅ 4. Result reporting (Phase 4.5)
+
+- Implemented in [`Schedule.vala`](../../agent/Monitoring/Schedule.vala) and [`MonitorCheck.vala`](../../server/SQT/MonitorCheck.vala). See [`MonitorCheck.report`](../rpc-commands.md#monitorcheckreport). The approved proposal is below.
 
 - Send new problems, state changes, and recoveries. Do not send routine results when the state is unchanged.
 - Track which checks still need to report. On reconnect, send only the latest state for each pending check.
   - Clear the pending state when the server replies `ok`. Leave a newer state pending if it changed while the reply was in flight.
-- Keep history on the agent and only the latest state on the server. Retrying a report after a lost `ok` is not a new state change.
-- Treat a disconnected agent as a service failure. How to show it alongside check failures is still open.
+  - Drop the pending result and log a warning after three failed sends. Being disconnected does not use an attempt. A new state starts with a fresh count.
+- Keep only the latest state on the server. Retrying a report after a lost `ok` is not a new state change.
+- Agent-side history belongs to [Phase 4.9](../plans/8.0-nagios.md#phase-49--keep-check-state-history-on-each-agent). The reporting changes below do not write history or prune it.
 
-##### `agent/Monitoring/Schedule.vala` — report state changes from completed checks
+##### `agent/Monitoring/Schedule.vala` — queue and send results
 
-###### Add — below `running`, signal a change in the observed or confirmed state
+- Keep the latest pending result per check in memory.
+- A new state replaces the pending result for that check. A retry keeps the original report sequence.
+
+###### Add — below `running`, keep the connection and pending results
 
 ```vala
+		private unowned Connection connection;
+		private Gee.HashMap<string, Argus.Shared.SQT.MonitorState> pending_reports {
+			get; set; default = new Gee.HashMap<string, Argus.Shared.SQT.MonitorState>();
+		}
+		private int64 report_seq = 0;
+
 		/**
-		 * A completed check changed its observed or confirmed state.
+		 * Create the schedule and give it access to the agent's RPC.
 		 *
-		 * @param entry the updated check entry
-		 * @param elapsed_ms duration of the check in milliseconds
+		 * @param connection the connection that owns this schedule
 		 */
-		internal signal void result_changed(Entry entry, int64 elapsed_ms);
+		internal Schedule(Connection connection)
+		{
+			this.connection = connection;
+		}
 ```
 
 ###### Add — before `try` in `run()`, measure this run
@@ -338,108 +336,88 @@ namespace Argus.Agent.Monitoring
 			var started_at = GLib.get_monotonic_time();
 ```
 
-###### Add — before `entry.current_state = status`, remember what the run changed
+###### Add — before `service.current_state = status`, remember what the run changed
 
 ```vala
-			var state_changed = status != entry.current_state;
-			var previous_hard_state = entry.hard_state;
+			var state_changed = status != service.current_state;
+			var previous_hard_state = service.hard_state;
 ```
 
-###### Add — after the last `this.arm()` in `run()`, emit only for a transition
+###### Add — after setting `service.due_at` in `run()`, report only transitions
 
 ```vala
-			if (state_changed || previous_hard_state != entry.hard_state) {
-				this.result_changed(entry, (entry.finished_at - started_at) / GLib.TimeSpan.MILLISECOND);
+			if (state_changed || previous_hard_state != service.hard_state) {
+				this.result_changed(service, (service.finished_at - started_at) / GLib.TimeSpan.MILLISECOND);
 			}
 ```
 
-##### `agent/Connection.vala` — keep only the latest pending result per check
-
-- The pending list is in memory. Append state changes to local `monitor-results.log` independently of delivery.
-- A new state replaces the pending snapshot for that check. The same snapshot keeps the same report sequence across retries.
-
-###### Add — after `monitor_schedule`, store the pending snapshots
+###### Add — after `run()`, queue the transition and try to send it
 
 ```vala
-		private Gee.HashMap<string, Argus.Shared.SQT.MonitorState> monitor_reports {
-			get; set; default = new Gee.HashMap<string, Argus.Shared.SQT.MonitorState>();
-		}
-		private int64 monitor_report_seq = 0;
-```
-
-###### Add — after assigning `this.app` in the constructor, record and queue each change
-
-```vala
-			this.monitor_schedule.result_changed.connect((entry, elapsed_ms) => {
-				var observed = GLib.get_real_time();
-				this.monitor_report_seq = int64.max(observed, this.monitor_report_seq + 1);
-				var report = new Argus.Shared.SQT.MonitorState() {
-					check_id = entry.settings.check_id,
-					current_state = entry.current_state,
-					hard_state = entry.hard_state,
-					attempt = entry.attempt,
-					last_report_seq = this.monitor_report_seq,
-					observed_ts = observed / GLib.TimeSpan.SECOND,
-					execution_time_ms = elapsed_ms,
-					plugin_output = entry.summary.make_valid(),
-					last_perfdata = entry.perfdata.make_valid()
-				};
-				this.monitor_reports.set(report.check_id.to_string(), report);
-
-				var history = GLib.File.new_for_path(
-					GLib.Path.build_filename(this.app.data_dir, "monitor-results.log"));
-				var line = new GLib.Variant("(sxiiss)", entry.settings.check_name, report.observed_ts,
-					report.current_state, report.hard_state, report.plugin_output, report.last_perfdata);
-				try {
-					var output = new GLib.DataOutputStream(history.append_to(GLib.FileCreateFlags.PRIVATE));
-					output.put_string(line.print(false) + "\n");
-					output.close();
-				} catch (GLib.Error e) {
-					GLib.warning("Could not save local monitoring history: %s", e.message);
-				}
-				this.send_monitor_reports();
-			});
-```
-
-###### Add — after each `monitor_schedule.clear()` in `stand_down()` and `enter_dead()`, discard the old registration's pending reports
-
-```vala
-			this.monitor_reports.clear();
-```
-
-###### Add — after `pull_schedule()` in `enter_connected()`, resend the remaining reports
-
-```vala
-			this.send_monitor_reports();
-```
-
-###### Add — after `pull_schedule()`, send pending snapshots and remove only those acknowledged
-
-```vala
-		private void send_monitor_reports()
+		/**
+		 * Queue the latest result and try to send it.
+		 *
+		 * @param service the service whose result changed
+		 * @param elapsed_ms how long the check took in milliseconds
+		 */
+		private void result_changed(Argus.Shared.SQT.MonitorService service, int64 elapsed_ms)
 		{
-			var opened = this.client();
+			var observed = GLib.get_real_time();
+			this.report_seq = int64.max(observed, this.report_seq + 1);
+			var report = new Argus.Shared.SQT.MonitorState() {
+				check_id = service.check_id,
+				current_state = service.current_state,
+				hard_state = service.hard_state,
+				attempt = service.attempt,
+				last_report_seq = this.report_seq,
+				observed_ts = observed / GLib.TimeSpan.SECOND,
+				execution_time_ms = elapsed_ms,
+				plugin_output = service.summary.make_valid(),
+				last_perfdata = service.perfdata.make_valid()
+			};
+			this.pending_reports.set(report.check_id.to_string(), report);
+			this.send();
+		}
+```
+
+###### Add — after `result_changed()`, send pending results with a per-result attempt limit
+
+```vala
+		/**
+		 * Send queued results, with at most three attempts per result.
+		 */
+		internal void send()
+		{
+			var opened = this.connection.client();
 			if (opened == null) {
 				return;
 			}
-			foreach (var key in this.monitor_reports.keys.to_array()) {
-				var report = this.monitor_reports.get(key);
+			foreach (var key in this.pending_reports.keys.to_array()) {
+				var report = this.pending_reports.get(key);
+				var request = new OLLMrpc.Request() {
+					method = "MonitorCheck.report",
+					args = OLLMrpc.args("o", report)
+				};
 				var response = (OLLMrpc.Response?) null;
+				report.send_attempts++;
 				try {
-					response = opened.call(new OLLMrpc.Request() {
-						method = "MonitorCheck.report",
-						args = OLLMrpc.args("o", report)
-					});
+					response = opened.call(request);
 				} catch (GLib.Error e) {
 					GLib.warning("Could not send a monitoring result: %s", e.message);
-					return;
 				}
-				if (response.error != null) {
+				if (response != null && response.error != null) {
 					GLib.warning("Monitoring result was not saved: %s", response.error.message);
-					continue;
 				}
-				if (response.msg == "ok" && this.monitor_reports.get(key) == report) {
-					this.monitor_reports.unset(key);
+				var acknowledged = response != null && response.error == null && response.msg == "ok";
+				if ((acknowledged || report.send_attempts == 3) &&
+						this.pending_reports.get(key) == report) {
+					this.pending_reports.unset(key);
+					if (!acknowledged) {
+						GLib.warning("Monitoring result for check %s was dropped after three attempts", key);
+					}
+				}
+				if (response == null) {
+					return;
 				}
 			}
 		}
@@ -447,7 +425,9 @@ namespace Argus.Agent.Monitoring
 
 ##### `shared/SQT/MonitorState.vala` — use the existing latest-state row on the wire and in the database
 
-- `monitor_state` is not installed yet. Add `id` so the row works with the existing `SQ.Query.insert()` and `updateById()` methods. Keep `(agent_id, service_id)` unique.
+- [`MonitorState`](../../shared/SQT/MonitorState.vala) already implements the [schema plan's latest reported state](../plans/8.2-nagios-monitoring-schema.md#latest-reported-state). It represents one latest result per machine and service, not a history.
+- Reuse this class for RPC. This proposal does not add a separate report class.
+- `monitor_state` is not installed yet. Add `id` for `SQ.Query.insert()` and `updateById()`. Keep `(agent_id, service_id)` unique.
 - `check_id` is for the wire only. The server resolves it against the calling agent's audit.
 
 ###### Remove — the class declaration
@@ -467,6 +447,13 @@ namespace Argus.Agent.Monitoring
 ```vala
 		public int64 id { get; set; default = 0; }
 		public int64 check_id { get; set; default = 0; }
+```
+
+###### Add — after `deleted_dt`, count send attempts only on the agent
+
+```vala
+		// Agent-only delivery count, not stored or sent over RPC.
+		public int send_attempts = 0;
 ```
 
 ###### Add — before `query()`, register the shared result row
@@ -578,7 +565,9 @@ namespace Argus.Agent.Monitoring
 ##### `server/SQT/MonitorCheck.vala` — accept and save the agent's latest result
 
 - `MonitorCheck.report` uses the agent's app socket. Argument `o` is one `Argus.MonitorState`; reply `msg` is `ok`.
-- Check ownership and current enablement before writing. A check that's no longer scheduled can be acknowledged and dropped.
+- Look up the active check by ID on the calling agent.
+- Look up the enabled global default and any active machine disable in `monitor_service`. A machine disable takes priority.
+- Acknowledge and drop reports for checks that are no longer scheduled.
 - An exact retry is acknowledged without rewriting the row. The server sets its own receipt time and changes the state timestamps only when the corresponding statuses change.
 
 ###### Add — before `Request.add_class` in `rpc_register()`, register the shared wire row
@@ -627,37 +616,34 @@ namespace Argus.Agent.Monitoring
 				return;
 			}
 
-			var services = new Gee.ArrayList<Argus.Shared.SQT.MonitorService>();
-			Argus.Shared.SQT.MonitorService.query(this.app.db).selectQuery(@"
-				SELECT
-					monitor_service.id
-				FROM
-					monitor_service
-				JOIN
-					monitor_check
-				ON
-					monitor_check.check_name = monitor_service.check_name
-				WHERE
-					monitor_check.id = $(report.check_id) AND
-					monitor_check.agent_id = $(agent.id) AND
-					monitor_check.deleted_dt = 0 AND
-					monitor_service.check_id = 0 AND
-					monitor_service.agent_group_id = 0 AND
-					monitor_service.deleted_dt = 0 AND
-					monitor_service.enabled = 1 AND
-					NOT EXISTS (
-						SELECT
-							id
-						FROM
-							monitor_service
-						WHERE
-							check_id = monitor_check.id AND deleted_dt = 0 AND enabled = -1
-					)
-				", services);
 			var reply = new OLLMrpc.Response() {
 				msg = "ok"
 			};
-			if (services.size == 0) {
+			var checks = new Gee.ArrayList<Argus.Shared.SQT.MonitorCheck>();
+			Argus.Shared.SQT.MonitorCheck.query(this.app.db).select(@"
+				WHERE
+					id = $(report.check_id) AND agent_id = $(agent.id) AND deleted_dt = 0
+				", checks);
+			if (checks.size == 0) {
+				request.reply(reply);
+				return;
+			}
+
+			var names = new Gee.HashMap<string, string>();
+			names.set("name", checks.get(0).check_name);
+			var global_default = "check_id = 0 AND agent_group_id = 0 AND check_name = $name AND enabled = 1";
+			var services = new Gee.ArrayList<Argus.Shared.SQT.MonitorService>();
+			Argus.Shared.SQT.MonitorService.query(this.app.db).selectWhere(@"
+				WHERE
+					deleted_dt = 0 AND (
+						($(global_default)) OR
+						(check_id = $(report.check_id) AND enabled = -1)
+					)
+				ORDER BY
+					check_id DESC
+				LIMIT 1
+				", new Gee.HashMap<string, int>(), names, services);
+			if (services.size == 0 || services.get(0).enabled == -1) {
 				request.reply(reply);
 				return;
 			}
@@ -767,4 +753,4 @@ namespace Argus.Agent.Monitoring
 
 ### LLM
 
-- ℹ️ See [Phase 4A](../plans/8.0-nagios.md#phase-4a--fetch-and-run-the-monitoring-schedule) and [Phase 4.5](../plans/8.0-nagios.md#phase-45--report-monitoring-status) for the phase split.
+- ℹ️ See [Phase 4A](../plans/8.0-nagios.md#phase-4a--fetch-and-run-the-monitoring-schedule) and [Phase 4.5](../plans/8.0-nagios.md#-phase-45--report-monitoring-status) for the phase split.

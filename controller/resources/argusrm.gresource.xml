@@ -19,6 +19,7 @@
     <file>columns/repository.csv</file>
     <file>columns/distributables.csv</file>
     <file>columns/monitor_services.csv</file>
+    <file>columns/monitor_issues.csv</file>
     <file>columns/monitor_edit_assets.csv</file>
   </gresource>
   <gresource prefix="/argusrm/icons">

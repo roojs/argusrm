@@ -25,6 +25,8 @@ namespace Argus.Controller.Dialog
 		private Adw.EntryRow description;
 		private Gtk.CheckButton enabled;
 		private Adw.EntryRow interval;
+		private Gtk.DropDown interval_unit;
+		private int[] interval_units = { 1, 60, 3600, 86400 };
 		private Adw.EntryRow timeout;
 		private Adw.EntryRow retry;
 		private Adw.EntryRow attempts;
@@ -75,11 +77,22 @@ namespace Argus.Controller.Dialog
 			settings.append(this.enabled);
 
 			var timing = new Adw.PreferencesGroup();
+			// Use the largest unit that preserves the saved interval exactly.
+			var unit = this.interval_units.length - 1;
+			while (row.settings.check_interval_sec % this.interval_units[unit] != 0) {
+				unit--;
+			}
 			this.interval = new Adw.EntryRow() {
-				title = "Check every (seconds)",
-				text = row.settings.check_interval_sec.to_string(),
+				title = "Check every",
+				text = (row.settings.check_interval_sec / this.interval_units[unit]).to_string(),
 				input_purpose = Gtk.InputPurpose.DIGITS
 			};
+			this.interval_unit = new Gtk.DropDown.from_strings({ "Seconds", "Minutes", "Hours", "Days" }) {
+				selected = (uint) unit,
+				valign = Gtk.Align.CENTER
+			};
+			this.interval_unit.update_property(Gtk.AccessibleProperty.LABEL, "Check interval unit", -1);
+			this.interval.add_suffix(this.interval_unit);
 			this.interval.get_delegate().insert_text.connect((input, text, length, ref position) => {
 				if (!GLib.Regex.match_simple("\\A[0-9]+\\z", text)) {
 					GLib.Signal.stop_emission_by_name(input, "insert-text");
@@ -232,6 +245,7 @@ namespace Argus.Controller.Dialog
 			this.description.changed.connect(this.update_dirty);
 			this.enabled.toggled.connect(this.update_dirty);
 			this.interval.changed.connect(this.update_dirty);
+			this.interval_unit.notify["selected"].connect(() => { this.update_dirty(); });
 			this.timeout.changed.connect(this.update_dirty);
 			this.retry.changed.connect(this.update_dirty);
 			this.attempts.changed.connect(this.update_dirty);
@@ -244,10 +258,12 @@ namespace Argus.Controller.Dialog
 		 */
 		private void update_dirty()
 		{
+			var seconds_per_unit = this.interval_units[this.interval_unit.selected];
 			var dirty = this.assets.store.dirty ||
 				this.description.text != this.row.settings.service_description ||
 				this.enabled.active != (this.row.settings.enabled == 1) ||
-				this.interval.text != this.row.settings.check_interval_sec.to_string() ||
+				this.row.settings.check_interval_sec % seconds_per_unit != 0 ||
+				this.interval.text != (this.row.settings.check_interval_sec / seconds_per_unit).to_string() ||
 				this.timeout.text != this.row.settings.timeout_sec.to_string() ||
 				this.retry.text != this.row.settings.retry_interval_sec.to_string() ||
 				this.attempts.text != this.row.settings.max_check_attempts.to_string();
@@ -271,12 +287,20 @@ namespace Argus.Controller.Dialog
 		 */
 		private void save()
 		{
-			var interval_sec = (int64) 0;
+			var seconds_per_unit = this.interval_units[this.interval_unit.selected];
+			int64 interval_count;
+			try {
+				int64.from_string(this.interval.text, out interval_count, 10, 1, int64.MAX / seconds_per_unit);
+			} catch (GLib.NumberParserError e) {
+				this.error.label = "Check interval must be a whole number from 1 to " +
+					(int64.MAX / seconds_per_unit).to_string() + " in the selected unit.";
+				this.error.visible = true;
+				return;
+			}
 			var timeout_sec = (int64) 0;
 			var retry_sec = (int64) 0;
 			var max_attempts = (int64) 0;
 			try {
-				int64.from_string(this.interval.text, out interval_sec);
 				int64.from_string(this.timeout.text, out timeout_sec);
 				int64.from_string(this.retry.text, out retry_sec);
 				int64.from_string(this.attempts.text, out max_attempts);
@@ -289,7 +313,7 @@ namespace Argus.Controller.Dialog
 				check_name = this.row.check_name,
 				service_description = this.description.text,
 				enabled = this.enabled.active ? 1 : 0,
-				check_interval_sec = interval_sec,
+				check_interval_sec = interval_count * seconds_per_unit,
 				timeout_sec = timeout_sec,
 				retry_interval_sec = retry_sec,
 				max_check_attempts = max_attempts

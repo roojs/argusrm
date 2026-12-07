@@ -8,6 +8,12 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.108] - Unreleased
+
+### Security
+
+- Argus prefers hybrid post-quantum TLS key exchange on supported GnuTLS runtimes. Existing certificates, system TLS policy, and compatibility with older peers are retained.
+
 ## [0.1.107] - Unreleased
 
 ### Fixed

@@ -144,6 +144,7 @@ sources = files(
 	'filter/InterfaceAddresses.vala',
 	'filter/Tasks.vala',
 	'filter/Distributables.vala',
+	'filter/MonitorIssues.vala',
 	'filter/MonitorServices.vala',
 	'filter/EditAssets.vala',
 	'filter/Distribute.vala',

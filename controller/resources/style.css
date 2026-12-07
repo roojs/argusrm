@@ -221,6 +221,15 @@ popover.menu.column-menu checkbutton check:dir(rtl) {
 	background-color: #c01c28;
 }
 
+.monitor-issues .status-dot.status-all {
+	background-color: #000;
+	box-shadow: 0 0 0 1px alpha(currentColor, 0.26);
+}
+
+.monitor-issues .status-dot.status-warn {
+	background-color: #f5c211;
+}
+
 .tool-output,
 .tool-output text {
 	font-family: "Droid Sans Mono", monospace;
