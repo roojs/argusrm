@@ -26,9 +26,12 @@ namespace Argus.Shared
 	 * waits, with a spinner, until the Windows service opens the
 	 * registration pipe. The broadcast starts after that. Android sends
 	 * {@link Browse.label} as the requester. Linux and Windows send
-	 * the host name. The listening line has an information icon.
-	 * Its tooltip says to turn on registration broadcast on the
-	 * server. The window does not show a command to type. When a
+		 * the host name. The controller listening line has an
+		 * information icon. Its tooltip says to turn on registration
+		 * broadcast on the server. The Windows registration page shows
+		 * the Argus logo, with the heading and the line under it the
+		 * same size, and without that icon or the timer. The window
+		 * does not show a command to type. When a
 	 * VPN tunnel is up, {@link TunnelScan} runs beside browse.
 	 * Enter IP/domain reveals an address. Connect checks that
 	 * address every twenty seconds.
@@ -157,6 +160,7 @@ namespace Argus.Shared
 
 		public Gtk.Label listen_label;
 		private Gtk.Label status_heading;
+		private Gtk.Image listen_logo;
 		private Gtk.Label listen_timer;
 		private Gtk.Button listen_info;
 		private Gtk.Label pin_label;
@@ -323,6 +327,13 @@ namespace Argus.Shared
 				visible = false,
 				css_classes = {"title-2"}
 			};
+			this.listen_logo = new Gtk.Image() {
+				icon_name = "org.roojs.ArgusController",
+				pixel_size = 160,
+				visible = false,
+				halign = Gtk.Align.CENTER
+			};
+			body.append(this.listen_logo);
 			body.append(this.status_heading);
 			var listen_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
 				halign = Gtk.Align.CENTER
@@ -551,19 +562,28 @@ namespace Argus.Shared
 			this.tunnel_scan.stop();
 			this.state = this.state.renew(this);
 			this.wire_register_state();
+			this.listen_logo.visible = false;
+			this.listen_label.remove_css_class("title-1");
+			this.status_heading.remove_css_class("title-1");
+			this.status_heading.add_css_class("title-2");
 			if (this.use_pipe && this.listening_ui) {
 				this.title = "Argus RM Agent " + Argus.VERSION;
 				this.offer_box.visible = false;
 				this.status_heading.label = this.listen_heading;
+				this.status_heading.remove_css_class("title-2");
+				this.status_heading.add_css_class("title-1");
 				this.status_heading.visible = true;
+				this.listen_logo.visible = true;
 				this.listen_label.label = "Listening for server broadcast";
-				this.listen_timer.visible = true;
-				this.listen_info.visible = true;
+				this.listen_label.add_css_class("title-1");
+				this.listen_timer.visible = false;
+				this.listen_info.visible = false;
 				if (this.listen_heading == "Waiting for approval") {
 					this.listen_label.label = "Bulk registration pending";
-					this.listen_info.visible = false;
 				}
-				this.listen_label.remove_css_class("title-2");
+				if (this.listen_heading == "Registration rejected") {
+					this.listen_label.label = "The server rejected this machine. Ask the server to restart registration if it should be let in.";
+				}
 				this.address_button.label = "Manual connect";
 				this.address_button.visible = true;
 				this.pin_box.visible = false;

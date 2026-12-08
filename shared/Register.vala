@@ -166,6 +166,7 @@ namespace Argus.Shared
 			NEED_PIN,
 			BULK_PENDING,
 			REGISTERED,
+			REJECTED,
 		}
 
 		public Status status { get; set; default = Status.IDLE; }
@@ -557,8 +558,13 @@ namespace Argus.Shared
 		/**
 		 * Ping the open registration connection once.
 		 *
-		 * Returns when {@link verdict} is already set. Otherwise
-		 * sleeps five seconds. A missed call returns an error code.
+		 * The reply is ''ok''. {@link OLLMrpc.Transport.TlsClient.call}
+		 * emits a notification that arrives during that read.
+		 * {@link OLLMrpc.Transport.TlsClient.watch} then reads
+		 * one that arrives before the next ping. This thread
+		 * runs the main context for 5s so that read stays on
+		 * the thread that owns the connection. A missed call
+		 * returns an error code.
 		 *
 		 * @return zero to keep waiting, otherwise an
 		 *   {@link OLLMrpc.RpcErrorCode} value
@@ -573,18 +579,32 @@ namespace Argus.Shared
 				var ping = connection.call(new OLLMrpc.Request() {
 					method = "Offering.ping"
 				});
+				if (this.verdict != 0) {
+					return 0;
+				}
 				if (ping.error != null) {
 					GLib.warning("%s", ping.error.message);
 					return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
 				}
 			} catch (GLib.Error e) {
+				if (this.verdict != 0) {
+					return 0;
+				}
+				if (e.code == GLib.IOError.TIMED_OUT) {
+					return 0;
+				}
 				GLib.warning("%s", e.message);
 				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
 			}
 			if (this.verdict != 0) {
 				return 0;
 			}
-			GLib.Thread.usleep(5 * 1000 * 1000); // 5s
+			connection.watch();
+			var until = GLib.get_monotonic_time() + 5 * 1000 * 1000; // 5s
+			while (this.verdict == 0 && GLib.get_monotonic_time() < until) {
+				// This thread owns the connection. watch() reads Offering.accept or Offering.reject.
+				GLib.MainContext.@default().iteration(true);
+			}
 			return 0;
 		}
 
@@ -792,6 +812,7 @@ namespace Argus.Shared
 			if (this.verdict < 0) {
 				this.detail = "The server rejected this machine. Ask the server to restart registration if it should be let in.";
 				this.phase = Phase.FAILED;
+				this.status = Status.REJECTED;
 				this.pending = false;
 				return (int) OLLMrpc.RpcErrorCode.INVALID_REQUEST;
 			}

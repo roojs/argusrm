@@ -83,6 +83,9 @@ namespace Argus.Agent.Windows
 				GLib.warning("local RPC listener did not bind");
 				this.local_listen = new OLLMrpc.Transport.TcpListen("127.0.0.1", 4142);
 			}
+			this.registration.notify["status"].connect(() => {
+				this.application.state_changed();
+			});
 			this.application.state_changed.connect(() => {
 				var conn = this.application.connection;
 				var linked = conn != null && !Argus.Agent.Application.connection_down;
@@ -124,6 +127,7 @@ namespace Argus.Agent.Windows
 			this.tick_id = GLib.Timeout.add_seconds(1, this.tick);
 			var known = false;
 			if (this.application.ensure_client_db()) {
+				this.registration.client_db = this.application.client_db;
 				try {
 					var rows = new Gee.ArrayList<Argus.Agent.SQT.Server>();
 					var int_binds = new Gee.HashMap<string, int>();
@@ -316,6 +320,7 @@ namespace Argus.Agent.Windows
 			var pending =
 				this.registration.status == Argus.Shared.Register.Status.BULK_PENDING;
 			this.application.server.stand_down();
+			this.application.inventory_started = false;
 			if (this.application.client_db != null) {
 				try {
 					var rows = new Gee.ArrayList<Argus.Agent.SQT.Server>();
@@ -391,6 +396,8 @@ namespace Argus.Agent.Windows
 					return "Not registered — need pin registration";
 				case Argus.Shared.Register.Status.BULK_PENDING:
 					return "Not registered — waiting for approval";
+				case Argus.Shared.Register.Status.REJECTED:
+					return "Registration rejected";
 				default:
 					return "Not registered";
 			}
@@ -425,39 +432,38 @@ namespace Argus.Agent.Windows
 
 		private bool browse_poll()
 		{
-			var reg = this.registration;
-			if (reg.status == Argus.Shared.Register.Status.BULK_PENDING) {
+			if (this.registration.status == Argus.Shared.Register.Status.BULK_PENDING) {
 				this.application.state_changed();
 			}
 			var line = this.application.browse.poll();
 			if (line == "" || line == "none") {
-				if (reg.phase == Argus.Shared.Register.Phase.FAILED ||
-					reg.phase == Argus.Shared.Register.Phase.AWAITING_PIN ||
-					(reg.phase == Argus.Shared.Register.Phase.ENROLLING &&
-						reg.status != Argus.Shared.Register.Status.BULK_PENDING)) {
-					reg.phase = Argus.Shared.Register.Phase.BROWSING;
-					if (reg.status != Argus.Shared.Register.Status.REGISTERED) {
-						reg.status = Argus.Shared.Register.Status.LISTENING;
+				if (this.registration.phase == Argus.Shared.Register.Phase.FAILED ||
+					this.registration.phase == Argus.Shared.Register.Phase.AWAITING_PIN ||
+					(this.registration.phase == Argus.Shared.Register.Phase.ENROLLING &&
+						this.registration.status != Argus.Shared.Register.Status.BULK_PENDING)) {
+					this.registration.phase = Argus.Shared.Register.Phase.BROWSING;
+					if (this.registration.status != Argus.Shared.Register.Status.REGISTERED) {
+						this.registration.status = Argus.Shared.Register.Status.LISTENING;
 						this.application.state_changed();
 					}
 				}
 				if (this.ticks > 0 && this.ticks % 10 == 1 &&
-					(reg.phase == Argus.Shared.Register.Phase.BROWSING ||
-						reg.phase == Argus.Shared.Register.Phase.IDLE)) {
+					(this.registration.phase == Argus.Shared.Register.Phase.BROWSING ||
+						this.registration.phase == Argus.Shared.Register.Phase.IDLE)) {
 					this.application.browse.stop();
 					this.application.browse.start();
 				}
 				return true;
 			}
-			switch (reg.phase) {
+			switch (this.registration.phase) {
 				case Argus.Shared.Register.Phase.IDLE:
 				case Argus.Shared.Register.Phase.BROWSING:
 					break;
 				default:
 					return true;
 			}
-			if (reg.status != Argus.Shared.Register.Status.LISTENING &&
-				reg.status != Argus.Shared.Register.Status.IDLE) {
+			if (this.registration.status != Argus.Shared.Register.Status.LISTENING &&
+				this.registration.status != Argus.Shared.Register.Status.IDLE) {
 				return true;
 			}
 			var host = "";
@@ -466,75 +472,70 @@ namespace Argus.Agent.Windows
 				return true;
 			}
 			if (!this.application.browse.bulk) {
-				reg.phase = Argus.Shared.Register.Phase.AWAITING_PIN;
-				reg.status = Argus.Shared.Register.Status.NEED_PIN;
+				this.registration.phase = Argus.Shared.Register.Phase.AWAITING_PIN;
+				this.registration.status = Argus.Shared.Register.Status.NEED_PIN;
 				this.application.state_changed();
 				return true;
 			}
-			var tray = this;
-			new GLib.Thread<int>("win-browse-enroll", () => {
-				tray.browse_enroll_thread(host, port);
-				return 0;
+			this.registration.batch = true;
+			GLib.Timeout.add(0, () => {
+				if (this.registration.status == Argus.Shared.Register.Status.BULK_PENDING) {
+					this.application.state_changed();
+				}
+				return false;
 			});
-			return true;
-		}
-
-		private void browse_enroll_thread(string host, uint16 port)
-		{
-			var reg = this.registration;
-			var app = this.application;
-			reg.batch = true;
-			var code = reg.try_connection(host, port, "0000");
-			var signed = GLib.Path.build_filename(app.data_dir, "client.pem");
+			var code = this.registration.try_connection(host, port, "0000");
+			var signed = GLib.Path.build_filename(this.application.data_dir, "client.pem");
 			if (code != 0 &&
-				reg.detail == "This machine is already registered." &&
+				this.registration.detail == "This machine is already registered." &&
 				GLib.FileUtils.test(signed, GLib.FileTest.EXISTS)) {
 				GLib.Idle.add(() => {
-					app.attach_connection();
+					this.application.attach_connection();
 					return false;
 				});
-				return;
+				return true;
 			}
 			GLib.Idle.add(() => {
-				if (reg.detail == "number rejected") {
-					reg.adopt_probed_server(host, port);
-					reg.phase = Argus.Shared.Register.Phase.AWAITING_PIN;
-					reg.status = Argus.Shared.Register.Status.NEED_PIN;
-					app.state_changed();
+				if (this.registration.detail == "number rejected") {
+					this.registration.adopt_probed_server(host, port);
+					this.registration.phase = Argus.Shared.Register.Phase.AWAITING_PIN;
+					this.registration.status = Argus.Shared.Register.Status.NEED_PIN;
+					this.application.state_changed();
 					return false;
 				}
-				if (reg.detail == "The server rejected this machine. Ask the server to restart registration if it should be let in.") {
-					app.state_changed();
+				if (this.registration.detail == "The server rejected this machine. Ask the server to restart registration if it should be let in.") {
+					this.application.state_changed();
 					return false;
 				}
-				if (reg.detail == "Registration failed") {
-					reg.phase = Argus.Shared.Register.Phase.BROWSING;
-					reg.status = Argus.Shared.Register.Status.LISTENING;
-					app.state_changed();
+				if (this.registration.detail == "Registration failed") {
+					this.registration.phase = Argus.Shared.Register.Phase.BROWSING;
+					this.registration.status = Argus.Shared.Register.Status.LISTENING;
+					this.application.state_changed();
 					return false;
 				}
 				if (code != 0) {
-					reg.phase = Argus.Shared.Register.Phase.FAILED;
-					reg.status = Argus.Shared.Register.Status.LISTENING;
-					app.state_changed();
+					this.registration.phase = Argus.Shared.Register.Phase.FAILED;
+					this.registration.status = Argus.Shared.Register.Status.LISTENING;
+					this.application.state_changed();
 					return false;
 				}
 				var row = new Argus.Agent.SQT.Server() {
-					data_dir = app.data_dir,
+					data_dir = this.application.data_dir,
 				};
-				if (!reg.save(row)) {
+				if (!this.registration.save(row)) {
 					return false;
 				}
 				if (this.browse_poll_id != 0) {
 					GLib.Source.remove(this.browse_poll_id);
 					this.browse_poll_id = 0;
 				}
-				reg.phase = Argus.Shared.Register.Phase.SUCCEEDED;
-				reg.status = Argus.Shared.Register.Status.REGISTERED;
-				app.state_changed();
-				app.attach_connection();
+				this.registration.phase = Argus.Shared.Register.Phase.SUCCEEDED;
+				this.registration.status = Argus.Shared.Register.Status.REGISTERED;
+				this.application.state_changed();
+				this.application.attach_connection();
 				return false;
 			});
+			return true;
 		}
 
 		/**

@@ -168,7 +168,13 @@ namespace Argus.Agent
 		 */
 		internal string status_notice = "";
 
-		private bool inventory_started = false;
+		/**
+		 * True after this process has posted the startup inventory.
+		 *
+		 * Cleared when the registration is removed, so the next
+		 * connection posts it for the new machine.
+		 */
+		internal bool inventory_started = false;
 
 		protected static bool opt_debug;
 		protected static bool opt_debug_critical;
@@ -434,8 +440,8 @@ namespace Argus.Agent
 			OLLMrpc.rpc_register();
 			Argus.Shared.OSQuery.rpc_register();
 			Argus.Shared.SQT.rpc_register();
-			Command.rpc_register();
 			Argus.Agent.SQT.Task.rpc_register();
+			Command.rpc_register();
 			opt_debug = false;
 			opt_debug_critical = false;
 			opt_host = "";
@@ -693,6 +699,7 @@ namespace Argus.Agent
 #endif
 					GLib.FileUtils.remove(removed);
 					GLib.debug("registration removed");
+					this.inventory_started = false;
 					this.state_changed();
 					return;
 				case "agent.task.run":

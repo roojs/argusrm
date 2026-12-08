@@ -55,7 +55,8 @@ namespace Argus.Server
 		 * number can differ. A missing version is an older client.
 		 * A newer client on those two numbers is refused. An older
 		 * client is warned and still accepted. The reply value is
-		 * this server's version.
+		 * this server's version. An accepted hello on the app
+		 * socket stores that version on the agent row.
 		 *
 		 * @param request inbound RPC
 		 * @param protocol client protocol number
@@ -80,6 +81,16 @@ namespace Argus.Server
 			if (order > 0) {
 				notice = "This client is " + theirs + ". The server is " + mine.version + ".";
 				GLib.warning("%s", notice);
+			}
+			var ssl = request.connection as Argus.Server.Net.SslConnection;
+			if (ssl != null && ssl.user.id > 0 && version != null && version != "" &&
+				ssl.user.version != version) {
+				ssl.user.version = version;
+				Argus.Shared.Agent.query(ssl.app.db).updateById(ssl.user);
+				ssl.app.broadcast(new OLLMrpc.Notification() {
+					method = "event.agent",
+					action = "version"
+				});
 			}
 			request.reply(new OLLMrpc.Response() {
 				msg = notice,

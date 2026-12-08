@@ -130,7 +130,7 @@ namespace Argus.Controller.Store
 		 * Fetch ''Agent.list'' and apply it to {@link items}.
 		 *
 		 * The first reply fills the list. A later reply copies
-		 * status, last connected, and connected onto the object
+		 * status, version, last connected, and connected onto the object
 		 * already in the grid, appends a new id, and drops an id
 		 * that is gone. The grid is not cleared. A newer call
 		 * drops a reply that is still waiting.
@@ -197,6 +197,7 @@ namespace Argus.Controller.Store
 					}
 					var current = by_id.get(key);
 					current.status = row.status;
+					current.version = row.version;
 					current.last_connected = row.last_connected;
 					current.connected = row.connected;
 				}

@@ -113,6 +113,14 @@ if host_machine.system() == 'windows'
 		'Rdp/Tunnel.vala',
 		'windows/Adapter.vala',
 	)
+	gnome = import('gnome')
+	agent_icon_resources = gnome.compile_resources(
+		'argus-agent-icons',
+		meson.project_source_root() / 'pixmaps' / 'argus-icons.gresource.xml',
+		source_dir: meson.project_source_root(),
+		c_name: 'argus_agent_icons',
+	)
+	sources += agent_icon_resources
 	vala_args += win32_vala_args + ['-D', 'WINDOWS']
 	c_args += [
 		'-D_WIN32_WINNT=0x0601',

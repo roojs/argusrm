@@ -22,7 +22,7 @@
 
 - **2.6**: once the server has taken the request, a notification says **Bulk registration pending**. The tray leaves the listening sentence.
 - **2.7**: right-click grey line is **Not registered — waiting for approval**. The menu has **Restart Agent** and **Reset registration**.
-- **2.8**: the window large line is **Waiting for approval**. Under it, a clock character sits beside **Bulk registration pending**. It does not say it is listening for a broadcast.
+- **2.8**: the window shows the Argus logo. **Waiting for approval** and **Bulk registration pending** are the same size. There is no clock and no information icon. It does not say it is listening for a broadcast.
 - **6.4**: each accepted row on the controller pending list drops its tick and shows **pending agent completion** until the agent connects, then the row leaves.
 - **2.11**: the Windows tray leaves waiting for approval and shows **Connected to management server** on the hover, the grey menu line, the left-click window, and the balloon.
 - **2.9**: a controller reject shows **Registration rejected** on the desktop, and the machine does not enroll again until bulk registration is stopped and started.
@@ -48,7 +48,7 @@
 - `accept_single` is what inserts the `agent` row and opens the app firewall.
 - The desktop that was tested called `Offering.status` and had already closed the enroll connection. `waiting` had nothing to write to.
 - [`shared/Register.vala`](../../shared/Register.vala) `try_connection` sets `status` to `BULK_PENDING` when the enroll reply is `pending`, then stays on that connection until `Offering.accept` or `Offering.reject`. It does not tell the tray.
-- [`agent/windows/TrayServer.vala`](../../agent/windows/TrayServer.vala) `browse_enroll_thread` calls `state_changed` only after `try_connection` returns. During the wait that call has not run.
+- [`agent/windows/TrayServer.vala`](../../agent/windows/TrayServer.vala) `browse_poll` calls `state_changed` only after `try_connection` returns. During the wait that call has not run.
 - `browse_poll` is still running. When `phase` is `ENROLLING` it returns without `state_changed`.
 - The tray already shows **2.6**, **2.7**, and **2.8** when an `agent.status` notification carries `BULK_PENDING`. Startup sent `LISTENING`. Nothing sent `BULK_PENDING`.
 - [`controller/tab/Register/Pending.vala`](../../controller/tab/Register/Pending.vala) `decide` sets `completion` and `items_changed` on the same row. It does not clear `row.picked`. The tick column reads `completion` only when the row is bound.
@@ -231,9 +231,9 @@ The Windows machine that was tested does not contain the current enroll wait. Ap
   - Under that, the line is **The server rejected this machine. Ask the server to restart registration if it should be let in.**
   - The window stays on that text.
   - The machine does not enroll again while this bulk registration stays open.
-- ⏳ It still hangs on registering. There is no feedback that it was rejected.
-- [`shared/Register.vala`](../../shared/Register.vala) sets a reject sentence and `Phase.FAILED`.
-- [`agent/windows/TrayServer.vala`](../../agent/windows/TrayServer.vala) calls `state_changed` for that sentence and does not open the **2.9** window.
+- ✔️ `try_connection` sets `Status.REJECTED`. The tray hover and notification say **Registration rejected**. An open window uses that heading and the reject sentence. `Phase.FAILED` still blocks another enroll while this bulk registration stays open.
+- [`shared/Register.vala`](../../shared/Register.vala) sets a reject sentence, `Phase.FAILED`, and `Status.REJECTED`.
+- [`agent/windows/TrayServer.vala`](../../agent/windows/TrayServer.vala) calls `state_changed` for that sentence. The tip is **Registration rejected**.
 - Fences for the tray text wait until Phase 1 is verified.
 
 ### Phase 3 — 2.10
@@ -347,7 +347,7 @@ in [`shared/Register.vala`](../../shared/Register.vala) `try_connection`, the re
 				};
 ```
 
-### Phase 8 — 2.11 read the accept notification while idle
+### ✔️ Phase 8 — 2.11 read the accept notification while idle
 
 - **2.11** is the desktop after the controller accepts.
   - The tray leaves waiting for approval.
@@ -383,7 +383,7 @@ in [`shared/Register.vala`](../../shared/Register.vala) `await_verdict`.
 			return 0;
 ```
 
-### Phase 9 — do not close a waiting registration connection after 15s
+### ✔️ Phase 9 — do not close a waiting registration connection after 15s
 
 - **8.7** is the open registration connection after the server has queued the machine.
   - The agent pings on that connection.
@@ -456,13 +456,180 @@ in [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `enroll`, the PI
 		}
 ```
 
+### 🚫 Phase 10 — held ping rejected
+
+- **2.11** is the desktop after the controller accepts.
+- 🚫 The user rejected holding `Offering.ping` and writing the notification before that reply. The reply stays an immediate `ok`. The notification stays a notification.
+
+#### Remove
+
+```vala
+			if (this.verdict != 0) {
+				return 0;
+			}
+			connection.watch();
+			var until = GLib.get_monotonic_time() + 5 * 1000 * 1000; // 5s
+			while (this.verdict == 0 && GLib.get_monotonic_time() < until) {
+				// Enrollment thread. Main loop reads Offering.accept or Offering.reject.
+				GLib.Thread.usleep(50 * 1000); // 50ms
+			}
+			return 0;
+```
+
+in [`shared/Register.vala`](../../shared/Register.vala) `await_verdict`.
+
+#### Replace with
+
+```vala
+			return 0;
+```
+
+#### Remove
+
+```vala
+		public void ping(OLLMrpc.Request request)
+		{
+			request.reply(new OLLMrpc.Response() {
+				msg = "ok"
+			});
+		}
+```
+
+in [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala).
+
+#### Replace with
+
+```vala
+		public void ping(OLLMrpc.Request request)
+		{
+			var live = request.connection;
+			var pending = live.get_data<string?>("registration-notify");
+			if (pending != null && pending != "") {
+				live.set_data<string?>("registration-notify", null);
+				live.write(new OLLMrpc.Notification() {
+					method = pending
+				});
+				request.reply(new OLLMrpc.Response() {
+					msg = "ok"
+				});
+				if (pending == "Offering.reject") {
+					live.stop();
+				}
+				return;
+			}
+			request.ref();
+			live.set_data("registration-ping", request);
+			GLib.Timeout.add(500, () => { // 500ms
+				var held = live.get_data<OLLMrpc.Request>("registration-ping");
+				if (held == request) {
+					live.set_data<OLLMrpc.Request?>("registration-ping", null);
+					if (live.running) {
+						request.reply(new OLLMrpc.Response() {
+							msg = "ok"
+						});
+					}
+				}
+				request.unref();
+				return false;
+			});
+		}
+```
+
+#### Remove
+
+```vala
+				if (live != null && live.running) {
+					live.write(new OLLMrpc.Notification() {
+						method = "Offering.accept"
+					});
+				}
+```
+
+in [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `accept`.
+
+#### Replace with
+
+```vala
+				if (live != null && live.running) {
+					this.notify_waiting(live, "Offering.accept");
+				}
+```
+
+#### Remove
+
+```vala
+			if (live != null && live.running) {
+				live.write(new OLLMrpc.Notification() {
+					method = "Offering.reject"
+				});
+				live.stop();
+			}
+```
+
+in [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `reject_single`.
+
+#### Replace with
+
+```vala
+			if (live != null && live.running) {
+				if (this.notify_waiting(live, "Offering.reject")) {
+					live.stop();
+				}
+			}
+```
+
+### ✔️ Phase 11 — 2.11 let the connection read the notification
+
+- **2.11** is the desktop after the controller accepts.
+- `TlsClient.call` already emits a notification that arrives during the ping.
+- `TlsClient.watch` reads one that arrives before the next ping. 0.1.113 ran that read on the service main loop while `win-browse-enroll` owned the connection.
+- The ping reply stays `ok`.
+
+#### Remove
+
+```vala
+			var tray = this;
+			new GLib.Thread<int>("win-browse-enroll", () => {
+				tray.browse_enroll_thread(host, port);
+				return 0;
+			});
+```
+
+in [`agent/windows/TrayServer.vala`](../../agent/windows/TrayServer.vala) `browse_poll`.
+
+#### Replace with
+
+The body of that helper, in `browse_poll`. There is no enroll thread and no helper.
+
+#### Remove
+
+```vala
+			return 0;
+		}
+```
+
+the end of [`shared/Register.vala`](../../shared/Register.vala) `await_verdict`, after the ping returns and `verdict` is still 0.
+
+#### Replace with
+
+```vala
+			connection.watch();
+			var until = GLib.get_monotonic_time() + 5 * 1000 * 1000; // 5s
+			while (this.verdict == 0 && GLib.get_monotonic_time() < until) {
+				// This thread owns the connection. watch() reads Offering.accept or Offering.reject.
+				GLib.MainContext.@default().iteration(true);
+			}
+			return 0;
+		}
+```
+
 ### LLM
 
 - ℹ️ Spec clocks: **2.9**, **2.10**, **2.11**, **3**, **6.4**, **6.6**, **6.7** in [`docs/windows-registration.md`](../windows-registration.md).
 - ✔️ The user said 0.1.111 cured the tray staying on listening. **2.6**, **2.7**, and **2.8** clocks are cleared.
 - ✔️ Phase 6 tells the tray from `browse_poll` while `status` is `BULK_PENDING`. No new method or field.
 - ℹ️ Earlier same-machine work stays in [`docs/bugs/2026-12-04-ISSUE-bulk-registration-same-machine.md`](2026-12-04-ISSUE-bulk-registration-same-machine.md). Do not mark that file done from this report.
-- ℹ️ Today's server process logged `Offering.status`. Current `TrayServer.browse_enroll_thread` does not call it. The tested desktop is an older agent.
+- ℹ️ Today's server process logged `Offering.status`. Current `TrayServer.browse_poll` does not call it. The tested desktop is an older agent.
 - ℹ️ `accept_single` already broadcasts `event.agent` `accepted` and applies the firewall. Phase 1 only moves that call before the notification.
 - 🚫 Do not read `/var/lib/argusrm/argus.sqlite` from the agent session. A database copy has to come from the user.
 - 🚫 Do not add a method or a field in Phase 1.

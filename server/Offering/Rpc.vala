@@ -223,7 +223,9 @@ namespace Argus.Server.Offering
 		 * Keep the registration connection that is waiting.
 		 *
 		 * The agent calls this on the same connection that
-		 * received ''pending''. The reply is ''ok''.
+		 * received ''pending''. The reply is ''ok''. Accept
+		 * and reject are notifications on that connection.
+		 * This reply does not carry them.
 		 *
 		 * @param request the ping call
 		 */

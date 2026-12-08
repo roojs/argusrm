@@ -57,6 +57,12 @@ namespace Argus.Shared
 		public string requester { get; set; default = ""; }
 		public string username { get; set; default = ""; }
 		public string hostname { get; set; default = ""; }
+		/**
+		 * Release from the last app-socket hello.
+		 *
+		 * Empty until that machine connects with a version.
+		 */
+		public string version { get; set; default = ""; }
 		public bool is_controller { get; set; default = false; }
 
 		/**
@@ -299,7 +305,8 @@ namespace Argus.Shared
 					username      TEXT NOT NULL DEFAULT '',
 					hostname      TEXT NOT NULL DEFAULT '',
 					is_controller INTEGER NOT NULL DEFAULT 0,
-					last_connected INT64 NOT NULL DEFAULT 0
+					last_connected INT64 NOT NULL DEFAULT 0,
+					version       TEXT NOT NULL DEFAULT ''
 				);
 				""";
 			if (Sqlite.OK != db.db.exec(ddl, null, out errmsg)) {
@@ -310,6 +317,7 @@ namespace Argus.Shared
 			db.db.exec("ALTER TABLE agent ADD COLUMN username TEXT NOT NULL DEFAULT '';", null, out errmsg);
 			db.db.exec("ALTER TABLE agent ADD COLUMN hostname TEXT NOT NULL DEFAULT '';", null, out errmsg);
 			db.db.exec("ALTER TABLE agent ADD COLUMN last_connected INT64 NOT NULL DEFAULT 0;", null, out errmsg);
+			db.db.exec("ALTER TABLE agent ADD COLUMN version TEXT NOT NULL DEFAULT '';", null, out errmsg);
 			var q = Agent.query(db);
 			var now = new GLib.DateTime.now_utc().to_unix();
 			var int_binds = new Gee.HashMap<string, int>();

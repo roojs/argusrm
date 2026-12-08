@@ -20,10 +20,15 @@ namespace Argus.Agent.SQT
 	public class Task : Argus.Shared.SQT.Task
 	{
 		/**
-		 * Register the wire name ''Argus.Task'' for the agent subclass.
+		 * Register the wire name ''Argus.Task'' for this subclass.
+		 *
+		 * {@link Argus.Shared.SQT.rpc_register} already mapped that
+		 * name to the shared row. Drop that entry, then map the name
+		 * to this class so a received task is this class.
 		 */
-		public static new void rpc_register()
+		public static void rpc_register()
 		{
+			OLLMrpc.Bin.alias_to_gtype.unset("Argus.Task");
 			OLLMrpc.Bin.register("Argus.Task", typeof(Task));
 		}
 

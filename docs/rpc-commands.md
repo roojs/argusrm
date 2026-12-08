@@ -131,6 +131,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - A client older on the first two numbers, or a client that omitted the version, is accepted. `msg` is the warning sentence. The server also logs that warning.
 - Reply `msg`: `ok` when the first two numbers match, otherwise the warning sentence.
 - Reply `retval` `s`: the server version. A missing or empty reply is `0.0.0`. The client refuses when the server's first two numbers are older than its own, with the same sentence. An older client still connects and logs the warning.
+- An accepted hello on the app socket stores that client version on the `agent` row. A blank version is left unchanged. When the stored value changes, controllers are told with `event.agent` action `version`.
 - ℹ️ The method is `server/Daemon.vala`.
 
 ### `Agent.list`
@@ -142,6 +143,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - `status` is `1` when the machine is registered, and `0` while a controller registration is still pending.
 - `created` is the unix time the row was registered.
 - `last_connected` is the unix time of the latest app-socket session. `0` means it has never connected.
+- `version` is the release from the last app-socket hello. Empty until that machine sends one.
 - `connected` is true while that machine's app socket is open. It is not a database column.
 - ℹ️ The method is `server/SQT/Agent.vala`. `Store.MachineGeneral` calls `Agent.list` with the selected machine id for the **General** tab **Connection** expander.
 - 💩 The command line prints `id` and `requester`.

@@ -168,16 +168,18 @@ The tray stays on **2.7** until the controller accepts or rejects the machine, o
 ┌──────────────────────────────────────────────┐
 │ Argus RM Agent 0.1.xx                     ✕  │
 │                                              │
+│                  (logo)                      │
+│                                              │
 │           Waiting for approval               │
 │                                              │
-│  (timer)   Bulk registration pending         │
+│         Bulk registration pending            │
 │                                              │
 │                                              │
 │              [ Manual connect ]              │
 └──────────────────────────────────────────────┘
 ```
 
-The title is **Argus RM Agent** and the release number, as in **Argus RM Agent 0.1.xx**. The large line is **Waiting for approval**. Under it, a clock character sits beside **Bulk registration pending**. It is not a missing image. It does not say it is listening for a broadcast. There is no information icon.
+The title is **Argus RM Agent** and the release number, as in **Argus RM Agent 0.1.xx**. The Argus logo is on the page. The line **Waiting for approval** and the line under it, **Bulk registration pending**, are the same size. There is no clock and no information icon. It does not say it is listening for a broadcast.
 
 Accept is **2.11**. Reject is **2.9**.
 
@@ -215,16 +217,18 @@ The window listens for the server’s registration broadcast. It does not mentio
 ┌──────────────────────────────────────────────┐
 │ Argus RM Agent 0.1.xx                     ✕  │
 │                                              │
+│                  (logo)                      │
+│                                              │
 │                Disconnected                  │
 │                                              │
-│  (timer) Listening for server broadcast (i)  │
+│       Listening for server broadcast         │
 │                                              │
 │                                              │
 │              [ Manual connect ]              │
 └──────────────────────────────────────────────┘
 ```
 
-**Disconnected** is the large line. Under it, a timer icon sits beside **Listening for server broadcast**, and the information icon is on that same line. Hovering the information icon says: “Turn on registration broadcast on the server.” **Manual connect** is the only button, along the bottom.
+The Argus logo is on the page. **Disconnected** and **Listening for server broadcast** are the same size. There is no timer and no information icon. **Manual connect** is the only button, along the bottom.
 
 ## 4. On the controller
 
@@ -649,9 +653,11 @@ A left click opens **10.2**. The large line is **Not registered**. Under it, the
 ┌──────────────────────────────────────────────┐
 │ Argus RM Agent 0.1.xx                     ✕  │
 │                                              │
+│                  (logo)                      │
+│                                              │
 │              Not registered                  │
 │                                              │
-│  (timer) Listening for server broadcast (i)  │
+│       Listening for server broadcast         │
 │                                              │
 │                                              │
 │              [ Manual connect ]              │

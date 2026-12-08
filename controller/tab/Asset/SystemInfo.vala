@@ -211,6 +211,18 @@ namespace Argus.Controller.Tab.Asset
 			this.map.connect(() => {
 				this.store.load();
 			});
+			this.window.app.db_changed.connect((table, agent_id) => {
+				if (agent_id < 1) {
+					return;
+				}
+				if (table != "SystemInfo" && table != "OsVersion" &&
+					table != "LoggedInUsers") {
+					return;
+				}
+				if (this.get_mapped()) {
+					this.store.load();
+				}
+			});
 			var detail = new Machine.Detail(window) {
 				visible = false,
 				hexpand = true,

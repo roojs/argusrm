@@ -295,6 +295,22 @@ test(
 	timeout: 60,
 	is_parallel: false,
 )
+offering_accept_notify_test = executable(
+	'argus-offering-accept-notify',
+	offering_registration_harness_sources,
+	files('tests/offering-accept-notify.vala'),
+	dependencies: offering_registration_deps,
+	c_args: ocsqlite_c_args,
+	export_dynamic: true,
+	vala_args: server_vala_args,
+	install: false,
+)
+test(
+	'offering-accept-notify',
+	offering_accept_notify_test,
+	timeout: 30,
+	is_parallel: false,
+)
 registration_register_tls_sources = offering_registration_harness_sources + files(
 	'tests/registration-register-tls.vala',
 )
@@ -356,6 +372,44 @@ executable(
 	vala_args: [
 		'--vapidir', meson.current_source_dir() / 'vapi',
 		'--pkg', 'gee-0.8', '--pkg', 'gio-2.0', '--pkg', 'posix',
+	],
+	install: false,
+)
+executable(
+	'flow-dummy-server',
+	files('tests/flow-dummy-server.vala'),
+	dependencies: [
+		dependency('glib-2.0'),
+		dependency('gobject-2.0'),
+		dependency('gio-2.0'),
+		dependency('gee-0.8'),
+		dependency('json-glib-1.0'),
+		dependency('libsoup-3.0'),
+		ocrpc_dep,
+	],
+	vala_args: ocrpc_vala_args + [
+		'--pkg', 'gio-2.0', '--pkg', 'gee-0.8',
+		'--pkg', 'json-glib-1.0', '--pkg', 'libsoup-3.0',
+		'--pkg', 'posix',
+	],
+	export_dynamic: true,
+	install: false,
+)
+executable(
+	'flow-dummy-client',
+	files('tests/flow-dummy-client.vala'),
+	dependencies: [
+		dependency('glib-2.0'),
+		dependency('gobject-2.0'),
+		dependency('gio-2.0'),
+		dependency('gee-0.8'),
+		dependency('json-glib-1.0'),
+		dependency('libsoup-3.0'),
+		ocrpc_dep,
+	],
+	vala_args: ocrpc_vala_args + [
+		'--pkg', 'gio-2.0', '--pkg', 'gee-0.8',
+		'--pkg', 'json-glib-1.0', '--pkg', 'libsoup-3.0',
 	],
 	install: false,
 )

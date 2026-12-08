@@ -45,10 +45,24 @@ namespace Argus.Agent.Windows
 		private bool added = false;
 		private uint32 taskbar = 0;
 		private uint32 tray_msg = WM_APP + 42;
+		/**
+		 * The one dialog on screen.
+		 *
+		 * Registration and each link notice are states of this.
+		 * Opening one leaves the previous state.
+		 */
+		private enum Dialog {
+			NONE,
+			REGISTRATION,
+			CONNECTING,
+			CONNECTED,
+			NOT_CONNECTED,
+			STATUS
+		}
+
 		private Argus.Shared.RegisterWindow registration;
 		private Argus.Shared.Notice status_notice;
-		private bool window_up = false;
-		private bool notice_up = false;
+		private Dialog dialog = Dialog.NONE;
 		private bool gtk_up = false;
 		private OLLMrpc.Client.SocketSession rpc;
 		private Argus.Shared.Register.Status register_status = Argus.Shared.Register.Status.IDLE;
@@ -63,6 +77,8 @@ namespace Argus.Agent.Windows
 		private bool started = false;
 		private bool submitted = false;
 		private int waits = 0;
+		private int status_ticks = 0;
+		private bool status_refreshing = false;
 		private bool connecting = false;
 		private bool waiting_service = false;
 		private string tip_text = "";
@@ -73,7 +89,6 @@ namespace Argus.Agent.Windows
 		private bool link_attempt = false;
 		private string attempt_host = "";
 		private int64 attempt_until = 0;
-		private bool attempt_open = false;
 
 		/**
 		 * Return true when another ''argus-tray.exe'' process is running.
@@ -179,31 +194,7 @@ namespace Argus.Agent.Windows
 				var resp = yield this.rpc.call(new OLLMrpc.Request() {
 					method = "AgentService.status"
 				});
-				var flags = resp.retval.get_int();
-				this.connected = (flags & 1) != 0;
-				this.server_newer = (flags & 2) != 0;
-				this.register_status = (Argus.Shared.Register.Status) ((flags >> 2) & 0x1f);
-				this.link_attempt = (flags & 128) != 0;
-				this.remote_active = (flags & 256) != 0;
-				this.tip_text = resp.msg;
-				if (this.remote_active) {
-					this.set_tip("Remote control active");
-				} else {
-					this.set_tip(this.tip_text);
-				}
-				if (resp.args.size >= 2) {
-					var host = resp.args.get(0).get_string();
-					if (host != "") {
-						this.attempt_host = host;
-					}
-					if (this.link_attempt) {
-						var seconds = resp.args.get(1).get_int();
-						this.attempt_until = GLib.get_monotonic_time() + (int64) seconds * GLib.TimeSpan.SECOND;
-					}
-				}
-				if (!this.link_attempt) {
-					this.attempt_until = 0;
-				}
+				this.apply_service_status(resp);
 			} catch (GLib.Error e) {
 				GLib.warning("%s", e.message);
 			}
@@ -211,33 +202,128 @@ namespace Argus.Agent.Windows
 			if (!this.started) {
 				this.started = true;
 			}
-			if (this.window_up && this.register_status == Argus.Shared.Register.Status.REGISTERED &&
-					!this.submitted) {
-				this.registration.request_close();
-			}
-			if (this.window_up && this.register_status != Argus.Shared.Register.Status.REGISTERED &&
-					this.waiting_service) {
+			if (this.dialog == Dialog.REGISTRATION && this.waiting_service) {
 				this.waiting_service = false;
-				this.registration.show_add();
-				if (this.register_status == Argus.Shared.Register.Status.NEED_PIN &&
-					this.attempt_host != "") {
-					var mark = this.attempt_host.last_index_of(":");
-					var parsed = 0;
-					if (mark > 0 &&
-						int.try_parse(this.attempt_host.substring(mark + 1), out parsed) &&
-						parsed > 0 && parsed < 65536) {
-						var pin_host = this.attempt_host.substring(0, mark);
-						this.registration.listening_ui = false;
-						this.registration.title =
-							"Connect to management server " + Argus.VERSION;
-						this.registration.reg.adopt_probed_server(pin_host, (uint16) parsed);
-					}
+			}
+			this.sync_open_window();
+		}
+
+		/**
+		 * Store a service status reply and set the tray hover text.
+		 *
+		 * The reply is ''AgentService.status''. The connected bit, the
+		 * registration status, and the hover sentence come from that
+		 * reply. An open registration window is updated separately.
+		 *
+		 * @param resp reply from the Windows service
+		 */
+		private void apply_service_status(OLLMrpc.Response resp)
+		{
+			var flags = resp.retval.get_int();
+			this.connected = (flags & 1) != 0;
+			this.server_newer = (flags & 2) != 0;
+			this.register_status = (Argus.Shared.Register.Status) ((flags >> 2) & 0x1f);
+			this.link_attempt = (flags & 128) != 0;
+			this.remote_active = (flags & 256) != 0;
+			this.tip_text = resp.msg;
+			if (this.remote_active) {
+				this.set_tip("Remote control active");
+			} else {
+				this.set_tip(this.tip_text);
+			}
+			if (resp.args.size >= 2) {
+				var host = resp.args.get(0).get_string();
+				if (host != "") {
+					this.attempt_host = host;
+				}
+				if (this.link_attempt) {
+					var seconds = resp.args.get(1).get_int();
+					this.attempt_until = GLib.get_monotonic_time() + (int64) seconds * GLib.TimeSpan.SECOND;
 				}
 			}
-			if (this.window_up &&
-				this.register_status == Argus.Shared.Register.Status.BULK_PENDING) {
-				this.present(true);
+			if (!this.link_attempt) {
+				this.attempt_until = 0;
 			}
+		}
+
+		/**
+		 * Ask the service what the registration is doing now.
+		 *
+		 * A missed ''agent.status'' leaves the open window on the
+		 * sentence it was opened with. This reads the same status the
+		 * hover uses and applies it to that window. A failed call drops
+		 * the local socket so the next tick connects again.
+		 */
+		private async void refresh_status()
+		{
+			if (this.status_refreshing || !this.rpc.connected) {
+				return;
+			}
+			this.status_refreshing = true;
+			try {
+				var resp = yield this.rpc.call(new OLLMrpc.Request() {
+					method = "AgentService.status"
+				});
+				this.apply_service_status(resp);
+				this.sync_open_window();
+			} catch (GLib.Error e) {
+				GLib.warning("%s", e.message);
+				this.rpc.disconnect();
+			}
+			this.status_refreshing = false;
+		}
+
+		/**
+		 * Make an open registration window match the service status.
+		 *
+		 * Registered closes that window. Pending, rejected, and
+		 * listening rewrite the heading and the line under it. The
+		 * window is not opened from here.
+		 */
+		private void sync_open_window()
+		{
+			if (this.dialog != Dialog.REGISTRATION || this.registration == null) {
+				return;
+			}
+			if (this.register_status == Argus.Shared.Register.Status.REGISTERED &&
+					!this.submitted) {
+				this.registration.request_close();
+				return;
+			}
+			if (this.register_status == Argus.Shared.Register.Status.NEED_PIN &&
+					this.attempt_host != "") {
+				var mark = this.attempt_host.last_index_of(":");
+				var parsed = 0;
+				if (mark > 0 &&
+					int.try_parse(this.attempt_host.substring(mark + 1), out parsed) &&
+					parsed > 0 && parsed < 65536) {
+					var pin_host = this.attempt_host.substring(0, mark);
+					this.registration.listening_ui = false;
+					this.registration.title =
+						"Connect to management server " + Argus.VERSION;
+					this.registration.reg.adopt_probed_server(pin_host, (uint16) parsed);
+				}
+				return;
+			}
+			if (this.register_status != Argus.Shared.Register.Status.LISTENING &&
+					this.register_status != Argus.Shared.Register.Status.BULK_PENDING &&
+					this.register_status != Argus.Shared.Register.Status.REJECTED) {
+				return;
+			}
+			var heading = "Not registered";
+			if (this.register_status == Argus.Shared.Register.Status.BULK_PENDING) {
+				heading = "Waiting for approval";
+			}
+			if (this.register_status == Argus.Shared.Register.Status.REJECTED) {
+				heading = "Registration rejected";
+			}
+			if (this.registration.listening_ui &&
+					this.registration.listen_heading == heading) {
+				return;
+			}
+			this.registration.listen_heading = heading;
+			this.registration.listening_ui = true;
+			this.registration.show_add();
 		}
 
 		/**
@@ -309,21 +395,17 @@ namespace Argus.Agent.Windows
 
 					case Argus.Shared.Register.Status.BULK_PENDING:
 						this.balloon("Argus RM Agent " + Argus.VERSION, "Bulk registration pending");
-						if (this.window_up) {
-							this.present(true);
-						}
+						break;
+
+					case Argus.Shared.Register.Status.REJECTED:
+						this.balloon("Argus RM Agent " + Argus.VERSION, "Registration rejected");
 						break;
 
 					case Argus.Shared.Register.Status.LISTENING:
-						if (this.notice_up) {
-							this.attempt_open = false;
+						if (this.dialog != Dialog.NONE &&
+								this.dialog != Dialog.REGISTRATION) {
 							this.status_notice.close();
 							this.present(true);
-						}
-						if (this.window_up) {
-							this.registration.listen_heading = "Not registered";
-							this.registration.listening_ui = true;
-							this.registration.show_add();
 						}
 						break;
 
@@ -354,7 +436,13 @@ namespace Argus.Agent.Windows
 				}
 				this.last_management_connected = this.connected;
 			}
-			if (this.version_retry && this.notice_up &&
+			if (!this.started) {
+				this.started = true;
+			}
+			this.sync_open_window();
+			if (this.version_retry &&
+					this.dialog != Dialog.NONE &&
+					this.dialog != Dialog.REGISTRATION &&
 					this.register_status == Argus.Shared.Register.Status.REGISTERED) {
 				this.version_retry = false;
 				this.status_notice.heading_label.label = "The agent is not connected.";
@@ -372,78 +460,115 @@ namespace Argus.Agent.Windows
 				}
 				this.status_notice.body_label.visible = true;
 				this.status_notice.actions.visible = false;
-				var notice = this.status_notice;
+				var retry_notice = this.status_notice;
 				GLib.Timeout.add_seconds(4, () => {
-					if (this.notice_up && this.status_notice == notice) {
-						notice.close();
+					if (this.dialog == Dialog.CONNECTED && this.status_notice == retry_notice) {
+						retry_notice.close();
 					}
 					return false;
 				});
+				return;
 			}
-			if (!this.started) {
-				this.started = true;
+			if (this.status_notice == null) {
+				return;
 			}
-			if (this.window_up && this.register_status == Argus.Shared.Register.Status.REGISTERED &&
-					!this.submitted) {
-				this.registration.request_close();
+			if (this.dialog != Dialog.CONNECTING &&
+					this.dialog != Dialog.CONNECTED &&
+					this.dialog != Dialog.NOT_CONNECTED &&
+					this.dialog != Dialog.STATUS) {
+				return;
 			}
-			if (this.attempt_open && this.notice_up && this.connected) {
-				this.attempt_open = false;
-				this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
-				this.status_notice.heading_label.label = "The agent is connected.";
-				this.status_notice.body_label.label = "Connected to the management server.";
-				this.status_notice.body_label.visible = true;
-				this.status_notice.actions.visible = false;
-				var notice = this.status_notice;
-				GLib.Timeout.add_seconds(4, () => {
-					if (this.notice_up && this.status_notice == notice) {
-						notice.close();
-					}
-					return false;
-				});
-			}
-			if (this.attempt_open && this.notice_up && !this.connected &&
-					!this.link_attempt && !this.restarting &&
+			var was = this.dialog;
+			if (this.link_attempt || this.restarting) {
+				this.dialog = Dialog.CONNECTING;
+			} else if (this.connected &&
 					this.register_status == Argus.Shared.Register.Status.REGISTERED) {
-				this.attempt_open = false;
-				this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
-				this.status_notice.heading_label.label = "The agent is not connected";
-				this.status_notice.body_label.label =
-					"Disconnected\n\nUse the menu to reset registration if you need to.";
-				this.status_notice.body_label.visible = true;
-				if (this.server_newer) {
-					this.status_notice.title = "Argus Remote Management Agent " + Argus.VERSION;
-					this.status_notice.heading_label.label = "Argus agent is not connected";
-					this.status_notice.body_label.label = this.tip_text;
+				if (was != Dialog.STATUS) {
+					this.dialog = Dialog.CONNECTED;
 				}
-				this.status_notice.add_response("restart", "Restart");
-				if (this.server_newer) {
-					this.status_notice.add_response("retry", "Retry", false);
+			} else if (this.register_status == Argus.Shared.Register.Status.REGISTERED) {
+				this.dialog = Dialog.NOT_CONNECTED;
+			} else {
+				return;
+			}
+			var left = 8;
+			if (this.attempt_until != 0) {
+				var remain = this.attempt_until - GLib.get_monotonic_time();
+				left = (int) ((remain + 999999) / 1000000);
+				if (left < 0) {
+					left = 0;
+				}
+				if (left > 30) {
+					left = 30;
 				}
 			}
-			if (this.attempt_open && this.notice_up && (this.link_attempt || this.restarting)) {
-				var left = 8;
-				if (this.attempt_until != 0) {
-					var remain = this.attempt_until - GLib.get_monotonic_time();
-					left = (int) ((remain + 999999) / 1000000);
-					if (left < 0) {
-						left = 0;
+			var unit = left == 1 ? "second" : "seconds";
+			var host_line = "";
+			if (this.attempt_host != "") {
+				host_line = "Trying to connect to " + this.attempt_host + "\n\n";
+			}
+			switch (this.dialog) {
+				case Dialog.CONNECTING:
+					this.status_notice.heading_label.label = "Connecting";
+					this.status_notice.body_label.label =
+						host_line + "Trying for " + left.to_string() + " " + unit;
+					this.status_notice.body_label.visible = true;
+					this.status_notice.actions.visible = false;
+					return;
+
+				case Dialog.CONNECTED:
+					this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
+					this.status_notice.heading_label.label = "The agent is connected.";
+					this.status_notice.body_label.label =
+						"Connected to the management server.";
+					this.status_notice.body_label.visible = true;
+					this.status_notice.actions.visible = false;
+					if (was == Dialog.CONNECTED) {
+						return;
 					}
-					if (left > 30) {
-						left = 30;
+					var connected_notice = this.status_notice;
+					GLib.Timeout.add_seconds(4, () => {
+						if (this.dialog == Dialog.CONNECTED &&
+								this.status_notice == connected_notice) {
+							connected_notice.close();
+						}
+						return false;
+					});
+					return;
+
+				case Dialog.STATUS:
+					if (this.tip_text != "") {
+						this.status_notice.body_label.label = this.tip_text;
+						this.status_notice.body_label.visible = true;
 					}
-				}
-				var unit = "seconds";
-				if (left == 1) {
-					unit = "second";
-				}
-				var host_line = "";
-				if (this.attempt_host != "") {
-					host_line = "Trying to connect to " + this.attempt_host + "\n\n";
-				}
-				this.status_notice.body_label.label =
-					host_line + "Trying for " + left.to_string() + " " + unit;
-				this.status_notice.body_label.visible = true;
+					return;
+
+				case Dialog.NOT_CONNECTED:
+					this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
+					this.status_notice.heading_label.label = "The agent is not connected";
+					this.status_notice.body_label.label =
+						"Disconnected\n\nUse the menu to reset registration if you need to.";
+					if (this.tip_text != "" &&
+							this.tip_text != "Disconnected" &&
+							this.tip_text != "Connecting") {
+						this.status_notice.body_label.label = this.tip_text;
+					}
+					if (this.server_newer) {
+						this.status_notice.title =
+							"Argus Remote Management Agent " + Argus.VERSION;
+						this.status_notice.heading_label.label =
+							"Argus agent is not connected";
+						this.status_notice.body_label.label = this.tip_text;
+					}
+					this.status_notice.body_label.visible = true;
+					this.status_notice.actions.visible = true;
+					if (this.status_notice.actions.get_first_child() == null) {
+						this.status_notice.add_response("restart", "Restart");
+					}
+					return;
+
+				default:
+					return;
 			}
 		}
 
@@ -488,6 +613,11 @@ namespace Argus.Agent.Windows
 				if (!this.rpc.connected && !this.connecting) {
 					this.connect_service.begin();
 				}
+				this.status_ticks++;
+				if (this.rpc.connected && !this.connecting && !this.status_refreshing &&
+						this.status_ticks % 2 == 0) {
+					this.refresh_status.begin();
+				}
 				return true;
 			});
 			this.connect_service.begin();
@@ -495,7 +625,7 @@ namespace Argus.Agent.Windows
 			while (true) {
 				while (GLib.MainContext.@default().iteration(false)) {
 				}
-				if (this.window_up || this.notice_up) {
+				if (this.dialog != Dialog.NONE) {
 					GLib.MainContext.@default().iteration(true);
 					continue;
 				}
@@ -708,6 +838,7 @@ namespace Argus.Agent.Windows
 						case Argus.Shared.Register.Status.LISTENING:
 						case Argus.Shared.Register.Status.NEED_PIN:
 						case Argus.Shared.Register.Status.BULK_PENDING:
+						case Argus.Shared.Register.Status.REJECTED:
 							if (this.connected) {
 								break;
 							}
@@ -726,12 +857,13 @@ namespace Argus.Agent.Windows
 						this.gtk_up = true;
 					}
 					if (this.link_attempt || this.restarting) {
-						if (this.notice_up && this.attempt_open) {
+						if (this.dialog != Dialog.NONE && this.dialog != Dialog.REGISTRATION) {
+							this.dialog = Dialog.CONNECTING;
 							this.status_notice.present(null);
 							return 0;
 						}
-						if (this.notice_up) {
-							this.status_notice.close();
+						if (this.dialog == Dialog.REGISTRATION && this.registration != null) {
+							this.registration.request_close();
 						}
 						var left = 8;
 						if (this.attempt_until != 0) {
@@ -756,8 +888,7 @@ namespace Argus.Agent.Windows
 							"Connecting",
 							host_line + "Trying for " + left.to_string() + " " + unit);
 						this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
-						this.attempt_open = true;
-						this.notice_up = true;
+						this.dialog = Dialog.CONNECTING;
 						this.status_notice.responded.connect((response) => {
 							if (response == "restart") {
 								PostMessageW(this.hwnd, WM_COMMAND, 1001, 0);
@@ -766,7 +897,6 @@ namespace Argus.Agent.Windows
 								return;
 							}
 							this.version_retry = true;
-							this.attempt_open = false;
 							this.status_notice.heading_label.label = "Trying the server again.";
 							try {
 								this.rpc.call_sync(new OLLMrpc.Request() {
@@ -780,20 +910,28 @@ namespace Argus.Agent.Windows
 								this.status_notice.actions.visible = false;
 								var notice = this.status_notice;
 								GLib.Timeout.add_seconds(4, () => {
-									if (this.notice_up && this.status_notice == notice) {
+									if (this.status_notice == notice &&
+											this.dialog != Dialog.REGISTRATION) {
 										notice.close();
 									}
 									return false;
 								});
 							}
 						});
+						var opened = this.status_notice;
 						this.status_notice.closed.connect(() => {
-							this.notice_up = false;
-							this.attempt_open = false;
+							if (this.status_notice != opened) {
+								return;
+							}
+							if (this.dialog != Dialog.REGISTRATION) {
+								this.dialog = Dialog.NONE;
+							}
 						});
 						var notice = this.status_notice;
 						GLib.Timeout.add_seconds(1, () => {
-							if (!this.notice_up || this.status_notice != notice || !this.attempt_open) {
+							if (this.dialog != Dialog.CONNECTING ||
+									this.version_retry ||
+									this.status_notice != notice) {
 								return false;
 							}
 							var tick = 8;
@@ -826,20 +964,29 @@ namespace Argus.Agent.Windows
 					var version_mismatch = this.register_status ==
 						Argus.Shared.Register.Status.REGISTERED &&
 						!this.connected && this.server_newer;
+					if (this.dialog != Dialog.NONE && this.dialog != Dialog.REGISTRATION) {
+						this.status_notice.present(null);
+						return 0;
+					}
+					if (this.dialog == Dialog.REGISTRATION && this.registration != null) {
+						this.registration.request_close();
+					}
 					if (this.register_status == Argus.Shared.Register.Status.REGISTERED &&
 							!this.connected && !version_mismatch && !this.restarting) {
 						this.status_notice = new Argus.Shared.Notice("The agent is not connected",
 							"Disconnected\n\nUse the menu to reset registration if you need to.");
 						this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
 						this.status_notice.add_response("restart", "Restart");
-						this.notice_up = true;
+						this.dialog = Dialog.NOT_CONNECTED;
+						var opened = this.status_notice;
 						this.status_notice.closed.connect(() => {
-							this.notice_up = false;
+							if (this.status_notice != opened) {
+								return;
+							}
+							if (this.dialog != Dialog.REGISTRATION) {
+								this.dialog = Dialog.NONE;
+							}
 						});
-						this.status_notice.present(null);
-						return 0;
-					}
-					if (this.notice_up) {
 						this.status_notice.present(null);
 						return 0;
 					}
@@ -894,7 +1041,8 @@ namespace Argus.Agent.Windows
 								this.status_notice.actions.visible = false;
 								var notice = this.status_notice;
 								GLib.Timeout.add_seconds(4, () => {
-									if (this.notice_up && this.status_notice == notice) {
+									if (this.status_notice == notice &&
+											this.dialog != Dialog.REGISTRATION) {
 										notice.close();
 									}
 									return false;
@@ -906,9 +1054,19 @@ namespace Argus.Agent.Windows
 							this.present(true);
 						}
 					});
-					this.notice_up = true;
+					this.dialog = Dialog.STATUS;
+					if (this.register_status == Argus.Shared.Register.Status.REGISTERED &&
+							!this.connected) {
+						this.dialog = Dialog.NOT_CONNECTED;
+					}
+					var opened = this.status_notice;
 					this.status_notice.closed.connect(() => {
-						this.notice_up = false;
+						if (this.status_notice != opened) {
+							return;
+						}
+						if (this.dialog != Dialog.REGISTRATION) {
+							this.dialog = Dialog.NONE;
+						}
 						this.version_retry = false;
 					});
 					this.status_notice.present(null);
@@ -976,13 +1134,17 @@ namespace Argus.Agent.Windows
 							Adw.init();
 							this.gtk_up = true;
 						}
-						if (!this.notice_up) {
+						if (this.dialog == Dialog.NONE) {
 							this.status_notice = new Argus.Shared.Notice(title, detail);
 							this.status_notice.title = "Argus RM Agent " + Argus.VERSION;
 							this.status_notice.add_response("ok", "OK");
-							this.notice_up = true;
+							this.dialog = Dialog.STATUS;
+							var opened = this.status_notice;
 							this.status_notice.closed.connect(() => {
-								this.notice_up = false;
+								if (this.status_notice == opened &&
+										this.dialog != Dialog.REGISTRATION) {
+									this.dialog = Dialog.NONE;
+								}
 							});
 							this.status_notice.present(null);
 						}
@@ -1025,7 +1187,7 @@ namespace Argus.Agent.Windows
 							Adw.init();
 							this.gtk_up = true;
 						}
-						if (this.notice_up) {
+						if (this.dialog != Dialog.NONE) {
 							return false;
 						}
 						var detail = "Restart exited with code %u.".printf(code);
@@ -1046,9 +1208,13 @@ namespace Argus.Agent.Windows
 						this.status_notice.title =
 							"Argus Remote Management Agent " + Argus.VERSION;
 						this.status_notice.add_response("ok", "OK");
-						this.notice_up = true;
+						this.dialog = Dialog.STATUS;
+						var opened = this.status_notice;
 						this.status_notice.closed.connect(() => {
-							this.notice_up = false;
+							if (this.status_notice == opened &&
+									this.dialog != Dialog.REGISTRATION) {
+								this.dialog = Dialog.NONE;
+							}
 						});
 						this.status_notice.present(null);
 						return false;
@@ -1240,20 +1406,33 @@ namespace Argus.Agent.Windows
 				Adw.init();
 				this.gtk_up = true;
 			}
+			var screen = Gdk.Display.get_default();
+			if (screen != null) {
+				Gtk.IconTheme.get_for_display(screen).add_resource_path("/argusrm/icons");
+			}
 			if (this.register_status == Argus.Shared.Register.Status.REGISTERED &&
 					!open_registration) {
 				return;
 			}
-			if (!this.window_up) {
+			if (this.dialog != Dialog.NONE &&
+					this.dialog != Dialog.REGISTRATION &&
+					this.status_notice != null) {
+				this.status_notice.close();
+			}
+			if (this.dialog != Dialog.REGISTRATION) {
 				this.registration = new Argus.Shared.RegisterWindow();
 				this.registration.use_pipe = true;
 				this.registration.listen_heading = "Not registered";
 				if (this.register_status == Argus.Shared.Register.Status.BULK_PENDING) {
 					this.registration.listen_heading = "Waiting for approval";
 				}
+				if (this.register_status == Argus.Shared.Register.Status.REJECTED) {
+					this.registration.listen_heading = "Registration rejected";
+				}
 				this.registration.listening_ui =
 					this.register_status == Argus.Shared.Register.Status.LISTENING ||
-					this.register_status == Argus.Shared.Register.Status.BULK_PENDING;
+					this.register_status == Argus.Shared.Register.Status.BULK_PENDING ||
+					this.register_status == Argus.Shared.Register.Status.REJECTED;
 				this.registration.title = "Argus RM Agent " + Argus.VERSION;
 				this.registration.send_pin.connect((pin, hostport) => {
 					this.submitted = true;
@@ -1282,9 +1461,13 @@ namespace Argus.Agent.Windows
 							(int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
 					}
 				});
-				this.window_up = true;
+				this.dialog = Dialog.REGISTRATION;
+				var window = this.registration;
 				this.registration.closed.connect(() => {
-					this.window_up = false;
+					if (this.registration == window &&
+							this.dialog == Dialog.REGISTRATION) {
+						this.dialog = Dialog.NONE;
+					}
 				});
 				this.waiting_service = true;
 				this.registration.show_add();
@@ -1314,6 +1497,11 @@ namespace Argus.Agent.Windows
 			}
 			if (this.register_status == Argus.Shared.Register.Status.BULK_PENDING) {
 				this.registration.listen_heading = "Waiting for approval";
+				this.registration.listening_ui = true;
+				this.registration.show_add();
+			}
+			if (this.register_status == Argus.Shared.Register.Status.REJECTED) {
+				this.registration.listen_heading = "Registration rejected";
 				this.registration.listening_ui = true;
 				this.registration.show_add();
 			}

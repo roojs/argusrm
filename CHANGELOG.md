@@ -8,142 +8,44 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.113] - Unreleased
+## [0.1.126] - Unreleased
+
+### Added
+
+- The Agents list shows the release each machine reported when it connected.
+
+### Fixed
+
+- Registering a machine again in the same agent process sends the asset inventory. The previous registration had already sent it, so the next connection skipped it.
+- The Assets machine list reloads when that inventory arrives.
+
+## [0.1.125] - Unreleased
 
 ### Added
 
 - Active Issues can multi-select rows and Update to rerun those checks, with a Status spinner until each result returns.
+- The Windows Software page saves a spreadsheet. Packages run down the sheet. Each Windows machine is a column. The top rows are the computer name, the logged-in user, and the operating system. Each cell is the version installed on that machine.
 
-## [0.1.112] - Unreleased
+### Changed
 
-### Fixed
-
-- A registration read gives up after one second and checks again.
-- Starting the server drops the pending queue and any registration that has never connected.
-- Stopping bulk registration clears waiting rows and registrations that have never connected.
-- A registration connection stays open until bulk registration is shut down or the PIN enrollment is finished. Silence does not close it.
-
-## [0.1.111] - Unreleased
-
-### Fixed
-
-- After the server takes a bulk registration, the Windows tray leaves listening and shows waiting for approval.
-- The Debian package catalog no longer blocks server startup. A repository checked within the last day is not fetched again.
-
-## [0.1.110] - Unreleased
-
-### Fixed
-
-- Every Windows agent dialog title includes the release number.
-- The server exits when it is not root, before certificates or the firewall.
-- An empty monitoring schedule no longer aborts the server.
-
-## [0.1.109] - Unreleased
-
-### Fixed
-
-- The waiting-for-approval window title includes the release number. The mark beside Bulk registration pending is a clock character, so Windows does not show a broken image.
-
-## [0.1.108] - Unreleased
-
-### Security
-
+- Windows agent dialog titles include the release number.
+- The Windows tray keeps one dialog. Connected and not connected are states of that dialog.
+- The Windows registration window shows the Argus logo. The heading and the line under it are the same size, and the timer and information icons are gone.
 - Argus prefers hybrid post-quantum TLS key exchange on supported GnuTLS runtimes. Existing certificates, system TLS policy, and compatibility with older peers are retained.
 
 ### Fixed
 
-- Accept stores the agent before it tells that machine the registration was accepted. The pending row shows pending agent completion.
-
-## [0.1.107] - Unreleased
-
-### Fixed
-
-- Bulk registration stays on the open connection until the server accepts or rejects it. Stopping bulk tells the waiting machines. A dropped controller does not close bulk.
-
-## [0.1.106] - Unreleased
-
-### Fixed
-
-- Registration keeps one certificate for the machine, follows whether the broadcast is a PIN or bulk, and an already accepted machine connects instead of enrolling again.
-
-## [0.1.105] - Unreleased
-
-### Fixed
-
-- The waiting-for-approval window keeps the timer beside Bulk registration pending.
-
-## [0.1.104] - Unreleased
-
-### Fixed
-
-- A Windows broadcast check that is already waiting is started again while nothing has been heard, so a registration broadcast published later is heard.
-
-## [0.1.103] - Unreleased
-
-### Fixed
-
-- While a bulk registration is waiting for approval, the hover says the same sentence as the right-click line, a left click opens the waiting window, and that menu can reset the registration.
-- Restarting the agent while that registration is waiting keeps the same request. It does not store another row.
-
-## [0.1.102] - Unreleased
-
-### Fixed
-
-- After a bulk registration is sent, the open window says Waiting for approval. 0.1.101 left that window on Not registered and Listening for server broadcast. The tray sets the window when the status changes, and when it reads the service status.
-
-## [0.1.101] - Unreleased
-
-### Fixed
-
-- The Windows broadcast check runs every 500 milliseconds. It was every 200. A registration attempt moves the registration phase to enrolling, and that phase does not start another attempt until the broadcast goes away.
-
-## [0.1.100] - Unreleased
-
-### Fixed
-
-- Reset registration closes the connection-failed window at once. The not-registered window is what stays on screen.
-- A reset that already dropped the saved server does not keep saying Connecting because a certificate file is still on disk. The next start removes that file and listens.
-
-## [0.1.99] - Unreleased
-
-### Fixed
-
-- A rejected bulk registration does not enroll again until bulk registration is shut down and started again. The server does not store another row for that request.
-- The tray says Connecting only while it is dialing the saved server.
-- Reset registration clears that dial. The window shows Not registered and listens for a server broadcast.
-
-## [0.1.98] - Unreleased
-
-### Fixed
-
-- Bulk registration from the same machine is queued once. A repeat of that request gets the pending reply and the certificate already stored. It does not add another row.
-- A Windows machine that hears bulk registration sends one enrollment, then waits. It asks whether that registration was accepted or rejected. It does not send another enrollment.
-
-## [0.1.97] - Unreleased
-
-### Fixed
-
-- A Windows self-upgrade finishes and the agent comes back to the server it already has. The installer is no longer killed when it stops the service, so it can start the service again. The task stays open until that new agent reports the install log. A machine that already has a saved server connects to it. It does not go back to searching for a broadcast.
-
-## [0.1.96] - Unreleased
-
-### Added
-
-- The Windows Software page saves a spreadsheet. Packages run down the sheet. Each Windows machine is a column. The top rows are the computer name, the logged-in user, and the operating system. Each cell is the version installed on that machine.
-
-### Fixed
-
-- The Software Windows list stays connected. The category is a plain number. An enum property there stopped the server while it filled the list, and the controller lost the connection. The flag column reads that number.
-- The Windows software bar uses the same pull-down as the other lists. It starts on Hide system. Show system puts those rows back.
-- Categorize closes the menu and shows Saving at once. The flag updates when the save returns. The list is not fetched again and the grid is not rebuilt. A system mark drops that row when Hide system is selected.
-- The Windows tray Disconnect remote control button stays off unless a remote desktop read is still running. A finished read was leaving the button on the icon window.
-
-## [0.1.95] - Unreleased
-
-### Fixed
-
-- A dropped management link says trying to reconnect for 30 seconds. The dialog said disconnected as soon as the link dropped.
-- Loading a finished task log no longer drops the controller. A log longer than the connection allows was sent whole, and the controller had to connect again.
+- The Debian package catalog no longer blocks server startup. A repository checked within the last day is not fetched again.
+- The server exits when it is not root, before certificates or the firewall.
+- An empty monitoring schedule no longer aborts the server.
+- A dropped management link says trying to reconnect for 30 seconds.
+- Loading a finished task log no longer drops the controller.
+- The server drops unfinished registrations when it starts and when bulk registration is stopped. A registration connection stays open until bulk registration is shut down or the PIN enrollment is finished.
+- A remote install reaches the Windows agent. The download starts, and the screen does not stay on Waiting for the agent.
+- After accept, the Windows agent saves the registration and opens the management connection. The tray leaves pending.
+- A rejected registration tells the desktop. The hover, the notification, and the open window say registration was rejected, and the machine does not ask again while that bulk registration stays open.
+- An open Windows window follows the service: waiting for approval, rejected, connected, or the no-certificate state after the controller removes the machine.
+- Removing the machine on the controller deletes the certificate and returns the Windows agent to listening.
 
 ## [0.1.94] - 2026-12-03
 
