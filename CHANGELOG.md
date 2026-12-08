@@ -8,6 +8,12 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.113] - Unreleased
+
+### Added
+
+- Active Issues can multi-select rows and Update to rerun those checks, with a Status spinner until each result returns.
+
 ## [0.1.112] - Unreleased
 
 ### Fixed

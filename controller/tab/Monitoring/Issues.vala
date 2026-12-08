@@ -32,7 +32,8 @@ namespace Argus.Controller.Tab.Monitoring
 			this.add_css_class("monitor-issues");
 			this.store = new Argus.Controller.Store.Monitoring.Issues(window.app);
 			this.filter = new Argus.Controller.Filters.MonitorIssues();
-			this.column_grid(new Gtk.FilterListModel(this.store, this.filter));
+			this.column_grid(new Gtk.FilterListModel(this.store, this.filter), true);
+			var selection = (Gtk.MultiSelection) this.grid.model;
 
 			var search = new Gtk.SearchEntry() {
 				placeholder_text = "Search issues…",
@@ -82,6 +83,28 @@ namespace Argus.Controller.Tab.Monitoring
 			};
 			toolbar.append(search);
 			toolbar.append(status);
+			var update = new Gtk.Button.with_label("Update") { visible = false };
+			toolbar.append(update);
+			this.store.bind_property("checking", update, "sensitive",
+				GLib.BindingFlags.SYNC_CREATE | GLib.BindingFlags.INVERT_BOOLEAN);
+			selection.selection_changed.connect((position, count) => {
+				update.visible = !selection.get_selection().is_empty();
+			});
+			selection.items_changed.connect((position, removed, added) => {
+				update.visible = !selection.get_selection().is_empty();
+			});
+			update.clicked.connect(() => {
+				var positions = selection.get_selection();
+				if (positions.is_empty()) {
+					return;
+				}
+				var ids = new int[(int) positions.get_size()];
+				for (var i = 0; i < ids.length; i++) {
+					var row = (Argus.Shared.SQT.MonitorState) selection.get_item(positions.get_nth((uint) i));
+					ids[i] = (int) row.check_id;
+				}
+				this.store.check.begin(ids);
+			});
 			this.content.append(toolbar);
 
 			var pages = new Adw.ViewStack() { vexpand = true };
@@ -105,6 +128,9 @@ namespace Argus.Controller.Tab.Monitoring
 			});
 			this.store.failed.connect((message) => {
 				this.toasts.add_toast(new Adw.Toast("Could not load active issues: " + message));
+			});
+			this.store.check_failed.connect((message) => {
+				this.toasts.add_toast(new Adw.Toast(message));
 			});
 			this.map.connect(() => {
 				this.store.load.begin();

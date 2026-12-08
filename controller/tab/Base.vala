@@ -473,6 +473,9 @@ namespace Argus.Controller.Tab
 		 *  * ''status'' is a centered circle. If the row has a
 		 *    ''tooltip-<name>'' string property, it is used as the
 		 *    mouseover tooltip.
+		 *  * ''monitor-status'' is the Active Issues status. It shows the
+		 *    {@link Argus.Shared.Monitoring.CheckStatus} dot, or a spinner
+		 *    while that value is CHECKING.
 		 *  * ''tick'' is an image.
 		 *  * ''leaf'' is a leaf icon when the int property is not zero.
 		 *    The mouseover says the package is top level. A row whose
@@ -484,7 +487,7 @@ namespace Argus.Controller.Tab
 		 * @param name JSON name. A hyphen is an underscore.
 		 * @param format text, dim-text, controller-kind, recent-created,
 		 *   recent-last-connected, tick-registered, tick-connected, number,
-		 *   bytes, mhz, date, elapsed, cidr, status, tick, leaf, bin, remove,
+		 *   bytes, mhz, date, elapsed, cidr, status, monitor-status, tick, leaf, bin, remove,
 		 *   archive, install, edit, edit-preview, check, rating, or kind
 		 * @param header_column true for the row header
 		 * @return the factory that sets up each cell
@@ -514,6 +517,28 @@ namespace Argus.Controller.Tab
 						};
 						cell.append(dot);
 						item.child = cell;
+						break;
+
+					case "monitor-status":
+						var monitor_dot = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+							css_classes = { "status-dot" },
+							halign = Gtk.Align.CENTER,
+							valign = Gtk.Align.CENTER,
+							hexpand = true,
+							visible = false
+						};
+						var monitor_cell = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+							hexpand = true,
+							vexpand = true
+						};
+						monitor_cell.append(monitor_dot);
+						monitor_cell.append(new Adw.Spinner() {
+							halign = Gtk.Align.CENTER,
+							valign = Gtk.Align.CENTER,
+							hexpand = true,
+							visible = false
+						});
+						item.child = monitor_cell;
 						break;
 
 					case "tick":
@@ -741,6 +766,10 @@ namespace Argus.Controller.Tab
 					case "kind":
 						lookup = "source";
 						break;
+
+					case "monitor-status":
+						this.bind_monitor_status((Gtk.Box) item.child, row, name);
+						return;
 
 					case "check":
 					case "edit-preview":
@@ -1165,6 +1194,50 @@ namespace Argus.Controller.Tab
 				}
 			});
 			return factory;
+		}
+
+		/**
+		 * Keep an Active Issues status cell in sync with its check.
+		 *
+		 * @param cell status cell containing the dot and spinner
+		 * @param row item displayed in the cell
+		 * @param name {@link Argus.Shared.Monitoring.CheckStatus} property
+		 */
+		private void bind_monitor_status(Gtk.Box cell, GLib.Object row, string name)
+		{
+			if (row.get_class().find_property(name) == null) {
+				return;
+			}
+			var dot = (Gtk.Box) cell.get_first_child();
+			var tooltip = "tooltip-" + name;
+			cell.set_data("argus-column-binding", row.bind_property(
+				name, cell.get_last_child(), "visible", GLib.BindingFlags.SYNC_CREATE,
+				(link, from_value, ref to_value) => {
+					var flag = (Argus.Shared.Monitoring.CheckStatus) from_value.get_enum();
+					var css_class = flag.css_class();
+					dot.visible = css_class != "";
+					dot.css_classes = dot.visible ?
+						new string[] { "status-dot", css_class } : new string[] { "status-dot" };
+					var checking = flag == Argus.Shared.Monitoring.CheckStatus.CHECKING;
+					to_value.set_boolean(checking);
+					cell.tooltip_text = null;
+					if (checking) {
+						cell.tooltip_text = flag.label();
+						return true;
+					}
+					var prop = row.get_class().find_property(tooltip);
+					if (prop == null || prop.value_type != GLib.Type.STRING) {
+						return true;
+					}
+					var tip = GLib.Value(GLib.Type.STRING);
+					row.get_property(tooltip, ref tip);
+					var text = tip.get_string();
+					if (text == null || text == "") {
+						return true;
+					}
+					cell.tooltip_text = text;
+					return true;
+				}));
 		}
 
 		/**

@@ -71,6 +71,7 @@ shared_sqv_sources = files(
 )
 shared_core_sources = files(
 	'namespace.vala',
+	'Monitoring/CheckStatus.vala',
 	'Rdp.vala',
 	'Agent.vala',
 	'AgentPending.vala',

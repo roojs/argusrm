@@ -647,8 +647,9 @@ namespace Argus.Agent
 		 * the stdin of the command with that id.
 		 * ''agent.removed'' deletes the stored certificate.
 		 * ''agent.osquery_watch'' start asks ''Process.report''
-		 * once a minute. ''agent.monitor_refresh'' queues one schedule
-		 * pull. Any other method returns.
+		 * once a minute. ''agent.monitor_refresh'' queues a schedule
+		 * pull. ''agent.monitor_check'' queues one selected check.
+		 * Any other method returns.
 		 *
 		 * @param notification notification from the server connection
 		 */
@@ -791,6 +792,12 @@ namespace Argus.Agent
 						this.monitor_refresh_id = 0;
 						this.server.monitor.pull();
 						return false;
+					});
+					return;
+				case "agent.monitor_check":
+					GLib.Idle.add(() => {
+						this.server.monitor.check(notification.args.get(0).get_int());
+						return GLib.Source.REMOVE;
 					});
 					return;
 				default:

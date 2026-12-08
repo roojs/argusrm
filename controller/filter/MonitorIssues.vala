@@ -52,13 +52,13 @@ namespace Argus.Controller.Filters
 			var row = (Argus.Shared.SQT.MonitorState) item;
 			switch (this.status) {
 				case "warning":
-					if (row.current_state != 1) {
+					if (row.current_state != (int) Argus.Shared.Monitoring.CheckStatus.WARNING) {
 						return false;
 					}
 					break;
 
 				case "critical":
-					if (row.current_state != 2) {
+					if (row.current_state != (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL) {
 						return false;
 					}
 					break;

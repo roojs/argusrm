@@ -19,6 +19,10 @@ namespace Argus.Server.SQT
 	{
 		public Application app { get; private set; }
 
+		private Gee.HashMap<int, OLLMrpc.Transport.Connection> pending {
+			get; set; default = new Gee.HashMap<int, OLLMrpc.Transport.Connection>();
+		}
+
 		public MonitorCheck.for_rpc(Application app)
 		{
 			Object();
@@ -36,7 +40,8 @@ namespace Argus.Server.SQT
 				"sync", "S",
 				"schedule", "x",
 				"report", "o",
-				"issues", ""
+				"issues", "",
+				"check", "ai"
 			);
 		}
 
@@ -220,8 +225,11 @@ namespace Argus.Server.SQT
 				return;
 			}
 			var report = data as Argus.Shared.SQT.MonitorState;
-			if (report == null || report.current_state < 0 || report.current_state > 3 ||
-					report.hard_state < -1 || report.hard_state > 3 || report.last_report_seq < 1) {
+			var ok = (int) Argus.Shared.Monitoring.CheckStatus.OK;
+			var unchecked = (int) Argus.Shared.Monitoring.CheckStatus.UNCHECKED;
+			var unknown = (int) Argus.Shared.Monitoring.CheckStatus.UNKNOWN;
+			if (report == null || report.current_state < ok || report.current_state > unknown ||
+				report.hard_state < unchecked || report.hard_state > unknown || report.last_report_seq < 1) {
 				request.reply(new OLLMrpc.Response() {
 					error = new OLLMrpc.Error.INVALID_PARAMS("Invalid monitoring result")
 				});
@@ -277,38 +285,53 @@ namespace Argus.Server.SQT
 				});
 			}
 			var row = rows.get(0);
+			if (this.pending.has_key((int) report.check_id)) {
+				row.check_id = report.check_id;
+				row.view_machine = agent.hostname != "" ? agent.hostname : agent.requester;
+				if (row.view_machine == "") {
+					row.view_machine = agent.id.to_string();
+				}
+				row.view_check_name = checks.get(0).check_name;
+				row.view_service_description = services.get(0).service_description;
+			}
 			if (row.last_report_seq == report.last_report_seq) {
 				request.reply(reply);
-				return;
-			}
-			if (report.current_state == 0) {
-				row.issue_since_ts = 0;
-			}
-			if (report.current_state > 0 && row.issue_since_ts == 0) {
-				row.issue_since_ts = row.current_state > 0 && row.view_issue_since_ts > 0 ?
-					row.view_issue_since_ts : report.observed_ts;
-			}
-			if (row.current_state != report.current_state) {
-				row.last_state_change_ts = report.observed_ts;
-			}
-			if (report.hard_state >= 0 && row.hard_state != report.hard_state) {
-				row.hard_state = report.hard_state;
-				row.last_hard_change_ts = report.observed_ts;
-			}
-			row.copy_from(report, {
-				"id", "check-id", "agent-id", "service-id", "received-ts", "last-state-change-ts",
-				"hard-state", "last-hard-change-ts", "issue-since-ts", "added-dt", "updated-dt", "deleted-dt",
-				"view-machine", "view-check-name", "view-service-description"
-			});
-			row.received_ts = now;
-			if (row.id != 0) {
-				row.updated_dt = (int) now;
-				query.updateById(row);
+			} else {
+				if (report.current_state == ok) {
+					row.issue_since_ts = 0;
+				}
+				if (report.current_state > ok && row.issue_since_ts == 0) {
+					row.issue_since_ts = row.current_state > ok && row.view_issue_since_ts > 0 ?
+						row.view_issue_since_ts : report.observed_ts;
+				}
+				if (row.current_state != report.current_state) {
+					row.last_state_change_ts = report.observed_ts;
+				}
+				if (report.hard_state >= ok && row.hard_state != report.hard_state) {
+					row.hard_state = report.hard_state;
+					row.last_hard_change_ts = report.observed_ts;
+				}
+				row.copy_from(report, {
+					"id", "check-id", "agent-id", "service-id", "received-ts", "last-state-change-ts",
+					"hard-state", "last-hard-change-ts", "issue-since-ts", "added-dt", "updated-dt", "deleted-dt",
+					"view-machine", "view-check-name", "view-service-description", "display-status"
+				});
+				row.received_ts = now;
+				if (row.id != 0) {
+					row.updated_dt = (int) now;
+					query.updateById(row);
+				} else {
+					query.insert(row);
+				}
 				request.reply(reply);
-				return;
 			}
-			query.insert(row);
-			request.reply(reply);
+			OLLMrpc.Transport.Connection controller;
+			if (this.pending.unset((int) row.check_id, out controller) && controller.running) {
+				controller.write(new OLLMrpc.Notification() {
+					method = "controller.monitor_checked",
+					args = OLLMrpc.args("o", row)
+				});
+			}
 		}
 
 		/**
@@ -349,7 +372,8 @@ namespace Argus.Server.SQT
 					monitor_check ON monitor_check.agent_id = monitor_state.agent_id AND
 						monitor_check.check_name = monitor_service.check_name
 				WHERE
-					monitor_state.current_state > 0 AND monitor_state.deleted_dt = 0 AND
+					monitor_state.current_state > $((int) Argus.Shared.Monitoring.CheckStatus.OK) AND
+					monitor_state.deleted_dt = 0 AND
 					agent.status = 1 AND monitor_check.deleted_dt = 0 AND
 					monitor_service.check_id = 0 AND monitor_service.agent_group_id = 0 AND
 					monitor_service.enabled = 1 AND monitor_service.deleted_dt = 0 AND
@@ -369,6 +393,58 @@ namespace Argus.Server.SQT
 				response.retval = OLLMrpc.val("o", rows);
 			}
 			request.reply(response);
+		}
+
+		/**
+		 * Ask connected agents to run the selected checks.
+		 *
+		 * @param request inbound RPC from a controller
+		 * @param ids check IDs from the Active Issues selection
+		 */
+		public void check(OLLMrpc.Request request, int[] ids)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			var reply = new OLLMrpc.Response() {
+				msg = "ok"
+			};
+			if (ids.length == 0) {
+				request.reply(reply);
+				return;
+			}
+
+			var parts = new string[ids.length];
+			for (var i = 0; i < ids.length; i++) {
+				parts[i] = ids[i].to_string();
+			}
+			var found = new Gee.ArrayList<Argus.Shared.SQT.MonitorCheck>();
+			Argus.Shared.SQT.MonitorCheck.query(this.app.db).select(@"
+				WHERE
+					id IN ($(string.joinv(",", parts))) AND deleted_dt = 0
+				", found);
+
+			var accepted = new Gee.ArrayList<int>();
+			foreach (var check in found) {
+				var id = (int) check.id;
+				var target = this.app.ssl_listen.by_id.get((int) check.agent_id);
+				if (target == null || !target.running) {
+					continue;
+				}
+				target.write(new OLLMrpc.Notification() {
+					method = "agent.monitor_check",
+					args = OLLMrpc.args("i", id)
+				});
+				if (!target.running) {
+					continue;
+				}
+				this.pending.set(id, request.connection);
+				accepted.add(id);
+			}
+			if (accepted.size != 0) {
+				reply.retval = OLLMrpc.val("ai", accepted.to_array(), accepted.size);
+			}
+			request.reply(reply);
 		}
 	}
 }

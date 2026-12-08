@@ -212,6 +212,12 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
   - The displayed severity comes from `current_state`. `hard_state` remains the separately confirmed status and does not gate the list.
   - The rows include the issue start, last report time, and plugin output. The list also fills in `view_machine`, `view_check_name`, and `view_service_description` from the related tables. Timestamps are Unix seconds.
 
+### `MonitorCheck.check`
+
+- Socket: controller Unix socket or authenticated controller app TLS socket.
+- Direction: controller to server. Arguments `ai`: the check IDs from `MonitorCheck.issues`.
+- Reply `msg`: `ok`. `retval` `ai`: accepted check IDs, omitted if none were sent. A missing ID had no live agent connection.
+
 ### `MonitorSummary.list`
 
 - Socket: Unix socket or controller TLS connection. Agents cannot call it.
@@ -262,7 +268,10 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `retval` `o`: an array of `SystemInfo` rows. One row per host that has sent `system_info` (and whose `agent_id` is still in `agent` when `agent_id` is zero).
 - `os_version` and `logged_in_users` in that reply are included only when their `agent_id` is in `agent`.
 - Startup deletes `system_info` rows whose `agent_id` is not in `agent`.
-- With `join` true, the row also carries `logged-in-users`, `operating_system` (`name` and `version`), `major`, `minor`, `patch`, `build`, `platform`, `platform_like`, `codename`, `arch`, `os_updated`, `os_status`, `os_eol`, `os_latest`, `pkgs_updated`, `pkgs_status`, `pkgs_updates`, and `reboot_required`. `os_updated`, `os_status`, `os_eol`, and `os_latest` come from `os_releases` (`1` up to date, `2` update available, `0` EOL, `-1` unchecked or unmatched). `pkgs_updated`, `pkgs_status`, and `pkgs_updates` come from `os_version` and `package_updates` (`1` up to date, `0` updates available, `-1` unchecked or unsupported). `logged-in-users` is `GROUP_CONCAT(DISTINCT logged_in_users.user)` excluding `login`, `reboot`, and `runlevel` (case-insensitive). A host with no `os_version` row, or no session, stays in the list and those fields are empty.
+- With `join` true, the row also carries `logged-in-users`, `operating_system` (`name` and `version`), `major`, `minor`, `patch`, `build`, `platform`, `platform_like`, `codename`, `arch`, `os_updated`, `os_status`, `os_eol`, `os_latest`, `pkgs_updated`, `pkgs_status`, `pkgs_updates`, and `reboot_required`.
+- `os_updated`, `os_status`, `os_eol`, and `os_latest` come from `os_releases`. `os_status` uses the NRPE severity codes: `0` up to date, `1` newer release available, `2` end of life, `-1` unchecked or unmatched.
+- `pkgs_updated`, `pkgs_status`, and `pkgs_updates` come from `os_version` and `package_updates`. `pkgs_status` is `0` up to date, `2` updates waiting, or `-1` unchecked or unsupported.
+- `logged-in-users` is `GROUP_CONCAT(DISTINCT logged_in_users.user)` excluding `login`, `reboot`, and `runlevel` (case-insensitive). A host with no `os_version` row, or no session, stays in the list and those fields are empty.
 - `logged-in-users` is not a column of `system_info`. The list reads rows already stored. It does not ask the agent.
 - `major`, `minor`, and `patch` are text here, so a missing row stays blank. They are not columns of `system_info`.
 - A caller that is not a controller is `controller only`.
@@ -274,6 +283,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Direction: controller calls the server.
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array of `OsVersion` rows (`deleted_dt = 0`) for that `agent_id`. An `agent_id` less than one returns an empty array.
+- `pkgs_status` uses the same codes as `SystemInfo.list`: `0` up to date, `2` updates waiting, `-1` unchecked or unsupported.
 - A caller that is not a controller is `controller only`.
 - ℹ️ The method is `shared/OSQuery/OsVersion.vala`. `Store.MachineGeneral` calls it.
 
@@ -548,6 +558,11 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 - Arguments: none. Reply: none.
 - Sent after `MonitorService.save` changes defaults or a machine override. The agent queues a [`MonitorCheck.schedule`](#monitorcheckschedule) pull using its last cutoff.
 
+### `agent.monitor_check`
+
+- Socket: the owning agent's app TLS socket. Direction: server to agent.
+- Arguments `i`: one accepted check ID. Reply: none.
+
 ### `agent.send`
 
 - 🔷 A later notification can follow up on a running command. The method is `agent.send`, and it has an id.
@@ -583,6 +598,12 @@ The agent does not do this. The handler is `server/Command.vala`.
 
 - 🔷 The controller calls this on the server. The server then sends the `send` notification to the agent that accepted that `run`.
 - 💩 Arguments `is`: identifier, then the text. The same callers as `Command.run`.
+
+### `controller.monitor_checked`
+
+- Socket: the controller socket that submitted `MonitorCheck.check`. Direction: server to controller.
+- Arguments `o`: the saved `Argus.MonitorState`, including its `check_id` and issue display fields. Reply: none.
+- Sent after `MonitorCheck.report` stores a result for a check ID that was accepted by `MonitorCheck.check`.
 
 ### `controller.stdin`
 

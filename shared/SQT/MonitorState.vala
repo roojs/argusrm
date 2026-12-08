@@ -34,12 +34,28 @@ namespace Argus.Shared.SQT
 		public int64 service_id { get; set; default = 0; }
 
 		/**
-		 * Latest check status, or -1 before the first result.
+		 * Latest {@link Monitoring.CheckStatus} as an integer.
+		 * The server validates it before storing the report.
 		 */
 		public int current_state { get; set; default = -1; }
 
 		/**
-		 * Last confirmed status, or -1 before confirmation.
+		 * Controller-only severity, or CHECKING while awaiting a result.
+		 */
+		public Monitoring.CheckStatus display_status {
+			get; set; default = Monitoring.CheckStatus.UNCHECKED;
+		}
+
+		/**
+		 * Tooltip for the value shown by the Status renderer.
+		 */
+		public string tooltip_display_status {
+			get { return this.display_status.label(); }
+		}
+
+		/**
+		 * Last confirmed {@link Monitoring.CheckStatus} as an integer,
+		 * or -1 before confirmation.
 		 */
 		public int hard_state { get; set; default = -1; }
 
@@ -67,9 +83,6 @@ namespace Argus.Shared.SQT
 		public string view_check_name { get; set; default = ""; }
 		public string view_service_description { get; set; default = ""; }
 
-		// Agent-only delivery count, not stored or sent over RPC.
-		public int send_attempts = 0;
-
 		/**
 		 * Prefer the description, with the check name as a fallback.
 		 */
@@ -81,39 +94,11 @@ namespace Argus.Shared.SQT
 		}
 
 		/**
-		 * Status dot code used by the controller's standard grid.
+		 * Tooltip for the latest NRPE status in the monitoring grid.
 		 */
-		public int view_status {
+		public string tooltip_current_state {
 			get {
-				switch (this.current_state) {
-					case 0:
-						return 1;
-					case 2:
-						return 0;
-					case 1:
-					case 3:
-						return 2;
-					default:
-						return -1;
-				}
-			}
-		}
-
-		/**
-		 * Tooltip for view_status, using the grid's tooltip prefix.
-		 */
-		public string tooltip_view_status {
-			get {
-				switch (this.current_state) {
-					case 0:
-						return "OK";
-					case 1:
-						return "Warning";
-					case 2:
-						return "Critical";
-					default:
-						return "Unknown";
-				}
+				return ((Monitoring.CheckStatus) this.current_state).label();
 			}
 		}
 
@@ -159,6 +144,9 @@ namespace Argus.Shared.SQT
 				return;
 			}
 			switch (prop.name) {
+				case "display-status":
+					return;
+
 				case "view-machine":
 				case "view-check-name":
 				case "view-service-description":

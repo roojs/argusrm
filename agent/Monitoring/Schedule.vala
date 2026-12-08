@@ -41,10 +41,14 @@ namespace Argus.Agent.Monitoring
 		}
 
 		/**
-		 * Latest unacknowledged result for each check ID.
+		 * Latest unsent result for each check ID.
 		 */
-		private Gee.HashMap<string, Argus.Shared.SQT.MonitorState> pending_reports {
-			get; set; default = new Gee.HashMap<string, Argus.Shared.SQT.MonitorState>();
+		private Gee.HashMap<int, Argus.Shared.SQT.MonitorState> pending_reports {
+			get; set; default = new Gee.HashMap<int, Argus.Shared.SQT.MonitorState>();
+		}
+
+		private Gee.HashSet<int> requested {
+			get; set; default = new Gee.HashSet<int>();
 		}
 
 		private unowned Connection connection;
@@ -99,6 +103,7 @@ namespace Argus.Agent.Monitoring
 				}
 				if (row.enabled == 0) {
 					if (index < this.services.size) {
+						this.requested.remove((int) this.services.get(index).check_id);
 						this.services.remove_at(index);
 						reschedule = true;
 					}
@@ -112,6 +117,7 @@ namespace Argus.Agent.Monitoring
 				}
 				var service = this.services.get(index);
 				if (service.check_id != row.check_id) {
+					this.requested.remove((int) service.check_id);
 					row.due_at = GLib.get_monotonic_time();
 					this.services.set(index, row);
 					reschedule = true;
@@ -142,6 +148,30 @@ namespace Argus.Agent.Monitoring
 		}
 
 		/**
+		 * Queue one enabled check ahead of its scheduled time.
+		 *
+		 * @param id check ID for this machine from the server
+		 */
+		internal void check(int id)
+		{
+			foreach (var service in this.services) {
+				if ((int) service.check_id != id) {
+					continue;
+				}
+				this.requested.add(id);
+				break;
+			}
+			if (!this.requested.contains(id)) {
+				return;
+			}
+			if (this.wake_id != 0) {
+				GLib.Source.remove(this.wake_id);
+				this.wake_id = 0;
+			}
+			this.run.begin();
+		}
+
+		/**
 		 * Stop checks and discard state for the old registration.
 		 */
 		internal void stop()
@@ -152,6 +182,7 @@ namespace Argus.Agent.Monitoring
 			}
 			this.services.clear();
 			this.pending_reports.clear();
+			this.requested.clear();
 			this.cutoff = 0;
 		}
 
@@ -164,13 +195,18 @@ namespace Argus.Agent.Monitoring
 				return;
 			}
 			this.services.sort((a, b) => {
+				var a_requested = this.requested.contains((int) a.check_id);
+				var b_requested = this.requested.contains((int) b.check_id);
+				if (a_requested != b_requested) {
+					return a_requested ? -1 : 1;
+				}
 				if (a.due_at < b.due_at) {
 					return -1;
 				}
 				return a.due_at == b.due_at ? 0 : 1;
 			});
 			var service = this.services.get(0);
-			if (service.due_at > GLib.get_monotonic_time()) {
+			if (!this.requested.contains((int) service.check_id) && service.due_at > GLib.get_monotonic_time()) {
 				var wake = new GLib.TimeoutSource(0);
 				wake.set_ready_time(service.due_at);
 				wake.set_callback(() => {
@@ -181,15 +217,16 @@ namespace Argus.Agent.Monitoring
 				this.wake_id = wake.attach(null);
 				return;
 			}
+			var requested = this.requested.remove((int) service.check_id);
 			this.running = true;
 			// avoid async vala ctor bug
 			var client = new Client();
 			client.timeout_sec = (uint) service.timeout_sec;
-			var status = 3;
+			var status = Argus.Shared.Monitoring.CheckStatus.UNKNOWN;
 			var failure = "";
 			var started_at = GLib.get_monotonic_time();
 			try {
-				status = yield client.run(service.check_name);
+				status = (Argus.Shared.Monitoring.CheckStatus) (yield client.run(service.check_name));
 			} catch (GLib.Error e) {
 				failure = e.message;
 			}
@@ -199,15 +236,15 @@ namespace Argus.Agent.Monitoring
 				return;
 			}
 			var attempt = (int64) 1;
-			if (status == service.current_state && status != service.hard_state) {
+			if ((int) status == service.current_state && (int) status != service.hard_state) {
 				attempt = service.attempt + 1;
 			}
-			var state_changed = status != service.current_state;
+			var state_changed = (int) status != service.current_state;
 			var previous_hard_state = service.hard_state;
-			service.current_state = status;
+			service.current_state = (int) status;
 			service.attempt = attempt;
-			if (status == 0 || attempt >= service.max_check_attempts) {
-				service.hard_state = status;
+			if (status == Argus.Shared.Monitoring.CheckStatus.OK || attempt >= service.max_check_attempts) {
+				service.hard_state = (int) status;
 			}
 			service.summary = failure != "" ? failure : client.summary;
 			service.perfdata = client.perfdata;
@@ -216,7 +253,7 @@ namespace Argus.Agent.Monitoring
 				service.retry_interval_sec : service.check_interval_sec;
 			service.due_at = service.finished_at + int64.min(interval,
 				(int64.MAX - service.finished_at) / GLib.TimeSpan.SECOND) * GLib.TimeSpan.SECOND;
-			if (state_changed || previous_hard_state != service.hard_state) {
+			if (state_changed || previous_hard_state != service.hard_state || requested) {
 				this.result_changed(service, (service.finished_at - started_at) / GLib.TimeSpan.MILLISECOND);
 			}
 			this.running = false;
@@ -224,9 +261,9 @@ namespace Argus.Agent.Monitoring
 		}
 
 		/**
-		 * Queue the latest result and try to send it.
+		 * Queue a changed or manually requested result and try to send it.
 		 *
-		 * @param service the service whose result changed
+		 * @param service the service whose check finished
 		 * @param elapsed_ms how long the check took in milliseconds
 		 */
 		private void result_changed(Argus.Shared.SQT.MonitorService service, int64 elapsed_ms)
@@ -244,12 +281,12 @@ namespace Argus.Agent.Monitoring
 				plugin_output = service.summary.make_valid(),
 				last_perfdata = service.perfdata.make_valid()
 			};
-			this.pending_reports.set(report.check_id.to_string(), report);
+			this.pending_reports.set((int) report.check_id, report);
 			this.send();
 		}
 
 		/**
-		 * Send queued results, with at most three attempts per result.
+		 * Attempt each queued result once when connected.
 		 */
 		internal void send()
 		{
@@ -259,29 +296,23 @@ namespace Argus.Agent.Monitoring
 			}
 			foreach (var key in this.pending_reports.keys.to_array()) {
 				var report = this.pending_reports.get(key);
+				var log_id = (int) report.check_id;
+				this.pending_reports.unset(key);
 				var request = new OLLMrpc.Request() {
 					method = "MonitorCheck.report",
 					args = OLLMrpc.args("o", report)
 				};
-				var response = (OLLMrpc.Response?) null;
-				report.send_attempts++;
 				try {
-					response = opened.call(request);
-				} catch (GLib.Error e) {
-					GLib.warning("Could not send a monitoring result: %s", e.message);
-				}
-				if (response != null && response.error != null) {
-					GLib.warning("Monitoring result was not saved: %s", response.error.message);
-				}
-				var acknowledged = response != null && response.error == null && response.msg == "ok";
-				if ((acknowledged || report.send_attempts == 3) &&
-						this.pending_reports.get(key) == report) {
-					this.pending_reports.unset(key);
-					if (!acknowledged) {
-						GLib.warning("Monitoring result for check %s was dropped after three attempts", key);
+					var response = opened.call(request);
+					if (response.error != null) {
+						GLib.warning("Monitoring result for check %d was rejected: %s",
+							log_id, response.error.message);
+					} else if (response.msg != "ok") {
+						GLib.warning("Unexpected monitoring reply for check %d: %s",
+							log_id, response.msg);
 					}
-				}
-				if (response == null) {
+				} catch (GLib.Error e) {
+					GLib.warning("Could not send monitoring result for check %d: %s", log_id, e.message);
 					return;
 				}
 			}

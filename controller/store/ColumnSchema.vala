@@ -196,6 +196,21 @@ namespace Argus.Controller.Store
 					}
 					return ret;
 
+				case "monitor-status":
+					ret.css_class = ((Argus.Shared.Monitoring.CheckStatus) value.get_enum()).css_class();
+					var monitor_tip = row.get_class().find_property("tooltip-" + this.name);
+					if (monitor_tip == null || monitor_tip.value_type != GLib.Type.STRING) {
+						return ret;
+					}
+					var monitor_val = GLib.Value(GLib.Type.STRING);
+					row.get_property("tooltip-" + this.name, ref monitor_val);
+					var monitor_text = monitor_val.get_string();
+					if (monitor_text != null) {
+						ret.val = monitor_text;
+						ret.tooltip = monitor_text;
+					}
+					return ret;
+
 				case "status":
 					switch (value.get_int()) {
 						case 1:
