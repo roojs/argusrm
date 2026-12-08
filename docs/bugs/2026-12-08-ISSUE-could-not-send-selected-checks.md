@@ -50,9 +50,47 @@ None.
 
 - Takeaway: both Updates were accepted and each of the three checks reported a result. The toast is the controller failing to read the accepted IDs.
 
+- `/tmp/ai-retval-probe`, 2026-12-08. Packed `{ 11, 22, 33 }` with `OLLMrpc.val("ai", …)` and read it back through `OLLMrpc.Bin.Stream`.
+
+```
+before round trip
+packed type=GVariant
+packed holds_variant=true
+packed variant_type=ai children=3
+packed variant [0]=11
+packed variant [1]=22
+packed variant [2]=33
+packed int_cast length=6
+packed int_cast [0]=84
+packed int_cast [1]=0
+packed int_cast [2]=-1200140048
+packed int_cast [3]=22605
+packed int_cast [4]=0
+packed int_cast [5]=0
+after round trip
+reply type=GVariant
+reply holds_variant=true
+reply variant_type=ai children=3
+reply variant [0]=11
+reply variant [1]=22
+reply variant [2]=33
+reply int_cast length=6
+reply int_cast [0]=84
+reply int_cast [1]=0
+reply int_cast [2]=-1200099840
+reply int_cast [3]=22605
+reply int_cast [4]=0
+reply int_cast [5]=0
+words type=GStrv length=2
+words [0]=alpha
+words [1]=beta
+```
+
+- Takeaway: after the same codec the client uses, `dup_variant()` returns 11, 22, and 33. `(int[])` returns six words from the value struct, not those IDs. `(string[])` still returns `alpha` and `beta`.
+
 #### Debug code added (remove when complete)
 
-None.
+- `/tmp/ai-retval-probe.vala` packs `{ 11, 22, 33 }` with `OLLMrpc.val("ai", ids, ids.length)`, writes the reply through `OLLMrpc.Bin.Stream`, and prints the reads. Not part of the Argus build.
 
 ### Proposed fix
 
