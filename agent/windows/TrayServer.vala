@@ -147,6 +147,7 @@ namespace Argus.Agent.Windows
 			} else {
 				this.registration.status = Argus.Shared.Register.Status.REGISTERED;
 				this.application.state_changed();
+				this.application.attach_connection();
 			}
 		}
 
@@ -471,7 +472,10 @@ namespace Argus.Agent.Windows
 			if (!this.browse_line_address(line, out host, out port)) {
 				return true;
 			}
-			if (!this.application.browse.bulk) {
+			var signed_early = GLib.Path.build_filename(
+				this.application.data_dir, "client.pem");
+			if (!this.application.browse.bulk &&
+				!GLib.FileUtils.test(signed_early, GLib.FileTest.EXISTS)) {
 				this.registration.phase = Argus.Shared.Register.Phase.AWAITING_PIN;
 				this.registration.status = Argus.Shared.Register.Status.NEED_PIN;
 				this.application.state_changed();
@@ -489,6 +493,13 @@ namespace Argus.Agent.Windows
 			if (code != 0 &&
 				this.registration.detail == "This machine is already registered." &&
 				GLib.FileUtils.test(signed, GLib.FileTest.EXISTS)) {
+				if (this.browse_poll_id != 0) {
+					GLib.Source.remove(this.browse_poll_id);
+					this.browse_poll_id = 0;
+				}
+				this.registration.phase = Argus.Shared.Register.Phase.SUCCEEDED;
+				this.registration.status = Argus.Shared.Register.Status.REGISTERED;
+				this.application.state_changed();
 				GLib.Idle.add(() => {
 					this.application.attach_connection();
 					return false;

@@ -269,6 +269,9 @@ namespace Argus.Agent.OSQuery
 				var boot = new OLLMrpc.Request() {
 					method = "Task.agent_boot"
 				};
+				if (install_log.length > 30000) {
+					install_log = install_log.substring(install_log.length - 30000);
+				}
 				if (install_log != "") {
 					boot.args = OLLMrpc.args("s", install_log);
 				}

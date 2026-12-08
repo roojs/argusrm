@@ -8,6 +8,12 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.127] - Unreleased
+
+### Fixed
+
+- After a Windows self-upgrade the tray leaves the listening screen. A saved certificate is the registered machine, and the install result is sent from the end of the install log.
+
 ## [0.1.126] - Unreleased
 
 ### Added
