@@ -270,7 +270,7 @@ namespace Argus.Shared
 			var close_button =
 				new Gtk.Button.from_icon_name("window-close-symbolic") {
 					tooltip_text = "Close",
-					css_classes = {"flat"}
+					css_classes = {"flat", "windows-close"}
 				};
 			close_button.clicked.connect(() => {
 				this.request_close();

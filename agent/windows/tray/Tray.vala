@@ -134,7 +134,8 @@ namespace Argus.Agent.Windows
 		 * Connect to the local Windows service and query its initial status.
 		 *
 		 * Tries ''127.0.0.1'' ports 4142 through 4151. A port that does not
-		 * accept within one second is skipped. The first that accepts is
+		 * finish ''AgentService.hello'' within one second is skipped.
+		 * Another program can accept 4143, so a bare TCP accept is not
 		 * the service.
 		 */
 		private async void connect_service()
@@ -143,69 +144,81 @@ namespace Argus.Agent.Windows
 				return;
 			}
 			this.connecting = true;
-			var chosen = 0;
 			for (var port = 4142; port < 4152; port++) {
-				var probe = new GLib.SocketClient();
-				var cancel = new GLib.Cancellable();
-				var pending = true;
-				GLib.Timeout.add_seconds(1, () => {
-					if (pending) {
-						cancel.cancel();
-					}
-					return false;
-				});
-				try {
-					var opened = yield probe.connect_to_host_async(
-						"127.0.0.1", (uint16) port, cancel);
-					pending = false;
-					try {
-						opened.close(null);
-					} catch (GLib.Error close_error) {
-						GLib.warning("%s", close_error.message);
-					}
-					chosen = port;
-					break;
-				} catch (GLib.Error e) {
-					pending = false;
-					continue;
-				}
-			}
-			if (chosen == 0) {
-				this.connecting = false;
-				this.waits++;
-				return;
-			}
-			var path = "tcp://127.0.0.1:%d".printf(chosen);
-			if (this.rpc.socket_path != path) {
+				var path = "tcp://127.0.0.1:%d".printf(port);
+				this.rpc.disconnect();
 				this.rpc = new OLLMrpc.Client.SocketSession("", "", path);
 				this.rpc.notification.connect(this.on_notification);
-			}
-			GLib.debug("tray rpc %s", path);
-			var ok = yield this.rpc.connect(new OLLMrpc.Request() {
-				method = "AgentService.hello",
-				args = OLLMrpc.args("is", 1, "argus-tray")
-			});
-			if (!ok) {
+				GLib.debug("tray rpc %s", path);
+				var hello_ok = false;
+				var hello_done = false;
+				var resumed = false;
+				SourceFunc resume = this.connect_service.callback;
+				uint timeout_id = 0;
+				this.rpc.connect.begin(new OLLMrpc.Request() {
+					method = "AgentService.hello",
+					args = OLLMrpc.args("is", 1, "argus-tray")
+				}, null, (obj, res) => {
+					try {
+						hello_ok = this.rpc.connect.end(res);
+					} catch (GLib.Error e) {
+						hello_ok = false;
+					}
+					hello_done = true;
+					GLib.Idle.add(() => {
+						if (resumed) {
+							return false;
+						}
+						resumed = true;
+						resume();
+						return false;
+					});
+				});
+				timeout_id = GLib.Timeout.add_seconds(1, () => {
+					timeout_id = 0;
+					if (!hello_done) {
+						this.rpc.disconnect();
+					}
+					GLib.Idle.add(() => {
+						if (resumed) {
+							return false;
+						}
+						resumed = true;
+						resume();
+						return false;
+					});
+					return false;
+				});
+				yield;
+				if (timeout_id != 0) {
+					GLib.Source.remove(timeout_id);
+				}
+				if (!hello_ok) {
+					this.rpc.disconnect();
+					continue;
+				}
+				try {
+					var resp = yield this.rpc.call(new OLLMrpc.Request() {
+						method = "AgentService.status"
+					});
+					this.apply_service_status(resp);
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+					this.rpc.disconnect();
+					continue;
+				}
 				this.connecting = false;
-				this.waits++;
+				if (!this.started) {
+					this.started = true;
+				}
+				if (this.dialog == Dialog.REGISTRATION && this.waiting_service) {
+					this.waiting_service = false;
+				}
+				this.sync_open_window();
 				return;
 			}
-			try {
-				var resp = yield this.rpc.call(new OLLMrpc.Request() {
-					method = "AgentService.status"
-				});
-				this.apply_service_status(resp);
-			} catch (GLib.Error e) {
-				GLib.warning("%s", e.message);
-			}
 			this.connecting = false;
-			if (!this.started) {
-				this.started = true;
-			}
-			if (this.dialog == Dialog.REGISTRATION && this.waiting_service) {
-				this.waiting_service = false;
-			}
-			this.sync_open_window();
+			this.waits++;
 		}
 
 		/**
@@ -457,6 +470,7 @@ namespace Argus.Agent.Windows
 					this.status_notice.heading_label.label = "The agent is connected.";
 					this.status_notice.body_label.label =
 						"Connected to the management server.";
+					this.status_notice.logo.visible = true;
 				}
 				this.status_notice.body_label.visible = true;
 				this.status_notice.actions.visible = false;
@@ -521,6 +535,7 @@ namespace Argus.Agent.Windows
 					this.status_notice.heading_label.label = "The agent is connected.";
 					this.status_notice.body_label.label =
 						"Connected to the management server.";
+					this.status_notice.logo.visible = true;
 					this.status_notice.body_label.visible = true;
 					this.status_notice.actions.visible = false;
 					if (was == Dialog.CONNECTED) {
@@ -855,6 +870,14 @@ namespace Argus.Agent.Windows
 					if (!this.gtk_up) {
 						Adw.init();
 						this.gtk_up = true;
+						var screen = (!) Gdk.Display.get_default();
+						Gtk.IconTheme.get_for_display(screen).add_resource_path(
+							"/argusrm/icons");
+						var windows_style = new Gtk.CssProvider();
+						windows_style.load_from_resource("/argusrm/windows.css");
+						Gtk.StyleContext.add_provider_for_display(
+							screen, windows_style,
+							Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 					}
 					if (this.link_attempt || this.restarting) {
 						if (this.dialog != Dialog.NONE && this.dialog != Dialog.REGISTRATION) {
@@ -1003,6 +1026,9 @@ namespace Argus.Agent.Windows
 					this.status_notice = new Argus.Shared.Notice(heading, detail);
 					this.status_notice.title =
 						"Argus Remote Management Agent " + Argus.VERSION;
+					if (this.connected) {
+						this.status_notice.logo.visible = true;
+					}
 					if (this.remote_active) {
 						this.status_notice.add_response("disconnect", "Disconnect remote control");
 					}
@@ -1015,8 +1041,8 @@ namespace Argus.Agent.Windows
 					if (offer_register) {
 						this.status_notice.add_response("register", "Register");
 					}
-					if (!version_mismatch && !this.restarting) {
-						this.status_notice.add_response("restart", "Restart");
+					if (this.status_notice.actions.get_first_child() == null) {
+						this.status_notice.actions.visible = false;
 					}
 					this.status_notice.responded.connect((response) => {
 						if (response == "disconnect") {
@@ -1133,6 +1159,14 @@ namespace Argus.Agent.Windows
 						if (!this.gtk_up) {
 							Adw.init();
 							this.gtk_up = true;
+							var screen = (!) Gdk.Display.get_default();
+							Gtk.IconTheme.get_for_display(screen).add_resource_path(
+								"/argusrm/icons");
+							var windows_style = new Gtk.CssProvider();
+							windows_style.load_from_resource("/argusrm/windows.css");
+							Gtk.StyleContext.add_provider_for_display(
+								screen, windows_style,
+								Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 						}
 						if (this.dialog == Dialog.NONE) {
 							this.status_notice = new Argus.Shared.Notice(title, detail);
@@ -1170,7 +1204,7 @@ namespace Argus.Agent.Windows
 						this.restart_proc = null;
 						this.restarting = false;
 						if (code == 0) {
-							this.set_tip("Argus RM Agent");
+							this.set_tip("Starting up");
 							this.balloon(
 								"Argus RM Agent " + Argus.VERSION,
 								"The agent service has been restarted.");
@@ -1186,6 +1220,14 @@ namespace Argus.Agent.Windows
 						if (!this.gtk_up) {
 							Adw.init();
 							this.gtk_up = true;
+							var screen = (!) Gdk.Display.get_default();
+							Gtk.IconTheme.get_for_display(screen).add_resource_path(
+								"/argusrm/icons");
+							var windows_style = new Gtk.CssProvider();
+							windows_style.load_from_resource("/argusrm/windows.css");
+							Gtk.StyleContext.add_provider_for_display(
+								screen, windows_style,
+								Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 						}
 						if (this.dialog != Dialog.NONE) {
 							return false;
@@ -1309,7 +1351,7 @@ namespace Argus.Agent.Windows
 				icon = this.load_icon(),
 			};
 			copy_wide(&this.nid.tip[0],
-				g_utf8_to_utf16("Not registered — listening for server broadcast"), 127);
+				g_utf8_to_utf16("Argus RM Agent " + Argus.VERSION + "\nStarting up"), 127);
 			this.nid.tip[127] = 0;
 			if (!Shell_NotifyIconW(NIM_ADD, &this.nid)) {
 				OutputDebugStringW(g_utf8_to_utf16(
@@ -1328,15 +1370,19 @@ namespace Argus.Agent.Windows
 		 * Set the tray tip.
 		 *
 		 * Same ''NIM_MODIFY'' as Snappr ''TrayKeeper.set_tip''.
-		 * The service sends ''Connected to management server'' or
-		 * ''Disconnected''.
+		 * The first line is ''Argus RM Agent'' and the release. The
+		 * status sentence follows it.
 		 *
-		 * @param text tip shown on the icon
+		 * @param text status sentence, after the release line
 		 */
 		private void set_tip(string text)
 		{
 			if (!this.added) {
 				return;
+			}
+			var shown = "Argus RM Agent " + Argus.VERSION;
+			if (text != "") {
+				shown = shown + "\n" + text;
 			}
 			try {
 				copy_wide(&this.nid.tip[0], "".to_utf16(), 127);
@@ -1347,7 +1393,7 @@ namespace Argus.Agent.Windows
 			this.nid.flags = NIF_TIP | NIF_SHOWTIP;
 			Shell_NotifyIconW(NIM_MODIFY, &this.nid);
 			try {
-				copy_wide(&this.nid.tip[0], text.to_utf16(), 127);
+				copy_wide(&this.nid.tip[0], shown.to_utf16(), 127);
 			} catch (GLib.ConvertError e) {
 				return;
 			}
@@ -1405,10 +1451,13 @@ namespace Argus.Agent.Windows
 			if (!this.gtk_up) {
 				Adw.init();
 				this.gtk_up = true;
-			}
-			var screen = Gdk.Display.get_default();
-			if (screen != null) {
+				var screen = (!) Gdk.Display.get_default();
 				Gtk.IconTheme.get_for_display(screen).add_resource_path("/argusrm/icons");
+				var windows_style = new Gtk.CssProvider();
+				windows_style.load_from_resource("/argusrm/windows.css");
+				Gtk.StyleContext.add_provider_for_display(
+					screen, windows_style,
+					Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 			}
 			if (this.register_status == Argus.Shared.Register.Status.REGISTERED &&
 					!open_registration) {

@@ -8,6 +8,54 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.135] - Unreleased
+
+### Changed
+
+- Windows agent dialogs keep a drop shadow around the square frame.
+
+## [0.1.134] - Unreleased
+
+### Changed
+
+- Windows agent dialogs fill the frame. The caption is regular weight, and the close mark is a larger X without a circle behind it.
+
+## [0.1.133] - Unreleased
+
+### Changed
+
+- Windows agent dialogs use a square frame. The close control is a square that turns red under the pointer.
+
+## [0.1.132] - Unreleased
+
+### Changed
+
+- The Windows tray hover starts with Argus RM Agent and the release. Until the service reports, it says starting up.
+
+## [0.1.131] - Unreleased
+
+### Changed
+
+- The Windows connected dialog shows the Argus logo and only a close control.
+
+## [0.1.130] - Unreleased
+
+### Fixed
+
+- After a Windows upgrade the tray follows the new agent. It was attaching to another local program, so the window stayed on the opening screen while the management server already showed the machine connected.
+
+## [0.1.129] - Unreleased
+
+### Changed
+
+- The Windows tray's connected dialog no longer offers Restart. That action stays on the tray menu. The dialog closes with the window close control.
+
+## [0.1.128] - Unreleased
+
+### Fixed
+
+- The Windows agent keeps one management connection. A second dial was replacing it every second, so the tray alternated between connecting and not connecting.
+
 ## [0.1.127] - Unreleased
 
 ### Fixed

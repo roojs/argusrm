@@ -154,6 +154,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Direction: controller calls the server.
 - Arguments `i`: `agent.id`.
 - Deletes that row, writes `agent.removed` on its app socket, closes that socket, and refreshes the address allowlist.
+- Broadcasts `event.agent` with action `removed`. No arguments.
 - An unknown id is `unknown machine`. A caller that is not a controller is `controller only`.
 - ℹ️ The method is `server/SQT/Agent.vala`.
 
@@ -519,7 +520,7 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 ### `event.agent`
 
 - 🔷 Broadcast. The app socket sends it.
-- 💩 Action `connected` is a known certificate joining. Argument `s` is that certificate fingerprint. Action `disconnected` is that socket stopping. Action `accepted` is `Offering.accept` making a pending certificate permanent.
+- 💩 Action `connected` is a known certificate joining. Argument `s` is that certificate fingerprint. Action `disconnected` is that socket stopping. Action `accepted` is `Offering.accept` making a pending certificate permanent. Action `removed` is `Agent.remove` deleting that machine. No arguments.
 - ℹ️ The agent page reloads on this notification.
 
 ### `event.task`
@@ -765,6 +766,7 @@ Controller calls for the script library and tasks. Defined in [7.1](plans/7.1-ta
 - `Script.create` `ss`, `update` `is`, `read` `i`, `list` `i`, `search` `sss` (`platform`, `app`, `action` -> `o` array), `enable` `ii`, `disable` `ii`, `agents` `i`
 - `Task.create` `o`, `update` `o`, `list`, `target` `iai`, `watch` `i`, `approve` `ib`, `submit` `oaib` (`task`, `ai` `agent_ids`, `watch` -> `o` targets), `duplicate` `i`, `targets` `i`, `all_targets` (no args -> `o` joined targets), `logs` `i` (`target_id` -> `as` `[stdout, stderr, stdin]`), `agent_boot` (no registered arguments; an optional `s` install log may be present on the request)
 - `Task.submit` stores `dist_version_id` on `task`. `0` means the task has no installer file. A non-zero value must be a live `distributable_version.id`. The id is not stored on `task_target`.
+- `Task.all_targets` leaves out a target whose `task` or `agent` row is gone. Removing a machine drops that machine's runs from the list.
 - `ai` in `args()` is the array, then its length. `Task.submit` is `OLLMrpc.args("oaib", task, ids, ids.length, false)`. `Task.target` is `OLLMrpc.args("iai", task_id, agents, agents.length)`. The method still receives `int[]`.
 
 ### `Task.agent_boot`

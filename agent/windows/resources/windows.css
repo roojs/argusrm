@@ -1,0 +1,93 @@
+/*
+ * Windows caption chrome for the agent dialogs.
+ *
+ * The round mark is the icon inside the close button, not the
+ * button. The sheet fills the frame. The window keeps its drop
+ * shadow.
+ */
+
+window.csd {
+	margin: 0;
+	padding: 0;
+	border-radius: 0;
+	box-shadow: 0 1px 3px 3px transparent, 0 2px 8px 2px RGB(0 0 0/13%), 0 3px 20px 10px RGB(0 0 0/9%), 0 6px 32px 16px RGB(0 0 0/4%), 0 0 0 1px RGB(0 0 0 / 0.5%);
+	outline: 1px solid RGB(255 255 255/7%);
+	outline-offset: -1px;
+	--window-radius: 0px;
+}
+
+window.csd:backdrop {
+	box-shadow: 0 1px 3px 3px RGB(0 0 0/9%), 0 2px 14px 5px RGB(0 0 0/5%), 0 4px 28px 12px RGB(0 0 0/3%), 0 6px 32px 16px transparent, 0 0 0 1px RGB(0 0 0 / 2%);
+}
+
+floating-sheet > sheet,
+dialog-host > dialog.background,
+dialog-host > dialog.background sheet {
+	margin: 0;
+	border-radius: 0;
+	box-shadow: none;
+	outline: none;
+	background-color: var(--window-bg-color);
+}
+
+headerbar,
+headerbar > windowhandle > box {
+	min-height: 32px;
+	padding: 0;
+	margin: 0;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+headerbar .title,
+headerbar windowtitle .title,
+windowtitle .title {
+	font-weight: normal;
+}
+
+headerbar windowcontrols {
+	margin: 0;
+	padding: 0;
+	border-spacing: 0;
+}
+
+headerbar windowcontrols > button.close,
+headerbar button.windows-close {
+	min-width: 46px;
+	min-height: 32px;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	box-shadow: none;
+	background: none;
+	background-color: transparent;
+	-gtk-icon-size: 16px;
+}
+
+headerbar windowcontrols > button.close > image,
+headerbar windowcontrols > button.close:hover > image,
+headerbar windowcontrols > button.close:active > image,
+headerbar button.windows-close > image,
+headerbar button.windows-close:hover > image,
+headerbar button.windows-close:active > image {
+	background: none;
+	background-color: transparent;
+	border-radius: 0;
+	padding: 0;
+	margin: 0;
+	box-shadow: none;
+	-gtk-icon-size: 16px;
+}
+
+headerbar windowcontrols > button.close:hover,
+headerbar button.windows-close:hover {
+	background-color: #e81123;
+	color: #ffffff;
+}
+
+headerbar windowcontrols > button.close:active,
+headerbar button.windows-close:active {
+	background-color: #c42b1c;
+	color: #ffffff;
+}

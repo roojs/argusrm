@@ -3,7 +3,7 @@
 
 ### User decisions required
 
-- 💩 Review the Vala hunks under **Proposed fix** before product code changes.
+None.
 
 ### User reported
 
@@ -1396,3 +1396,4 @@ After `main()`, inside the namespace, add the dispatch and wire tests.
 - 🚫 Do not use `int64` maps or `ax` on the check path. Cast stored `check_id` values to `int` at the boundary.
 - 🚫 Do not broadcast completion or serialize the transient `MonitorState.display_status` property.
 - ℹ️ Phase 4.7 supersedes the Phase 4.5 result-delivery retry policy. Configured NRPE confirmation attempts and the existing Active Issues poll interval are unchanged.
+- ℹ️ 2026-12-09: the feature is in the tree. The toast that said the checks were not sent was a later Vala `int[]` yield bug, and that one is closed. The two-second spinner hold is closed too. This report stays applied until Update is tried again on the grid.

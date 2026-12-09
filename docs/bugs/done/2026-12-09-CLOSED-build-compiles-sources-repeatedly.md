@@ -1,6 +1,6 @@
 # The build compiles the same sources many times
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
@@ -94,7 +94,7 @@ Library splits stay below as later ideas. The change that is in the tree is the 
 		)
 ```
 
-### Phase 1 — Server sources compiled once
+### 🚫 Phase 1 — Server sources compiled once
 
 - Add one static library of the server `sources` list (not `main.vala`).
 - `argusrm-server` links it and compiles `main.vala` only.
@@ -103,7 +103,7 @@ Library splits stay below as later ideas. The change that is in the tree is the 
 - If a test uses a member the vapi hides, record that file and stop. Do not widen visibility for the whole server to force the link.
 - Expected drop on this phase: about 400 C compiles and about 10 `valac` runs.
 
-### Phase 2 — Shared libraries stack
+### 🚫 Phase 2 — Shared libraries stack
 
 - Keep `libargus-shared-server` and `libargus-shared-register` as the only compiles of core and register.
 - `libargus-shared-cli` links those two and compiles no copies of their sources.
@@ -111,13 +111,13 @@ Library splits stay below as later ideas. The change that is in the tree is the 
 - Dependents must still receive every vapi those libraries already generate.
 - Expected drop: about 110 C compiles and two large `valac` runs.
 
-### Phase 3 — One agent library, two mains
+### 🚫 Phase 3 — One agent library, two mains
 
 - One static library of the Linux agent sources that both binaries share.
 - `argusrm-agent-gtk` and `argusrm-agent` each compile only the application file and `main` that differ.
 - Expected drop: about 25 C compiles and one `valac` run of the agent list.
 
-### Phase 4 — Controller incremental rebuilds
+### 🚫 Phase 4 — Controller incremental rebuilds
 
 - This phase does not shrink the clean build by much. It stops a one-file controller edit from compiling all 99 objects.
 - First check whether a current Meson can run `valac` per file (fast vapi) for this project.
@@ -134,3 +134,4 @@ Library splits stay below as later ideas. The change that is in the tree is the 
 - 🚫 Adding more executables, or compiling each test with the full source list "so the types match", makes the thousand-item count worse.
 - ℹ️ `docs/meson.build` must list the same sources for valadoc when a library move changes which files a target compiles. That update belongs with the phase that moves the files.
 - ⏳ Wall-clock `ninja` before and after Phase 1 is not recorded yet. The `.ninja_log` clock restarts per run, so summing it is not one build.
+- ✅ 2026-12-09: closed. Tests and probes stay out of the default build, and that build is fast enough. Phases 1–4 were not started.

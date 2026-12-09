@@ -1,6 +1,6 @@
 # Update reports that selected checks were not sent
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -231,3 +231,4 @@ An omitted `retval` means no ID was accepted. Otherwise copy each integer out of
 - ℹ️ `Offering.accept`, `Offering.reject`, and `Task.submit` pass `int[]` with `OLLMrpc.args("ai", ids, ids.length)`. The server method parameter is `int[]`, filled by RPC dispatch. None of those calls read an `ai` reply.
 - 🚫 `(int[]) response.retval` is not that parameter. Valac accepts the cast and emits a copy of the `GValue` struct: length `sizeof(GValue) / sizeof(int)`, pointer at the value itself. Those words are not the check IDs. `(string[]) response.retval` works for `Task.logs` because `string[]` has a GType. `int[]` does not.
 - 🚫 The monitoring-issues test rebuild stopped at `unable to open build/server/argus-monitoring-issues-rpc.p/namespace.c for writing`. That file is owned by root. The test was not relinked.
+- ✅ 2026-12-09: closed. The toast was the Vala `int[]` parameter being freed across the yield. The owned copy is the fix.

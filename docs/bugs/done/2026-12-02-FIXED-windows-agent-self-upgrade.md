@@ -1,6 +1,6 @@
 # Installing a newer Argus agent over the one that is running
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -63,10 +63,11 @@ Near term only: extend `packaging/windows/argusrm-agent.nsi` with an Apache Maka
 
 ### LLM
 
+- ✅ 2026-12-09 the user confirmed a self-upgrade completed.
 - ℹ️ Closed distributable reports: `2026-12-02-FIXED-distributable-task-exits-immediately.md`, `2026-11-30-FIXED-windows-distributable-install-flow.md`.
 - ℹ️ The installer is a child of the service. Stopping that service during the install can end the task before `Command.ended`.
 - 🚫 Do not take the signed-in user's token for this install.
-- ⏳ Validate baseline on snappr-win: run current installer over the running agent and read `install.log` before or in parallel with NSIS rollback work.
+- ✔️ 2026-12-09 a self-upgrade of the running agent completed.
 - ✔️ `packaging/windows/argusrm-agent.nsi` backs up `$INSTDIR` to `$INSTDIR.pre-upgrade-backup` with `xcopy`, writes `rollback-version.txt` from the uninstall `DisplayVersion`, and deletes that backup only after `sc query` reports `RUNNING`. `.onInstFailed` renames the failed tree to `$INSTDIR.pre-upgrade-aside` and the backup back to `$INSTDIR`, then creates and starts the service. A later run keeps a backup whose marker matches the registered version.
 - ℹ️ Apache Maka NSIS rollback (merged PR on `apache/maka`, issue 2142) — mechanics adopted, not their registry layout.
 - 🚫 No connected-state gate, pending-upgrade marker, or agent-side backup deletion. 🔷 2026-12-03: success is installed files and a running process.

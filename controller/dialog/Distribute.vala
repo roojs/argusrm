@@ -340,9 +340,6 @@ namespace Argus.Controller.Dialog
 				if (this.host == null) {
 					return;
 				}
-				if (target_id > 0) {
-					this.host.tasks_page.focus_id = target_id;
-				}
 				var index = 0;
 				var place = this.host.tabs.places.get_row_at_index(index);
 				while (place != null) {
@@ -352,6 +349,9 @@ namespace Argus.Controller.Dialog
 					}
 					index++;
 					place = this.host.tabs.places.get_row_at_index(index);
+				}
+				if (target_id > 0) {
+					this.host.tasks_page.focus_id = target_id;
 				}
 			});
 			this.closed.connect(() => {

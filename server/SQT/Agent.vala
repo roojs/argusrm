@@ -113,6 +113,8 @@ namespace Argus.Server.SQT
 		 * A controller calls this. The row is deleted. A connected
 		 * agent is told to drop its certificate, then its app
 		 * socket is closed, and the allowlist is refreshed.
+		 * Controllers are told with ''event.agent'' action
+		 * ''removed'' so open lists drop that machine.
 		 * An unknown id is an error.
 		 *
 		 * @param request inbound RPC from a controller
@@ -146,6 +148,10 @@ namespace Argus.Server.SQT
 			this.app.db.backupDB();
 			this.app.firewall.apply(
 				allowlist(this.app.db, this.app.interfaces));
+			this.app.broadcast(new OLLMrpc.Notification() {
+				method = "event.agent",
+				action = "removed"
+			});
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
 			});

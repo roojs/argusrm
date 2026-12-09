@@ -597,7 +597,10 @@ namespace Argus.Server.SQT
 		}
 
 		/**
-		 * List all task targets joined with task and agent display fields.
+		 * List task targets joined with task and agent display fields.
+		 *
+		 * A row whose task or agent is gone is left out. Removing a
+		 * machine drops that machine's runs from this list.
 		 *
 		 * @param request inbound RPC from the controller
 		 */
@@ -620,11 +623,11 @@ namespace Argus.Server.SQT
 						COALESCE(agent.requester, '')) as agent_id_hostname
 				FROM
 					task_target
-				LEFT JOIN
+				INNER JOIN
 					task
 				ON
 					task.id = task_target.task_id
-				LEFT JOIN
+				INNER JOIN
 					agent
 				ON
 					agent.id = task_target.agent_id

@@ -347,6 +347,9 @@ namespace Argus.Agent
 		 */
 		internal void attach_connection()
 		{
+			if (this.server != null) {
+				this.server.stand_down();
+			}
 			this.server = new Connection(this);
 		}
 

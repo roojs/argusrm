@@ -70,14 +70,14 @@ namespace Argus.Agent.Windows
 			OLLMrpc.Request.register("AgentService", this);
 			var bound = false;
 			for (var port = 4142; port < 4152; port++) {
+				GLib.Thread.usleep(500 * 1000); // 500ms
 				var listen = new OLLMrpc.Transport.TcpListen("127.0.0.1", (uint16) port);
-				if (!listen.start()) {
-					continue;
+				if (listen.start()) {
+					this.local_listen = listen;
+					bound = true;
+					GLib.debug("tray rpc listening on 127.0.0.1:%d", port);
+					break;
 				}
-				this.local_listen = listen;
-				bound = true;
-				GLib.debug("tray rpc listening on 127.0.0.1:%d", port);
-				break;
 			}
 			if (!bound) {
 				GLib.warning("local RPC listener did not bind");
@@ -147,7 +147,6 @@ namespace Argus.Agent.Windows
 			} else {
 				this.registration.status = Argus.Shared.Register.Status.REGISTERED;
 				this.application.state_changed();
-				this.application.attach_connection();
 			}
 		}
 

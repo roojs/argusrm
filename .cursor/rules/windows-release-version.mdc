@@ -19,4 +19,31 @@ After a significant change to the Windows agent, bump the version and build the 
 
 The ONLY Windows installer directory on `snappr-win` is `C:\msys64\tmp\argusrm\dist-windows` (`/tmp/argusrm/dist-windows` in MSYS2). Build/package there and never put installers in `C:\Users\Alan\argus-pkg\dist-windows` or any other directory on `snappr-win`.
 
-Run `scripts/ci/snappr-win-build-installer.sh` from this repo. After the build it copies `ArgusAgent-{version}-Setup.exe` into this repo's `dist-windows/`.
+## Copy the tree with rsync
+
+Copy this repo to `snappr-win:/tmp/argusrm/` with rsync before building. Do not use tar, an archive, or scp of a tarball.
+
+Run this from the repo root. The `--rsync-path` line is required. Without `MSYS=no_nonblock_pipe` the Windows rsync closes the stream.
+
+```bash
+rsync -az --rsync-path='C:/msys64/usr/bin/env.exe MSYS=no_nonblock_pipe C:/msys64/usr/bin/rsync.exe' \
+  --exclude '/.git/' \
+  --exclude '/build/' \
+  --exclude '/build-*/' \
+  --exclude '/dist-windows/' \
+  --exclude '/subprojects/' \
+  --exclude '/.android-sdk' \
+  --exclude '/.android-tools' \
+  --exclude '/.pixiewood' \
+  --exclude '/docs/bug-fix-process.md' \
+  --exclude '/docs/code-documentation.md' \
+  --exclude '/docs/coding-standards.md' \
+  --exclude '/docs/coding-standards-router.md' \
+  --exclude '/docs/guide-to-writing-bug-reports.md' \
+  --exclude '/docs/guide-to-writing-plans.md' \
+  ./ snappr-win:/tmp/argusrm/
+```
+
+Those last excludes are symlinks into other trees. Windows cannot create them, and the agent build does not read them.
+
+Then run `scripts/ci/snappr-win-build-installer.sh` from this repo. After the build it copies `ArgusAgent-{version}-Setup.exe` into this repo's `dist-windows/`.

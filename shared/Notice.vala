@@ -65,6 +65,14 @@ namespace Argus.Shared
 		public Gtk.Box actions { get; private set; }
 
 		/**
+		 * Centred Argus logo above the heading.
+		 *
+		 * Hidden until the caller shows it. The connected status
+		 * dialog uses it. The icon is ''org.roojs.ArgusController''.
+		 */
+		public Gtk.Image logo { get; private set; }
+
+		/**
 		 * Create the dialog.
 		 *
 		 * @param heading large centred title
@@ -76,20 +84,9 @@ namespace Argus.Shared
 			this.follows_content_size = true;
 
 			var content = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
-			var header = new Adw.HeaderBar() {
-				show_start_title_buttons = false,
-				show_end_title_buttons = false
-			};
-			var close_button =
-				new Gtk.Button.from_icon_name("window-close-symbolic") {
-					tooltip_text = "Close",
-					css_classes = {"flat"}
-				};
-			close_button.clicked.connect(() => {
-				this.close();
+			content.append(new Adw.HeaderBar() {
+				decoration_layout = ":close"
 			});
-			header.pack_end(close_button);
-			content.append(header);
 
 			var body_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 12) {
 				margin_top = 12,
@@ -98,6 +95,13 @@ namespace Argus.Shared
 				margin_end = 18,
 				valign = Gtk.Align.CENTER
 			};
+			this.logo = new Gtk.Image() {
+				icon_name = "org.roojs.ArgusController",
+				pixel_size = 160,
+				visible = false,
+				halign = Gtk.Align.CENTER
+			};
+			body_box.append(this.logo);
 			this.heading_label = new Gtk.Label(heading) {
 				wrap = true,
 				xalign = 0.5f,

@@ -121,6 +121,13 @@ if host_machine.system() == 'windows'
 		c_name: 'argus_agent_icons',
 	)
 	sources += agent_icon_resources
+	agent_windows_resources = gnome.compile_resources(
+		'argus-agent-windows',
+		meson.project_source_root() / 'agent' / 'windows' / 'resources' / 'argus-windows.gresource.xml',
+		source_dir: meson.project_source_root() / 'agent' / 'windows' / 'resources',
+		c_name: 'argus_agent_windows',
+	)
+	sources += agent_windows_resources
 	vala_args += win32_vala_args + ['-D', 'WINDOWS']
 	c_args += [
 		'-D_WIN32_WINNT=0x0601',

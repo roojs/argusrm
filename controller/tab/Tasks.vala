@@ -44,10 +44,14 @@ namespace Argus.Controller.Tab
 		/**
 		 * Target row to select once it is on the grid.
 		 *
-		 * The install dialog sets this after ''Task.submit''. Cleared
-		 * when that row is selected and its log pane opens.
+		 * The install dialog sets this after the Tasks page is
+		 * showing. Selection waits until the reload has finished
+		 * and the filtered grid has that row, then opens its log.
 		 */
 		public int64 focus_id { get; set; default = 0; }
+		private uint focus_wait = 0;
+		private int focus_tries = 0;
+		private bool focus_hold = false;
 		private int64 watched_id = 0;
 		private int watched_identifier = 0;
 		private int64 watched_ended = 0;
@@ -507,12 +511,29 @@ namespace Argus.Controller.Tab
 					break;
 				}
 			});
-			this.notify["focus-id"].connect(() => {
+			GLib.SourceFunc pick_focus = () => {
 				if (this.focus_id < 1) {
-					return;
+					this.focus_wait = 0;
+					return false;
+				}
+				if (!this.get_mapped()) {
+					this.focus_tries++;
+					if (this.focus_tries < 25) {
+						return true;
+					}
+					this.focus_id = 0;
+					this.focus_wait = 0;
+					return false;
+				}
+				if (this.store.busy) {
+					return true;
+				}
+				if (this.focus_hold) {
+					this.focus_hold = false;
+					return true;
 				}
 				var total = selection.get_n_items();
-				for (var i = (uint) 0; i < total; i++) {
+				for (uint i = 0; i < total; i++) {
 					var shown = selection.get_item(i) as Argus.Shared.SQT.TaskTarget;
 					if (shown == null || shown.id != this.focus_id) {
 						continue;
@@ -520,22 +541,43 @@ namespace Argus.Controller.Tab
 					this.focus_id = 0;
 					selection.select_item(i, true);
 					this.grid.scroll_to(i, null, Gtk.ListScrollFlags.FOCUS, null);
-					break;
+					this.focus_wait = 0;
+					return false;
 				}
+				this.focus_tries++;
+				if (this.focus_tries < 25) {
+					return true;
+				}
+				this.focus_id = 0;
+				this.focus_wait = 0;
+				return false;
+			};
+			this.notify["focus-id"].connect(() => {
+				if (this.focus_id < 1) {
+					return;
+				}
+				if (this.get_mapped() && !this.store.busy) {
+					this.store.load();
+				}
+				this.focus_tries = 0;
+				this.focus_hold = true;
+				if (this.focus_wait != 0) {
+					return;
+				}
+				this.focus_wait = GLib.Timeout.add(200, () => {
+					return pick_focus();
+				});
 			});
 			this.store.items_changed.connect((position, removed, added) => {
-				//FIXME - this is a shitty way to get stuff
 				if (this.focus_id > 0) {
-					var total = selection.get_n_items();
-					for (var i = (uint) 0; i < total; i++) {
-						var shown = selection.get_item(i) as Argus.Shared.SQT.TaskTarget;
-						if (shown == null || shown.id != this.focus_id) {
-							continue;
-						}
-						this.focus_id = 0;
-						selection.select_item(i, true);
-						this.grid.scroll_to(i, null, Gtk.ListScrollFlags.FOCUS, null);
-						break;
+					this.focus_hold = true;
+					if (this.get_mapped()) {
+						this.focus_tries = 0;
+					}
+					if (this.focus_wait == 0) {
+						this.focus_wait = GLib.Timeout.add(200, () => {
+							return pick_focus();
+						});
 					}
 				}
 				if (this.watched_id < 1) {
@@ -674,6 +716,13 @@ namespace Argus.Controller.Tab
 			});
 			this.map.connect(() => {
 				this.store.load();
+				if (this.focus_id > 0 && this.focus_wait == 0) {
+					this.focus_tries = 0;
+					this.focus_hold = true;
+					this.focus_wait = GLib.Timeout.add(200, () => {
+						return pick_focus();
+					});
+				}
 				if (this.expiry_timer == 0) {
 					this.expiry_timer = GLib.Timeout.add_seconds(60, () => {
 						this.filter.changed(Gtk.FilterChange.DIFFERENT);
@@ -682,6 +731,10 @@ namespace Argus.Controller.Tab
 				}
 			});
 			this.unmap.connect(() => {
+				if (this.focus_wait != 0) {
+					GLib.Source.remove(this.focus_wait);
+					this.focus_wait = 0;
+				}
 				if (this.expiry_timer != 0) {
 					GLib.Source.remove(this.expiry_timer);
 					this.expiry_timer = 0;

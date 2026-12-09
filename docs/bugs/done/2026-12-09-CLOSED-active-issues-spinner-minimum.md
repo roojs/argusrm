@@ -1,6 +1,6 @@
 # Active Issues status spinner stays up for two seconds
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -62,3 +62,4 @@ The batch records one start time. A result that arrives before two seconds is ap
 - 🚫 Rejected checks and a failed `MonitorCheck.check` still clear at once. Those paths toast an error rather than a completed check.
 - ℹ️ `ninja -C build controller/argusrm-controller` linked. The UI was not clicked.
 - ℹ️ Relaunch the controller from `build/controller/argusrm-controller` to see the hold. An already installed binary does not include it.
+- ✅ 2026-12-09: the two-second hold is confirmed.

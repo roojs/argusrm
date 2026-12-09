@@ -1,6 +1,6 @@
 # Windows self-upgrade dies and the agent searches again
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -85,6 +85,7 @@ static inline BOOL argus_create_in_job(HANDLE job, const wchar_t *app,
 
 ### LLM
 
+- ✅ 2026-12-09 the user confirmed a self-upgrade completed.
 - ℹ️ The exit 127 line is only written by `sweep`.
 - ℹ️ `connection_lost` already leaves a target alone when its stdin log exists. `sweep` now does the same.
 - ℹ️ Third-party installers use the same service launch. If the job-list start fails, the old `CreateProcessW` path still runs.
