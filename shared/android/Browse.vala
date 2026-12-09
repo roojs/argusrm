@@ -52,6 +52,15 @@ namespace Argus.Shared
 		}
 
 		/**
+		 * True when the line from {@link poll} had TXT ''is-bulk''
+		 * set to 1.
+		 *
+		 * False while waiting, after ''none'', and for a normal
+		 * registration broadcast.
+		 */
+		public bool bulk = false;
+
+		/**
 		 * Begin browsing for ''_rpc._tcp''.
 		 *
 		 * A later {@link poll} returns the first service whose TXT
@@ -68,12 +77,28 @@ namespace Argus.Shared
 		 *
 		 * Empty while waiting. ''none'' when browse failed or the
 		 * wait ended. Otherwise the id, a newline, and ''host:port''.
+		 * The native line also ends with 0 or 1 for ''is-bulk''.
+		 * That flag is stored on {@link bulk} and removed here.
 		 *
 		 * @return the line described above
 		 */
 		public string poll()
 		{
-			return Android.argus_android_pair_browse_poll();
+			var raw = Android.argus_android_pair_browse_poll();
+			this.bulk = false;
+			if (raw == "" || raw == "none") {
+				return raw;
+			}
+			var split = raw.index_of("\n");
+			if (split < 1) {
+				return raw;
+			}
+			var flag = raw.index_of("\n", split + 1);
+			if (flag < 0) {
+				return raw;
+			}
+			this.bulk = raw.substring(flag + 1) == "1";
+			return raw.substring(0, flag);
 		}
 
 		/**

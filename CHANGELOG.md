@@ -8,6 +8,12 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.136] - Unreleased
+
+### Fixed
+
+- Android registration reads the bulk-registration flag from the server broadcast. The release build stopped because that flag existed on Linux and Windows only.
+
 ## [0.1.135] - Unreleased
 
 ### Changed

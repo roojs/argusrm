@@ -2,8 +2,6 @@
 
 What a new Windows machine shows, from an empty computer through to a machine the server has accepted.
 
-⏰ in the table is a number the program does not follow. The sentence is what it does instead.
-
 Each window and rule has a number, such as **2.8**. A bug that the program does not follow this file cites that number. It does not describe the window again.
 
 Every dialog title includes the release number, as in **Argus RM Agent 0.1.xx**. That is how a build is recognized.
@@ -19,10 +17,10 @@ Every dialog title includes the release number, as in **Argus RM Agent 0.1.xx**.
 | **2.6** | Bulk notification | |
 | **2.7** | Waiting menu | |
 | **2.8** | Waiting window | |
-| **2.9** | Rejected | ⏰ It hangs on registering. There is no feedback that it was rejected, or that it is no longer open. Reset, then a restart, and it registers. |
-| **2.10** | Reject and register again | ⏰ After a reject, **Stop bulk registration** and a new **Bulk registration** do not let this agent register. |
-| **2.11** | Accepted | ⏰ Critical. The tray stays on **Waiting for approval**. It never shows **Connected to management server**. |
-| **3** | Listening window | ⏰ The large line is **Not registered**, the same window as **10.2**. |
+| **2.9** | Rejected | |
+| **2.10** | Reject and register again | |
+| **2.11** | Accepted | |
+| **3** | Listening window | |
 | **4.1** | Add agent | |
 | **4.2** | Six digits | |
 | **4.3** | Registering | |
@@ -31,10 +29,10 @@ Every dialog title includes the release number, as in **Argus RM Agent 0.1.xx**.
 | **6.1** | Current list | |
 | **6.2** | Pending, empty | |
 | **6.3** | Pending rows | |
-| **6.4** | After accept | ⏰ The row shows **pending agent completion** and stays there. The Windows machine stays on **Waiting for approval**. That is **2.11**. |
+| **6.4** | After accept | |
 | **6.5** | Bulk did not start | |
-| **6.6** | One row for one machine | ⏰ A rejected machine enrolls again while bulk registration is still open. A restart stores a second row for the same machine. |
-| **6.7** | Stop bulk registration | ⏰ The row stays. It still says **pending agent completion**. There is no way to clear it. |
+| **6.6** | One row for one machine | |
+| **6.7** | Stop bulk registration | |
 | **7.1** | Connected window | |
 | **7.2** | Connected menu | |
 | **7.3** | Connected balloon | |
@@ -219,7 +217,7 @@ The window listens for the server’s registration broadcast. It does not mentio
 │                                              │
 │                  (logo)                      │
 │                                              │
-│                Disconnected                  │
+│              Not registered                  │
 │                                              │
 │       Listening for server broadcast         │
 │                                              │
@@ -228,7 +226,7 @@ The window listens for the server’s registration broadcast. It does not mentio
 └──────────────────────────────────────────────┘
 ```
 
-The Argus logo is on the page. **Disconnected** and **Listening for server broadcast** are the same size. There is no timer and no information icon. **Manual connect** is the only button, along the bottom.
+The Argus logo is on the page. **Not registered** and **Listening for server broadcast** are the same size. There is no timer and no information icon. **Manual connect** is the only button, along the bottom.
 
 ## 4. On the controller
 
@@ -356,9 +354,9 @@ The PIN entry stays open. On the controller dialog the note says “number rejec
 ┌──────────────────────────────────────────────┐
 │ Argus RM Agent 0.1.xx                     ✕  │
 │                                              │
-│                Disconnected                  │
+│              Not registered                  │
 │                                              │
-│  (timer) Listening for server broadcast (i)  │
+│       Listening for server broadcast         │
 │                                              │
 │     ┌────────────────────────────────┐       │
 │     │      192.0.2.10                │       │

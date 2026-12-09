@@ -240,6 +240,9 @@ public final class PairBrowse {
 			return;
 		}
 		String id = new String(raw, StandardCharsets.UTF_8).trim();
+		byte[] bulkRaw = resolved.getAttributes().get("is-bulk");
+		boolean isBulk = bulkRaw != null
+			&& "1".equals(new String(bulkRaw, StandardCharsets.UTF_8).trim());
 		int port = resolved.getPort();
 		if (port < 1) {
 			return;
@@ -279,14 +282,15 @@ public final class PairBrowse {
 					return;
 				}
 				String ip = addr.getHostAddress();
+				String hit = id + "\n" + ip + ":" + port + "\n" + (isBulk ? "1" : "0");
 				if (fallbackFound == null || fallbackFound.length() == 0) {
-					fallbackFound = id + "\n" + ip + ":" + port;
+					fallbackFound = hit;
 				}
 				try (Socket s = new Socket()) {
 					s.connect(new InetSocketAddress(addr, port), 1500);
 					Log.i(TAG, "reachable candidate " + ip + ":" + port);
 					if (ticket == generation) {
-						found = id + "\n" + ip + ":" + port;
+						found = hit;
 					}
 					return;
 				} catch (IOException e) {
