@@ -399,6 +399,12 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments: none. Reply: none.
 - Sent from `Task.finish` when the ended target belongs to a task whose `dist_version_id` is greater than zero. The agent runs `Programs.send`. That posts `OSQuery.sync` for class `Programs`. The Linux stand-in returns without a query.
 
+### `PackageUpdates.refresh`
+
+- Socket: the connected agent's app socket. Direction: server to agent.
+- Arguments: none. Reply: none.
+- Sent from `Task.finish` when the ended target's script `app` is `apt` or `dnf` and its `action` is `update` or `upgrade`. The Linux agent runs `PackageMonitor.send_pending`. That posts `OSQuery.sync` for class `PackageUpdates`. The Windows agent ignores the note.
+
 ### `Programs.machines`
 
 - Socket: the Unix socket, or a controller TLS connection.

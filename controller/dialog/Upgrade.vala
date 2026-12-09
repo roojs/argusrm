@@ -67,7 +67,7 @@ namespace Argus.Controller.Dialog
 	/**
 	 * Update or upgrade Debian and RPM machines.
 	 *
-	 * The up arrow on the Machines filter bar opens this. The title
+	 * Update on the Machines filter bar opens this. The title
 	 * is Update Upgrade. Debian packages and RPM packages share one
 	 * full-width switcher, with the same icons as the Software page.
 	 * The list is every machine of that platform. Search filters the
@@ -76,7 +76,11 @@ namespace Argus.Controller.Dialog
 	 * ticked. Update selected queues the update script for the ticked
 	 * machines. Upgrade selected queues the upgrade script for the
 	 * ticked machines that already have an update waiting, and stays
-	 * hidden when the current tab has none. Close dismisses the dialog.
+	 * hidden when the current tab has none. Close sits on the left of
+	 * the bottom bar and dismisses the dialog. Update selected and
+	 * Upgrade selected sit on the right. After either queues a task,
+	 * the dialog closes and Tasks opens. One target is selected.
+	 * Several targets leave the Tasks list unselected.
 	 *
 	 * == Example ==
 	 *
@@ -100,6 +104,7 @@ namespace Argus.Controller.Dialog
 		private Gtk.Label empty_label;
 		private Gtk.Stack body;
 		private Adw.ToastOverlay toasts;
+		private Argus.Controller.Window host;
 		private bool filling = false;
 		/**
 		 * True while this dialog is on screen.
@@ -285,14 +290,16 @@ namespace Argus.Controller.Dialog
 				visible = false
 			};
 			var actions = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
-				halign = Gtk.Align.END,
 				margin_start = 16,
 				margin_end = 16,
 				margin_bottom = 16
 			};
+			actions.append(close);
+			actions.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+				hexpand = true
+			});
 			actions.append(this.update);
 			actions.append(this.upgrade);
-			actions.append(close);
 			var bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 				margin_start = 16,
 				margin_end = 16
@@ -436,14 +443,25 @@ namespace Argus.Controller.Dialog
 				}
 				this.toasts.add_toast(new Adw.Toast(heading + ": " + message));
 			});
-			this.tasks.submitted.connect((count) => {
+			this.tasks.submitted.connect((count, target_id) => {
 				if (!this.showing) {
 					return;
 				}
-				var label = count == 1 ?
-					"Task created and running — view it in the Tasks tab" :
-					count.to_string() + " tasks created and running — view them in the Tasks tab";
-				this.toasts.add_toast(new Adw.Toast(label));
+				this.close();
+				var index = 0;
+				var place = this.host.tabs.places.get_row_at_index(index);
+				while (place != null) {
+					if (place.name == "tasks") {
+						this.host.tabs.places.select_row(place);
+						break;
+					}
+					index++;
+					place = this.host.tabs.places.get_row_at_index(index);
+				}
+				if (count != 1 || target_id < 1) {
+					return;
+				}
+				this.host.tasks_page.focus_id = target_id;
 			});
 			this.closed.connect(() => {
 				this.showing = false;
@@ -453,16 +471,17 @@ namespace Argus.Controller.Dialog
 		/**
 		 * Show every Debian and RPM machine from ''machines''.
 		 *
-		 * @param parent window the dialog is attached to
+		 * @param parent controller window the dialog is attached to
 		 * @param machines rows already loaded on the Machines list
 		 */
 		public void open(
-			Gtk.Widget parent,
+			Argus.Controller.Window parent,
 			Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo> machines
 		) {
 			if (this.showing) {
 				return;
 			}
+			this.host = parent;
 			this.rows.remove_all();
 			var deb_count = 0;
 			var rpm_count = 0;

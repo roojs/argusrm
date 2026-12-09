@@ -26,7 +26,7 @@ namespace Argus.Controller.Tab.Asset
 	 *  * {@link Argus.Controller.Tab.Base.column_menu} builds the columns.
 	 *  * A click selects a row. More than one row can be selected.
 	 *  * The store loads when this page is shown.
-	 *  * An up arrow at the right of the filter bar opens
+	 *  * Update at the right of the filter bar opens
 	 *    {@link Argus.Controller.Dialog.Upgrade}.
 	 *
 	 * == Example ==
@@ -155,9 +155,8 @@ namespace Argus.Controller.Tab.Asset
 				}
 				this.filling = false;
 			});
-			var upgrade_all = new Gtk.Button() {
-				icon_name = "go-up-symbolic",
-				tooltip_text = "Update or upgrade",
+			var upgrade_all = new Gtk.Button.with_label("Update") {
+				tooltip_text = "Update and upgrade",
 				halign = Gtk.Align.END
 			};
 			var upgrade_dialog = new Argus.Controller.Dialog.Upgrade(window.app);
@@ -216,7 +215,7 @@ namespace Argus.Controller.Tab.Asset
 					return;
 				}
 				if (table != "SystemInfo" && table != "OsVersion" &&
-					table != "LoggedInUsers") {
+					table != "LoggedInUsers" && table != "PackageUpdates") {
 					return;
 				}
 				if (this.get_mapped()) {

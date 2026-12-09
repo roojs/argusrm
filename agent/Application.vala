@@ -659,7 +659,8 @@ namespace Argus.Agent
 		 * once a minute. ''agent.monitor_refresh'' queues a schedule
 		 * pull. ''agent.monitor_check'' queues one selected check.
 		 * ''Programs.refresh'' queues one programs snapshot.
-		 * Any other method returns.
+		 * ''PackageUpdates.refresh'' queues one pending-package
+		 * check on Linux. Any other method returns.
 		 *
 		 * @param notification notification from the server connection
 		 */
@@ -813,6 +814,14 @@ namespace Argus.Agent
 					return;
 				case "Programs.refresh":
 					new Argus.Agent.OSQuery.Programs().refresh(this);
+					return;
+				case "PackageUpdates.refresh":
+#if LINUX
+					GLib.Idle.add(() => {
+						new PackageMonitor(this).send_pending();
+						return false;
+					});
+#endif
 					return;
 				default:
 					return;

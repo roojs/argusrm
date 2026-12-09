@@ -78,8 +78,10 @@ namespace Argus.Controller.Store
 		 * ''Task.submit'' queued targets on the server.
 		 *
 		 * @param count number of target rows created
+		 * @param target_id ''task_target.id'' when ''count'' is one,
+		 * otherwise ''0''
 		 */
-		public signal void submitted(int count);
+		public signal void submitted(int count, int64 target_id);
 
 		/**
 		 * ''Task.logs'' returned saved output streams.
@@ -249,12 +251,16 @@ namespace Argus.Controller.Store
 					}
 					if (submit_reply.retval.type() == GLib.Type.INVALID ||
 						!submit_reply.retval.type().is_a(typeof(Gee.ArrayList))) {
-						this.submitted(agent_ids.size);
+						this.submitted(agent_ids.size, 0);
 						return;
 					}
 					var targets = (Gee.ArrayList<Argus.Shared.SQT.TaskTarget>)
 						submit_reply.retval.get_object();
-					this.submitted(targets.size);
+					if (targets.size != 1) {
+						this.submitted(targets.size, 0);
+						return;
+					}
+					this.submitted(1, targets.get(0).id);
 				});
 			});
 		}
@@ -305,12 +311,16 @@ namespace Argus.Controller.Store
 				}
 				if (submit_reply.retval.type() == GLib.Type.INVALID ||
 					!submit_reply.retval.type().is_a(typeof(Gee.ArrayList))) {
-					this.submitted(agent_ids.size);
+					this.submitted(agent_ids.size, 0);
 					return;
 				}
 				var targets = (Gee.ArrayList<Argus.Shared.SQT.TaskTarget>)
 					submit_reply.retval.get_object();
-				this.submitted(targets.size);
+				if (targets.size != 1) {
+					this.submitted(targets.size, 0);
+					return;
+				}
+				this.submitted(1, targets.get(0).id);
 			});
 		}
 

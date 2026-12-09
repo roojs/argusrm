@@ -1156,7 +1156,8 @@ namespace Argus.Server.SQT
 		 * When no target on that task is still open, the task is
 		 * completed. A task with ''dist_version_id'' greater than
 		 * zero then writes ''Programs.refresh'' on that agent's
-		 * app socket.
+		 * app socket. An apt or dnf update or upgrade writes
+		 * ''PackageUpdates.refresh'' on that same socket.
 		 *
 		 * @param identifier log identifier written by {@link run}
 		 * @param exit_code process exit code
@@ -1192,19 +1193,34 @@ namespace Argus.Server.SQT
 			task_binds.set("id", (int) rows.get(0).task_id);
 			Argus.Shared.SQT.Task.query(this.app.db).selectWhere(
 				"WHERE id = $id", task_binds, null, tasks);
-			if (tasks.size == 0 || tasks.get(0).dist_version_id < 1) {
-				return;
-			}
-			if (this.app.ssl_listen == null) {
+			if (tasks.size == 0 || this.app.ssl_listen == null) {
 				return;
 			}
 			var connection = this.app.ssl_listen.by_id.get((int) rows.get(0).agent_id);
 			if (connection == null || !connection.running) {
 				return;
 			}
-			connection.write(new OLLMrpc.Notification() {
-				method = "Programs.refresh"
-			});
+			if (tasks.get(0).dist_version_id > 0) {
+				connection.write(new OLLMrpc.Notification() {
+					method = "Programs.refresh"
+				});
+			}
+			var script = tasks.get(0).script();
+			if (script.app != "apt" && script.app != "dnf") {
+				return;
+			}
+			// Not sure if this is really the right behaviour. 
+     		// The agent should monitor the package directory for updates.
+			switch (script.action) {
+				case "update":
+				case "upgrade":
+					connection.write(new OLLMrpc.Notification() {
+						method = "PackageUpdates.refresh"
+					});
+					return;
+				default:
+					return;
+			}
 		}
 
 		/**
