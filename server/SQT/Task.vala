@@ -1153,7 +1153,10 @@ namespace Argus.Server.SQT
 		/**
 		 * Store the exit code for one sent target.
 		 *
-		 * When no target on that task is still open, the task is completed.
+		 * When no target on that task is still open, the task is
+		 * completed. A task with ''dist_version_id'' greater than
+		 * zero then writes ''Programs.refresh'' on that agent's
+		 * app socket.
 		 *
 		 * @param identifier log identifier written by {@link run}
 		 * @param exit_code process exit code
@@ -1184,6 +1187,24 @@ namespace Argus.Server.SQT
 				action = "ended"
 			});
 			this.app.scheduler.reschedule();
+			var tasks = new Gee.ArrayList<Argus.Shared.SQT.Task>();
+			var task_binds = new Gee.HashMap<string, int>();
+			task_binds.set("id", (int) rows.get(0).task_id);
+			Argus.Shared.SQT.Task.query(this.app.db).selectWhere(
+				"WHERE id = $id", task_binds, null, tasks);
+			if (tasks.size == 0 || tasks.get(0).dist_version_id < 1) {
+				return;
+			}
+			if (this.app.ssl_listen == null) {
+				return;
+			}
+			var connection = this.app.ssl_listen.by_id.get((int) rows.get(0).agent_id);
+			if (connection == null || !connection.running) {
+				return;
+			}
+			connection.write(new OLLMrpc.Notification() {
+				method = "Programs.refresh"
+			});
 		}
 
 		/**

@@ -109,6 +109,7 @@ sources = files(
 	'dialog/AptDepends.vala',
 	'dialog/EditMonitor.vala',
 	'widget/HoldButton.vala',
+	'widget/CategoryBar.vala',
 	'store/ColumnSchema.vala',
 	'store/Base.vala',
 	'store/KeyValue.vala',

@@ -486,6 +486,7 @@ namespace Argus.Server.Offering
 				client_pem = pending_row.certificate;
 			}
 			var row = new Argus.Shared.SQT.Server() {
+				name = GLib.Environment.get_host_name(),
 				port = int.parse(port_text),
 				addresses = string.joinv("\n", addresses.to_array()),
 				download_path = path,

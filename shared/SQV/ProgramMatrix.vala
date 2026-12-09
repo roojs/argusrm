@@ -125,7 +125,9 @@ namespace Argus.Shared.SQV
 		 * name is ''system_info.computer_name'', or the agent
 		 * hostname, requester, or id. Logged-in users and the
 		 * operating system use the same joins as the Machines list.
-		 * The rows ''Programs.list'' leaves out stay out. A Windows
+		 * The rows ''Programs.list'' leaves out stay out. A service
+		 * on a machine that also has a ''programs'' row of the same
+		 * name stays out. A Windows
 		 * machine with no remaining package is one row with an empty
 		 * source and name. A caller that is not a controller is refused.
 		 *
@@ -235,6 +237,22 @@ namespace Argus.Shared.SQV
 				AND NOT (
 					programs.source = 'appx'
 					AND programs.signing_result = 'NoExecutable'
+				)
+				AND NOT (
+					programs.source = 'service'
+					AND (programs.agent_id, lower(programs.name)) IN (
+						SELECT
+							agent_id,
+							lower(name)
+						FROM
+							programs
+						WHERE
+							deleted_dt = 0
+						AND
+							system_component != '1'
+						AND
+							source = 'programs'
+					)
 				)
 				GROUP BY
 					programs.agent_id,

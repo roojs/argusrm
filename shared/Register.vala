@@ -755,7 +755,12 @@ namespace Argus.Shared
 				this.detail = e.message;
 				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
 			}
+			var announced = row.name;
 			row.name = device;
+			if (announced != "" &&
+				new GLib.InetAddress.from_string(announced) == null) {
+				row.hostname = announced;
+			}
 			row.pem_private_key = key_pem.strip();
 			row.pem_client_certificate = row.pem_client_certificate.strip();
 			row.pem_ca_certificate = row.pem_ca_certificate.strip();
@@ -907,6 +912,9 @@ namespace Argus.Shared
 				} else {
 					row.name = GLib.Environment.get_host_name();
 				}
+			}
+			if (src.hostname != "") {
+				row.hostname = src.hostname;
 			}
 			row.port = src.port;
 			row.addresses = src.addresses;

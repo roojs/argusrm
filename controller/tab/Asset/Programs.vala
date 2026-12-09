@@ -34,11 +34,12 @@ namespace Argus.Controller.Tab.Asset
 	 * Android leaves that icon out.
 	 * A double-click, or a long press, opens
 	 * {@link Argus.Controller.Dialog.PackageMachines} for that name.
-	 * Several rows can be selected. A right-click on a row opens
-	 * Categorize. The menu closes, a Saving toast shows, and
-	 * ''ProgramClass.classify'' stores the choice. The flag updates
-	 * when that call returns. The list stays. A system mark
-	 * drops that row when Hide system is selected. The grid
+	 * Several rows can be selected. The category footer appears
+	 * under the grid. System, Keep, Unknown, and Bad are toggles.
+	 * Apply is on the right. Apply calls
+	 * ''ProgramClass.classify''. The flag updates when that call
+	 * returns. The list stays. A system mark drops that row when
+	 * Hide system is selected. The grid
 	 * loads when
 	 * this page is shown.
 	 * An empty grid
@@ -58,6 +59,7 @@ namespace Argus.Controller.Tab.Asset
 		private Argus.Controller.Store.Programs store;
 		private Argus.Controller.Filters.Programs filter;
 		private Argus.Controller.Dialog.PackageMachines machines;
+		private Argus.Controller.Widget.CategoryBar categories;
 #if !ANDROID
 		/**
 		 * True while the save dialog or the spreadsheet write
@@ -82,140 +84,18 @@ namespace Argus.Controller.Tab.Asset
 				incremental = true
 			};
 			this.column_grid(rows, true);
-			Gtk.PopoverMenu rate_menu = null;
-			var rate_group = new GLib.SimpleActionGroup();
-			var rate = new GLib.SimpleAction("classify", GLib.VariantType.INT32);
-			rate.activate.connect((parameter) => {
-				if (parameter == null) {
-					return;
-				}
-				var rating = parameter.get_int32();
-				var selection = (Gtk.MultiSelection) this.grid.model;
-				var chosen = selection.get_selection();
-				string[] refs = {};
-				var picked = new Gee.ArrayList<Argus.Shared.OSQuery.Programs>();
-				uint index = 0;
-				while (index < chosen.get_size()) {
-					var at = chosen.get_nth(index);
-					var row = (Argus.Shared.OSQuery.Programs) selection.get_item(at);
-					refs += row.source + "\n" + row.name;
-					picked.add(row);
-					index++;
-				}
-				if (refs.length == 0) {
-					return;
-				}
-				rate_menu.popdown();
-				this.toasts.add_toast(new Adw.Toast("Saving"));
-				this.window.app.rpc.call.begin(new OLLMrpc.Request() {
-					method = "ProgramClass.classify",
-					args = OLLMrpc.args("iS", rating, refs, refs.length)
-				}, (obj, res) => {
-					OLLMrpc.Response response;
-					try {
-						response = this.window.app.rpc.call.end(res);
-					} catch (GLib.Error e) {
-						this.toasts.add_toast(new Adw.Toast(e.message));
-						return;
-					}
-					if (response.error != null) {
-						this.toasts.add_toast(new Adw.Toast(response.error.message));
-						return;
-					}
-					var hide = !this.filter.show_system &&
-						rating == Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM;
-					foreach (var row in picked) {
-						row.rating = rating;
-						if (!hide) {
-							continue;
-						}
-						var at = this.store.items.index_of(row);
-						if (at < 0) {
-							continue;
-						}
-						this.store.items_changed((uint) at, 1, 1);
-					}
-				});
-			});
-			rate_group.add_action(rate);
-			this.insert_action_group("software", rate_group);
-			var choices = new GLib.Menu();
-			var later = new GLib.Menu();
-			var categorize = new GLib.Menu();
-			categorize.append_section(null, choices);
-			categorize.append_section(null, later);
-			var system = new GLib.MenuItem(
-				"System - included with Windows",
-				"software.classify(%d)".printf(
-					Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM));
-			system.set_icon(new ThemedIcon("applications-system-symbolic"));
-			choices.append_item(system);
-			var keep = new GLib.MenuItem(
-				"Keep - regular application",
-				"software.classify(%d)".printf(
-					Argus.Shared.OSQuery.ProgramClass.Rating.INSTALLED));
-			keep.set_icon(new ThemedIcon("object-select-symbolic"));
-			choices.append_item(keep);
-			var bad = new GLib.MenuItem(
-				"Bad - this should probably be removed",
-				"software.classify(%d)".printf(
-					Argus.Shared.OSQuery.ProgramClass.Rating.BAD));
-			bad.set_icon(new ThemedIcon("face-devilish-symbolic"));
-			choices.append_item(bad);
-			var unknown = new GLib.MenuItem(
-				"Unknown - need to check",
-				"software.classify(%d)".printf(
-					Argus.Shared.OSQuery.ProgramClass.Rating.UNKNOWN));
-			unknown.set_icon(new ThemedIcon("weather-clear-symbolic"));
-			later.append_item(unknown);
-			var rate_model = new GLib.Menu();
-			rate_model.append_submenu("Categorize", categorize);
-			rate_menu = new Gtk.PopoverMenu.from_model_full(
-				rate_model, Gtk.PopoverMenuFlags.NESTED) {
-				has_arrow = false,
-				position = Gtk.PositionType.BOTTOM
-			};
-			rate_menu.insert_action_group("software", rate_group);
-			rate_menu.set_parent(this.grid);
-			var menu_click = new Gtk.GestureClick() {
-				button = Gdk.BUTTON_SECONDARY,
-				propagation_phase = Gtk.PropagationPhase.CAPTURE
-			};
-			var menu_press = false;
-			menu_click.pressed.connect((n_press, x, y) => {
-				menu_press = false;
-				var row_item = this.pick(x, y);
-				if (row_item == null || row_item.item == null) {
-					menu_click.set_state(Gtk.EventSequenceState.DENIED);
-					return;
-				}
-				menu_click.set_state(Gtk.EventSequenceState.CLAIMED);
-				menu_press = true;
-				var selection = (Gtk.MultiSelection) this.grid.model;
-				if (!selection.is_selected(row_item.position)) {
-					selection.select_item(row_item.position, true);
-				}
-			});
-			menu_click.released.connect((n_press, x, y) => {
-				if (!menu_press) {
-					return;
-				}
-				menu_press = false;
-				rate_menu.set_pointing_to(Gdk.Rectangle() {
-					x = (int) x,
-					y = (int) y,
-					width = 1,
-					height = 1
-				});
-				rate_menu.popup();
-			});
-			this.grid.add_controller(menu_click);
 			this.store.failed.connect((heading, message) => {
 				var notice = new Argus.Shared.Notice(heading, message);
 				notice.add_response("ok", "OK");
 				notice.present(this);
 			});
 			this.map.connect(() => {
+				this.store.load(0);
+			});
+			this.window.app.db_changed.connect((table, agent_id) => {
+				if (table != "Programs" || !this.get_mapped()) {
+					return;
+				}
 				this.store.load(0);
 			});
 			var task_store = new Argus.Controller.Store.TaskTarget(window.app);
@@ -356,6 +236,13 @@ namespace Argus.Controller.Tab.Asset
 			this.grid.add_controller(click);
 			this.grid.add_controller(hold);
 			this.content.append(this.overlay);
+			this.categories = new Argus.Controller.Widget.CategoryBar(
+				this.window,
+				(Gtk.MultiSelection) this.grid.model,
+				this.filter,
+				this.store,
+				this.toasts);
+			this.content.append(this.categories);
 		}
 
 #if !ANDROID

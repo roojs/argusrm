@@ -21,7 +21,10 @@ namespace Argus.Controller.Tab
 	/**
 	 * Settings page.
 	 *
-	 * The Companies group lists each saved company. The company
+	 * The Companies group lists each saved company. The row
+	 * title is that server's host name. The subtitle is its
+	 * IP addresses, cut off with an ellipsis, and a hover
+	 * shows the full list. The company
 	 * this window has open shows a green circle. Expanding
 	 * that row offers deregister and disconnect via
 	 * {@link Argus.Controller.Widget.HoldButton}. Holding for two
@@ -78,10 +81,12 @@ namespace Argus.Controller.Tab
 				var server_name = row.name;
 				var open = server_name != "" && server_name == live_name;
 				var server = new Adw.ExpanderRow() {
-					title = row.title
+					title = row.title,
+					subtitle_lines = 1
 				};
 				if (row.addresses_subtitle != "") {
 					server.subtitle = row.addresses_subtitle;
+					server.tooltip_text = row.addresses_subtitle.replace(", ", "\n");
 				}
 				if (open) {
 					server.add_prefix(new Gtk.Label("●") {
@@ -105,11 +110,11 @@ namespace Argus.Controller.Tab
 						}
 #if ANDROID
 						this.window.unload();
-						new Dialog.Bootstrap(this.window.app).present(this.window);
+						new Dialog.Bootstrap(this.window.app, "", this.window);
 #else
 						this.window.leaving = true;
 						this.window.close();
-						new Dialog.Bootstrap(this.window.app).present(null);
+						new Dialog.Bootstrap(this.window.app);
 #endif
 					});
 					server.add_row(disconnect);
@@ -123,7 +128,7 @@ namespace Argus.Controller.Tab
 				connect.add_prefix(
 					new Gtk.Image.from_icon_name("network-transmit-symbolic"));
 				connect.activated.connect(() => {
-					new Dialog.Bootstrap(this.window.app, server_name).present(this.window);
+					new Dialog.Bootstrap(this.window.app, server_name, this.window);
 				});
 				server.add_row(connect);
 				servers.add(server);
@@ -134,7 +139,7 @@ namespace Argus.Controller.Tab
 			};
 			add.add_prefix(new Gtk.Image.from_icon_name("list-add-symbolic"));
 			add.activated.connect(() => {
-				new Dialog.Bootstrap(this.window.app, "add").present(this.window);
+				new Dialog.Bootstrap(this.window.app, "add", this.window);
 			});
 			servers.add(add);
 			this.add(servers);

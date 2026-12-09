@@ -336,6 +336,22 @@ namespace Argus.Controller.Tab.Asset.Machine
 			this.bar.append(this.group);
 			this.append(this.bar);
 			this.append(this.pages);
+			window.app.db_changed.connect((table, agent_id) => {
+				if (table != "Programs") {
+					return;
+				}
+				if (agent_id > 0 && this.current_agent_id > 0 &&
+					agent_id != this.current_agent_id) {
+					return;
+				}
+				this.windows_loaded = false;
+				if (this.pages.visible_child_name != "windows" ||
+					this.current_agent_id < 1) {
+					return;
+				}
+				this.windows_loaded = true;
+				this.windows.load(this.current_agent_id);
+			});
 		}
 
 		/**

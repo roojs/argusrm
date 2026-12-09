@@ -8,26 +8,30 @@ With one or more saved servers, startup is only a timer. It tries the first, the
 
 ## No saved server
 
-Nothing has been registered on this controller. The window is already hunting. It is the same registration window as **Add a connection**.
+Nothing has been registered on this controller. The window is already hunting. The heading is **Not registered**. **Add a connection**, when a company is already saved, uses this same window with the heading **Add a connection**.
 
 ```
 ┌──────────────────────────────────────────────┐
 │ Argus Remote Manager 0.1.xx               ✕  │
 │                                              │
-│              Not registered                 │
+│                  (logo)                      │
 │                                              │
-│ (timer) Looking for a management server (i)  │
+│              Not registered                  │
+│                                              │
+│       Looking for a management server        │
 │                                              │
 │  Issue a registration PIN on another         │
 │  controller.                                 │
 │                                              │
-│              [ Manual connect ]              │
+│     [ Connect to machine by IP address ]     │
+│                                              │
+│ [ Connect to Argus RM server on this machine ] │
 └──────────────────────────────────────────────┘
 ```
 
-**Not registered** is the large line. Under it, a timer icon sits beside **Looking for a management server**, and the information icon is on that same line. The next line is **Issue a registration PIN on another controller.** Hovering the information icon shows `sudo argusrm-controller-cli`. **Manual connect** is the only button on Android.
+The Argus logo is on the page. **Not registered** and **Looking for a management server** are the same size. There is no timer and no information icon. The next line is **Issue a registration PIN on another controller.** **Connect to machine by IP address** is the only button on Android.
 
-On Linux, **Register on this machine** sits beside **Manual connect**. That registers with the server on this machine. The hunt keeps going until a broadcast is heard or that registration finishes.
+On Linux, **Connect to Argus RM server on this machine** sits under that. It registers with the server on this machine. The hunt keeps going until a broadcast is heard or that registration finishes. The startup dialog is not open beside this window.
 
 The saved list could not be read:
 
@@ -47,7 +51,7 @@ On Linux the second button is **Register on this machine**. **Retry** reads the 
 
 ## Register on this machine
 
-**Register on this machine** registers this controller with the server on this machine. It asks the system for administrator access, and that server issues a certificate. While that runs, the window has no buttons.
+**Connect to Argus RM server on this machine** registers this controller with the server on this machine. It asks the system for administrator access, and that server issues a certificate. The hunt window closes. While that runs, the startup window has no buttons.
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -112,9 +116,28 @@ A missing `pkexec` uses the same heading. The body is “pkexec was not found.�
 
 ## Add a connection
 
-**Add a connection** is that same hunt. **Add new Management server** on **Could not connect** opens it. The last row on **Switch company** opens it too. A controller with no saved server is already on it, so that startup does not ask for a further button. The window does not mention a command to type on the server.
+**Add a connection** is that same hunt, with the heading **Add a connection**. A company is already saved, so the window does not say **Not registered**. It does not open **Connecting** as well. **Add new Management server** on **Could not connect** opens it. The last row on **Switch company** opens it too. A controller with no saved server is already on the **Not registered** hunt, so that startup does not ask for a further button. The window does not mention a command to type on the server.
 
-Closing this window, when it was opened on top of another page, returns to that page. A controller whose saved companies have all failed returns to **Could not connect**. Closing it when it is the only window quits the controller.
+```
+┌──────────────────────────────────────────────┐
+│ Argus Remote Manager 0.1.xx               ✕  │
+│                                              │
+│                  (logo)                      │
+│                                              │
+│             Add a connection                 │
+│                                              │
+│       Looking for a management server        │
+│                                              │
+│  Issue a registration PIN on another         │
+│  controller.                                 │
+│                                              │
+│     [ Connect to machine by IP address ]     │
+│                                              │
+│ [ Connect to Argus RM server on this machine ] │
+└──────────────────────────────────────────────┘
+```
+
+Closing this window, when it was opened on top of another page, returns to that page. The main window is still there. Nothing named **Connecting** is left behind. A controller whose saved companies have all failed returns to **Could not connect**. Closing it when it is the only window quits the controller.
 
 Hearing a registration broadcast does not use a notification. This window is already open. It moves to the six digits.
 
@@ -145,7 +168,7 @@ A wrong number, a number typed after the sixty seconds, or a closed registration
 The management server rejected the request.
 ```
 
-**Manual connect** hides that button and shows an entry and **Connect**. An empty entry says “Enter an IP address or domain”. A bad port says “Bad address”. Until the registration port answers, the line is “192.0.2.10 is not active”. When it answers, the six-digit step is the same.
+**Connect to machine by IP address** hides that button and shows an entry and **Connect**. An empty entry says “Enter an IP address or domain”. A bad port says “Bad address”. Until the registration port answers, the line is “192.0.2.10 is not active”. When it answers, the six-digit step is the same.
 
 A host may include a port, as `192.0.2.10:1234`. Without a port, the registration port is used.
 
@@ -221,9 +244,9 @@ The timer tries every saved company before this page. This is the first time the
 
 **Retry** starts the timer again, from the first saved company.
 
-**Deregister locally** forgets every saved company. The heading while that runs is **Deregistering**, and the buttons hide. It then opens the hunt: **Not registered**, looking for a management server. On Linux, **Register on this machine** is on that window.
+**Deregister locally** forgets every saved company. The heading while that runs is **Deregistering**, and the buttons hide. It then opens the hunt: **Not registered**, looking for a management server. On Linux, **Connect to Argus RM server on this machine** is on that window.
 
-**Add new Management server** is also on this page, because none of the saved companies answered and the controller still needs a place to connect. It opens **Add a connection**, which is already waiting for a broadcast.
+**Add new Management server** is also on this page, because none of the saved companies answered and the controller still needs a place to connect. It opens **Add a connection**. The heading is **Add a connection**, because those companies are still saved. The window is already waiting for a broadcast.
 
 A failure to forget uses **Could not deregister**, the error as the body, and **Retry** with **Add new Management server**. On Linux, once the list is already empty, that second button is **Register on this machine**.
 
@@ -259,4 +282,4 @@ The page lists the saved companies. The one this window has open is marked. Anot
 
 **Deregister and disconnect** sits on the open company’s row. It is a hold, not a click. Holding it closes the main window. When another company is saved, the connecting timer starts for the first of those. When none is saved, the window is **Not registered**, looking for a management server.
 
-The last row on **Switch company** is **Add a connection**. It opens the registration window above, already waiting for a server broadcast. The companies already saved stay saved. When the new one is accepted, the connecting timer tries that new server, and the main window switches to it.
+The last row on **Switch company** is **Add a connection**. It opens the registration window above, with the heading **Add a connection**, already waiting for a server broadcast. The companies already saved stay saved. When the new one is accepted, the connecting timer tries that new server, and the main window switches to it.

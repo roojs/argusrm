@@ -55,6 +55,100 @@ namespace Argus.Shared.OSQuery
 			BAD = 4;
 
 			/**
+			 * Short name on a category button.
+			 *
+			 * System, Keep, Unknown, or Bad. No category is an
+			 * empty string.
+			 *
+			 * @return the button label
+			 */
+			public unowned string label()
+			{
+				switch (this) {
+					case SYSTEM:
+						return "System";
+					case INSTALLED:
+						return "Keep";
+					case UNKNOWN:
+						return "Unknown";
+					case BAD:
+						return "Bad";
+					default:
+						return "";
+				}
+			}
+
+			/**
+			 * Sentence for this category.
+			 *
+			 * The flag tooltip and the footer tooltip use this.
+			 * No category is an empty string.
+			 *
+			 * @return the text the person sees
+			 */
+			public unowned string to_string()
+			{
+				switch (this) {
+					case SYSTEM:
+						return "System - included with Windows";
+					case INSTALLED:
+						return "Keep - regular application";
+					case UNKNOWN:
+						return "Unknown - need to check";
+					case BAD:
+						return "Bad - this should probably be removed";
+					default:
+						return "";
+				}
+			}
+
+			/**
+			 * Symbolic icon for this category.
+			 *
+			 * No category is an empty string, which clears the flag.
+			 *
+			 * @return an icon name, or an empty string
+			 */
+			public unowned string icon()
+			{
+				switch (this) {
+					case SYSTEM:
+						return "applications-system-symbolic";
+					case INSTALLED:
+						return "object-select-symbolic";
+					case UNKNOWN:
+						return "weather-clear-symbolic";
+					case BAD:
+						return "face-devilish-symbolic";
+					default:
+						return "";
+				}
+			}
+
+			/**
+			 * Style class for this category's flag.
+			 *
+			 * No category is an empty string.
+			 *
+			 * @return a program- class name, or an empty string
+			 */
+			public unowned string css_class()
+			{
+				switch (this) {
+					case SYSTEM:
+						return "program-system";
+					case INSTALLED:
+						return "program-installed";
+					case UNKNOWN:
+						return "program-unknown";
+					case BAD:
+						return "program-bad";
+					default:
+						return "";
+				}
+			}
+
+			/**
 			 * Set the icon properties on ''target''.
 			 *
 			 * Writes ''icon-name'', ''tooltip-text'', ''visible'',
@@ -83,37 +177,13 @@ namespace Argus.Shared.OSQuery
 						next += item;
 					}
 				}
-				switch (this) {
-					case SYSTEM:
-						icon_value.set_string("applications-system-symbolic");
-						tip_value.set_string("System - included with Windows");
-						shown.set_boolean(true);
-						next += "program-system";
-						break;
-
-					case INSTALLED:
-						icon_value.set_string("object-select-symbolic");
-						tip_value.set_string("Keep - regular application");
-						shown.set_boolean(true);
-						next += "program-installed";
-						break;
-
-					case UNKNOWN:
-						icon_value.set_string("weather-clear-symbolic");
-						tip_value.set_string("Unknown - need to check");
-						shown.set_boolean(true);
-						next += "program-unknown";
-						break;
-
-					case BAD:
-						icon_value.set_string("face-devilish-symbolic");
-						tip_value.set_string("Bad - this should probably be removed");
-						shown.set_boolean(true);
-						next += "program-bad";
-						break;
-
-					default:
-						break;
+				var icon_name = this.icon();
+				icon_value.set_string(icon_name);
+				tip_value.set_string(this.to_string());
+				shown.set_boolean(icon_name != "");
+				var css_name = this.css_class();
+				if (css_name != "") {
+					next += css_name;
 				}
 				classes.set_boxed(next);
 				target.set_property("icon-name", icon_value);

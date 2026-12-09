@@ -25,6 +25,9 @@ namespace Argus.Agent.Monitoring
 	 * Create a client for each query. {@link run} returns the status
 	 * and stores the summary and performance data on the client.
 	 * The default is TLS on localhost with a ten-second timeout.
+	 * A daemon with TLS off closes the handshake. That exchange is
+	 * tried once more without TLS. Connection refused, a timeout,
+	 * and a rejected certificate are not retried.
 	 *
 	 * == Example ==
 	 *
@@ -68,6 +71,10 @@ namespace Argus.Agent.Monitoring
 
 		/**
 		 * Send a probe or check name and store the reply text.
+		 *
+		 * TLS is the default. When the peer closes the handshake
+		 * instead of speaking TLS, the same request is sent once
+		 * without TLS.
 		 *
 		 * @param check_name configured check name or ''_NRPE_CHECK''
 		 * @return the daemon's status: 0 OK, 1 Warning, 2 Critical, 3 Unknown
@@ -114,81 +121,36 @@ namespace Argus.Agent.Monitoring
 			request[6] = (uint8)(crc >> 8);
 			request[7] = (uint8)crc;
 
-			// avoid async vala ctor bug
-			var socket_client = new GLib.SocketClient();
-			socket_client.enable_proxy = false;
-			var local_tls = false;
-#if LINUX
-			local_tls = !this.plaintext && this.host == "localhost";
-#endif
-			socket_client.tls = !this.plaintext && !local_tls;
-			var connection = (GLib.SocketConnection?)null;
-			var frame = new uint8[16];
+			// One deadline covers TLS and a single plaintext retry.
 			var cancellable = new GLib.Cancellable();
 			var deadline = new GLib.TimeoutSource(0);
-			// One deadline covers every I/O step, including TLS.
 			deadline.set_ready_time(GLib.get_monotonic_time() + (int64)timeout_sec * GLib.TimeSpan.SECOND);
 			deadline.set_callback(() => {
 				cancellable.cancel();
 				return GLib.Source.REMOVE;
 			});
 			deadline.attach(GLib.MainContext.ref_thread_default());
-			try {
-				var endpoint = local_tls ? new GLib.NetworkAddress.loopback(this.port) :
-					GLib.NetworkAddress.parse(this.host, this.port);
-				connection = yield socket_client.connect_async(endpoint, cancellable);
-				var transferred = (size_t)0;
-#if LINUX
-				var tls = local_tls ? new LocalTls(connection.socket) : null;
-				if (tls != null) {
-					yield tls.transfer(request, true, cancellable);
-					transferred = yield tls.transfer(frame, false, cancellable);
-				} else
-#endif
-				{
-					yield connection.output_stream.write_all_async(request, GLib.Priority.DEFAULT,
-						cancellable, out transferred);
-					yield connection.input_stream.read_all_async(frame, GLib.Priority.DEFAULT,
-						cancellable, out transferred);
-				}
-				if (transferred != frame.length) {
-					throw new GLib.IOError.PARTIAL_INPUT("Incomplete NRPE reply header");
-				}
-				if (frame[0] != 0 || frame[1] != 4 || frame[2] != 0 || frame[3] != 2) {
-					throw new GLib.IOError.INVALID_DATA("Expected an NRPE v4 reply");
-				}
-				if (frame[8] != 0 || frame[9] > 3 || frame[10] != 0 || frame[11] != 0) {
-					throw new GLib.IOError.INVALID_DATA("Invalid NRPE reply status or alignment");
-				}
-				var payload_length = ((uint32)frame[12] << 24) | ((uint32)frame[13] << 16) |
-					((uint32)frame[14] << 8) | frame[15];
-				if (payload_length < 1 || payload_length > 65536) {
-					throw new GLib.IOError.INVALID_DATA("Invalid NRPE reply length");
-				}
-				frame.resize(16 + (int)payload_length);
-#if LINUX
-				if (tls != null) {
-					transferred = yield tls.transfer(frame[16:frame.length], false, cancellable);
-				} else
-#endif
-				{
-					yield connection.input_stream.read_all_async(frame[16:frame.length], GLib.Priority.DEFAULT,
-						cancellable, out transferred);
-				}
-				if (transferred != payload_length) {
-					throw new GLib.IOError.PARTIAL_INPUT("Incomplete NRPE reply payload");
-				}
-				yield connection.close_async(GLib.Priority.DEFAULT, cancellable);
-			} catch (GLib.IOError.CANCELLED e) {
-				throw new GLib.IOError.TIMED_OUT("NRPE check timed out after %u seconds", timeout_sec);
-			} finally {
-				deadline.destroy();
-				if (connection != null && !connection.is_closed()) {
-					// Close a failed exchange without replacing its error.
-					cancellable.cancel();
-					connection.close_async.begin(GLib.Priority.DEFAULT, cancellable);
+			var frame = new uint8[0];
+			var plaintext = this.plaintext;
+			while (true) {
+				try {
+					frame = yield this.exchange(request, plaintext, cancellable);
+					break;
+				} catch (GLib.IOError.CANCELLED e) {
+					deadline.destroy();
+					throw new GLib.IOError.TIMED_OUT("NRPE check timed out after %u seconds", timeout_sec);
+				} catch (GLib.TlsError.NOT_TLS e) {
+					if (plaintext) {
+						deadline.destroy();
+						throw e;
+					}
+					plaintext = true;
+				} catch (GLib.Error e) {
+					deadline.destroy();
+					throw e;
 				}
 			}
+			deadline.destroy();
 
 			var received_crc = ((uint32)frame[4] << 24) | ((uint32)frame[5] << 16) |
 				((uint32)frame[6] << 8) | frame[7];
@@ -224,6 +186,130 @@ namespace Argus.Agent.Monitoring
 			}
 			this.summary = summary;
 			return frame[9];
+		}
+
+		/**
+		 * Send one request and return the reply frame.
+		 *
+		 * The socket is closed before this returns, including when
+		 * the handshake or the read fails.
+		 *
+		 * @param request framed request, including the checksum
+		 * @param plaintext send the bytes without TLS
+		 * @param cancellable deadline for this attempt
+		 * @return the reply header and payload
+		 * @throws GLib.Error when the exchange fails
+		 */
+		private async uint8[] exchange(
+			uint8[] request,
+			bool plaintext,
+			GLib.Cancellable cancellable
+		) throws GLib.Error {
+			// A parameter array does not stay alive across yield.
+			var message = request[0:request.length];
+			var local_tls = false;
+#if LINUX
+			local_tls = !plaintext && this.host == "localhost";
+#endif
+			var socket_client = new GLib.SocketClient() {
+				enable_proxy = false,
+				tls = !plaintext && !local_tls
+			};
+			var endpoint = local_tls ? new GLib.NetworkAddress.loopback(this.port) :
+				GLib.NetworkAddress.parse(this.host, this.port);
+			var connection = yield socket_client.connect_async(endpoint, cancellable);
+			var frame = new uint8[16];
+			size_t transferred = 0;
+#if LINUX
+			LocalTls? tls = null;
+			if (local_tls) {
+				tls = new LocalTls(connection.socket);
+				try {
+					yield tls.transfer(message, true, cancellable);
+					transferred = yield tls.transfer(frame, false, cancellable);
+				} catch (GLib.Error e) {
+					this.abandon(connection);
+					throw e;
+				}
+			} else {
+#endif
+				try {
+					yield connection.output_stream.write_all_async(message, GLib.Priority.DEFAULT,
+						cancellable, out transferred);
+					yield connection.input_stream.read_all_async(frame, GLib.Priority.DEFAULT,
+						cancellable, out transferred);
+				} catch (GLib.Error e) {
+					this.abandon(connection);
+					throw e;
+				}
+#if LINUX
+			}
+#endif
+			if (transferred != frame.length) {
+				this.abandon(connection);
+				throw new GLib.IOError.PARTIAL_INPUT("Incomplete NRPE reply header");
+			}
+			if (frame[0] != 0 || frame[1] != 4 || frame[2] != 0 || frame[3] != 2) {
+				this.abandon(connection);
+				throw new GLib.IOError.INVALID_DATA("Expected an NRPE v4 reply");
+			}
+			if (frame[8] != 0 || frame[9] > 3 || frame[10] != 0 || frame[11] != 0) {
+				this.abandon(connection);
+				throw new GLib.IOError.INVALID_DATA("Invalid NRPE reply status or alignment");
+			}
+			var payload_length = ((uint32) frame[12] << 24) | ((uint32) frame[13] << 16) |
+				((uint32) frame[14] << 8) | frame[15];
+			if (payload_length < 1 || payload_length > 65536) {
+				this.abandon(connection);
+				throw new GLib.IOError.INVALID_DATA("Invalid NRPE reply length");
+			}
+			frame.resize(16 + (int) payload_length);
+#if LINUX
+			if (tls != null) {
+				try {
+					transferred = yield tls.transfer(frame[16:frame.length], false, cancellable);
+				} catch (GLib.Error e) {
+					this.abandon(connection);
+					throw e;
+				}
+			} else {
+#endif
+				try {
+					yield connection.input_stream.read_all_async(frame[16:frame.length],
+						GLib.Priority.DEFAULT, cancellable, out transferred);
+				} catch (GLib.Error e) {
+					this.abandon(connection);
+					throw e;
+				}
+#if LINUX
+			}
+#endif
+			if (transferred != payload_length) {
+				this.abandon(connection);
+				throw new GLib.IOError.PARTIAL_INPUT("Incomplete NRPE reply payload");
+			}
+			try {
+				yield connection.close_async(GLib.Priority.DEFAULT, cancellable);
+			} catch (GLib.Error e) {
+				this.abandon(connection);
+				throw e;
+			}
+			return frame;
+		}
+
+		/**
+		 * Drop an open exchange without raising a second error.
+		 *
+		 * @param connection the socket from this attempt
+		 */
+		private void abandon(GLib.SocketConnection connection)
+		{
+			if (connection.is_closed()) {
+				return;
+			}
+			var closing = new GLib.Cancellable();
+			closing.cancel();
+			connection.close_async.begin(GLib.Priority.DEFAULT, closing);
 		}
 	}
 }

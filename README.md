@@ -19,7 +19,7 @@ Your survival toolkit for desktops and servers in an AI-driven world: simple, an
 - **Distributables and tasks** — in use. Upload an installer, send it to machines, and watch the run and its log. The Windows agent can upgrade itself. That path is recent.
 - **Repositories** — clone, pull, and remove a script checkout. The Scripts place in the sidebar is still an empty page.
 - **Monitoring** — Linux agents run the Nagios NRPE checks already on the box and report problems. Active Issues and Monitors are on the controller, including a recheck of the rows you select. Alerts to a person, history, and graphs are not built. It does not replace Nagios yet.
-- **Remote desktop** — take control of a Windows machine from the desktop controller or from Android. Usable, and still being tightened.
+- **Remote desktop** — take control of a Windows machine from the desktop controller or from Android. This works.
 - **Dashboard** — the logo, and Reconnect when the server connection drops. There is no estate summary.
 - **Not started** — noticing a new program, executable, or socket. Public-server firewall work.
 

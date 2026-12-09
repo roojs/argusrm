@@ -35,6 +35,16 @@ namespace Argus.Agent.OSQuery
 	public class Programs : Argus.Shared.OSQuery.Programs, Package
 	{
 		/**
+		 * No Windows programs on this agent.
+		 *
+		 * @param application agent that would hold the connection
+		 */
+		public void refresh(Application application)
+		{
+			this.send(application);
+		}
+
+		/**
 		 * Skip the Windows program inventory.
 		 *
 		 * @param application agent that would hold the connection

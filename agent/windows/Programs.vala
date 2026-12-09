@@ -28,6 +28,34 @@ namespace Argus.Agent.OSQuery
 	public class Programs : Argus.Shared.OSQuery.Programs, Package
 	{
 		/**
+		 * Queue one programs snapshot.
+		 *
+		 * The ''Programs.refresh'' note calls this. A second
+		 * call on this object while the idle is waiting does
+		 * nothing. The idle calls {@link send}.
+		 *
+		 * @param application agent that holds the connection
+		 */
+		public void refresh(Application application)
+		{
+			if (this.later_id != 0) {
+				return;
+			}
+			this.later_id = GLib.Idle.add(() => {
+				this.later_id = 0;
+				this.send(application);
+				return false;
+			});
+		}
+
+		/**
+		 * Source id of the queued snapshot.
+		 *
+		 * Zero when none is waiting.
+		 */
+		private uint later_id = 0;
+
+		/**
 		 * Query installed software and post the snapshot.
 		 *
 		 * {@link Argus.Shared.OSQuery.Programs.snapshot_sql} is

@@ -29,7 +29,9 @@ namespace Argus.Controller.Tab.Asset.Machine
 	 * Desktop adds a save icon. It writes this machine's loaded
 	 * list to a spreadsheet and opens that file in the
 	 * registered spreadsheet application. Android leaves that
-	 * icon out. The grid columns follow
+	 * icon out. Several rows can be selected. The category
+	 * footer under the grid matches the Software page Windows
+	 * list. The grid columns follow
 	 * ''programs_machine.csv''. The spreadsheet adds the file
 	 * hash, the signing result, and the certificate fields.
 	 * An empty grid shows a spinner over it while that call is
@@ -48,6 +50,8 @@ namespace Argus.Controller.Tab.Asset.Machine
 	{
 		private Argus.Controller.Store.Programs store;
 		private Argus.Controller.Filters.Programs filter;
+		private Argus.Controller.Window window;
+		private Argus.Controller.Widget.CategoryBar categories;
 #if !ANDROID
 		/**
 		 * Agent whose list was last requested.
@@ -68,12 +72,13 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public Programs(Argus.Controller.Window window)
 		{
 			base("programs_machine", "name");
+			this.window = window;
 			this.store = new Argus.Controller.Store.Programs(window.app);
 			this.filter = new Argus.Controller.Filters.Programs();
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
 			};
-			this.column_grid(rows);
+			this.column_grid(rows, true);
 			this.store.failed.connect((heading, message) => {
 				var notice = new Argus.Shared.Notice(heading, message);
 				notice.add_response("ok", "OK");
@@ -132,6 +137,13 @@ namespace Argus.Controller.Tab.Asset.Machine
 #endif
 			this.content.append(bar);
 			this.content.append(this.overlay);
+			this.categories = new Argus.Controller.Widget.CategoryBar(
+				this.window,
+				(Gtk.MultiSelection) this.grid.model,
+				this.filter,
+				this.store,
+				this.toasts);
+			this.content.append(this.categories);
 		}
 
 #if !ANDROID

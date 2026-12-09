@@ -26,16 +26,19 @@ namespace Argus.Controller.Dialog
 	 * answers and opens {@link Window}. Buttons wait until every
 	 * saved server has failed. With no saved server, or when
 	 * adding one, {@link Argus.Shared.RegisterWindow} is already
-	 * looking for a management server. ''Register on this machine''
+	 * looking for a management server. That hunt is the only
+	 * window. A saved server uses the heading ''Add a connection''.
+	 * No saved server uses ''Not registered''.
+	 * ''Connect to Argus RM server on this machine''
 	 * on Linux runs the Polkit certificate command. Pass ''add''
 	 * to open that hunt for another server. Pass a saved name to
 	 * open that server and replace the window on screen.
+	 * The dialog presents itself when it has a page to show.
 	 *
 	 * == Example ==
 	 *
 	 * {{{
 	 * var bootstrap = new Argus.Controller.Dialog.Bootstrap(app);
-	 * bootstrap.present(null);
 	 * }}}
 	 */
 	public class Bootstrap : Adw.Dialog
@@ -84,17 +87,39 @@ namespace Argus.Controller.Dialog
 		 * window does not open until that choice is clicked.
 		 */
 		public bool choose = false;
+		/**
+		 * Window this dialog returns to.
+		 *
+		 * Null presents on the desktop. Set before {@link check}.
+		 */
+		private Gtk.Widget? follow = null;
+		/**
+		 * True once this dialog has been presented.
+		 */
+		private bool on_screen = false;
+		/**
+		 * True after the constructor has finished {@link check}.
+		 *
+		 * Pages opened during that first check wait to be presented
+		 * at the end of the constructor.
+		 */
+		private bool ready = false;
 
 		/**
 		 * Create the check window and start {@link check}.
 		 *
+		 * The dialog is presented here unless the hunt window is
+		 * already up. A later page presents it then.
+		 *
 		 * @param app the controller process
 		 * @param prefer saved server name, ''add'', ''choose'', or empty
+		 * @param follow window under this dialog, or null for the desktop
 		 */
-		public Bootstrap(Application app, string prefer = "")
+		public Bootstrap(Application app, string prefer = "", Gtk.Widget? follow = null)
 		{
 			this.app = app;
 			this.prefer = prefer;
+			this.follow = follow;
 			if (prefer == "add") {
 				this.adding = true;
 				this.prefer = "";
@@ -162,6 +187,7 @@ namespace Argus.Controller.Dialog
 			this.can_close = false;
 #endif
 			this.closed.connect(() => {
+				this.on_screen = false;
 				this.running = false;
 				if (this.connect_clock_id != 0) {
 					GLib.Source.remove(this.connect_clock_id);
@@ -174,12 +200,18 @@ namespace Argus.Controller.Dialog
 				this.app.quit();
 			});
 			this.check();
+			this.ready = true;
+			if (this.registration_dialog_open || this.on_screen) {
+				return;
+			}
+			this.present(this.follow);
+			this.on_screen = true;
 		}
 
 		private void request_close()
 		{
-#if ANDROID
 			this.can_close = true;
+#if ANDROID
 			this.force_close();
 #else
 			this.close();
@@ -262,6 +294,10 @@ namespace Argus.Controller.Dialog
 		 */
 		private void show_connecting(string body)
 		{
+			if (this.ready && !this.on_screen) {
+				this.present(this.follow);
+				this.on_screen = true;
+			}
 			this.heading.label = "Connecting";
 			this.body.label = body;
 			this.body.visible = body != "";
@@ -402,6 +438,10 @@ namespace Argus.Controller.Dialog
 		 */
 		private void page(string heading, string body, string[] labels, string[] responses)
 		{
+			if (this.ready && !this.on_screen) {
+				this.present(this.follow);
+				this.on_screen = true;
+			}
 			if (this.connect_retry_id != 0) {
 				GLib.Source.remove(this.connect_retry_id);
 				this.connect_retry_id = 0;
@@ -832,8 +872,9 @@ namespace Argus.Controller.Dialog
 		/**
 		 * Browse for a server and register this controller there.
 		 *
+		 * A saved server sets the large line to ''Add a connection''.
 		 * Closing the dialog without a certificate returns to the
-		 * local-or-remote page.
+		 * local-or-remote page when no main window is open.
 		 */
 		private void connect_remote()
 		{
@@ -859,9 +900,16 @@ namespace Argus.Controller.Dialog
 			};
 			this.registration_dialog_open = true;
 			this.can_close = false;
+			if (this.on_screen) {
+				this.visible = false;
+				this.on_screen = false;
+			}
+			var handed_off = false;
 			window.register_local.connect(() => {
+				handed_off = true;
 				this.exe_root("--give-me-a-certificate", "controller",
 					"Registering server", "");
+				window.request_close();
 			});
 			var done = false;
 			window.certificate_received.connect(() => {
@@ -880,7 +928,7 @@ namespace Argus.Controller.Dialog
 			});
 			window.dialog_closed.connect(() => {
 				this.registration_dialog_open = false;
-				if (done || this.opened || !this.running) {
+				if (handed_off || done || this.opened || !this.running) {
 					return;
 				}
 				if (this.app.running_window) {
@@ -892,8 +940,14 @@ namespace Argus.Controller.Dialog
 					return;
 				}
 				this.request_close();
+				if (this.running) {
+					this.app.quit();
+				}
 			});
-			window.present(this);
+			if (this.servers.size > 0) {
+				window.listen_heading = "Add a connection";
+			}
+			window.present(this.follow);
 			window.show_add();
 		}
 

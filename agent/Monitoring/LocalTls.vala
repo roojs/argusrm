@@ -80,10 +80,24 @@ namespace Argus.Agent.Monitoring
 					case GnuTLS.ErrorCode.INTERRUPTED:
 						continue;
 
+					case GnuTLS.ErrorCode.PULL_ERROR:
+					case GnuTLS.ErrorCode.PUSH_ERROR:
+					case GnuTLS.ErrorCode.UNEXPECTED_PACKET:
+					case GnuTLS.ErrorCode.UNEXPECTED_PACKET_LENGTH:
+					case GnuTLS.ErrorCode.UNSUPPORTED_VERSION_PACKET:
+						if (!this.ready) {
+							throw new GLib.TlsError.NOT_TLS("Local NRPE is not speaking TLS");
+						}
+						break;
+
 					default:
-						throw new GLib.IOError.FAILED("Local NRPE TLS: %s",
-							((GnuTLS.ErrorCode) result).to_string());
+						break;
 				}
+				if (!this.ready && result == GnuTLS.GNUTLS_E_PREMATURE_TERMINATION) {
+					throw new GLib.TlsError.NOT_TLS("Local NRPE is not speaking TLS");
+				}
+				throw new GLib.IOError.FAILED("Local NRPE TLS: %s",
+					((GnuTLS.ErrorCode) result).to_string());
 			}
 			return (size_t) offset;
 		}

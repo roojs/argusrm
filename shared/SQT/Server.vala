@@ -50,9 +50,21 @@ namespace Argus.Shared.SQT
 		 */
 		public int64 id { get; set; default = 0; }
 		/**
-		 * Display name and secret lookup key.
+		 * Secret lookup key.
+		 *
+		 * Local registration stores the host name. A remote
+		 * registration stores the address that accepted it.
 		 */
 		public string name { get; set; default = ""; }
+		/**
+		 * Host name of the management server.
+		 *
+		 * The companies list uses this as the row title. The
+		 * registration reply's name is this host name. Empty
+		 * on a company saved before that reply carried it.
+		 * Not sent on the bin wire.
+		 */
+		public string hostname { get; set; default = ""; }
 		/**
 		 * TLS port for the management app socket.
 		 */
@@ -148,11 +160,16 @@ namespace Argus.Shared.SQT
 		}
 
 		/**
-		 * List row title: {@link name}, else the first {@link address_list}
-		 * host, else ''Server''.
+		 * List row title.
+		 *
+		 * {@link hostname} when that is set. Otherwise {@link name},
+		 * then the first {@link address_list} host, then ''Server''.
 		 */
 		public string title {
 			get {
+				if (this.hostname != "") {
+					return this.hostname;
+				}
 				if (this.name != "") {
 					return this.name;
 				}
@@ -165,16 +182,14 @@ namespace Argus.Shared.SQT
 		}
 
 		/**
-		 * Comma-separated {@link address_list} for a list subtitle, or
-		 * empty when there are no hosts.
+		 * Comma-separated {@link addresses} for a list subtitle.
+		 *
+		 * Each stored line is one entry. Empty when {@link addresses}
+		 * is empty.
 		 */
 		public string addresses_subtitle {
 			get {
-				var hosts = this.address_list();
-				if (hosts.size == 0) {
-					return "";
-				}
-				return @"$(string.joinv(", ", hosts.to_array()))";
+				return @"$(string.joinv(", ", this.addresses.split("\n")))";
 			}
 		}
 
@@ -218,6 +233,7 @@ namespace Argus.Shared.SQT
 				CREATE TABLE IF NOT EXISTS server (
 					id              INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 					name            TEXT NOT NULL DEFAULT '',
+					hostname        TEXT NOT NULL DEFAULT '',
 					port            INTEGER NOT NULL DEFAULT 0,
 					addresses       TEXT NOT NULL DEFAULT '',
 					last_host       TEXT NOT NULL DEFAULT '',
@@ -229,6 +245,9 @@ namespace Argus.Shared.SQT
 				GLib.warning("server create failed: %s", db.db.errmsg());
 			}
 			Argus.Shared.init_db_audit(db, "server");
+			db.db.exec(
+				"ALTER TABLE server ADD COLUMN hostname TEXT NOT NULL DEFAULT '';",
+				null, out errmsg);
 		}
 
 		/**
@@ -344,6 +363,9 @@ namespace Argus.Shared.SQT
 			GLib.ParamSpec prop
 		) throws GLib.Error
 		{
+			if (prop.name == "hostname") {
+				return;
+			}
 			if ((prop.flags & GLib.ParamFlags.READWRITE) != GLib.ParamFlags.READWRITE) {
 				return;
 			}

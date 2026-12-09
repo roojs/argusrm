@@ -130,10 +130,12 @@ namespace Argus.Controller.Store
 		 * Fetch ''Agent.list'' and apply it to {@link items}.
 		 *
 		 * The first reply fills the list. A later reply copies
-		 * status, version, last connected, and connected onto the object
-		 * already in the grid, appends a new id, and drops an id
-		 * that is gone. The grid is not cleared. A newer call
-		 * drops a reply that is still waiting.
+		 * status, last connected, and connected onto the object
+		 * already in the grid. A changed version replaces that
+		 * object so the cell paints the new string. A new id is
+		 * appended, and an id that is gone is dropped. The grid
+		 * is not cleared. A newer call drops a reply that is
+		 * still waiting.
 		 * An empty list is omitted on the wire, so an unset return
 		 * is no rows.
 		 */
@@ -196,8 +198,13 @@ namespace Argus.Controller.Store
 						continue;
 					}
 					var current = by_id.get(key);
+					if (current.version != row.version) {
+						var index = this.items_store.index_of(current);
+						this.items_store.set(index, row);
+						this.items_changed((uint) index, 1, 1);
+						continue;
+					}
 					current.status = row.status;
-					current.version = row.version;
 					current.last_connected = row.last_connected;
 					current.connected = row.connected;
 				}

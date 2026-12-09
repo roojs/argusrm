@@ -14,6 +14,8 @@ namespace GnuTLS
 	internal const uint GNUTLS_DT_KEY_PURPOSE_OID;
 	[CCode (cname = "GNUTLS_KP_TLS_WWW_SERVER", cheader_filename = "gnutls/x509.h")]
 	internal const string GNUTLS_KP_TLS_WWW_SERVER;
+	[CCode (cname = "GNUTLS_E_PREMATURE_TERMINATION")]
+	internal const int GNUTLS_E_PREMATURE_TERMINATION;
 
 	[CCode (cname = "gnutls_typed_vdata_st", has_type_id = false)]
 	internal struct VerifyData

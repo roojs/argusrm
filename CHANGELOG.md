@@ -12,6 +12,8 @@ package changelogs.
 
 ### Fixed
 
+- A distributable task asks that agent for a programs snapshot when the installer ends. An open Software page and an open machine Windows programs page reload from that snapshot.
+- Monitoring reaches a local NRPE daemon that was started with TLS off. A handshake the peer closes without speaking TLS is sent once more in plaintext.
 - Android registration reads the bulk-registration flag from the server broadcast. The release build stopped because that flag existed on Linux and Windows only.
 
 ## [0.1.135] - Unreleased

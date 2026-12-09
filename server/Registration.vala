@@ -239,6 +239,7 @@ namespace Argus.Server
 				pem_client_certificate = (string) certificate_buf,
 				pem_ca_certificate = ca_pem,
 				name = hostname,
+				hostname = hostname,
 				port = port,
 				addresses = addresses_text
 			};

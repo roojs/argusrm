@@ -43,6 +43,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
   - `pem_ca_certificate` is the CA PEM.
   - `download_path` is the download URL path, including the extension. The server chooses it from the OS family.
   - `addresses` is the app-socket listen list, one `host:port` per line. `port` is that app-socket port, not the registration port the client dialed.
+  - `name` is this server's host name. The client keeps that as the companies-list title. The saved connection key stays the address that accepted the registration.
   - The private key is not in the reply. The client already has it and stores it on the row.
   - The download address is not in the reply. The agent writes `download` as the host it connected to and `Argus.DOWNLOAD_PORT`.
 - A matching pin replaces an active controller row for that username and hostname. The old row is removed, a live connection for it is closed, and the new certificate is saved. The server log says `replaced registration` with the login and machine name.
@@ -386,11 +387,17 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
-- Arguments `ii`: `agent_id`, `since`. `since` zero is the current list, one row per `source` and `name`. `agent_id` zero is every agent. Greater than zero is that one machine. Programs that share a certificate, a version, and a file hash are one row, and `name` joins those names. Services that share a file hash are one row, and `name` joins those names. The reply includes that `agent_id`, `version` (the highest version in the group), and `file_sha256`, `signing_result`, `signer_cert_sha256`, `signer_subject_key_id`, `signer_publisher`, `signer_issuer`, and `signer_serial`. A group with more than one distinct value joins them. `since` zero leaves out a row whose `deleted_dt` is set. A later `since` returns every stored row whose `added_dt`, `updated_dt`, or `deleted_dt` is after that time, including a deleted row. That reply is not the added-up list.
+- Arguments `ii`: `agent_id`, `since`. `since` zero is the current list, one row per `source` and `name`. `agent_id` zero is every agent. Greater than zero is that one machine. Programs that share a certificate, a version, and a file hash are one row, and `name` joins those names. Services that share a file hash are one row, and `name` joins those names. The reply includes that `agent_id`, `version` (the highest version in the group), and `file_sha256`, `signing_result`, `signer_cert_sha256`, `signer_subject_key_id`, `signer_publisher`, `signer_issuer`, and `signer_serial`. A group with more than one distinct value joins them. `since` zero leaves out a row whose `deleted_dt` is set. A service is left out of that current list when a live `source` `programs` row has the same name, ignoring ASCII case. The every-agent list matches any agent. One machine matches that agent. A service with no matching program stays. A later `since` returns every stored row whose `added_dt`, `updated_dt`, or `deleted_dt` is after that time, including a deleted row. That reply is not the added-up list.
 - Reply `retval` `o`: an array of `Programs` rows. On the every-agent list, a host whose `agent_id` is not in `agent` is left out.
 - When `since` is zero, the reply fills `source`, `publisher`, `language`, `identifying_number`, `install_date`, `install_location`, `install_source`, `uninstall_string`, `architecture`, `scope`, `user_account`, `extra`, `min_version`, `max_version`, `installed`, and `uninstall_count`. Rows are grouped by `source` and `name`. The added columns are not stored. `uninstall_count` is how many of those machines have an uninstall string, or an Appx install location. On one machine that count is `0` or `1`, and the reply also fills `file_sha256`, `signing_result`, `signer_cert_sha256`, `signer_subject_key_id`, `signer_publisher`, `signer_issuer`, and `signer_serial`. Both current lists also fill `rating` from `program_class`. That is a `Rating` number: `1` system, `2` installed, `3` unknown, `4` bad. A row with no category is `0`.
 - A caller that is not a controller is `controller only`.
 - ℹ️ The method is `shared/OSQuery/Programs.vala`. `Store.Programs` calls it. The columns are `columns/programs.csv`. [5.9](plans/done/5.9-DONE-assets-software.md).
+
+### `Programs.refresh`
+
+- Socket: the connected agent's app socket. Direction: server to agent.
+- Arguments: none. Reply: none.
+- Sent from `Task.finish` when the ended target belongs to a task whose `dist_version_id` is greater than zero. The agent runs `Programs.send`. That posts `OSQuery.sync` for class `Programs`. The Linux stand-in returns without a query.
 
 ### `Programs.machines`
 
@@ -406,7 +413,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
 - Arguments: none.
-- Reply `retval` `o`: an array of `ProgramMatrix` rows. One row per `agent_id`, `source`, and `name`. `version` is the highest version on that machine. `machine` is `system_info.computer_name`, or the agent hostname, requester, or id. `logged_in_users` is the distinct live sessions, excluding `login`, `reboot`, and `runlevel`. `operating_system` is the joined `os_version` name and version. `publisher` is filled. `rating` comes from `program_class` (`0` when that pair has no category). The same rows `Programs.list` leaves out stay out. A host whose `agent_id` is not in `agent` is left out. A Windows machine with no remaining package is one row with an empty `source` and `name`. Ordered by `source`, `name`, then `agent_id`, with those empty machine rows after the packages.
+- Reply `retval` `o`: an array of `ProgramMatrix` rows. One row per `agent_id`, `source`, and `name`. `version` is the highest version on that machine. `machine` is `system_info.computer_name`, or the agent hostname, requester, or id. `logged_in_users` is the distinct live sessions, excluding `login`, `reboot`, and `runlevel`. `operating_system` is the joined `os_version` name and version. `publisher` is filled. `rating` comes from `program_class` (`0` when that pair has no category). The same rows `Programs.list` leaves out stay out. A service on a machine that also has a `programs` row of the same name stays out. A host whose `agent_id` is not in `agent` is left out. A Windows machine with no remaining package is one row with an empty `source` and `name`. Ordered by `source`, `name`, then `agent_id`, with those empty machine rows after the packages.
 - A caller that is not a controller is `controller only`.
 - ℹ️ The method is `shared/SQV/ProgramMatrix.vala`. The Windows Software page uses it to write the version spreadsheet.
 
@@ -416,7 +423,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Direction: controller calls the server.
 - Arguments `iS`: the `ProgramClass.Rating` number, then one key per selected software-tab row. `1` is system, `2` is installed, `3` is unknown, `4` is bad. Each key is `source`, a newline, and `name`. That pair is the row on the Software page. The number is stored in `program_class`, not on `programs`.
 - Reply: empty success. A caller that is not a controller is `controller only`. Another category is `Unknown category`. A key with no source is `The row has no source and name`.
-- ℹ️ The method is `shared/OSQuery/ProgramClass.vala`. The Software page calls it from the Categorize menu.
+- ℹ️ The method is `shared/OSQuery/ProgramClass.vala`. The Windows lists call it from the category footer.
 
 ### `PackageMachine.machines`
 

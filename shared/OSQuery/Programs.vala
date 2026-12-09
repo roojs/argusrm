@@ -286,7 +286,10 @@ namespace Argus.Shared.OSQuery
 		 * A controller calls this. Zero lists every agent. An
 		 * ''agent_id'' greater than zero is that one machine.
 		 * Both current lists add the rows up by source and name.
-		 * On one machine, programs that share a certificate, a
+		 * A service is left out when a live ''programs'' row has
+		 * the same name. The every-agent list matches any agent.
+		 * One machine matches that agent. A service with no
+		 * matching program stays. On one machine, programs that share a certificate, a
 		 * version, and a file hash are one row, and the name
 		 * joins those names. Services that share a file hash
 		 * are one row the same way. The one-machine reply keeps that
@@ -541,6 +544,23 @@ namespace Argus.Shared.OSQuery
 						source = 'appx'
 						AND signing_result = 'NoExecutable'
 					)
+					AND NOT (
+						source = 'service'
+						AND lower(name) IN (
+							SELECT
+								lower(name)
+							FROM
+								programs
+							WHERE
+								deleted_dt = 0
+							AND
+								system_component != '1'
+							AND
+								source = 'programs'
+							AND
+								agent_id = $(id_text)
+						)
+					)
 					GROUP BY
 						CASE
 							WHEN source = 'programs'
@@ -630,6 +650,23 @@ namespace Argus.Shared.OSQuery
 					AND NOT (
 						source = 'appx'
 						AND signing_result = 'NoExecutable'
+					)
+					AND NOT (
+						source = 'service'
+						AND lower(name) IN (
+							SELECT
+								lower(name)
+							FROM
+								programs
+							WHERE
+								deleted_dt = 0
+							AND
+								system_component != '1'
+							AND
+								source = 'programs'
+							AND
+								agent_id IN (SELECT id FROM agent)
+						)
 					)
 					GROUP BY
 						source,

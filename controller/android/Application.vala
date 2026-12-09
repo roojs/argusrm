@@ -165,8 +165,7 @@ namespace Argus.Controller
 				Argus.Shared.Register.certificate(this.config_dir);
 				this.window = new Window(this);
 				this.window.present();
-				var bootstrap = new Dialog.Bootstrap(this);
-				bootstrap.present(this.window);
+				new Dialog.Bootstrap(this, "", this.window);
 			});
 		}
 	}

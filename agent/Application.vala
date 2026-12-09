@@ -658,6 +658,7 @@ namespace Argus.Agent
 		 * ''agent.osquery_watch'' start asks ''Process.report''
 		 * once a minute. ''agent.monitor_refresh'' queues a schedule
 		 * pull. ''agent.monitor_check'' queues one selected check.
+		 * ''Programs.refresh'' queues one programs snapshot.
 		 * Any other method returns.
 		 *
 		 * @param notification notification from the server connection
@@ -809,6 +810,9 @@ namespace Argus.Agent
 						this.server.monitor.check(notification.args.get(0).get_int());
 						return GLib.Source.REMOVE;
 					});
+					return;
+				case "Programs.refresh":
+					new Argus.Agent.OSQuery.Programs().refresh(this);
 					return;
 				default:
 					return;

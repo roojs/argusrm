@@ -189,6 +189,13 @@ namespace Argus.Shared
 
 		public bool listening_ui { get; set; default = false; }
 
+		/**
+		 * Large line on the listening page.
+		 *
+		 * The default is ''Not registered''. A controller that
+		 * already has a saved server sets ''Add a connection''
+		 * before {@link show_add}.
+		 */
 		public string listen_heading { get; set; default = "Not registered"; }
 
 		/**
@@ -552,6 +559,7 @@ namespace Argus.Shared
 		 * The broadcast does not start. The next call, once that
 		 * service has the registration pipe open, stops the spinner
 		 * and listens for the management server.
+		 * A controller uses {@link listen_heading} as the large line.
 		 */
 		public void show_add(bool connect_local = false)
 		{
@@ -593,12 +601,15 @@ namespace Argus.Shared
 			}
 			if (this.is_controller) {
 				this.title = "Argus Remote Manager " + Argus.VERSION;
-				this.status_heading.label = "Not registered";
+				this.status_heading.label = this.listen_heading;
+				this.status_heading.remove_css_class("title-2");
+				this.status_heading.add_css_class("title-1");
 				this.status_heading.visible = true;
-				this.listen_timer.visible = true;
-				this.listen_info.visible = true;
-				this.listen_info.tooltip_text = "sudo argusrm-controller-cli";
+				this.listen_logo.visible = true;
 				this.listen_label.label = "Looking for a management server";
+				this.listen_label.add_css_class("title-1");
+				this.listen_timer.visible = false;
+				this.listen_info.visible = false;
 				if (this.cli_hint == null) {
 					this.cli_hint = new Gtk.Label(
 						"Issue a registration PIN on another controller.") {
@@ -609,7 +620,7 @@ namespace Argus.Shared
 					this.offer_box.prepend(this.cli_hint);
 				}
 				this.cli_hint.visible = true;
-				this.address_button.label = "Manual connect";
+				this.address_button.label = "Connect to machine by IP address";
 				this.address_button.visible = true;
 				this.pin_box.visible = false;
 				this.address_box.visible = false;
@@ -621,7 +632,7 @@ namespace Argus.Shared
 #if !ANDROID
 				if (this.register_local_button == null) {
 					this.register_local_button = new Gtk.Button.with_label(
-						"Register on this machine") {
+						"Connect to Argus RM server on this machine") {
 						halign = Gtk.Align.CENTER
 					};
 					this.register_local_button.clicked.connect(() => {
