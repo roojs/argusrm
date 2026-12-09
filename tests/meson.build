@@ -1,5 +1,6 @@
 # Test programs. The top-level meson.build includes this directory.
-# Nothing here is installed.
+# Nothing here is installed, and none of it is in the default ninja target.
+# meson test builds the registered programs. Name a target to build a probe.
 
 if host_machine.system() != 'android'
 	watch_test = executable(
@@ -16,6 +17,7 @@ if host_machine.system() != 'android'
 		vala_args: ocrpc_vala_args + [
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'libsoup-3.0',
 		],
+		build_by_default: false,
 		install: false,
 	)
 	test('agent-watch', watch_test, timeout: 10)
@@ -33,6 +35,7 @@ if host_machine.system() != 'android'
 		vala_args: ocrpc_vala_args + [
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'libsoup-3.0',
 		],
+		build_by_default: false,
 		install: false,
 	)
 	test('agent-sync-lag', sync_lag_test, timeout: 15)
@@ -51,6 +54,7 @@ if host_machine.system() == 'linux'
 		monitoring_audit_live,
 		dependencies: [dependency('gio-2.0'), dependency('gee-0.8')],
 		vala_args: ['--pkg', 'gio-2.0', '--pkg', 'gee-0.8'],
+		build_by_default: false,
 		install: false,
 	)
 	monitoring_client_live = custom_target(
@@ -73,6 +77,7 @@ if host_machine.system() == 'linux'
 		nrpe_tls_bindings,
 		dependencies: [dependency('gio-2.0'), nrpe_tls_dep],
 		vala_args: ['--pkg', 'gio-2.0', '-D', 'LINUX'],
+		build_by_default: false,
 		install: false,
 	)
 
@@ -108,6 +113,7 @@ if host_machine.system() == 'linux'
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0',
 			'--pkg', 'libsoup-3.0', '--pkg', 'gio-unix-2.0', '--pkg', 'posix',
 		],
+		build_by_default: false,
 		install: false,
 	)
 	test('agent-command', command_test, timeout: 8, is_parallel: false)
@@ -141,6 +147,7 @@ if host_machine.system() == 'linux'
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'libsoup-3.0',
 			'-D', 'LINUX',
 		],
+		build_by_default: false,
 		install: false,
 	)
 	test('download', download_test, timeout: 15)
@@ -160,6 +167,7 @@ if host_machine.system() == 'linux'
 			'--pkg', 'gee-0.8', '--pkg', 'gio-2.0', '--pkg', 'sqlite3',
 		],
 		c_args: ocsqlite_c_args,
+		build_by_default: false,
 		install: false,
 	)
 	test('apt-history', apt_history_test, timeout: 30)
@@ -179,6 +187,7 @@ if host_machine.system() == 'linux'
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'sqlite3',
 		],
 		c_args: ocsqlite_c_args,
+		build_by_default: false,
 		install: false,
 	)
 	test('registration-wire', registration_wire_test, timeout: 30)
@@ -200,6 +209,7 @@ if host_machine.system() == 'linux'
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'sqlite3',
 		],
 		c_args: ocsqlite_c_args,
+		build_by_default: false,
 		install: false,
 	)
 	test('registration-enroll', registration_enroll_test, timeout: 30)
@@ -220,6 +230,7 @@ if host_machine.system() == 'linux'
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'sqlite3',
 		],
 		c_args: ocsqlite_c_args,
+		build_by_default: false,
 		install: false,
 	)
 	test('registration-bootstrap', registration_bootstrap_test, timeout: 30)
@@ -251,6 +262,7 @@ if host_machine.system() == 'linux'
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'sqlite3',
 		],
 		c_args: ocsqlite_c_args,
+		build_by_default: false,
 		install: false,
 	)
 	executable(
@@ -272,6 +284,7 @@ if host_machine.system() == 'linux'
 			'-D', 'LINUX', '--pkg', 'libsecret-1', '--pkg', 'posix',
 		],
 		c_args: ocsqlite_c_args,
+		build_by_default: false,
 		install: false,
 	)
 	gnome_offtest = import('gnome')
@@ -280,6 +293,7 @@ if host_machine.system() == 'linux'
 		'../controller/resources/argusrm.gresource.xml',
 		source_dir: '../controller/resources',
 		c_name: 'argus_programs_offtest_resources',
+		build_by_default: false,
 	)
 	# Real Tab.Base + programs.csv + HoldButton; not a stub ColumnView.
 	executable(
@@ -318,6 +332,7 @@ if host_machine.system() == 'linux'
 		],
 		c_args: ocsqlite_c_args,
 		export_dynamic: true,
+		build_by_default: false,
 		install: false,
 	)
 	# Manual throwaway; not registered with test() — needs live server + credentials.
@@ -340,6 +355,7 @@ if host_machine.system() == 'linux'
 			'-D', 'LINUX', '--pkg', 'libsecret-1',
 		],
 		c_args: ocsqlite_c_args,
+		build_by_default: false,
 		install: false,
 	)
 	executable(
@@ -351,6 +367,7 @@ if host_machine.system() == 'linux'
 			dependency('gee-0.8'),
 		],
 		vala_args: ['--pkg', 'gee-0.8'],
+		build_by_default: false,
 		install: false,
 	)
 	if host_machine.system() == 'windows'
@@ -391,6 +408,7 @@ if host_machine.system() == 'linux'
 			c_args: ocsqlite_c_args + [
 				'-I' + meson.project_source_root() / 'win32',
 			],
+			build_by_default: false,
 			install: false,
 		)
 	endif
@@ -411,6 +429,7 @@ if host_machine.system() == 'linux'
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'sqlite3',
 		],
 		c_args: ocsqlite_c_args,
+		build_by_default: false,
 		install: false,
 	)
 	executable(
@@ -429,6 +448,7 @@ if host_machine.system() == 'linux'
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'sqlite3',
 		],
 		c_args: ocsqlite_c_args,
+		build_by_default: false,
 		install: false,
 	)
 elif host_machine.system() == 'android'
@@ -459,6 +479,7 @@ elif host_machine.system() == 'android'
 		c_args: ocsqlite_c_args + [
 			'-I' + meson.project_source_root() / 'controller' / 'android',
 		],
+		build_by_default: false,
 		install: false,
 	)
 	pkgconfig = find_program('pkg-config', native: false)
@@ -493,6 +514,7 @@ elif host_machine.system() == 'android'
 			'-I' + meson.project_source_root() / 'tests' / 'freerdp-android-app',
 		],
 		link_args: ['-llog'],
+		build_by_default: false,
 		install: false,
 	)
 endif
@@ -539,6 +561,7 @@ if host_machine.system() == 'windows'
 		c_args: ocsqlite_c_args + [
 			'-I' + meson.project_source_root() / 'win32',
 		],
+		build_by_default: false,
 		install: false,
 	)
 endif

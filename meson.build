@@ -198,6 +198,7 @@ if host_machine.system() == 'linux'
 				'--vapidir', meson.current_source_dir() / 'server' / 'vapi',
 				'--pkg', 'freerdp',
 			],
+			build_by_default: false,
 			install: false,
 		)
 		rdp_relay_test = executable(
@@ -214,12 +215,14 @@ if host_machine.system() == 'linux'
 			c_args: ocsqlite_c_args,
 			export_dynamic: true,
 			vala_args: server_vala_args,
+			build_by_default: false,
 			install: false,
 		)
 		test(
 			'rdp-relay',
 			rdp_relay_test,
 			args: [rdp_desk.full_path(), sdl_freerdp.full_path()],
+			depends: rdp_desk,
 			timeout: 60,
 		)
 	endif
@@ -239,6 +242,7 @@ if host_machine.system() == 'linux'
 			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'libsoup-3.0',
 			'--pkg', 'posix',
 		],
+		build_by_default: false,
 		install: false,
 	)
 	test('rdp-seat', rdp_seat_test, args: ['prove'], timeout: 30)

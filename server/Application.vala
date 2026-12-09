@@ -165,6 +165,8 @@ namespace Argus.Server
 				application_id: "org.roojs.Argus",
 				flags: GLib.ApplicationFlags.HANDLES_COMMAND_LINE | GLib.ApplicationFlags.NON_UNIQUE
 			);
+			// Checkout and commits need libgit2 initialized.
+			Ggit.init();
 			this.ssl_listen = new Net.SslListen(this);
 			this.download_listen = new Net.Download(this);
 			this.interfaces = new Net.Interfaces();

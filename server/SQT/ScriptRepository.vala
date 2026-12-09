@@ -110,13 +110,15 @@ namespace Argus.Server.SQT
 		 *
 		 * The checkout must succeed before the database row exists.
 		 * Empty ''name'' uses the last part of the URL. Username and
-		 * password, or a key.
+		 * password, or a key. libgit2 is initialized before the
+		 * checkout.
 		 *
 		 * @param request inbound RPC from the controller
 		 * @param row URL, optional alias, and credentials
 		 */
 		public void clone(OLLMrpc.Request request, Argus.Shared.SQT.ScriptRepository row)
 		{
+			Ggit.init();
 			if (!Argus.Shared.Agent.is_a_controller(request)) {
 				return;
 			}
@@ -175,9 +177,11 @@ namespace Argus.Server.SQT
 			fetch.set_remote_callbacks(callbacks);
 			options.set_fetch_options(fetch);
 			var repo = (Ggit.Repository) null;
+			GLib.debug("cloning %s", row.url);
 			try {
 				repo = Ggit.Repository.clone(row.url, GLib.File.new_for_path(dest), options);
 			} catch (GLib.Error e) {
+				GLib.warning("clone failed: %s", e.message);
 				// clone failed... - cleanup...
 				if (previous_ssh == null) {
 					GLib.Environment.unset_variable("GIT_SSH_COMMAND");
@@ -220,12 +224,14 @@ namespace Argus.Server.SQT
 
 		/**
 		 * Fetch a clone and refresh its ''script'' rows.
+		 * libgit2 is initialized before the fetch.
 		 *
 		 * @param request inbound RPC from the controller
 		 * @param id ''script_repository.id''
 		 */
 		public void pull(OLLMrpc.Request request, int id)
 		{
+			Ggit.init();
 			if (!Argus.Shared.Agent.is_a_controller(request)) {
 				return;
 			}
@@ -276,6 +282,7 @@ namespace Argus.Server.SQT
 				});
 				return;
 			}
+			GLib.debug("fetching %s", row.url);
 			try {
 				var remote = repo.lookup_remote("origin");
 				var fetch = new Ggit.FetchOptions();
@@ -285,6 +292,7 @@ namespace Argus.Server.SQT
 				remote.update_tips(callbacks, true, Ggit.RemoteDownloadTagsType.UNSPECIFIED, null);
 				remote.disconnect();
 			} catch (GLib.Error e) {
+				GLib.warning("fetch failed: %s", e.message);
 				if (previous_ssh == null) {
 					GLib.Environment.unset_variable("GIT_SSH_COMMAND");
 				}

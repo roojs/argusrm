@@ -86,6 +86,11 @@ meson setup build
 meson compile -C build
 ```
 
+That builds the programs above. Test binaries are not part of it.
+`meson test -C build` builds and runs the registered tests.
+A probe that is not registered is built by name, for example
+`meson compile -C build tests/argus-list-probe`.
+
 ## Install
 
 ```sh

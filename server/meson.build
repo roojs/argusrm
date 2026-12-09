@@ -18,6 +18,7 @@ deps = [
 	dependency('libsoup-3.0'),
 	dependency('gnutls'),
 	dependency('libgit2-glib-1.0'),
+	meson.get_compiler('c').find_library('git2'),
 	dependency('libnftables'),
 	meson.get_compiler('c').find_library('ocrpc'),
 ]
@@ -112,6 +113,7 @@ allowlist_test = executable(
 	c_args: ocsqlite_c_args,
 	export_dynamic: true,
 	vala_args: server_vala_args,
+	build_by_default: false,
 	install: false,
 )
 test('allowlist', allowlist_test, timeout: 30)
@@ -123,6 +125,7 @@ packages_test = executable(
 	c_args: ocsqlite_c_args,
 	export_dynamic: true,
 	vala_args: server_vala_args,
+	build_by_default: false,
 	install: false,
 )
 test('packages', packages_test, timeout: 30)
@@ -134,6 +137,7 @@ monitoring_audit_test = executable(
 	c_args: ocsqlite_c_args,
 	export_dynamic: true,
 	vala_args: server_vala_args,
+	build_by_default: false,
 	install: false,
 )
 test('monitoring-audit-rpc', monitoring_audit_test, timeout: 30)
@@ -145,6 +149,7 @@ monitoring_defaults_test = executable(
 	c_args: ocsqlite_c_args,
 	export_dynamic: true,
 	vala_args: server_vala_args,
+	build_by_default: false,
 	install: false,
 )
 test('monitoring-defaults-rpc', monitoring_defaults_test, timeout: 30)
@@ -156,6 +161,7 @@ monitoring_issues_test = executable(
 	c_args: ocsqlite_c_args,
 	export_dynamic: true,
 	vala_args: server_vala_args,
+	build_by_default: false,
 	install: false,
 )
 test('monitoring-issues-rpc', monitoring_issues_test, timeout: 30)
@@ -181,6 +187,7 @@ apt_catalog_test = executable(
 		'--pkg', 'gee-0.8', '--pkg', 'libsoup-3.0',
 		'--pkg', 'ocrpc', '--pkg', 'sqlite3', '--pkg', 'ocsqlite',
 	],
+	build_by_default: false,
 	install: false,
 )
 test('apt-catalog', apt_catalog_test, timeout: 300)
@@ -192,6 +199,7 @@ apt_url_sources_test = executable(
 	c_args: ocsqlite_c_args,
 	export_dynamic: true,
 	vala_args: server_vala_args,
+	build_by_default: false,
 	install: false,
 )
 test('apt-url-sources', apt_url_sources_test, timeout: 30)
@@ -210,6 +218,7 @@ apt_explicit_test = executable(
 		'--pkg', 'gee-0.8', '--pkg', 'sqlite3', '--pkg', 'ocsqlite',
 		'--pkg', 'ocrpc',
 	],
+	build_by_default: false,
 	install: false,
 )
 test('apt-explicit-install', apt_explicit_test, timeout: 30)
@@ -221,6 +230,7 @@ apt_depends_test = executable(
 	c_args: ocsqlite_c_args,
 	export_dynamic: true,
 	vala_args: server_vala_args,
+	build_by_default: false,
 	install: false,
 )
 test('apt-depends', apt_depends_test, timeout: 30)
@@ -233,6 +243,7 @@ if host_machine.system() == 'linux'
 		c_args: ocsqlite_c_args,
 		export_dynamic: true,
 		vala_args: server_vala_args,
+		build_by_default: false,
 		install: false,
 	)
 	test(
@@ -287,6 +298,7 @@ offering_registration_test = executable(
 	c_args: ocsqlite_c_args,
 	export_dynamic: true,
 	vala_args: server_vala_args,
+	build_by_default: false,
 	install: false,
 )
 test(
@@ -303,6 +315,7 @@ offering_accept_notify_test = executable(
 	c_args: ocsqlite_c_args,
 	export_dynamic: true,
 	vala_args: server_vala_args,
+	build_by_default: false,
 	install: false,
 )
 test(
@@ -321,6 +334,7 @@ registration_register_tls_test = executable(
 	c_args: ocsqlite_c_args,
 	export_dynamic: true,
 	vala_args: server_vala_args,
+	build_by_default: false,
 	install: false,
 )
 test(
@@ -337,6 +351,7 @@ registration_local_login_test = executable(
 	c_args: ocsqlite_c_args,
 	export_dynamic: true,
 	vala_args: server_vala_args,
+	build_by_default: false,
 	install: false,
 )
 server_for_local_login = join_paths(meson.project_build_root(), 'server', 'argusrm-server')
@@ -356,6 +371,7 @@ rdp_start_test = executable(
 		'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'libsoup-3.0',
 		'--pkg', 'gio-2.0', '--pkg', 'posix',
 	],
+	build_by_default: false,
 	install: false,
 )
 test('rdp-start', rdp_start_test, args: ['prove'], timeout: 30)
@@ -373,6 +389,7 @@ executable(
 		'--vapidir', meson.current_source_dir() / 'vapi',
 		'--pkg', 'gee-0.8', '--pkg', 'gio-2.0', '--pkg', 'posix',
 	],
+	build_by_default: false,
 	install: false,
 )
 executable(
@@ -393,6 +410,7 @@ executable(
 		'--pkg', 'posix',
 	],
 	export_dynamic: true,
+	build_by_default: false,
 	install: false,
 )
 executable(
@@ -411,6 +429,7 @@ executable(
 		'--pkg', 'gio-2.0', '--pkg', 'gee-0.8',
 		'--pkg', 'json-glib-1.0', '--pkg', 'libsoup-3.0',
 	],
+	build_by_default: false,
 	install: false,
 )
 server_sources = sources

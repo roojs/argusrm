@@ -28,13 +28,17 @@ namespace Argus.Controller.Store.Monitoring
 		private Gee.HashSet<int> pending {
 			get; set; default = new Gee.HashSet<int>();
 		}
+		private Gee.HashSet<int> arrived {
+			get; set; default = new Gee.HashSet<int>();
+		}
+		private int64 spin_from = 0;
 		private uint deadline_id = 0;
 		private uint check_revision = 0;
 
 		public bool busy { get; private set; default = false; }
 
 		/**
-		 * True while selected checks still await a result.
+		 * True while selected rows still show the status spinner.
 		 */
 		public bool checking { get; private set; default = false; }
 
@@ -65,38 +69,70 @@ namespace Argus.Controller.Store.Monitoring
 					return;
 				}
 				var result = (Argus.Shared.SQT.MonitorState) notification.args.get(0).get_object();
-				if (!this.pending.remove((int) result.check_id)) {
+				int id = (int) result.check_id;
+				if (!this.pending.contains(id) || this.arrived.contains(id)) {
 					return;
 				}
+				this.arrived.add(id);
 				this.check_revision++;
-				var index = 0;
-				while (index < this.rows.size && this.rows.get(index).check_id != result.check_id) {
-					index++;
+				int64 left = 2 * GLib.TimeSpan.SECOND -
+					(GLib.get_monotonic_time() - this.spin_from);
+				// Keep the status spinner up for at least two seconds.
+				if (left >= 1000) {
+					GLib.Timeout.add((uint) (left / 1000), () => {
+						this.apply(result);
+						return GLib.Source.REMOVE;
+					});
+					return;
 				}
-				var status = (Argus.Shared.Monitoring.CheckStatus) result.current_state;
-				if (status == Argus.Shared.Monitoring.CheckStatus.OK) {
-					if (index < this.rows.size) {
-						this.rows.remove_at(index);
-						this.items_changed((uint) index, 1, 0);
-					}
-				} else if (index == this.rows.size) {
-					result.display_status = status;
-					this.rows.add(result);
-					this.items_changed((uint) index, 0, 1);
-				} else {
-					var row = this.rows.get(index);
-					row.copy_from(result, { "display-status" });
-					row.display_status = status;
-					this.items_changed((uint) index, 1, 1);
-				}
-				if (this.pending.size == 0 && this.checking) {
-					if (this.deadline_id != 0) {
-						GLib.Source.remove(this.deadline_id);
-						this.deadline_id = 0;
-					}
-					this.checking = false;
-				}
+				this.apply(result);
 			});
+		}
+
+		/**
+		 * Show one finished check in the grid.
+		 *
+		 * An OK result leaves the list. Any other result updates that row.
+		 * The status spinner stays until this runs.
+		 *
+		 * @param result check reported by the server
+		 */
+		private void apply(Argus.Shared.SQT.MonitorState result)
+		{
+			int id = (int) result.check_id;
+			if (!this.pending.remove(id)) {
+				return;
+			}
+			this.arrived.remove(id);
+			var index = 0;
+			while (index < this.rows.size && this.rows.get(index).check_id != result.check_id) {
+				index++;
+			}
+			var status = (Argus.Shared.Monitoring.CheckStatus) result.current_state;
+			if (status == Argus.Shared.Monitoring.CheckStatus.OK) {
+				if (index < this.rows.size) {
+					this.rows.remove_at(index);
+					this.items_changed((uint) index, 1, 0);
+				}
+			}
+			if (status != Argus.Shared.Monitoring.CheckStatus.OK && index == this.rows.size) {
+				result.display_status = status;
+				this.rows.add(result);
+				this.items_changed((uint) index, 0, 1);
+			}
+			if (status != Argus.Shared.Monitoring.CheckStatus.OK && index != this.rows.size) {
+				var row = this.rows.get(index);
+				row.copy_from(result, { "display-status" });
+				row.display_status = status;
+				this.items_changed((uint) index, 1, 1);
+			}
+			if (this.pending.size == 0 && this.checking) {
+				if (this.deadline_id != 0) {
+					GLib.Source.remove(this.deadline_id);
+					this.deadline_id = 0;
+				}
+				this.checking = false;
+			}
 		}
 
 		public GLib.Type get_item_type()
@@ -163,6 +199,21 @@ namespace Argus.Controller.Store.Monitoring
 				row.copy_from(incoming, { "display-status" });
 				snapshot.set(i, row);
 			}
+			// An OK result leaves the server list at once. Keep that row
+			// until the status spinner has been up for two seconds.
+			var listed = new Gee.HashSet<int>();
+			foreach (var incoming in snapshot) {
+				listed.add((int) incoming.check_id);
+			}
+			foreach (var row in previous.values) {
+				if (!this.pending.contains((int) row.check_id)) {
+					continue;
+				}
+				if (listed.contains((int) row.check_id)) {
+					continue;
+				}
+				snapshot.add(row);
+			}
 			var removed = this.get_n_items();
 			this.rows = snapshot;
 			foreach (var row in this.rows) {
@@ -188,13 +239,20 @@ namespace Argus.Controller.Store.Monitoring
 		/**
 		 * Ask the server to run the selected checks on their agents.
 		 *
+		 * The status spinner stays up for at least two seconds, then the
+		 * row shows the returned result.
+		 *
 		 * @param ids check IDs captured from the grid selection
 		 */
 		public async void check(int[] ids)
 		{
+			// Update frees `ids` when the click handler returns, at this yield.
+			var selected = ids[0:ids.length];
 			this.checking = true;
-			foreach (var id in ids) {
+			this.spin_from = GLib.get_monotonic_time();
+			foreach (var id in selected) {
 				this.pending.add(id);
+				this.arrived.remove(id);
 			}
 			foreach (var row in this.rows) {
 				var status = (Argus.Shared.Monitoring.CheckStatus) row.current_state;
@@ -212,6 +270,7 @@ namespace Argus.Controller.Store.Monitoring
 				this.deadline_id = 0;
 				this.check_failed("No result for %d checks".printf(this.pending.size));
 				this.pending.clear();
+				this.arrived.clear();
 				foreach (var row in this.rows) {
 					var status = (Argus.Shared.Monitoring.CheckStatus) row.current_state;
 					if (row.display_status != status) {
@@ -225,12 +284,13 @@ namespace Argus.Controller.Store.Monitoring
 			var request = new OLLMrpc.Request() {
 				method = "MonitorCheck.check"
 			};
-			request.args = OLLMrpc.args("ai", ids, ids.length);
+			request.args = OLLMrpc.args("ai", selected, selected.length);
 			OLLMrpc.Response response;
 			try {
 				response = yield this.app.rpc.call(request);
 			} catch (GLib.Error e) {
 				this.pending.clear();
+				this.arrived.clear();
 				foreach (var row in this.rows) {
 					var status = (Argus.Shared.Monitoring.CheckStatus) row.current_state;
 					if (row.display_status != status) {
@@ -253,10 +313,11 @@ namespace Argus.Controller.Store.Monitoring
 				}
 			}
 			var rejected = 0;
-			foreach (var id in ids) {
+			foreach (var id in selected) {
 				if (!accepted.contains(id)) {
 					rejected++;
 					this.pending.remove(id);
+					this.arrived.remove(id);
 				}
 			}
 			foreach (var row in this.rows) {

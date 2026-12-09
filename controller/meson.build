@@ -246,6 +246,7 @@ if host_machine.system() == 'linux'
 			dependency('glib-2.0'),
 			dependency('gio-2.0'),
 		],
+		build_by_default: false,
 		install: false,
 	)
 	server_for_cli_test = join_paths(meson.project_build_root(), 'server', 'argusrm-server')
@@ -280,6 +281,7 @@ if host_machine.system() == 'linux'
 			'--pkg', 'gtk4', '--pkg', 'libadwaita-1',
 			'--pkg', 'sqlite3', '--pkg', 'ocsqlite',
 		],
+		build_by_default: false,
 		install: false,
 	)
 	test('controller-command', command_test, timeout: 10, is_parallel: false)
