@@ -168,30 +168,30 @@ namespace Argus.Agent.OSQuery
 		{
 			Execute.init();
 			if (Execute.osqueryi != "") {
-			var code = 0;
-			code += this.sync_table("system_info", "SystemInfo");
-			code += this.sync_table("cpu_info", "CpuInfo");
-			code += this.sync_table("uptime", "Uptime");
-			code += this.sync_table("mounts", "Mounts");
+				var code = this.sync_table("system_info", "SystemInfo") +
+					this.sync_table("cpu_info", "CpuInfo") +
+					this.sync_table("uptime", "Uptime") +
+					this.sync_table("mounts", "Mounts") +
 #if LINUX
-			// deal with buggy logged in users in osquery
-			code += new LoggedInUsers().send(this.application);
+					// deal with buggy logged in users in osquery
+					new LoggedInUsers().send(this.application) +
 #else
-			code += this.sync_table("logged_in_users", "LoggedInUsers");
+					this.sync_table("logged_in_users", "LoggedInUsers") +
 #endif
-			code += this.sync_table("users", "Users");
-			code += this.sync_table("groups", "Groups");
-			code += this.sync_table("user_groups", "UserGroups");
-			code += this.sync_table("interface_addresses", "InterfaceAddresses");
-			code += this.sync_table("os_version", "OsVersion");
-			code += this.send_packages();
+					this.sync_table("users", "Users") +
+					this.sync_table("groups", "Groups") +
+					this.sync_table("user_groups", "UserGroups") +
+					this.sync_table("interface_addresses", "InterfaceAddresses") +
+					this.sync_table("os_version", "OsVersion") +
+					this.send_packages();
 #if LINUX
-			if (this.application.os_version.package_manager() ==
-				Argus.Shared.OSQuery.PackageManager.APT) {
-				code += new Argus.Agent.Apt.History().send(this.application);
-			}
+				if (this.application.os_version.package_manager() ==
+					Argus.Shared.OSQuery.PackageManager.APT) {
+					code = code +
+						new Argus.Agent.Apt.History().send(this.application);
+				}
 #endif
-			GLib.debug("osquery %d", code);
+				GLib.debug("osquery %d", code);
 			}
 			var connection = this.application.connection;
 			if (connection == null) {
