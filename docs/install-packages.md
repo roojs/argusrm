@@ -4,7 +4,7 @@ Argus Remote Manager packages are published in the
 [roojs package repositories](https://roojs.github.io/repos/). Add that
 repository, then install by package name.
 
-- `argusrm-server` — installs, enables, and starts the server service. It includes `argusrm-controller-cli`, which opens registration and does not use GTK
+- `argusrm-server` — installs, enables, and starts the server service. It includes `argusrm-controller-cli`, which opens registration
 - `argusrm-agent` — installs the managed-machine service without starting it. The command is `argusrm-agent`
 - `argusrm-agent-gtk` — adds the `argusrm-agent-gtk` registration window and starts it at login. It depends on the command-line agent
 - `argusrm-controller` — installs the desktop controller; no service

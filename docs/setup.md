@@ -2,7 +2,7 @@
 
 Install the packages first. [Installing packages](install-packages.md) covers that. A source install is [Building](build.md). This page is what you do after the programs are on the machines.
 
-The **server** coordinates. The **agent** runs on each managed machine, receives a certificate, and then connects to the server. The **controller** runs on a desktop, where it signs in and manages that server. On the server, `argusrm-controller-cli` opens registration. That command does not use GTK.
+The **server** coordinates. The **agent** runs on each managed machine, receives a certificate, and then connects to the server. The **controller** runs on a desktop, where it signs in and manages that server. On the server, `argusrm-controller-cli` opens registration.
 
 For network connections using GIO’s GnuTLS backend, Argus prefers the
 hybrid TLS 1.3 key exchange `X25519MLKEM768` when available. Both ends
@@ -49,7 +49,7 @@ On a remote terminal you can use:
 sudo argusrm-agent --server 203.0.113.10 --pin 123456
 ```
 
-On this server, `argusrm-controller-cli` is the command-line controller shipped with the server package. It does not use GTK. It uses `/var/lib/argusrm/argus.sock` and does not enroll itself. The address in that command is the server's public IPv4 address. Public registration uses IPv4 only. IPv6 is not supported.
+On this server, `argusrm-controller-cli` is the command-line controller shipped with the server package. It uses `/var/lib/argusrm/argus.sock` and does not enroll itself. The address in that command is the server's public IPv4 address. Public registration uses IPv4 only. IPv6 is not supported.
 
 ## 3. Register a managed machine
 

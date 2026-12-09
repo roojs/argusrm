@@ -3,7 +3,7 @@
 Argus Remote Manager uses Meson and Ninja. A source build installs the Linux programs:
 
 - `argusrm-server` — server
-- `argusrm-controller-cli` — command-line controller installed with the server; it does not use GTK
+- `argusrm-controller-cli` — command-line controller installed with the server
 - `argusrm-agent` — command-line agent, and the program the service runs
 - `argusrm-agent-gtk` — desktop registration window
 - `argusrm-controller` — desktop controller
