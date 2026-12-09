@@ -8,7 +8,24 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.137] - Unreleased
+## [0.1.138] - Unreleased
+
+### Added
+
+- Scripts lists every file under `bin/` from `scripts/` and from each clone. The columns are Repository, Application, Script, and Description. Search matches those columns. Each row has a play button.
+- A machine's detail has a Monitors tab. It lists that agent's checks, including ones that are OK or disabled. Status uses the same circles as Active Issues. The page bar has search, Enable All, and Disable All. The last column turns a check on or off for that agent. Edit is shown and does not open a dialog yet.
+- After an apt or dnf update or upgrade finishes, that agent refreshes its pending package updates.
+
+### Changed
+
+- Update or Upgrade on the Machines page closes the dialog and opens Tasks. One machine selects that run. Several machines leave the list unselected.
+
+### Fixed
+
+- The controller stays open after Connecting. The company address list was freed before Settings read it.
+- The Monitors tab icon draws on a machine's detail page and on the Monitoring page.
+
+## [0.1.137] - 2026-12-09
 
 ### Added
 
