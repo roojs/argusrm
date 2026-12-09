@@ -8,6 +8,24 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.137] - Unreleased
+
+### Added
+
+- Selecting Windows software rows shows a footer with System, Keep, Unknown, and Bad. One row stores the category when that toggle is clicked. Several rows use Apply.
+
+### Changed
+
+- Add a connection, when a company is already saved, shows one window. The large line is Add a connection, and the line under it is Looking for a management server. The address button is Connect to machine by IP address. The local button is Connect to Argus RM server on this machine.
+- The Companies list titles each row with the server host name. The subtitle is its addresses, and a hover shows the full list.
+
+### Fixed
+
+- A distributable task asks that agent for a programs snapshot when the installer ends. An open Software page and an open machine Windows programs page reload from that snapshot.
+- Monitoring reaches a local NRPE daemon that was started with TLS off. A handshake the peer closes without speaking TLS is sent once more in plaintext.
+- After an agent reconnects, the machines list Version cell shows the version from that hello while the list is already open.
+- A Windows service with the same name as an installed program is left out of the software list and the version spreadsheet. The program stays. A service with no matching program stays.
+
 ## [0.1.136] - 2026-12-09
 
 ### Added
@@ -38,8 +56,6 @@ package changelogs.
 
 ### Fixed
 
-- A distributable task asks that agent for a programs snapshot when the installer ends. An open Software page and an open machine Windows programs page reload from that snapshot.
-- Monitoring reaches a local NRPE daemon that was started with TLS off. A handshake the peer closes without speaking TLS is sent once more in plaintext.
 - Android registration reads the bulk-registration flag from the server broadcast. The release build stopped because that flag existed on Linux and Windows only.
 - After a Windows upgrade the tray follows the new agent. It was attaching to another local program, so the window stayed on the opening screen while the management server already showed the machine connected.
 - The Windows agent keeps one management connection. A second dial was replacing it every second, so the tray alternated between connecting and not connecting.
