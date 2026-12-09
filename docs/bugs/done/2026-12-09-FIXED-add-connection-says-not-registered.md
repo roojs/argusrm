@@ -1,6 +1,6 @@
 # Add connection says Not registered when a company is already saved
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

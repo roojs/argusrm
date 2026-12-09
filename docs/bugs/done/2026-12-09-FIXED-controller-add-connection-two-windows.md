@@ -1,6 +1,6 @@
 # Add connection opens Connecting and Not registered, and Connecting will not close
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

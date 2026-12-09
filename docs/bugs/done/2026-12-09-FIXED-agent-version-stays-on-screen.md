@@ -1,6 +1,6 @@
 # Machines list keeps the old agent version after the agent reconnects
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

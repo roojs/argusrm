@@ -1,6 +1,6 @@
 # Windows software categories need a selection footer
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

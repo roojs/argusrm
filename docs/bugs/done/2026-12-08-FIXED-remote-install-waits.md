@@ -1,6 +1,6 @@
 # Remote install stays on Waiting for the agent
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
