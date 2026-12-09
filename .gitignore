@@ -1,6 +1,8 @@
 build/
 build-*/
 dist-windows/
+*.o
+*.new
 .gdb_history
 .android-sdk
 .android-tools
