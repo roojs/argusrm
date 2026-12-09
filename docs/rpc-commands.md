@@ -222,6 +222,30 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Direction: controller to server. Arguments `ai`: the check IDs from `MonitorCheck.issues`.
 - Reply `msg`: `ok`. `retval` `ai`: accepted check IDs, omitted if none were sent. A missing ID had no live agent connection.
 
+### `MonitorCheck.list`
+
+- Socket: Unix socket or controller TLS connection. Agents cannot call it.
+- Direction: controller calls the server.
+- Argument `i`: `agent.id`. An id below 1 is `agent id is required`.
+- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorState` rows, omitted when that agent has no current checks.
+  - One row per non-deleted check on that agent. OK, unchecked, and disabled checks are included.
+  - `view_check_name` is the check name. `view_service_description` is the global description, or empty when that check has no saved defaults.
+  - `current_state` is the latest report, or `-1` when the agent has not reported. Timestamps are Unix seconds. A missing timestamp is zero.
+  - `view_enabled` is true only when the global default is on and this agent has no disable.
+  - `view_global_enabled` is true when the global default is on.
+  - `view_forced_off` is true when this agent has a saved disable.
+
+### `MonitorCheck.enable`
+
+- Socket: Unix socket or controller TLS connection. Agents cannot call it.
+- Direction: controller calls the server.
+- Arguments `aii`: check ids, then `enabled`. `0` removes each agent's disable so the check follows its global setting. `-1` stores a disable. Any other value is `Invalid monitor enabled settings.` and writes nothing.
+- An unknown, deleted, or repeated id is `The agent check list has changed or contains invalid choices.` and writes nothing.
+- The handler loads those checks in one query and their override rows in one query, then hashes the overrides by check id.
+- An empty id list replies `ok` and writes nothing.
+- Reply `msg`: `ok`. Global defaults, intervals, and descriptions are not modified.
+- After a change, sends [`agent.monitor_refresh`](#agentmonitor_refresh) to each affected connected agent. A call that changes nothing sends no notification.
+
 ### `MonitorSummary.list`
 
 - Socket: Unix socket or controller TLS connection. Agents cannot call it.
@@ -578,6 +602,7 @@ The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-age
 
 - Socket: the owning agent's app TLS socket. Direction: server to agent.
 - Arguments `i`: one accepted check ID. Reply: none.
+- `Task.finish` sends the same notification when that task's `post_exec_check` matches a live check on the machine that just finished.
 
 ### `agent.send`
 
@@ -779,6 +804,7 @@ Controller calls for the script library and tasks. Defined in [7.1](plans/7.1-ta
 - `Script.create` `ss`, `update` `is`, `read` `i`, `list` `i`, `search` `sss` (`platform`, `app`, `action` -> `o` array), `enable` `ii`, `disable` `ii`, `agents` `i`
 - `Task.create` `o`, `update` `o`, `list`, `target` `iai`, `watch` `i`, `approve` `ib`, `submit` `oaib` (`task`, `ai` `agent_ids`, `watch` -> `o` targets), `duplicate` `i`, `targets` `i`, `all_targets` (no args -> `o` joined targets), `logs` `i` (`target_id` -> `as` `[stdout, stderr, stdin]`), `agent_boot` (no registered arguments; an optional `s` install log may be present on the request)
 - `Task.submit` stores `dist_version_id` on `task`. `0` means the task has no installer file. A non-zero value must be a live `distributable_version.id`. The id is not stored on `task_target`.
+- `task.post_exec_check` is a monitor `check_name`. Empty means the task does not recheck a monitor. When a target finishes, the server looks up that machine's live `monitor_check` for the name and sends [`agent.monitor_check`](#agentmonitor_check). No controller screen sets this value yet.
 - `Task.all_targets` leaves out a target whose `task` or `agent` row is gone. Removing a machine drops that machine's runs from the list.
 - `ai` in `args()` is the array, then its length. `Task.submit` is `OLLMrpc.args("oaib", task, ids, ids.length, false)`. `Task.target` is `OLLMrpc.args("iai", task_id, agents, agents.length)`. The method still receives `int[]`.
 

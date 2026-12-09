@@ -106,7 +106,7 @@ namespace Argus.Server.SQT
 			}
 			if (row.script_id > 0) {
 				var script = row.script();
-				if (script.id < 1 || (script.filetype != "script" && script.filetype != "inline")) {
+				if (script.id < 1) {
 					request.reply(new OLLMrpc.Response() {
 						error = new OLLMrpc.Error.INVALID_REQUEST("unknown script")
 					});
@@ -153,7 +153,7 @@ namespace Argus.Server.SQT
 			}
 			if (row.script_id > 0) {
 				var script = row.script();
-				if (script.id < 1 || (script.filetype != "script" && script.filetype != "inline")) {
+				if (script.id < 1) {
 					request.reply(new OLLMrpc.Response() {
 						error = new OLLMrpc.Error.INVALID_REQUEST("unknown script")
 					});
@@ -512,7 +512,7 @@ namespace Argus.Server.SQT
 			var needs_perm = false;
 			if (row.script_id > 0) {
 				var script = row.script();
-				if (script.id < 1 || (script.filetype != "script" && script.filetype != "inline")) {
+				if (script.id < 1) {
 					request.reply(new OLLMrpc.Response() {
 						error = new OLLMrpc.Error.INVALID_REQUEST("unknown script")
 					});
@@ -1200,6 +1200,22 @@ namespace Argus.Server.SQT
 			if (connection == null || !connection.running) {
 				return;
 			}
+			if (tasks.get(0).post_exec_check != "") {
+				var checks = new Gee.ArrayList<Argus.Shared.SQT.MonitorCheck>();
+				var check_binds = new Gee.HashMap<string, int>();
+				var check_text = new Gee.HashMap<string, string>();
+				check_binds.set("agent_id", (int) rows.get(0).agent_id);
+				check_text.set("check_name", tasks.get(0).post_exec_check);
+				Argus.Shared.SQT.MonitorCheck.query(this.app.db).selectWhere(
+					"WHERE agent_id = $agent_id AND check_name = $check_name AND deleted_dt = 0",
+					check_binds, check_text, checks);
+				if (checks.size > 0) {
+					connection.write(new OLLMrpc.Notification() {
+						method = "agent.monitor_check",
+						args = OLLMrpc.args("i", (int) checks.get(0).id)
+					});
+				}
+			}
 			if (tasks.get(0).dist_version_id > 0) {
 				connection.write(new OLLMrpc.Notification() {
 					method = "Programs.refresh"
@@ -1251,7 +1267,7 @@ namespace Argus.Server.SQT
 				error = "unknown script";
 				return null;
 			}
-			if (script.filetype == "inline") {
+			if (script.path == "") {
 				if (script.body == "") {
 					error = "invalid script";
 					return null;

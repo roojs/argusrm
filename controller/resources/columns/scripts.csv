@@ -1,0 +1,7 @@
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+Repository,view-repo,ON,160,text,ON
+Application,app,ON,140,text,ON
+Script,view-file,ON,220,text,ON
+Description,description,ON,360,text,ON
+Play,play,ON,48,play,off

@@ -1,0 +1,9 @@
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+Check,view-check-label,ON,180,text,ON
+Status,display-status,ON,66,monitor-status,off
+Duration,view-issue-since-ts,ON,94,elapsed,ON
+Last Report,view-received-ts,off,115,date,ON
+Status Output,view-status-output,ON,280,text,ON
+Edit,edit,ON,56,edit,off
+Enabled,view-enabled,ON,88,check,off

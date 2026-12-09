@@ -306,6 +306,10 @@ namespace Argus.Controller
 					pages.add_named(new Tab.Distributables(this), key);
 					continue;
 				}
+				if (key == "scripts") {
+					pages.add_named(new Tab.Scripts(this), key);
+					continue;
+				}
 				if (key == "assets") {
 					pages.add_named(new Tab.Assets(this), key);
 					continue;
@@ -313,6 +317,10 @@ namespace Argus.Controller
 				if (key == "tasks") {
 					this.tasks_page = new Tab.Tasks(this);
 					pages.add_named(this.tasks_page, key);
+					continue;
+				}
+				if (key == "monitoring") {
+					pages.add_named(new Tab.Monitoring.Page(this), key);
 					continue;
 				}
 				pages.add_named(new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {

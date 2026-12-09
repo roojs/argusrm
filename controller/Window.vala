@@ -248,6 +248,10 @@ namespace Argus.Controller
 					pages.add_named(new Tab.Distributables(this), key);
 					continue;
 				}
+				if (key == "scripts") {
+					pages.add_named(new Tab.Scripts(this), key);
+					continue;
+				}
 				if (key == "assets") {
 					pages.add_named(new Tab.Assets(this), key);
 					continue;

@@ -80,8 +80,9 @@ namespace Argus.Controller.Tab
 		public signal void remove_confirmed(GLib.Object row);
 
 		/**
-		 * Emitted when an ''install'' or ''edit'' cell is clicked, or
-		 * when a row in a grid with an ''edit'' column is activated.
+		 * Emitted when an ''install'', ''edit'', or ''play'' cell is
+		 * clicked, or when a row in a grid with an ''edit'' column is
+		 * activated.
 		 *
 		 * @param row model item bound to that grid row
 		 */
@@ -488,7 +489,7 @@ namespace Argus.Controller.Tab
 		 * @param format text, dim-text, controller-kind, recent-created,
 		 *   recent-last-connected, tick-registered, tick-connected, number,
 		 *   bytes, mhz, date, elapsed, cidr, status, monitor-status, tick, leaf, bin, remove,
-		 *   archive, install, edit, edit-preview, check, rating, or kind
+		 *   archive, install, edit, play, edit-preview, check, rating, or kind
 		 * @param header_column true for the row header
 		 * @return the factory that sets up each cell
 		 */
@@ -584,24 +585,48 @@ namespace Argus.Controller.Tab
 						break;
 
 					case "install":
-					case "edit":
-						var button = new Gtk.Button.from_icon_name(format == "edit" ?
-							"document-edit-symbolic" : "system-software-install-symbolic") {
+						var install_button = new Gtk.Button.from_icon_name("system-software-install-symbolic") {
 							halign = Gtk.Align.CENTER,
 							valign = Gtk.Align.CENTER,
-							tooltip_text = format == "edit" ? "Edit" : "Install"
+							tooltip_text = "Install"
 						};
-						if (format == "edit") {
-							button.add_css_class("flat");
-							this.bind_property("refreshing", button, "sensitive",
-								GLib.BindingFlags.SYNC_CREATE | GLib.BindingFlags.INVERT_BOOLEAN);
-						}
-						button.clicked.connect(() => {
+						install_button.clicked.connect(() => {
 							if (item.item != null) {
 								this.action_confirmed((GLib.Object) item.item);
 							}
 						});
-						item.child = button;
+						item.child = install_button;
+						break;
+
+					case "edit":
+						var edit_button = new Gtk.Button.from_icon_name("document-edit-symbolic") {
+							halign = Gtk.Align.CENTER,
+							valign = Gtk.Align.CENTER,
+							tooltip_text = "Edit",
+							css_classes = { "flat" }
+						};
+						this.bind_property("refreshing", edit_button, "sensitive",
+							GLib.BindingFlags.SYNC_CREATE | GLib.BindingFlags.INVERT_BOOLEAN);
+						edit_button.clicked.connect(() => {
+							if (item.item != null) {
+								this.action_confirmed((GLib.Object) item.item);
+							}
+						});
+						item.child = edit_button;
+						break;
+
+					case "play":
+						var play_button = new Gtk.Button.from_icon_name("media-playback-start-symbolic") {
+							halign = Gtk.Align.CENTER,
+							valign = Gtk.Align.CENTER,
+							tooltip_text = "Run"
+						};
+						play_button.clicked.connect(() => {
+							if (item.item != null) {
+								this.action_confirmed((GLib.Object) item.item);
+							}
+						});
+						item.child = play_button;
 						break;
 
 					case "bin":
@@ -727,6 +752,9 @@ namespace Argus.Controller.Tab
 						break;
 
 					case "edit":
+						return;
+
+					case "play":
 						return;
 
 					case "install": //FIXME = this logic shoudl not really be here

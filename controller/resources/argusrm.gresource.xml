@@ -17,9 +17,11 @@
     <file>columns/task_targets.csv</file>
     <file>columns/agent.csv</file>
     <file>columns/repository.csv</file>
+    <file>columns/scripts.csv</file>
     <file>columns/distributables.csv</file>
     <file>columns/monitor_services.csv</file>
     <file>columns/monitor_issues.csv</file>
+    <file>columns/monitor_machine.csv</file>
     <file>columns/monitor_edit_assets.csv</file>
   </gresource>
   <gresource prefix="/argusrm/icons">
@@ -27,5 +29,6 @@
     <file alias="scalable/apps/application-x-rpm-symbolic.svg">icons/application-x-rpm-symbolic.svg</file>
     <file alias="scalable/apps/windows-symbolic.svg">icons/windows-symbolic.svg</file>
     <file alias="scalable/apps/leaf-symbolic.svg">icons/leaf-symbolic.svg</file>
+    <file alias="scalable/apps/argus-monitors-symbolic.svg">icons/argus-monitors-symbolic.svg</file>
   </gresource>
 </gresources>

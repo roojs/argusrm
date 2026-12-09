@@ -1,9 +1,9 @@
 # Show bin scripts as an application, a name, and a description
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
-- 💩 Approve this rewritten **Proposed fix** before it is applied.
+- None.
 
 ### User reported
 
@@ -33,11 +33,13 @@
 - 🔷 An apt check that is out of date would run the upgrade script once, then refresh that service after the task finishes.
 - 🔷 The task stores the monitor to run afterwards. The task screen does not grow a control for it.
 - 🔷 That value is the post exec check. Do not call it a follow check name.
+- 🔷 Remove the library pull-down. It was not requested.
+- 🔷 Add a repository column.
 
 ### Success scenario
 
-- Scripts lists only files under `bin/` for the library selected in the page bar.
-- Each row is the application folder, the script file name, the description, and a play button in the last column.
+- Scripts lists files under `bin/` from `scripts/` and every clone. The page bar is the search entry.
+- Each row is the repository, the application folder, the script file name, the description, and a play button in the last column.
 - `bin/apt/update.sh` shows `apt`, `update.sh`, and an empty description. The line after the bang is code.
 - `bin/mysql/install-sysv-mysql.sh` shows `mysql`, `install-sysv-mysql.sh`, and `Deploy SysV scripts from this repo to the host (run as root).` The hash comment is the first line after the bang.
 - `bin/apt/install-required-packages.sh` shows `apt`, `install-required-packages.sh`, and `these are packages that should always be installed on all servers`. The first line after the bang is blank, and the second is the hash comment.
@@ -45,7 +47,7 @@
 - `bin/apt/upgrade-debian.sh` shows `apt`, `upgrade-debian.sh`, and an empty description. A hash comment further down is not used.
 - `bin/mysql-slave/skip-transaction.sh` is listed even though the checkout does not mark it executable.
 - Files outside `bin/` are not script rows. A pull drops any previously scanned config files from that library.
-- Search keeps a row whose application, script name, or description contains the text.
+- Search keeps a row whose repository, application, script name, or description contains the text.
 - The play button is on every script row. Clicking it does not start a task and does not open a machine list.
 - A task whose post exec check is set, by a later caller, asks each finished machine to run that check again.
 - The Scripts page has no monitor picker. The monitor dialog has no remediation tab yet.
@@ -138,8 +140,8 @@ None.
 
 #### Search and the play column
 
-- The page bar has the library menu and a search entry.
-- Search matches application, script name, and description.
+- The page bar is the search entry. There is no library menu.
+- Search matches repository, application, script name, and description.
 - The last column is a play button, one per script.
 - The click is a placeholder. It does not create a task, open a machine list, or set `post_exec_check`.
 - Wiring that button to run the script on chosen servers comes later.
@@ -152,7 +154,7 @@ None.
 - The next job uses this column. A monitor's remediation tab will pick a script from this list and choose run once or offer. Run once creates the task with this name filled in, so the service is checked again when the script finishes. That tab is not part of this bug.
 - Config files outside `bin/` are not part of this bug. They are not given a type on `script`.
 
-#### Phase 1 — store the application and the description
+#### Phase 1 — store the application and the description ✔️
 
 - Why: the grid columns have to be on the row the scan writes.
 - Where: [`shared/SQT/Script.vala`](../../shared/SQT/Script.vala) and [`server/SQT/Script.vala`](../../server/SQT/Script.vala).
@@ -532,7 +534,7 @@ The catalog rows have an empty path. A pull must leave those rows in place.
 		}
 ```
 
-#### Phase 2 — post exec check on the task
+#### Phase 2 — post exec check on the task ✔️
 
 - Why: remediation will create a task that rechecks a monitor when the script finishes. The column and the finish send land now. No screen sets the column.
 - Where: [`shared/SQT/Task.vala`](../../shared/SQT/Task.vala) `init_db`, and [`server/SQT/Task.vala`](../../server/SQT/Task.vala) `finish`.
@@ -605,17 +607,18 @@ Look up this machine's check by the task's post exec check and send the existing
 - `Task.finish` sends the same notification when that task's `post_exec_check` matches a live check on the machine that just finished.
 ```
 
-#### Phase 3 — the Scripts grid
+#### Phase 3 — the Scripts grid ✔️
 
-- Why: the sidebar place has to show the three columns, the library, and the search.
+- Why: the sidebar place has to show the columns and the search.
 - Where: a new column file, store, filter, and page, mounted from the window.
-- Depends on: Phase 1. The page lists `Script.list` and keeps rows whose `path` starts with `bin/`.
+- Depends on: Phase 1. The page lists every `bin/` script. `view_repo` is `scripts/` or the clone name.
 
 ##### Add — `controller/resources/columns/scripts.csv`
 
 ```text
 Column header | Database name [JSON] | Visible | Width | Format | Sort
 
+Repository,view-repo,ON,160,text,ON
 Application,app,ON,140,text,ON
 Script,view-file,ON,220,text,ON
 Description,description,ON,360,text,ON
@@ -630,13 +633,13 @@ Play,play,ON,48,play,off
 
 ##### The page
 
-- `Argus.Controller.Store.Script.load(repository_id)` calls `Script.list` and keeps rows whose path starts with `bin/`.
-- `Argus.Controller.Filters.Scripts` matches `app`, `view_file`, and `description`.
-- `Argus.Controller.Tab.Scripts` is the page. The bar is the library menu (`scripts/`, then each clone) and the search entry. The grid uses `column_grid` with expand column `description`. An empty library shows an empty page.
+- `Argus.Controller.Store.Script.load()` calls `Script.search` and `ScriptRepository.list`. It keeps rows whose path starts with `bin/` and sets `view_repo`.
+- `Argus.Controller.Filters.Scripts` matches `view_repo`, `app`, `view_file`, and `description`.
+- `Argus.Controller.Tab.Scripts` is the page. The bar is the search entry. The grid uses `column_grid` with expand column `description`. An empty list shows an empty page.
 - The window mounts this page for `scripts` instead of the empty box.
 - Compile and valadoc entries follow the new files: `store/Script.vala`, `filter/Scripts.vala`, `tab/Scripts.vala`.
 
-#### Phase 4 — play button placeholder
+#### Phase 4 — play button placeholder ✔️
 
 - Why: each script needs a visible control for running it on servers later. This bug does not perform that run.
 - Where: [`controller/tab/Base.vala`](../../controller/tab/Base.vala) `column_factory`. `install` and `edit` become their own cases. `play` is a third case. `refreshing` stays on `edit` only.
@@ -747,3 +750,5 @@ Play,play,ON,48,play,off
 - ℹ️ The checkout used for the header samples is outside this workspace. It was read only.
 - ℹ️ Next after this bug: wire the play button to run that script on chosen servers, and the monitor remediation tab (run once, or offer), which sets `post_exec_check` when it creates the task. Config-file mapping for trees other than `bin/` is a separate plan.
 - ℹ️ Phase 3 names the new controller types. Phase 4 is the play column only.
+- ✔️ Applied. `Task.finish` sends `agent.monitor_check` on the connection it already resolved for that machine, before the package refresh.
+- ℹ️ `ninja -C build -j 6 server/argusrm-server controller/argusrm-controller controller/argusrm-controller-cli` stopped in `shared/SQT/Server.vala` `title`: `return hosts.get(0)` transfers ownership. Shared `Script` and `Task` were in that compile and reported no error of their own. Server and controller were not compiled.

@@ -84,6 +84,21 @@ namespace Argus.Shared.SQT
 		public string view_service_description { get; set; default = ""; }
 
 		/**
+		 * True when the global default is on and this agent has no disable.
+		 */
+		public bool view_enabled { get; set; default = false; }
+
+		/**
+		 * True when the global default for this check name is on.
+		 */
+		public bool view_global_enabled { get; set; default = false; }
+
+		/**
+		 * True when this agent has a saved disable.
+		 */
+		public bool view_forced_off { get; set; default = false; }
+
+		/**
 		 * Prefer the description, with the check name as a fallback.
 		 */
 		public string view_check_label {
@@ -150,6 +165,9 @@ namespace Argus.Shared.SQT
 				case "view-machine":
 				case "view-check-name":
 				case "view-service-description":
+				case "view-enabled":
+				case "view-global-enabled":
+				case "view-forced-off":
 				case "issue-since-ts":
 					if (this.view_check_name == "") {
 						return;

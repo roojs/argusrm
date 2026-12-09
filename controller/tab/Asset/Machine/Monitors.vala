@@ -1,0 +1,145 @@
+/*
+ * Copyright (C) 2026 Alan Knowles <alan@roojs.com>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+ */
+
+namespace Argus.Controller.Tab.Asset.Machine
+{
+	/**
+	 * Per-agent monitor results in {@link Detail}.
+	 *
+	 * The grid follows Active Issues, without the machine column.
+	 * Edit is shown and does not open a dialog. The last column
+	 * enables or disables that check on this agent.
+	 *
+	 * == Example ==
+	 *
+	 * {{{
+	 * var tab = new Argus.Controller.Tab.Asset.Machine.Monitors(window);
+	 * tab.load(1);
+	 * }}}
+	 */
+	public class Monitors : Argus.Controller.Tab.Base
+	{
+		private Argus.Controller.Store.Monitoring.AgentChecks store;
+		private Argus.Controller.Filters.AgentChecks filter;
+
+		/**
+		 * Build the results grid and the enable bar.
+		 *
+		 * @param window the window this page belongs to
+		 */
+		public Monitors(Argus.Controller.Window window)
+		{
+			base("monitor_machine", "view-status-output");
+			this.store = new Argus.Controller.Store.Monitoring.AgentChecks(window.app);
+			this.filter = new Argus.Controller.Filters.AgentChecks();
+			this.column_grid(new Gtk.FilterListModel(this.store, this.filter) {
+				incremental = true
+			});
+			this.toggle_changed.connect((row, column, active) => {
+				var check = (Argus.Shared.SQT.MonitorState) row;
+				if (active && !check.view_global_enabled) {
+					check.notify_property("view-enabled");
+					this.toasts.add_toast(new Adw.Toast(
+						"Enable this check in Monitors first."));
+					return;
+				}
+				this.store.save_one(check, active);
+			});
+			this.store.failed.connect((message) => {
+				this.toasts.add_toast(new Adw.Toast(message));
+			});
+			var search = new Gtk.SearchEntry() {
+				hexpand = true,
+				placeholder_text = "Search checks"
+			};
+			search.search_changed.connect(() => {
+				this.filter.search = search.text;
+			});
+			var enable_all = new Gtk.Button.with_label("Enable All") {
+				tooltip_text = "Follow the Monitors setting for every check on this agent"
+			};
+			enable_all.clicked.connect(() => {
+				this.store.save_all(true);
+			});
+			var disable_all = new Gtk.Button.with_label("Disable All") {
+				tooltip_text = "Turn off every check on this agent"
+			};
+			disable_all.clicked.connect(() => {
+				this.store.save_all(false);
+			});
+			this.store.bind_property("busy", enable_all, "sensitive",
+				GLib.BindingFlags.SYNC_CREATE | GLib.BindingFlags.INVERT_BOOLEAN);
+			this.store.bind_property("busy", disable_all, "sensitive",
+				GLib.BindingFlags.SYNC_CREATE | GLib.BindingFlags.INVERT_BOOLEAN);
+			var filter_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+				css_classes = { "machines-filter" },
+				margin_start = 12,
+				margin_end = 12,
+				margin_top = 8,
+				margin_bottom = 4
+			};
+#if ANDROID
+			filter_bar.spacing = 6;
+			filter_bar.margin_start = 0;
+			filter_bar.margin_end = 0;
+			filter_bar.margin_top = 0;
+			filter_bar.margin_bottom = 0;
+			var search_toggle = new Gtk.ToggleButton() {
+				icon_name = "system-search-symbolic",
+				tooltip_text = "Search"
+			};
+			var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				css_classes = { "machines-filter" },
+				hexpand = true,
+				visible = false
+			};
+			search_bar.append(search);
+			search_toggle.toggled.connect(() => {
+				search_bar.visible = search_toggle.active;
+				if (search_toggle.active) {
+					search.grab_focus();
+				}
+			});
+			filter_bar.append(search_toggle);
+			filter_bar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+				hexpand = true
+			});
+			filter_bar.append(enable_all);
+			filter_bar.append(disable_all);
+			this.content.append(filter_bar);
+			this.content.append(search_bar);
+#else
+			filter_bar.append(search);
+			filter_bar.append(enable_all);
+			filter_bar.append(disable_all);
+			this.content.append(filter_bar);
+#endif
+			this.content.append(this.overlay);
+		}
+
+		/**
+		 * Load checks for ''agent_id''.
+		 *
+		 * @param agent_id selected agent id
+		 */
+		public void load(int agent_id)
+		{
+			this.store.load(agent_id);
+		}
+	}
+}

@@ -24,7 +24,7 @@ namespace Argus.Agent.Monitoring
 	 *
 	 * Create a client for each query. {@link run} returns the status
 	 * and stores the summary and performance data on the client.
-	 * The default is TLS on localhost with a ten-second timeout.
+	 * The default is TLS on 127.0.0.1 with a ten-second timeout.
 	 * A daemon with TLS off closes the handshake. That exchange is
 	 * tried once more without TLS. Connection refused, a timeout,
 	 * and a rejected certificate are not retried.
@@ -40,9 +40,12 @@ namespace Argus.Agent.Monitoring
 	internal class Client : GLib.Object
 	{
 		/**
-		 * Hostname or address of the NRPE daemon. Defaults to localhost.
+		 * Hostname or address of the NRPE daemon. Defaults to 127.0.0.1.
+		 *
+		 * ''localhost'' dials that same address. NRPE's usual allowed
+		 * hosts list does not include ::1.
 		 */
-		public string host { get; set; default = "localhost"; }
+		public string host { get; set; default = "127.0.0.1"; }
 
 		/**
 		 * TCP port of the NRPE daemon. Defaults to the NRPE port 5666.
@@ -209,14 +212,19 @@ namespace Argus.Agent.Monitoring
 			var message = request[0:request.length];
 			var local_tls = false;
 #if LINUX
-			local_tls = !plaintext && this.host == "localhost";
+			local_tls = !plaintext && (this.host == "127.0.0.1" || this.host == "localhost");
 #endif
 			var socket_client = new GLib.SocketClient() {
 				enable_proxy = false,
-				tls = !plaintext && !local_tls
+				tls = !plaintext && !local_tls,
+				family = local_tls ? GLib.SocketFamily.IPV4 : GLib.SocketFamily.INVALID
 			};
-			var endpoint = local_tls ? new GLib.NetworkAddress.loopback(this.port) :
-				GLib.NetworkAddress.parse(this.host, this.port);
+			// Loopback lookup can dial ::1, which NRPE rejects.
+			GLib.SocketConnectable endpoint = GLib.NetworkAddress.parse(this.host, this.port);
+			if (local_tls) {
+				endpoint = new GLib.InetSocketAddress(
+					(!) new GLib.InetAddress.from_string("127.0.0.1"), this.port);
+			}
 			var connection = yield socket_client.connect_async(endpoint, cancellable);
 			var frame = new uint8[16];
 			size_t transferred = 0;

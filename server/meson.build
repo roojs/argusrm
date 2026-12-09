@@ -165,6 +165,18 @@ monitoring_issues_test = executable(
 	install: false,
 )
 test('monitoring-issues-rpc', monitoring_issues_test, timeout: 30)
+monitoring_agent_test = executable(
+	'argus-monitoring-agent-rpc',
+	sources,
+	files('tests/monitoring-agent.vala'),
+	dependencies: deps,
+	c_args: ocsqlite_c_args,
+	export_dynamic: true,
+	vala_args: server_vala_args,
+	build_by_default: false,
+	install: false,
+)
+test('monitoring-agent-rpc', monitoring_agent_test, timeout: 30)
 apt_catalog_test = executable(
 	'argus-apt-catalog-test',
 	files(

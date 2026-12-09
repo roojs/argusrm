@@ -86,7 +86,7 @@ namespace Argus.Controller.Tab
 				};
 				if (row.addresses_subtitle != "") {
 					server.subtitle = row.addresses_subtitle;
-					server.tooltip_text = row.addresses_subtitle.replace(", ", "\n");
+					server.tooltip_text = row.addresses_subtitle;
 				}
 				if (open) {
 					server.add_prefix(new Gtk.Label("●") {

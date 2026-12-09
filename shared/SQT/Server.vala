@@ -166,7 +166,7 @@ namespace Argus.Shared.SQT
 		 * then the first {@link address_list} host, then ''Server''.
 		 */
 		public string title {
-			get {
+			owned get {
 				if (this.hostname != "") {
 					return this.hostname;
 				}
@@ -175,7 +175,7 @@ namespace Argus.Shared.SQT
 				}
 				var hosts = this.address_list();
 				if (hosts.size > 0) {
-					return @"$(hosts.get(0))";
+					return hosts.get(0);
 				}
 				return "Server";
 			}
@@ -188,8 +188,8 @@ namespace Argus.Shared.SQT
 		 * is empty.
 		 */
 		public string addresses_subtitle {
-			get {
-				return @"$(string.joinv(", ", this.addresses.split("\n")))";
+			owned get {
+				return  string.joinv(", ", this.addresses.split("\n"));
 			}
 		}
 

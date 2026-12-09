@@ -36,7 +36,7 @@ namespace Argus.Controller.Tab.Monitoring
 			pages.add_titled_with_icon(new Issues(window), "issues", "Active Issues",
 				"dialog-warning-symbolic");
 			pages.add_titled_with_icon(new Services(window), "services", "Monitors",
-				"utilities-system-monitor-symbolic");
+				"argus-monitors-symbolic");
 			this.append(new Adw.ViewSwitcher() {
 				stack = pages,
 				policy = Adw.ViewSwitcherPolicy.WIDE,

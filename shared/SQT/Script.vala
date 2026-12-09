@@ -38,7 +38,6 @@ namespace Argus.Shared.SQT
 		public int64 id { get; set; default = 0; }
 		public int64 script_repository_id { get; set; default = 0; }
 		public string path { get; set; default = ""; }
-		public string filetype { get; set; default = ""; }
 		/**
 		 * Target OS family, e.g. ''linux'' or ''windows''.
 		 */
@@ -48,11 +47,36 @@ namespace Argus.Shared.SQT
 		 */
 		public string app { get; set; default = ""; }
 		/**
+		 * File name from {@link path}, for the script column.
+		 *
+		 * A ''view_'' getter is rendered and is not stored.
+		 */
+		public string view_file {
+			owned get {
+				if (this.path == "") {
+					return "";
+				}
+				return GLib.Path.get_basename(this.path);
+			}
+		}
+		/**
+		 * Repository label for the scripts grid. Not stored.
+		 *
+		 * The controller sets this from the clone name. Repository
+		 * 0 is ''scripts/''.
+		 */
+		public string view_repo { get; set; default = ""; }
+		/**
+		 * Hash comment from one of the two lines after ''#!''.
+		 * Empty when neither line is a hash comment.
+		 */
+		public string description { get; set; default = ""; }
+		/**
 		 * Action verb, e.g. ''update'' or ''upgrade''.
 		 */
 		public string action { get; set; default = ""; }
 		/**
-		 * Script body stored in the database when {@link filetype} is ''inline''.
+		 * Script body stored in the database when {@link path} is empty.
 		 */
 		public string body { get; set; default = ""; }
 		/**
@@ -71,6 +95,25 @@ namespace Argus.Shared.SQT
 		 * Unix time this row was soft-deleted, or ''0'' when active.
 		 */
 		public int deleted_dt { get; set; default = 0; }
+
+		/**
+		 * Skip rendering values. {@link view_file} and {@link view_repo}
+		 * are two of them.
+		 *
+		 * @param ctx active binary RPC stream
+		 * @param prop property to serialize
+		 * @throws GLib.Error if writing the property fails
+		 */
+		public override void bin_write_prop(OLLMrpc.Bin.Stream ctx, GLib.ParamSpec prop) throws GLib.Error
+		{
+			if (prop.name == "view-repo") {
+				return;
+			}
+			if ((prop.flags & GLib.ParamFlags.WRITABLE) == 0) {
+				return;
+			}
+			this.bin_default_write_prop(ctx, prop);
+		}
 
 		/**
 		 * Register the wire name ''Argus.Script''.
@@ -104,7 +147,6 @@ namespace Argus.Shared.SQT
 					id                    INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 					script_repository_id  INTEGER NOT NULL DEFAULT 0,
 					path                  TEXT NOT NULL DEFAULT '',
-					filetype              TEXT NOT NULL DEFAULT '',
 					platform              TEXT NOT NULL DEFAULT '',
 					app                   TEXT NOT NULL DEFAULT '',
 					action                TEXT NOT NULL DEFAULT '',
@@ -130,6 +172,12 @@ namespace Argus.Shared.SQT
 				null, out errmsg);
 			db.db.exec(
 				"ALTER TABLE script ADD COLUMN allow_all INTEGER NOT NULL DEFAULT 0;",
+				null, out errmsg);
+			db.db.exec(
+				"ALTER TABLE script ADD COLUMN description TEXT NOT NULL DEFAULT '';",
+				null, out errmsg);
+			db.db.exec(
+				"ALTER TABLE script DROP COLUMN filetype;",
 				null, out errmsg);
 		}
 	}

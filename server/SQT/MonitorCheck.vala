@@ -41,7 +41,9 @@ namespace Argus.Server.SQT
 				"schedule", "x",
 				"report", "o",
 				"issues", "",
-				"check", "ai"
+				"check", "ai",
+				"list", "i",
+				"enable", "aii"
 			);
 		}
 
@@ -445,6 +447,188 @@ namespace Argus.Server.SQT
 				reply.retval = OLLMrpc.val("ai", accepted.to_array(), accepted.size);
 			}
 			request.reply(reply);
+		}
+
+		/**
+		 * List every current check on one agent, with its latest result.
+		 *
+		 * Includes OK, unchecked, and disabled checks. A missing result
+		 * leaves the status unchecked.
+		 *
+		 * @param request inbound RPC from a controller
+		 * @param agent_id agent whose checks are listed
+		 */
+		public void list(OLLMrpc.Request request, int agent_id)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			if (agent_id < 1) {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_PARAMS("agent id is required")
+				});
+				return;
+			}
+			var rows = new Gee.ArrayList<Argus.Shared.SQT.MonitorState>();
+			Argus.Shared.SQT.MonitorState.query(this.app.db).selectQuery(@"
+				SELECT
+					COALESCE(monitor_state.id, 0) AS id,
+					monitor_check.id AS check_id,
+					monitor_check.agent_id AS agent_id,
+					COALESCE(monitor_state.service_id, 0) AS service_id,
+					COALESCE(monitor_state.current_state, -1) AS current_state,
+					COALESCE(monitor_state.issue_since_ts, 0) AS issue_since_ts,
+					COALESCE(monitor_state.last_state_change_ts, 0) AS last_state_change_ts,
+					COALESCE(monitor_state.last_hard_change_ts, 0) AS last_hard_change_ts,
+					COALESCE(monitor_state.received_ts, 0) AS received_ts,
+					COALESCE(monitor_state.plugin_output, '') AS plugin_output,
+					monitor_check.check_name AS view_check_name,
+					COALESCE(global_service.service_description, '') AS view_service_description,
+					CASE
+						WHEN global_service.id IS NOT NULL AND global_service.enabled = 1 THEN 1
+						ELSE 0
+					END AS view_global_enabled,
+					CASE
+						WHEN override.id IS NOT NULL THEN 1
+						ELSE 0
+					END AS view_forced_off,
+					CASE
+						WHEN global_service.id IS NOT NULL AND global_service.enabled = 1 AND
+							override.id IS NULL THEN 1
+						ELSE 0
+					END AS view_enabled
+				FROM
+					monitor_check
+				LEFT JOIN
+					monitor_service AS global_service ON global_service.check_id = 0 AND
+						global_service.agent_group_id = 0 AND
+						global_service.check_name = monitor_check.check_name AND
+						global_service.deleted_dt = 0
+				LEFT JOIN
+					monitor_service AS override ON override.check_id = monitor_check.id AND
+						override.enabled = -1 AND override.deleted_dt = 0
+				LEFT JOIN
+					monitor_state ON monitor_state.agent_id = monitor_check.agent_id AND
+						monitor_state.service_id = global_service.id AND
+						monitor_state.deleted_dt = 0
+				WHERE
+					monitor_check.agent_id = $(agent_id) AND monitor_check.deleted_dt = 0
+				ORDER BY
+					monitor_check.check_name COLLATE NOCASE
+				", rows);
+			var response = new OLLMrpc.Response() { msg = "ok" };
+			if (rows.size > 0) {
+				response.retval = OLLMrpc.val("o", rows);
+			}
+			request.reply(response);
+		}
+
+		/**
+		 * Save the same enablement for each listed check.
+		 *
+		 * Zero deletes that agent's disable. Minus one stores a disable.
+		 * Global defaults are left as they are. A stale id writes nothing.
+		 * Override rows are loaded once and hashed by check id.
+		 *
+		 * @param request inbound RPC from a controller
+		 * @param ids monitor_check ids
+		 * @param enabled 0 to follow the global setting, or -1 to disable
+		 */
+		public void enable(OLLMrpc.Request request, int[] ids, int enabled)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			if (enabled != 0 && enabled != -1) {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_PARAMS("Invalid monitor enabled settings.")
+				});
+				return;
+			}
+			var reply = new OLLMrpc.Response() { msg = "ok" };
+			if (ids.length == 0) {
+				request.reply(reply);
+				return;
+			}
+			var parts = new string[ids.length];
+			for (var i = 0; i < ids.length; i++) {
+				parts[i] = ids[i].to_string();
+			}
+			var id_list = string.joinv(",", parts);
+			var found = new Gee.ArrayList<Argus.Shared.SQT.MonitorCheck>();
+			Argus.Shared.SQT.MonitorCheck.query(this.app.db).select(@"
+				WHERE
+					id IN ($(id_list)) AND deleted_dt = 0
+				", found);
+			if (found.size != ids.length) {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_PARAMS("The agent check list has changed or contains invalid choices.")
+				});
+				return;
+			}
+			var services = Argus.Shared.SQT.MonitorService.query(this.app.db);
+			var saved = new Gee.ArrayList<Argus.Shared.SQT.MonitorService>();
+			services.select(@"
+				WHERE
+					check_id IN ($(id_list))
+				", saved);
+			var overrides = new Gee.HashMap<string, Argus.Shared.SQT.MonitorService>();
+			foreach (var row in saved) {
+				overrides.set(row.check_id.to_string(), row);
+			}
+			var now = (int) new GLib.DateTime.now_utc().to_unix();
+			var checks = Argus.Shared.SQT.MonitorCheck.query(this.app.db);
+			var changed_agents = new Gee.HashSet<int>();
+			foreach (var check in found) {
+				var key = check.id.to_string();
+				if (enabled == 0) {
+					if (!overrides.has_key(key)) {
+						continue;
+					}
+					services.deleteId(overrides.get(key).id);
+					check.updated_dt = now;
+					checks.updateById(check);
+					changed_agents.add((int) check.agent_id);
+					continue;
+				}
+				if (!overrides.has_key(key)) {
+					services.insert(new Argus.Shared.SQT.MonitorService() {
+						check_id = check.id,
+						enabled = -1,
+						added_dt = now
+					});
+					check.updated_dt = now;
+					checks.updateById(check);
+					changed_agents.add((int) check.agent_id);
+					continue;
+				}
+				var row = overrides.get(key);
+				if (row.enabled == -1 && row.deleted_dt == 0) {
+					continue;
+				}
+				row.enabled = -1;
+				row.deleted_dt = 0;
+				row.updated_dt = now;
+				services.updateById(row);
+				check.updated_dt = now;
+				checks.updateById(check);
+				changed_agents.add((int) check.agent_id);
+			}
+			if (changed_agents.size == 0) {
+				request.reply(reply);
+				return;
+			}
+			this.app.db.backupDB();
+			request.reply(reply);
+			foreach (var connection in this.app.ssl_listen.by_id.values.to_array()) {
+				if (connection.user.is_controller ||
+						!changed_agents.contains((int) connection.user.id)) {
+					continue;
+				}
+				connection.write(new OLLMrpc.Notification() {
+					method = "agent.monitor_refresh"
+				});
+			}
 		}
 	}
 }

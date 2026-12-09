@@ -23,9 +23,8 @@ namespace Argus.Server.SQT
 	 *
 	 * The RPC methods create and edit files in ''scripts/'', read and list
 	 * files from that library or a clone, and manage machine enablement.
-	 * {@link scan} replaces the rows for one script
-	 * repository with files found below a directory. Executable files are
-	 * scripts. Other files are retained as ordinary files. Hidden
+	 * {@link scan} replaces the path rows for one script
+	 * repository with the files under ''bin/''. Hidden
 	 * directories and symbolic-link directories are not traversed.
 	 *
 	 * == Example ==
@@ -267,7 +266,7 @@ namespace Argus.Server.SQT
 				return;
 			}
 			var now = (int) new GLib.DateTime.now_utc().to_unix();
-			if (rows.get(0).filetype == "inline") {
+			if (rows.get(0).path == "") {
 				rows.get(0).body = body;
 				rows.get(0).updated_dt = now;
 				Argus.Shared.SQT.Script.query(this.app.db).updateById(rows.get(0));
@@ -351,7 +350,7 @@ namespace Argus.Server.SQT
 				});
 				return;
 			}
-			if (rows.get(0).filetype == "inline") {
+			if (rows.get(0).path == "") {
 				request.reply(new OLLMrpc.Response() {
 					retval = OLLMrpc.val("s", rows.get(0).body),
 					msg = "ok"
@@ -439,7 +438,7 @@ namespace Argus.Server.SQT
 			if (!Argus.Shared.Agent.is_a_controller(request)) {
 				return;
 			}
-			var clauses = "deleted_dt = 0 AND filetype IN ('script', 'inline')";
+			var clauses = "deleted_dt = 0";
 			var int_binds = new Gee.HashMap<string, int>();
 			var text_binds = new Gee.HashMap<string, string>();
 			if (platform != "") {
@@ -577,7 +576,6 @@ namespace Argus.Server.SQT
 			entry.id = 0;
 			entry.script_repository_id = script_repository_id;
 			entry.path = "";
-			entry.filetype = "inline";
 			entry.added_dt = now;
 			entry.updated_dt = entry.updated_dt > 0 ? entry.updated_dt : now;
 			entry.deleted_dt = 0;
@@ -601,7 +599,7 @@ namespace Argus.Server.SQT
 			var script_binds = new Gee.HashMap<string, int>();
 			script_binds.set("id", script_id);
 			Argus.Shared.SQT.Script.query(this.app.db).selectWhere(
-				"WHERE id = $id AND filetype IN ('script', 'inline')",
+				"WHERE id = $id",
 				script_binds, null, scripts);
 
 			var machine_rows = new Gee.ArrayList<Argus.Shared.Agent>();
@@ -699,7 +697,7 @@ namespace Argus.Server.SQT
 			var old_scripts = new Gee.ArrayList<Argus.Shared.SQT.Script>();
 			var query = Argus.Shared.SQT.Script.query(this.db);
 			query.selectWhere(
-				"WHERE script_repository_id = $script_repository_id AND filetype != 'inline'",
+				"WHERE script_repository_id = $script_repository_id AND path != ''",
 				binds, null, old_scripts);
 			var old_paths = new Gee.HashMap<string, Argus.Shared.SQT.Script>();
 			foreach (var old_script in old_scripts) {
@@ -715,10 +713,14 @@ namespace Argus.Server.SQT
 				}
 				var old_script = old_paths.get(new_script.path);
 				old_paths.unset(new_script.path);
-				if (old_script.filetype == new_script.filetype) {
+				if (old_script.app == new_script.app &&
+					old_script.description == new_script.description &&
+					old_script.allow_all == new_script.allow_all) {
 					continue;
 				}
-				old_script.filetype = new_script.filetype;
+				old_script.app = new_script.app;
+				old_script.description = new_script.description;
+				old_script.allow_all = new_script.allow_all;
 				query.updateById(old_script);
 			}
 
@@ -728,7 +730,11 @@ namespace Argus.Server.SQT
 		}
 
 		/**
-		 * Walk one directory below the scan root.
+		 * Walk ''bin/'' below the scan root.
+		 *
+		 * The repository root contributes only the ''bin'' directory.
+		 * Every file under it is a script. The executable bit is ignored.
+		 * Hidden names and symbolic-link directories are skipped.
 		 *
 		 * @param root root directory used for stored relative paths
 		 * @param relative directory below root, or empty for root
@@ -737,30 +743,77 @@ namespace Argus.Server.SQT
 		private void walk(string root, string relative, Gee.ArrayList<Argus.Shared.SQT.Script> scripts)
 		{
 			var directory = relative == "" ? root : GLib.Path.build_filename(root, relative);
+			GLib.Dir opened;
 			try {
-				var opened = GLib.Dir.open(directory);
-				var child = "";
-				while ((child = opened.read_name()) != null) {
-					var child_relative = relative == "" ? child : GLib.Path.build_filename(relative, child);
-					var child_path = GLib.Path.build_filename(root, child_relative);
-					if (child.has_prefix(".")) {
-						continue;
-					}
-					if (!GLib.FileUtils.test(child_path, GLib.FileTest.IS_DIR) ||
-						GLib.FileUtils.test(child_path, GLib.FileTest.IS_SYMLINK)) {
-						scripts.add(new Argus.Shared.SQT.Script() {
-							script_repository_id = this.script_repository_id,
-							path = child_relative,
-							filetype = GLib.FileUtils.test(child_path, GLib.FileTest.IS_EXECUTABLE) ? "script" : "file"
-						});
-						continue;
-					}
-					
-					this.walk(root, child_relative, scripts);
-				}
+				opened = GLib.Dir.open(directory);
 			} catch (GLib.Error e) {
 				GLib.warning("could not scan %s: %s", directory, e.message);
+				return;
 			}
+			var child = "";
+			while ((child = opened.read_name()) != null) {
+				if (child.has_prefix(".")) {
+					continue;
+				}
+				if (relative == "" && child != "bin") {
+					continue;
+				}
+				var child_relative = relative == "" ? child : GLib.Path.build_filename(relative, child);
+				var child_path = GLib.Path.build_filename(root, child_relative);
+				if (GLib.FileUtils.test(child_path, GLib.FileTest.IS_DIR) &&
+					!GLib.FileUtils.test(child_path, GLib.FileTest.IS_SYMLINK)) {
+					this.walk(root, child_relative, scripts);
+					continue;
+				}
+				var app = "";
+				var parts = child_relative.split("/");
+				if (parts.length >= 3) {
+					app = parts[1];
+				}
+				scripts.add(new Argus.Shared.SQT.Script() {
+					script_repository_id = this.script_repository_id,
+					path = child_relative,
+					app = app,
+					description = this.describe(child_path),
+					allow_all = true
+				});
+			}
+		}
+
+		/**
+		 * Hash comment on the first or second line after ''#!''.
+		 *
+		 * A blank first line still leaves the second line in play.
+		 * No other comment form is read, and nothing past those
+		 * two lines is read.
+		 *
+		 * @param full_path file to read
+		 * @return the comment text, or empty
+		 */
+		private string describe(string full_path)
+		{
+			var text = "";
+			try {
+				GLib.FileUtils.get_contents(full_path, out text);
+			} catch (GLib.Error e) {
+				return "";
+			}
+			var lines = text.split("\n");
+			if (lines.length < 2 || !lines[0].has_prefix("#!")) {
+				return "";
+			}
+			var line = lines[1].strip();
+			if (line.has_prefix("#") && !line.has_prefix("#!")) {
+				return line.substring(1).strip();
+			}
+			if (lines.length < 3) {
+				return "";
+			}
+			line = lines[2].strip();
+			if (line.has_prefix("#") && !line.has_prefix("#!")) {
+				return line.substring(1).strip();
+			}
+			return "";
 		}
 	}
 }

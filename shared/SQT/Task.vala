@@ -58,6 +58,11 @@ namespace Argus.Shared.SQT
 		 */
 		public int64 script_id { get; set; default = 0; }
 		/**
+		 * Post exec check. The monitor ''check_name'' to run on a
+		 * machine after its target finishes. Empty runs nothing.
+		 */
+		public string post_exec_check { get; set; default = ""; }
+		/**
 		 * {@link DistributableVersion.id} of the installer to fetch,
 		 * or ''0'' when this task has no installer.
 		 *
@@ -234,6 +239,9 @@ namespace Argus.Shared.SQT
 				null, out errmsg);
 			db.db.exec(
 				"ALTER TABLE task ADD COLUMN dist_version_id INTEGER NOT NULL DEFAULT 0;",
+				null, out errmsg);
+			db.db.exec(
+				"ALTER TABLE task ADD COLUMN post_exec_check TEXT NOT NULL DEFAULT '';",
 				null, out errmsg);
 		}
 	}
