@@ -8,95 +8,44 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.136] - Unreleased
+## [0.1.136] - 2026-12-09
+
+### Added
+
+- The Agents list shows the release each machine reported when it connected.
+- Active Issues can multi-select rows and Update to rerun those checks, with a Status spinner until each result returns.
+- The Windows Software page saves a spreadsheet. Packages run down the sheet. Each Windows machine is a column. The top rows are the computer name, the logged-in user, and the operating system. Each cell is the version installed on that machine.
+- A Windows installer task copies `install.log` onto the command output when that file was written during the install, so the installer's own log shows on the task screen.
+- The Windows installer writes `install.log` in its install directory. Service stop, start, and file-rename lines are in that file, so an install over itself can be followed.
+
+### Changed
+
+- Windows agent dialogs keep a drop shadow around the square frame.
+- Windows agent dialogs fill the frame. The caption is regular weight, and the close mark is a larger X without a circle behind it.
+- Windows agent dialogs use a square frame. The close control is a square that turns red under the pointer.
+- The Windows tray hover starts with Argus RM Agent and the release. Until the service reports, it says starting up.
+- The Windows connected dialog shows the Argus logo and only a close control.
+- The Windows tray's connected dialog no longer offers Restart. That action stays on the tray menu. The dialog closes with the window close control.
+- Windows agent dialog titles include the release number.
+- The Windows tray keeps one dialog. Connected and not connected are states of that dialog.
+- The Windows registration window shows the Argus logo. The heading and the line under it are the same size, and the timer and information icons are gone.
+- Argus prefers hybrid post-quantum TLS key exchange on supported GnuTLS runtimes. Existing certificates, system TLS policy, and compatibility with older peers are retained.
+- The Windows installer copies the install folder aside and puts it back if the new service does not stay running.
+- Android builds use the stable Pixie release list. Snapshot and unstable pins are left out.
+- The Windows agent log records each step of starting a program: the session, a user or service launch, the pid, child processes, the exit code, and when the job is empty.
+- The Windows tray shows Connecting and tries the management server before offering Register.
+- A scheduled task is sent as `agent.task.run` with one `Argus.Task`. The agent downloads `download_path` when it is set, then runs an `.msi` with `msiexec /i /qn` or runs the downloaded file. `agent.run` stays the direct command path.
 
 ### Fixed
 
 - A distributable task asks that agent for a programs snapshot when the installer ends. An open Software page and an open machine Windows programs page reload from that snapshot.
 - Monitoring reaches a local NRPE daemon that was started with TLS off. A handshake the peer closes without speaking TLS is sent once more in plaintext.
 - Android registration reads the bulk-registration flag from the server broadcast. The release build stopped because that flag existed on Linux and Windows only.
-
-## [0.1.135] - Unreleased
-
-### Changed
-
-- Windows agent dialogs keep a drop shadow around the square frame.
-
-## [0.1.134] - Unreleased
-
-### Changed
-
-- Windows agent dialogs fill the frame. The caption is regular weight, and the close mark is a larger X without a circle behind it.
-
-## [0.1.133] - Unreleased
-
-### Changed
-
-- Windows agent dialogs use a square frame. The close control is a square that turns red under the pointer.
-
-## [0.1.132] - Unreleased
-
-### Changed
-
-- The Windows tray hover starts with Argus RM Agent and the release. Until the service reports, it says starting up.
-
-## [0.1.131] - Unreleased
-
-### Changed
-
-- The Windows connected dialog shows the Argus logo and only a close control.
-
-## [0.1.130] - Unreleased
-
-### Fixed
-
 - After a Windows upgrade the tray follows the new agent. It was attaching to another local program, so the window stayed on the opening screen while the management server already showed the machine connected.
-
-## [0.1.129] - Unreleased
-
-### Changed
-
-- The Windows tray's connected dialog no longer offers Restart. That action stays on the tray menu. The dialog closes with the window close control.
-
-## [0.1.128] - Unreleased
-
-### Fixed
-
 - The Windows agent keeps one management connection. A second dial was replacing it every second, so the tray alternated between connecting and not connecting.
-
-## [0.1.127] - Unreleased
-
-### Fixed
-
 - After a Windows self-upgrade the tray leaves the listening screen. A saved certificate is the registered machine, and the install result is sent from the end of the install log.
-
-## [0.1.126] - Unreleased
-
-### Added
-
-- The Agents list shows the release each machine reported when it connected.
-
-### Fixed
-
 - Registering a machine again in the same agent process sends the asset inventory. The previous registration had already sent it, so the next connection skipped it.
 - The Assets machine list reloads when that inventory arrives.
-
-## [0.1.125] - Unreleased
-
-### Added
-
-- Active Issues can multi-select rows and Update to rerun those checks, with a Status spinner until each result returns.
-- The Windows Software page saves a spreadsheet. Packages run down the sheet. Each Windows machine is a column. The top rows are the computer name, the logged-in user, and the operating system. Each cell is the version installed on that machine.
-
-### Changed
-
-- Windows agent dialog titles include the release number.
-- The Windows tray keeps one dialog. Connected and not connected are states of that dialog.
-- The Windows registration window shows the Argus logo. The heading and the line under it are the same size, and the timer and information icons are gone.
-- Argus prefers hybrid post-quantum TLS key exchange on supported GnuTLS runtimes. Existing certificates, system TLS policy, and compatibility with older peers are retained.
-
-### Fixed
-
 - The Debian package catalog no longer blocks server startup. A repository checked within the last day is not fetched again.
 - The server exits when it is not root, before certificates or the firewall.
 - An empty monitoring schedule no longer aborts the server.
@@ -108,148 +57,28 @@ package changelogs.
 - A rejected registration tells the desktop. The hover, the notification, and the open window say registration was rejected, and the machine does not ask again while that bulk registration stays open.
 - An open Windows window follows the service: waiting for approval, rejected, connected, or the no-certificate state after the controller removes the machine.
 - Removing the machine on the controller deletes the certificate and returns the Windows agent to listening.
-
-## [0.1.94] - 2026-12-03
-
-### Fixed
-
 - Take control starts the desktop again when the previous Windows session is still open. A second request was ignored, so the phone stayed on "Asked the machine to open Remote Desktop."
 - A Windows installer task starts. The job setting that lets a program the installer starts leave the task was rejected, so the install stopped before the installer ran.
-
-## [0.1.93] - 2026-12-03
-
-### Fixed
-
 - A long Windows install log is sent in pieces. The whole log was larger than one message, the connection dropped before the exit code, and the task was recorded as failed after the install had succeeded.
 - The Windows tray follows the registration spec. A PIN broadcast notifies and opens the PIN window only from that notification or a tray click, and the tray returns to listening when the broadcast ends. Bulk approval keeps the row as pending agent completion, marks it failed if the agent never connects, and accepts a later enroll from that machine without another tick.
-
-## [0.1.92] - 2026-12-03
-
-### Fixed
-
 - A Windows installer task finishes when the installer exits. The program it starts no longer keeps the task running, so the task shows the installer's result and the install log.
 - A Windows agent that was just replaced records that install as completed and puts the install log on the task.
 - A task left Running after the server or the command socket is gone is closed. The server checks when the agent connects, and every fifteen seconds.
 - Watching a task no longer stalls the install. The server answers the agent before it writes the output to the controller.
-
-## [0.1.91] - 2026-12-03
-
-### Fixed
-
 - A Windows install log saved as UTF-16 is copied in full onto the command output. Only the first character was arriving.
 - A registered Windows machine opens the connect or running window. The listening window is only for a machine that is not registered.
-
-## [0.1.90] - 2026-12-03
-
-### Fixed
-
 - The Windows listening window no longer prints a server command. An information icon on the listening line says to turn on registration broadcast on the server.
-
-## [0.1.89] - 2026-12-03
-
-### Added
-
-- A Windows installer task copies `install.log` onto the command output when that file was written during the install, so the installer's own log shows on the task screen.
-
-## [0.1.88] - 2026-12-03
-
-### Fixed
-
 - The Windows connecting window names the server, counts down the attempt, and becomes the connected or not-connected window when the attempt ends. Status windows are the size of their text. The large window is the PIN registration window.
-
-## [0.1.87] - 2026-12-03
-
-### Fixed
-
 - The Windows tray and the service try loopback ports 4142 through 4151, and use the first one that connects. A stuck listen on 4142 no longer leaves the tray without a service.
-
-## [0.1.86] - 2026-12-03
-
-### Changed
-
-- The Windows installer copies the install folder aside and puts it back if the new service does not stay running.
-
-### Fixed
-
 - The Windows tray reads the management link from the agent connection. Balloon timing uses `TimeSpan.HOUR`.
 - A Windows task that uses no more CPU for a minute is stopped and marked failed, instead of repeating the same CPU line.
-
-## [0.1.85] - 2026-12-03
-
-### Changed
-
-- Android builds use the stable Pixie release list. Snapshot and unstable pins are left out.
-
-## [0.1.84] - 2026-12-02
-
-### Added
-
-- The Windows installer writes `install.log` in its install directory. Service stop, start, and file-rename lines are in that file, so an install over itself can be followed.
-
-## [0.1.83] - 2026-12-02
-
-### Fixed
-
 - A Windows installer runs as the service account, LocalSystem. It does not take the signed-in user's token.
-
-## [0.1.82] - 2026-12-02
-
-### Fixed
-
 - A Windows command launched as the signed-in user gets that user's environment, so an NSIS installer can write its temporary files.
-
-## [0.1.81] - 2026-12-02
-
-### Fixed
-
 - Stopping a remote desktop does not log the session off or dial it again. A newer client is recorded on the main loop. Tray registration does not start a second inventory run.
-
-## [0.1.80] - 2026-12-02
-
-### Fixed
-
 - A Windows distributable task returns from the notification before it uses the app socket. The main loop downloads, reports the download, and Command.run starts the installer.
-
-## [0.1.79] - 2026-12-02
-
-### Changed
-
-- The Windows agent log records each step of starting a program: the session, a user or service launch, the pid, child processes, the exit code, and when the job is empty.
-
-## [0.1.78] - 2026-12-02
-
-### Changed
-
-- The Windows tray shows Connecting and tries the management server before offering Register.
-
-## [0.1.77] - 2026-12-02
-
-### Fixed
-
 - The Windows registration dialog closes when the machine is already registered. The close button dismisses it.
-
-## [0.1.76] - 2026-12-02
-
-### Fixed
-
 - The Windows agent is linked to OLLMchat v1.4.22 `libocrpc`. The tray and registration use `OLLMrpc.Client.SocketSession`.
-
-## [0.1.75] - 2026-12-02
-
-### Fixed
-
 - The Windows agent duplicates the signed-in session token at SecurityImpersonation before CreateProcessAsUser, so a silent distributable installer runs instead of aborting at once.
-
-## [0.1.74] - 2026-12-02
-
-### Changed
-
-- A scheduled task is sent as `agent.task.run` with one `Argus.Task`. The agent downloads `download_path` when it is set, then runs an `.msi` with `msiexec /i /qn` or runs the downloaded file. `agent.run` stays the direct command path.
-
-## [0.1.73] - 2026-12-01
-
-### Fixed
-
 - Windows agent reports **Connecting to Windows Remote Desktop** as soon as signed-in desktop sharing starts after `relay.start`, so controllers are not stuck on the last server “asked” step while the share worker spins up.
 - Android controller: WinPR receives the JVM from `JNI_OnLoad`, sets `HOME` and XDG dirs from the app context, and runs FreeRDP context setup on the screen worker thread so remote desktop no longer aborts or ANRs on take control.
 
