@@ -405,23 +405,25 @@ namespace Argus.Shared
 				this.browse.start();
 				return true;
 			}
-			this.browse.stop();
-			this.browse_source = 0;
 			var nl = hit.index_of("\n");
 			if (nl <= 0 || !GLib.Uuid.string_is_valid(hit.substring(0, nl))) {
+				this.browse.stop();
+				this.browse_source = 0;
 				this.phase = Phase.FAILED;
 				this.detail = "No server id";
 				return false;
 			}
+			if (this.browse.bulk && this.is_controller) {
+				this.browse.stop();
+				this.browse.start();
+				return true;
+			}
+			this.browse.stop();
+			this.browse_source = 0;
 			this.server_id = hit.substring(0, nl);
 			this.hostport = hit.substring(nl + 1);
 			this.probe_by_address = false;
 			if (this.browse.bulk) {
-				if (this.is_controller) {
-					this.detail = "This registration is for agents only.";
-					this.phase = Phase.FAILED;
-					return false;
-				}
 				return false;
 			}
 			this.detail = "Management server found at " + this.host + ". Enter the six-digit PIN.";

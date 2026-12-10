@@ -8,6 +8,12 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.144] - Unreleased
+
+### Fixed
+
+- Windows controller broadcast: accept PIN registration when TXT omits `is-bulk=0`, and keep browsing past bulk-only advertisements instead of stopping with **agents only**.
+
 ## [0.1.143] - Unreleased
 
 ### Fixed

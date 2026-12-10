@@ -107,7 +107,6 @@ namespace Argus.Shared
 						GLib.debug("resolved %s %s:%u", rname, address.to_string(), (uint) port);
 						unowned Avahi.StringList? list = txt;
 						var id = "";
-						var saw = false;
 						var bulk = false;
 						while (list != null) {
 							var entry = (string) list.text;
@@ -116,12 +115,11 @@ namespace Argus.Shared
 								id = entry.substring(eq + 1);
 							}
 							if (eq > 0 && entry.substring(0, eq) == "is-bulk") {
-								saw = true;
 								bulk = entry.substring(eq + 1) == "1";
 							}
 							list = list.next;
 						}
-						if (id == "" || !saw) {
+						if (id == "") {
 							GLib.debug("resolved %s has no id", rname);
 							return;
 						}

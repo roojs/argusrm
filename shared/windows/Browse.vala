@@ -187,7 +187,6 @@ namespace Argus.Shared
 				return;
 			}
 			var id = "";
-			var saw = false;
 			var bulk = false;
 			var index = 0;
 			while (index < (int) instance.dwPropertyCount) {
@@ -198,7 +197,6 @@ namespace Argus.Shared
 						id = value;
 					}
 					if (key == "is-bulk") {
-						saw = true;
 						bulk = value == "1";
 					}
 				} catch (GLib.Error e) {
@@ -206,7 +204,7 @@ namespace Argus.Shared
 				}
 				index++;
 			}
-			if (id == "" || !saw) {
+			if (id == "") {
 				WinDns.DnsServiceFreeInstance(instance);
 				this.instance = "";
 				this.busy = false;
@@ -246,6 +244,7 @@ namespace Argus.Shared
 			this.found = "";
 			this.instance = "";
 			this.busy = false;
+			this.bulk = false;
 			try {
 				this.query_name = "_rpc._tcp.local".to_utf16();
 			} catch (GLib.Error e) {
