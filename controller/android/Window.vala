@@ -74,6 +74,8 @@ namespace Argus.Controller
 		 * Toolbar around the active page.
 		 */
 		public Adw.ToolbarView content_bar;
+		private Gtk.Label content_title_label;
+		private string place_title = "";
 		/**
 		 * True when this window is closing without quitting.
 		 */
@@ -259,14 +261,26 @@ namespace Argus.Controller
 				tooltip_text = "Menu"
 			};
 			this.content_header.pack_start(menu_button);
+			this.place_title = tabs.titles[0];
 			var host_name = server.title;
 			if (host_name == "") {
 				host_name = "Argus RM";
 			}
-			var content_title = new Gtk.Label(host_name + " - " + tabs.titles[0]) {
+			this.content_title_label = new Gtk.Label(
+				host_name + " - " + this.place_title) {
 				css_classes = { "title" }
 			};
-			this.content_header.title_widget = content_title;
+			this.content_header.title_widget = this.content_title_label;
+			this.server.notify.connect((obj, pspec) => {
+				if (pspec.name != "hostname") {
+					return;
+				}
+				var name = this.server.title;
+				if (name == "") {
+					name = "Argus RM";
+				}
+				this.content_title_label.label = name + " - " + this.place_title;
+			});
 			this.content_bar = new Adw.ToolbarView() {
 				vexpand = true,
 				hexpand = true
@@ -353,7 +367,12 @@ namespace Argus.Controller
 			var ready = false;
 			tabs.chosen.connect((key, title) => {
 				pages.visible_child_name = key;
-				content_title.label = host_name + " - " + title;
+				this.place_title = title;
+				var name = this.server.title;
+				if (name == "") {
+					name = "Argus RM";
+				}
+				this.content_title_label.label = name + " - " + title;
 				if (!ready) {
 					ready = true;
 					return;

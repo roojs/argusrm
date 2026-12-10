@@ -406,7 +406,7 @@ A controller with the same username and hostname replaces the previous row. The 
 
 **7.4 Client saves the certificate and connects**
 
-The agent or the controller writes the row, then opens the management socket, **10.1**. The controller stores the certificate in libsecret. The agent stores it in files.
+The agent or the controller writes the row, then opens the management socket, **10.1**. The Linux controller stores the certificate in libsecret. The Windows controller stores it with DPAPI. The agent stores it in files.
 
 ```
 save(server row)
@@ -415,8 +415,10 @@ status = REGISTERED
 ```
 
 ```
-controller/SQT/Server.vala
+controller/linux/Server.vala
 Secret.password_storev_sync()
+controller/windows/Server.vala
+argus_controller_credential_store()
 service = argusrm
 name = server name
 schema = org.roojs.ArgusController

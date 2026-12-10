@@ -41,6 +41,3 @@ Platform,platform,off,90,text,ON
 Platform like,platform-like,off,100,text,ON
 Codename,codename,off,110,text,ON
 Arch,arch,off,72,text,ON
-
-OS updated,os-updated,off,110,date,ON
-OS status,os-status,ON,90,status,off

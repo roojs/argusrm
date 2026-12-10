@@ -719,4 +719,11 @@ namespace Win32 {
 
 	[CCode (cname = "GetBestRoute", cheader_filename = "iphlpapi.h")]
 	public uint32 get_best_route(uint32 dest, uint32 source, out IpForwardRow row);
+
+	[CCode (cheader_filename = "controller-credential.h")]
+	public uint32 argus_controller_credential_load (string name, out string json);
+	[CCode (cheader_filename = "controller-credential.h")]
+	public uint32 argus_controller_credential_store (string name, string json);
+	[CCode (cheader_filename = "controller-credential.h")]
+	public uint32 argus_controller_credential_clear (string name);
 }

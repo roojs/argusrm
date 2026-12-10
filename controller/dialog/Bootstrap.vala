@@ -697,7 +697,7 @@ namespace Argus.Controller.Dialog
 			Argus.Shared.Register reg,
 			Argus.Controller.SQT.Server row)
 		{
-#if LINUX
+#if LINUX || WINDOWS
 			var ca_pem = "";
 			if (reg.server_row != null && reg.server_row.pem_ca_certificate != "") {
 				ca_pem = reg.server_row.pem_ca_certificate;

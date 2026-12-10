@@ -12,13 +12,19 @@ fi
 copy_dependency()
 {
 	local path="$1"
-	local name
+	local name dest
 	name="$(basename "${path}")"
-	[[ -f "${out}/${name}" ]] && return
+	dest="${out}/${name}"
+	if [[ -f "${dest}" ]]; then
+		return
+	fi
+	if [[ -e "${dest}" ]]; then
+		rm -rf "${dest}"
+	fi
 	if [[ -f "${path}" ]]; then
-		cp -f "${path}" "${out}/${name}"
+		cp -f "${path}" "${dest}"
 	elif [[ -f "${MSYSTEM_PREFIX:-/ucrt64}/bin/${name}" ]]; then
-		cp -f "${MSYSTEM_PREFIX:-/ucrt64}/bin/${name}" "${out}/${name}"
+		cp -f "${MSYSTEM_PREFIX:-/ucrt64}/bin/${name}" "${dest}"
 	fi
 }
 

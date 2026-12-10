@@ -194,13 +194,6 @@ namespace Argus.Controller
 					command_line.print("%s\n", Json.gobject_to_data(data, null));
 					return 1;
 				}
-#else
-				command_line.print("%s\n", Json.gobject_to_data(
-					new Argus.Shared.SQT.Server() {
-						error = "local certificate issue is Linux only"
-					}, null));
-				return 1;
-#endif
 				this.cli = command_line;
 				this.local_reregister_run = true;
 				deregister_name = GLib.Environment.get_user_name();
@@ -221,11 +214,16 @@ namespace Argus.Controller
 				this.loop.run();
 				Posix._exit(this.code);
 				return this.code;
+#else
+				command_line.print("%s\n", Json.gobject_to_data(
+					new Argus.Shared.SQT.Server() {
+						error = "local certificate issue is Linux only"
+					}, null));
+				return 1;
+#endif
 			}
 			if (deregister_name == "") {
-				var display = GLib.Environment.get_variable("DISPLAY");
-				var wayland = GLib.Environment.get_variable("WAYLAND_DISPLAY");
-				if ((display == null || display == "") && (wayland == null || wayland == "")) {
+				if (!Gtk.init_check()) {
 					command_line.printerr("Run argusrm-controller-cli on the server.\n");
 					return 1;
 				}
@@ -239,8 +237,10 @@ namespace Argus.Controller
 					Gtk.IconTheme.get_for_display(screen).add_resource_path("/argusrm/icons");
 				}
 				Gtk.Window.set_default_icon_name("org.roojs.ArgusController");
-				var dir = GLib.Path.build_filename(GLib.Environment.get_user_data_dir(), "argusrm");
-				Argus.Shared.Register.certificate(dir);
+				new Argus.Shared.Register() {
+					data_dir = GLib.Path.build_filename(
+						GLib.Environment.get_user_data_dir(), "argusrm"),
+				}.certificate();
 				new Dialog.Bootstrap(this);
 				this.hold();
 				return 0;
@@ -254,13 +254,6 @@ namespace Argus.Controller
 				Posix._exit(1);
 				return 1;
 			}
-#else
-			var data = new Argus.Shared.SQT.Server() {
-				error = "local certificate issue is Linux only"
-			};
-			command_line.print("%s\n", Json.gobject_to_data(data, null));
-			return 1;
-#endif
 			this.cli = command_line;
 			var unix_sock = Application.opt_server_socket != ""
 				? Application.opt_server_socket
@@ -279,6 +272,13 @@ namespace Argus.Controller
 			this.loop.run();
 			Posix._exit(this.code);
 			return this.code;
+#else
+			var data = new Argus.Shared.SQT.Server() {
+				error = "local certificate issue is Linux only"
+			};
+			command_line.print("%s\n", Json.gobject_to_data(data, null));
+			return 1;
+#endif
 		}
 
 		/**

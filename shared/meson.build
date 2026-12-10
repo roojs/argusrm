@@ -130,6 +130,9 @@ endif
 shared_register_sources = files('Register.vala')
 shared_client_vala_args = shared_vala_args
 shared_client_c_args = shared_c_args
+if host_machine.system() == 'windows'
+	shared_deps += meson.get_compiler('c').find_library('iphlpapi')
+endif
 shared_client_deps = shared_deps
 if host_machine.system() == 'windows'
 	shared_vala_args += [

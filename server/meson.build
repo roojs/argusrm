@@ -444,5 +444,20 @@ executable(
 	build_by_default: false,
 	install: false,
 )
+argusrm_dns_lookup_probe = executable(
+	'argusrm-dns-lookup',
+	files('tests/argusrm-dns-lookup.vala'),
+	dependencies: [
+		dependency('glib-2.0'),
+		dependency('gobject-2.0'),
+		meson.get_compiler('c').find_library('ocrpc'),
+		shared_server_dep,
+	],
+	vala_args: server_vala_args + [
+		'--pkg', 'ocrpc',
+	],
+	build_by_default: false,
+	install: false,
+)
 server_sources = sources
 server_deps = deps

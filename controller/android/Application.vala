@@ -162,7 +162,9 @@ namespace Argus.Controller
 					Gtk.IconTheme.get_for_display(screen).add_resource_path("/argusrm/icons");
 				}
 				Gtk.Window.set_default_icon_name("org.roojs.ArgusController");
-				Argus.Shared.Register.certificate(this.config_dir);
+				new Argus.Shared.Register() {
+					data_dir = this.config_dir,
+				}.certificate();
 				this.window = new Window(this);
 				this.window.present();
 				new Dialog.Bootstrap(this, "", this.window);

@@ -403,7 +403,9 @@ namespace Argus.Agent
 				GLib.warning("Could not create the data directory");
 				return false;
 			}
-			Argus.Shared.Register.certificate(this.data_dir);
+			new Argus.Shared.Register() {
+				data_dir = this.data_dir,
+			}.certificate();
 			var path = GLib.Path.build_filename(this.data_dir, "server.sqlite");
 			this.client_db = new SQ.Database(path, true);
 			Argus.Shared.SQT.Server.init_db(this.client_db);

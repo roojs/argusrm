@@ -236,13 +236,13 @@ if host_machine.system() == 'linux'
 	test('registration-bootstrap', registration_bootstrap_test, timeout: 30)
 	list_probe_server = custom_target(
 		'list-probe-server-vala',
-		input: files('../controller/SQT/Server.vala'),
+		input: files('../controller/linux/Server.vala'),
 		output: 'list-probe-Server.vala',
 		command: ['cp', '@INPUT@', '@OUTPUT@'],
 	)
 	debpackages_snapshot_server = custom_target(
 		'debpackages-snapshot-server-vala',
-		input: files('../controller/SQT/Server.vala'),
+		input: files('../controller/linux/Server.vala'),
 		output: 'debpackages-snapshot-Server.vala',
 		command: ['cp', '@INPUT@', '@OUTPUT@'],
 	)
@@ -454,7 +454,7 @@ if host_machine.system() == 'linux'
 elif host_machine.system() == 'android'
 	android_probe_server = custom_target(
 		'debpackages-android-probe-server-vala',
-		input: files('../controller/SQT/Server.vala'),
+		input: files('../controller/android/Server.vala'),
 		output: 'debpackages-android-probe-Server.vala',
 		command: ['cp', '@INPUT@', '@OUTPUT@'],
 	)

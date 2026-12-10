@@ -542,6 +542,8 @@ namespace Argus.Agent.Linux
 		 */
 		private int cli(GLib.ApplicationCommandLine command_line)
 		{
+			OLLMrpc.rpc_register();
+			Argus.Shared.SQT.Server.rpc_register();
 			if (opt_server != "" && opt_host != "") {
 				command_line.printerr("registration needs one address\n");
 				return 1;
@@ -663,7 +665,60 @@ namespace Argus.Agent.Linux
 				}
 				GLib.debug("certificate rejected");
 			}
-			if (host == "") {
+			var bulk_broadcast = false;
+			if (host == "" && opt_request) {
+				var browse = new Argus.Shared.Browse();
+				GLib.debug("browsing for bulk registration");
+				browse.start();
+				command_line.print("Looking for bulk registration…\n");
+				var found = "";
+				while (true) {
+					GLib.MainContext.default().iteration(true);
+					found = browse.poll();
+					if (found == "none") {
+						browse.stop();
+						command_line.printerr("No management server found.\n");
+						return 1;
+					}
+					if (found == "" || !browse.bulk) {
+						continue;
+					}
+					var newline = found.index_of("\n");
+					if (newline <= 0 || !GLib.Uuid.string_is_valid(found.substring(0, newline))) {
+						browse.stop();
+						browse.start();
+						continue;
+					}
+					var hostport = found.substring(newline + 1);
+					var colon = hostport.last_index_of(":");
+					if (colon <= 0) {
+						browse.stop();
+						browse.start();
+						continue;
+					}
+					var announced = 0;
+					if (!int.try_parse(hostport.substring(colon + 1), out announced) ||
+						announced <= 0 || announced > 65535) {
+						browse.stop();
+						browse.start();
+						continue;
+					}
+					var seen_host = hostport.substring(0, colon);
+					var route = new Argus.Shared.Net.Route();
+					if (!route.dns_lookup("argusrm-server.lan", seen_host)) {
+						GLib.warning("broadcast %s is not argusrm-server.lan", seen_host);
+						browse.stop();
+						browse.start();
+						continue;
+					}
+					host = seen_host;
+					port = announced;
+					bulk_broadcast = true;
+					break;
+				}
+				browse.stop();
+			}
+			if (host == "" && !opt_request) {
 				var browse = new Argus.Shared.Browse();
 				GLib.debug("browsing");
 				browse.start();
@@ -704,8 +759,19 @@ namespace Argus.Agent.Linux
 				host_name = GLib.Environment.get_host_name(),
 			};
 			if (opt_request) {
-				var code = registration.try_batch(host, (uint16) port);
+				int code;
+				if (bulk_broadcast) {
+					registration.batch = true;
+					code = registration.try_connection(host, (uint16) port, "0000");
+				} else {
+					code = registration.try_batch(host, (uint16) port);
+				}
 				if (code != 0) {
+					if (registration.detail != "") {
+						command_line.printerr("%s\n", registration.detail);
+					} else {
+						command_line.printerr("Registration failed: %d\n", code);
+					}
 					return 1;
 				}
 				var row = new Argus.Agent.SQT.Server() {

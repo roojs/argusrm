@@ -137,6 +137,15 @@ namespace Argus.Shared
 		 */
 		public string hostname = "";
 
+		private string registration_dir()
+		{
+			if (this.data_dir != "") {
+				return this.data_dir;
+			}
+			return GLib.Path.build_filename(
+				GLib.Environment.get_user_data_dir(), "argus");
+		}
+
 		/**
 		 * Reply material from the last successful {@link try_connection}.
 		 * Null until a success path assigns it. Persist with
@@ -510,24 +519,52 @@ namespace Argus.Shared
 		public signal void remove_row_deleted();
 
 		/**
-		 * Create ''registration.pem'' and ''registration.cer'' when both are absent.
+		 * Ensure ''registration.pem'' and a CSR in ''registration.cer'' exist.
 		 *
-		 * Startup calls this before enroll. An existing file is left in place.
-		 * Reset does not delete the pair. {@link OLLMrpc.Transport.Cert.ensure}
-		 * writes the key, a self-signed file, and ''registration.csr''. This
-		 * copies the request over ''registration.cer'' and deletes
-		 * ''registration.csr''.
+		 * Startup calls this before enroll. A good pair is left in place.
+		 * Reset does not delete the pair. The first create runs
+		 * {@link OLLMrpc.Transport.Cert.ensure}, copies ''registration.csr''
+		 * over ''registration.cer'', and deletes the csr file. When ensure
+		 * was interrupted, a leftover ''registration.csr'' is copied over
+		 * ''registration.cer'' on the next call. When ''registration.cer''
+		 * is not a request and no csr file remains, the broken pair is
+		 * removed and created again.
 		 *
-		 * @param dir directory that holds the pair
 		 */
-		public static void certificate(string dir)
+		public void certificate()
 		{
+			var dir = this.registration_dir();
 			if (GLib.DirUtils.create_with_parents(dir, 0700) != 0) {
 				GLib.warning("Could not create the data directory");
 				return;
 			}
 			var reg_key = GLib.Path.build_filename(dir, "registration.pem");
 			var reg_cer = GLib.Path.build_filename(dir, "registration.cer");
+			var reg_csr = GLib.Path.build_filename(dir, "registration.csr");
+			if (GLib.FileUtils.test(reg_csr, GLib.FileTest.EXISTS)) {
+				var request_text = "";
+				try {
+					GLib.FileUtils.get_contents(reg_csr, out request_text);
+					GLib.FileUtils.set_contents(reg_cer, request_text);
+					GLib.FileUtils.remove(reg_csr);
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+				}
+			}
+			if (GLib.FileUtils.test(reg_cer, GLib.FileTest.EXISTS)) {
+				var cer_text = "";
+				try {
+					GLib.FileUtils.get_contents(reg_cer, out cer_text);
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+				}
+				if (cer_text.index_of("CERTIFICATE REQUEST") >= 0) {
+					return;
+				}
+			}
+			GLib.FileUtils.remove(reg_cer);
+			GLib.FileUtils.remove(reg_key);
+			GLib.FileUtils.remove(reg_csr);
 			if (GLib.FileUtils.test(reg_key, GLib.FileTest.EXISTS) ||
 				GLib.FileUtils.test(reg_cer, GLib.FileTest.EXISTS)) {
 				return;
@@ -539,20 +576,20 @@ namespace Argus.Shared
 				cn = "argus-agent",
 			};
 			made.ensure();
-			var request_text = "";
+			var created_request = "";
 			try {
-				GLib.FileUtils.get_contents(GLib.Path.build_filename(dir, "registration.csr"), out request_text);
+				GLib.FileUtils.get_contents(reg_csr, out created_request);
 			} catch (GLib.Error e) {
 				GLib.warning("%s", e.message);
 				return;
 			}
 			try {
-				GLib.FileUtils.set_contents(reg_cer, request_text);
+				GLib.FileUtils.set_contents(reg_cer, created_request);
 			} catch (GLib.Error e) {
 				GLib.warning("%s", e.message);
 				return;
 			}
-			GLib.FileUtils.remove(GLib.Path.build_filename(dir, "registration.csr"));
+			GLib.FileUtils.remove(reg_csr);
 		}
 
 		/**
@@ -572,7 +609,7 @@ namespace Argus.Shared
 		private int await_verdict()
 		{
 			var connection = this.connection;
-			if (connection == null) {
+			if (connection == null || !connection.connected) {
 				return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
 			}
 			try {
@@ -646,11 +683,8 @@ namespace Argus.Shared
 				device = GLib.Environment.get_host_name();
 			}
 			OLLMrpc.rpc_register();
-			var dir = this.data_dir;
-			if (dir == "") {
-				dir = GLib.Path.build_filename(
-					GLib.Environment.get_user_data_dir(), "argus");
-			}
+			this.certificate();
+			var dir = this.registration_dir();
 			var csr = "";
 			try {
 				GLib.FileUtils.get_contents(GLib.Path.build_filename(dir, "registration.cer"), out csr);
@@ -729,9 +763,6 @@ namespace Argus.Shared
 			if (response.error != null) {
 				GLib.warning("%s", response.error.message);
 				this.detail = response.error.message;
-				if (response.error.message == "This machine is already registered.") {
-					return 1;
-				}
 				return response.error.code;
 			}
 			if (response.retval.type() == GLib.Type.INVALID) {
@@ -774,16 +805,30 @@ namespace Argus.Shared
 			this.pending = true;
 			this.phase = Phase.ENROLLING;
 			this.status = Status.BULK_PENDING;
+			var reg_host = host;
+			var reg_port = port;
 			while (this.verdict == 0) {
 				var code = this.await_verdict();
 				if (code == 0) {
 					continue;
 				}
-				var again_host = this.connection.host;
-				var again_port = this.connection.port;
+				var again_host = reg_host;
+				var again_port = reg_port;
+				if (this.connection != null) {
+					again_host = this.connection.host;
+					again_port = this.connection.port;
+				}
+				GLib.TlsCertificate? tls_cert = null;
+				try {
+					tls_cert = this.server_row.tls_certificate();
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+					continue;
+				}
 				this.connection = new OLLMrpc.Transport.TlsClient(again_host, again_port) {
 					accept_any = true,
-					timeout = 1
+					timeout = 1,
+					tls_certificate = tls_cert
 				};
 				this.connection.notification.connect((notif) => {
 					if (notif.method == "Offering.accept") {
@@ -793,6 +838,9 @@ namespace Argus.Shared
 						this.verdict = -1;
 					}
 				});
+				if (this.verdict != 0) {
+					continue;
+				}
 				try {
 					response = this.connection.call(new OLLMrpc.Request() {
 						method = "Offering.enroll",
@@ -801,14 +849,11 @@ namespace Argus.Shared
 					});
 				} catch (GLib.Error e) {
 					GLib.warning("%s", e.message);
-					this.detail = "Registration failed";
-					this.pending = false;
-					return (int) OLLMrpc.RpcErrorCode.INTERNAL_ERROR;
+					continue;
 				}
 				if (response.error != null) {
-					this.detail = response.error.message;
-					this.pending = false;
-					return response.error.code;
+					GLib.warning("%s", response.error.message);
+					continue;
 				}
 				if (response.msg != "pending" && this.verdict == 0) {
 					this.verdict = 1;
@@ -851,11 +896,6 @@ namespace Argus.Shared
 			if (device == "") {
 				device = GLib.Environment.get_host_name();
 			}
-			var dir = this.data_dir;
-			if (dir == "") {
-				dir = GLib.Path.build_filename(
-					GLib.Environment.get_user_data_dir(), "argus");
-			}
 			var started = GLib.get_monotonic_time();
 			while (true) {
 				var code = this.try_connection(host, port, "0000", device);
@@ -874,7 +914,12 @@ namespace Argus.Shared
 					GLib.stderr.printf("Registration failed: %d\n", code);
 					return code;
 				}
-				GLib.stdout.printf("Registration is not open.\n");
+				if (this.detail == "" || this.detail.has_prefix("Could not connect")) {
+					GLib.stdout.printf("Registration is not open.\n");
+				} else {
+					GLib.stderr.printf("%s\n", this.detail);
+					return code;
+				}
 				GLib.stdout.flush();
 				GLib.Thread.usleep(10 * 1000 * 1000);
 			}

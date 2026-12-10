@@ -100,7 +100,9 @@ namespace Argus.Shared.Net
 			if (nl.connect(Nl.NETLINK_ROUTE) != 0) {
 				return "";
 			}
-			var raw = new uint8[4];
+			/* 0.0.0.0 is ''local'' on Linux (see ''ip route get 0.0.0.0'').
+			 * Ask which gateway would carry traffic off-LAN instead. */
+			var raw = new uint8[4] { 8, 8, 8, 8 };
 			var dest = new Nl.Address(Posix.AF_INET, raw);
 			unowned Nl.Route? found = null;
 			if (Nl.Route.lookup(nl, dest, out found) != 0 || found == null) {

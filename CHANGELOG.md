@@ -8,6 +8,23 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.143] - Unreleased
+
+### Fixed
+
+- Registration enroll: `Register.certificate()` finishes a leftover `registration.csr`, and recreates the pair when `registration.cer` is not a certificate request (fixes Windows **bad csr** after an interrupted create).
+
+## [0.1.142] - Unreleased
+
+### Added
+
+- A Windows controller installer. Client certificates are stored with DPAPI for the signed-in user. Remote desktop is a placeholder page.
+
+### Fixed
+- The Windows agent listening and after-reset registration window shows **Manual connect** again (`offer_box` was hidden).
+- The Windows controller runs as a GUI program and no longer leaves a console window open behind the connection dialog.
+- The Windows controller sets `GIO_MODULE_DIR` beside the executable so TLS registration works (same as the agent).
+
 ## [0.1.139] - Unreleased
 
 ### Fixed

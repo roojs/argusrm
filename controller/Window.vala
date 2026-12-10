@@ -89,6 +89,8 @@ namespace Argus.Controller
 		 * Toolbar around the page on the right.
 		 */
 		public Adw.ToolbarView content_bar;
+		private Gtk.Label content_title_label;
+		private string place_title = "";
 		/**
 		 * True when this window is closing without quitting.
 		 *
@@ -201,14 +203,26 @@ namespace Argus.Controller
 			var tabs = this.tabs;
 			sidebar_bar.content = tabs;
 			this.content_header = new Adw.HeaderBar();
+			this.place_title = tabs.titles[0];
 			var host_name = server.title;
 			if (host_name == "") {
 				host_name = "Argus RM";
 			}
-			var content_title = new Gtk.Label(host_name + " - " + tabs.titles[0]) {
+			this.content_title_label = new Gtk.Label(
+				host_name + " - " + this.place_title) {
 				css_classes = { "title" }
 			};
-			this.content_header.title_widget = content_title;
+			this.content_header.title_widget = this.content_title_label;
+			this.server.notify.connect((obj, pspec) => {
+				if (pspec.name != "hostname") {
+					return;
+				}
+				var name = this.server.title;
+				if (name == "") {
+					name = "Argus RM";
+				}
+				this.content_title_label.label = name + " - " + this.place_title;
+			});
 			this.content_bar = new Adw.ToolbarView() {
 				vexpand = true,
 				hexpand = true
@@ -280,11 +294,17 @@ namespace Argus.Controller
 			this.rdp = new Tab.Rdp(this);
 			pages.add_named(this.rdp, "rdp");
 			var sidebar_page = new Adw.NavigationPage(sidebar_bar, "Argus RM");
-			var content_page = new Adw.NavigationPage(this.content_bar, content_title.label);
+			var content_page = new Adw.NavigationPage(
+				this.content_bar, this.content_title_label.label);
 			tabs.chosen.connect((key, title) => {
 				pages.visible_child_name = key;
-				content_title.label = host_name + " - " + title;
-				content_page.title = content_title.label;
+				this.place_title = title;
+				var name = this.server.title;
+				if (name == "") {
+					name = "Argus RM";
+				}
+				this.content_title_label.label = name + " - " + title;
+				content_page.title = this.content_title_label.label;
 			});
 			pages.visible_child_name = tabs.keys[0];
 			var split = new Adw.NavigationSplitView() {

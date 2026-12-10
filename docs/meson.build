@@ -190,7 +190,7 @@ valadoc_sources += files(
   '../controller/About.vala',
   '../controller/Application.vala',
   '../controller/Command.vala',
-  '../controller/SQT/Server.vala',
+  '../controller/linux/Server.vala',
   '../controller/dialog/Bootstrap.vala',
   '../controller/dialog/Pairing.vala',
   '../controller/dialog/Repository.vala',

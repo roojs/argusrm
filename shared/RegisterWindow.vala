@@ -576,7 +576,7 @@ namespace Argus.Shared
 			this.status_heading.add_css_class("title-2");
 			if (this.use_pipe && this.listening_ui) {
 				this.title = "Argus RM Agent " + Argus.VERSION;
-				this.offer_box.visible = false;
+				this.offer_box.visible = true;
 				this.status_heading.label = this.listen_heading;
 				this.status_heading.remove_css_class("title-2");
 				this.status_heading.add_css_class("title-1");

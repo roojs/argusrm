@@ -160,6 +160,37 @@ namespace Argus.Shared.SQT
 		}
 
 		/**
+		 * IP or host to suggest when {@link hostname} is still empty.
+		 *
+		 * Uses ''live_host'' when set, then {@link last_host}, then
+		 * the first {@link address_list} entry, then {@link name}
+		 * when that value is an IP literal.
+		 *
+		 * @param live_host address this session connected to
+		 * @return a dotted address or host, or ""
+		 */
+		public string default_display_name(string live_host = "")
+		{
+			if (this.hostname != "") {
+				return this.hostname;
+			}
+			if (live_host != "") {
+				return live_host;
+			}
+			if (this.last_host != "") {
+				return this.last_host;
+			}
+			var hosts = this.address_list();
+			if (hosts.size > 0) {
+				return hosts.get(0);
+			}
+			if (this.name != "" && new GLib.InetAddress.from_string(this.name) != null) {
+				return this.name;
+			}
+			return "";
+		}
+
+		/**
 		 * List row title.
 		 *
 		 * {@link hostname} when that is set. Otherwise {@link name},

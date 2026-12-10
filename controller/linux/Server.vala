@@ -19,13 +19,11 @@
 namespace Argus.Controller.SQT
 {
 	/**
-	 * Controller management-server row with libsecret or credential-file PEMs.
+	 * Controller management-server row. PEMs live in libsecret.
 	 */
 	public class Server : Argus.Shared.SQT.Server
 	{
-#if LINUX
 		private static Secret.Schema? credential_schema;
-#endif
 
 		/**
 		 * Rows in ''server'' on the controller client database.
@@ -36,7 +34,7 @@ namespace Argus.Controller.SQT
 		}
 
 		/**
-		 * Load PEMs for {@link name} from platform storage.
+		 * Load PEMs for {@link name} from libsecret.
 		 */
 		public override void load_certificates() throws GLib.Error
 		{
@@ -46,7 +44,6 @@ namespace Argus.Controller.SQT
 			if (this.name == "") {
 				throw new GLib.IOError.FAILED("server name is empty");
 			}
-#if LINUX
 			if (Server.credential_schema == null) {
 				var types = new GLib.HashTable<string, Secret.SchemaAttributeType>(
 					GLib.str_hash, GLib.str_equal);
@@ -60,28 +57,13 @@ namespace Argus.Controller.SQT
 			attrs.insert("service", "argusrm");
 			attrs.insert("name", this.name);
 			var secret = "";
-			var found = Secret.password_lookupv_sync(
-				Server.credential_schema, attrs, null);
+			var found = Secret.password_lookupv_sync(Server.credential_schema, attrs, null);
 			if (found != null) {
 				secret = found;
 			}
 			if (secret == "") {
 				return;
 			}
-#elif ANDROID
-			var app = (Argus.Controller.Application) GLib.Application.get_default();
-			var cred_path = GLib.Path.build_filename(
-				app.config_dir, "credentials", this.name + ".json");
-				
-			if (!GLib.FileUtils.test(cred_path, GLib.FileTest.EXISTS)) {
-				return;
-			}
-			var secret = "";
-			GLib.FileUtils.get_contents(cred_path, out secret);
-#else
-			throw new GLib.IOError.FAILED("controller certificates are not supported on this platform");
-#endif
-#if LINUX || ANDROID
 			var stored = Json.gobject_from_data(
 				typeof(Argus.Shared.SQT.Server), secret) as Argus.Shared.SQT.Server;
 			if (stored == null) {
@@ -93,7 +75,6 @@ namespace Argus.Controller.SQT
 			this.pem_private_key = stored.pem_private_key;
 			this.pem_client_certificate = stored.pem_client_certificate;
 			this.pem_ca_certificate = stored.pem_ca_certificate;
-#endif
 		}
 
 		/**
@@ -101,44 +82,12 @@ namespace Argus.Controller.SQT
 		 */
 		public override void clear_registration() throws GLib.Error
 		{
-#if LINUX
-			if (this.name != "") {
-				if (Server.credential_schema == null) {
-					var types = new GLib.HashTable<string, Secret.SchemaAttributeType>(
-						GLib.str_hash, GLib.str_equal);
-					types.insert("service", Secret.SchemaAttributeType.STRING);
-					types.insert("server", Secret.SchemaAttributeType.STRING);
-					types.insert("name", Secret.SchemaAttributeType.STRING);
-					Server.credential_schema = new Secret.Schema.newv(
-						"org.roojs.ArgusController", Secret.SchemaFlags.NONE, types);
-				}
-				var attrs = new GLib.HashTable<string, string>(GLib.str_hash, GLib.str_equal);
-				attrs.insert("service", "argusrm");
-				attrs.insert("name", this.name);
-				Secret.password_clearv_sync(Server.credential_schema, attrs, null);
+			if (this.name == "") {
+				this.pem_private_key = "";
+				this.pem_client_certificate = "";
+				this.pem_ca_certificate = "";
+				return;
 			}
-#elif ANDROID
-			if (this.name != "") {
-				var app = (Argus.Controller.Application) GLib.Application.get_default();
-				var cred_path = GLib.Path.build_filename(
-					app.config_dir, "credentials", this.name + ".json");
-				if (GLib.FileUtils.test(cred_path, GLib.FileTest.EXISTS)) {
-					GLib.FileUtils.remove(cred_path);
-				}
-			}
-#endif
-			this.pem_private_key = "";
-			this.pem_client_certificate = "";
-			this.pem_ca_certificate = "";
-		}
-
-		/**
-		 * Write {@link pem_*} to libsecret or the credential file.
-		 */
-		public override void store_certificates() throws GLib.Error
-		{
-			var json = Json.gobject_to_data(this, null);
-#if LINUX
 			if (Server.credential_schema == null) {
 				var types = new GLib.HashTable<string, Secret.SchemaAttributeType>(
 					GLib.str_hash, GLib.str_equal);
@@ -151,25 +100,33 @@ namespace Argus.Controller.SQT
 			var attrs = new GLib.HashTable<string, string>(GLib.str_hash, GLib.str_equal);
 			attrs.insert("service", "argusrm");
 			attrs.insert("name", this.name);
-			Secret.password_storev_sync(
-				Server.credential_schema,
-				attrs,
-				Secret.COLLECTION_DEFAULT,
-				"certificate for %s".printf(this.name),
-				json,
-				null);
-#elif ANDROID
-			var app = (Argus.Controller.Application) GLib.Application.get_default();
-			var cred_dir = GLib.Path.build_filename(app.config_dir, "credentials");
-			if (GLib.DirUtils.create_with_parents(cred_dir, 0700) != 0) {
-				throw new GLib.FileError.FAILED("Could not create the credentials directory");
+			Secret.password_clearv_sync(Server.credential_schema, attrs, null);
+			this.pem_private_key = "";
+			this.pem_client_certificate = "";
+			this.pem_ca_certificate = "";
+		}
+
+		/**
+		 * Write {@link pem_*} to libsecret.
+		 */
+		public override void store_certificates() throws GLib.Error
+		{
+			var json = Json.gobject_to_data(this, null);
+			if (Server.credential_schema == null) {
+				var types = new GLib.HashTable<string, Secret.SchemaAttributeType>(
+					GLib.str_hash, GLib.str_equal);
+				types.insert("service", Secret.SchemaAttributeType.STRING);
+				types.insert("server", Secret.SchemaAttributeType.STRING);
+				types.insert("name", Secret.SchemaAttributeType.STRING);
+				Server.credential_schema = new Secret.Schema.newv(
+					"org.roojs.ArgusController", Secret.SchemaFlags.NONE, types);
 			}
-			var cred_path = GLib.Path.build_filename(cred_dir, this.name + ".json");
-			GLib.FileUtils.set_contents(cred_path, json);
-			GLib.FileUtils.chmod(cred_path, 0600);
-#else
-			throw new GLib.IOError.FAILED("controller certificates are not supported on this platform");
-#endif
+			var attrs = new GLib.HashTable<string, string>(GLib.str_hash, GLib.str_equal);
+			attrs.insert("service", "argusrm");
+			attrs.insert("name", this.name);
+			Secret.password_storev_sync(Server.credential_schema, attrs,
+				Secret.COLLECTION_DEFAULT, "certificate for %s".printf(this.name),
+				json, null);
 		}
 
 		/**

@@ -32,7 +32,7 @@ controller_vala_args = ocrpc_vala_args + ocsqlite_vala_args + [
 	'--pkg', 'sqlite3',
 	'--pkg', 'gtk4', '--pkg', 'libadwaita-1',
 ]
-# The Windows installer is the agent. FreeRDP is the controller picture.
+# FreeRDP is the desktop picture. The Windows controller does not link it.
 if host_machine.system() != 'windows'
 	dependency('freerdp3')
 	dependency('freerdp-client3')
@@ -98,7 +98,6 @@ sources = files(
 	'namespace.vala',
 	'About.vala',
 	'Command.vala',
-	'SQT/Server.vala',
 	'dialog/Bootstrap.vala',
 	'dialog/Pairing.vala',
 	'dialog/Repository.vala',
@@ -192,10 +191,21 @@ sources = files(
 	'tab/Settings.vala',
 	'tab/Tasks.vala',
 	'TabList.vala',
-	'Rdp/Viewer.vala',
-	'Rdp/Screen.vala',
-	'tab/Rdp.vala',
 )
+if host_machine.system() == 'windows'
+	sources += files('windows/Server.vala')
+elif host_machine.system() == 'android'
+	sources += files('android/Server.vala')
+else
+	sources += files('linux/Server.vala')
+endif
+if host_machine.system() != 'windows'
+	sources += files(
+		'Rdp/Viewer.vala',
+		'Rdp/Screen.vala',
+		'tab/Rdp.vala',
+	)
+endif
 if host_machine.system() != 'android'
 	sources += files('../shared/xlsxwriter_vala_unref.c')
 endif
@@ -212,6 +222,12 @@ else
 	)
 endif
 if host_machine.system() == 'windows'
+	controller_vala_args += win32_vala_args + ['-D', 'WINDOWS']
+	controller_c_args += ['-I' + meson.project_source_root() / 'win32']
+	deps += meson.get_compiler('c').find_library('crypt32')
+	deps += meson.get_compiler('c').find_library('advapi32')
+	sources += files('../win32/controller-credential.c')
+	sources += files('windows/namespace.vala', 'windows/Rdp.vala')
 	win_mod = import('windows')
 	sources += win_mod.compile_resources(
 		files('../packaging/windows/argusrm.rc'),
@@ -231,6 +247,19 @@ if host_machine.system() == 'android'
 		android_exe_type: 'application',
 		install: true,
 		install_dir: get_option('libdir'),
+	)
+elif host_machine.system() == 'windows'
+	argusrm_controller = executable(
+		'argusrm-controller',
+		sources,
+		controller_resources,
+		controller_icon_resources,
+		files('main.vala'),
+		dependencies: deps,
+		c_args: controller_c_args,
+		vala_args: controller_vala_args,
+		install: true,
+		win_subsystem: 'windows',
 	)
 else
 	argusrm_controller = executable(

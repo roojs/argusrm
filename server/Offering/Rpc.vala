@@ -434,6 +434,32 @@ namespace Argus.Server.Offering
 					});
 					return;
 				}
+				if (hostname != "") {
+					var same_host = new Gee.ArrayList<Argus.Shared.Agent>();
+					var host_int = new Gee.HashMap<string, int>();
+					var host_text = new Gee.HashMap<string, string>();
+					host_int.set("status", 1);
+					host_text.set("hostname", hostname);
+					try {
+						Argus.Shared.Agent.query(this.app.db).selectWhere(
+							"WHERE hostname = $hostname AND status = $status",
+							host_int, host_text, same_host);
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+						request.reply(new OLLMrpc.Response() {
+							error = new OLLMrpc.Error.INTERNAL_ERROR(
+								"could not read registration")
+						});
+						return;
+					}
+					if (same_host.size > 0) {
+						request.reply(new OLLMrpc.Response() {
+							error = new OLLMrpc.Error.INVALID_REQUEST(
+								"This machine is already registered.")
+						});
+						return;
+					}
+				}
 				if (this.rejected_request.contains(csr)) {
 					request.reply(new OLLMrpc.Response() {
 						error = new OLLMrpc.Error.INVALID_REQUEST("rejected")
