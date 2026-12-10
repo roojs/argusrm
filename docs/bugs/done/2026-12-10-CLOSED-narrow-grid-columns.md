@@ -1,5 +1,5 @@
 # Grids drop columns as the width gets smaller
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

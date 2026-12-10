@@ -1,5 +1,5 @@
 # Show bin scripts as an application, a name, and a description
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

@@ -1,6 +1,6 @@
 # A distributable install does not refresh that machine's programs
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

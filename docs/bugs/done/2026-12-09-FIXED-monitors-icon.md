@@ -1,5 +1,5 @@
 # The Monitors icon does not draw
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

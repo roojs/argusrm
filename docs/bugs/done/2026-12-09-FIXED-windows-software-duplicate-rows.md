@@ -1,6 +1,6 @@
 # The same Windows software name can appear twice
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

@@ -1,9 +1,9 @@
 # Windows bulk registration trusts any broadcast
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
-- 💩 Approve **Phase 2** before that code changes. Phase 1 is applied.
+- None.
 
 ### User reported
 

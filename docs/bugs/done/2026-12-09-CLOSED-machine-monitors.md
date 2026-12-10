@@ -1,5 +1,5 @@
 # Show an agent's monitor results on its detail page
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
