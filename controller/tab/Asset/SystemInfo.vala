@@ -53,6 +53,7 @@ namespace Argus.Controller.Tab.Asset
 		public SystemInfo(Argus.Controller.Window window)
 		{
 			base("system_info", "cpu-brand");
+			this.core_columns = { "pkgs-status", "os-status", "computer-name" };
 			this.window = window;
 			this.store = new Argus.Controller.Store.SystemInfo(window.app);
 			this.filter = new Argus.Controller.Filters.SystemInfo();

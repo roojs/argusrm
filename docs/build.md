@@ -53,6 +53,7 @@ sudo apt install \
   libnftables-dev \
   libnl-3-dev \
   libnl-route-3-dev \
+  libldns-dev \
   libocrpc-dev \
   libocsqlite-dev \
   libxlsxwriter-dev \
@@ -74,7 +75,7 @@ sudo dnf install --setopt=install_weak_deps=False \
   'pkgconfig(libadwaita-1)' 'pkgconfig(libsecret-1)' \
   'pkgconfig(avahi-gobject)' 'pkgconfig(avahi-client)' \
   'pkgconfig(libgit2-glib-1.0)' 'pkgconfig(libnftables)' \
-  'pkgconfig(libnl-3.0)' 'pkgconfig(xlsxwriter)'
+  'pkgconfig(libnl-3.0)' 'pkgconfig(ldns)' 'pkgconfig(xlsxwriter)'
 ```
 
 ## Configure and build

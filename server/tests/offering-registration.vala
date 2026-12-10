@@ -29,6 +29,16 @@
  */
 namespace Argus.Server
 {
+	private class FixedRoute : Argus.Shared.Net.Route
+	{
+		public bool answer { get; set; default = false; }
+
+		public override bool dns_lookup(string name, string address)
+		{
+			return this.answer;
+		}
+	}
+
 	class OfferingRegistrationTest
 	{
 		static int failures = 0;
@@ -353,6 +363,17 @@ namespace Argus.Server
 			note(!registration_tls_handshake(reg_port),
 				"registration TLS down after pin close");
 
+			var handler = OLLMrpc.Request.handlers.get("Offering") as Offering.Rpc;
+			var fixed_route = new FixedRoute();
+			handler.route = fixed_route;
+			var denied = yield client.call(new OLLMrpc.Request() {
+				method = "Offering.has_argusrm_dns"
+			});
+			note(denied.error == null &&
+				denied.retval.get_boolean() == false,
+				"has_argusrm_dns is false without the gateway name");
+			note(server.app.offering.pending == false,
+				"has_argusrm_dns does not open bulk registration");
 			yield open_pin(client, true);
 			note(server.app.offering.polling == false, "bulk open not polling yet");
 

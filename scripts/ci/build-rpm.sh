@@ -52,7 +52,7 @@ case "${ID}" in
 			'pkgconfig(libadwaita-1)' 'pkgconfig(libsecret-1)' \
 			'pkgconfig(avahi-gobject)' 'pkgconfig(avahi-client)' \
 			'pkgconfig(libgit2-glib-1.0)' 'pkgconfig(libnftables)' \
-			'pkgconfig(libnl-3.0)' 'pkgconfig(freerdp3)' \
+			'pkgconfig(libnl-3.0)' 'pkgconfig(ldns)' 'pkgconfig(freerdp3)' \
 			'pkgconfig(winpr3)' 'pkgconfig(xlsxwriter)'
 		;;
 	*)

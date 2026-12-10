@@ -684,4 +684,39 @@ namespace Win32 {
 
 	[CCode (cheader_filename = "desktop-share.h")]
 	public void argus_rdp_share_close (void* handle);
+
+	[CCode (cname = "MIB_IPFORWARDROW", cheader_filename = "iphlpapi.h", has_type_id = false, destroy_function = "")]
+	public struct IpForwardRow {
+		[CCode (cname = "dwForwardDest")]
+		public uint32 dest;
+		[CCode (cname = "dwForwardMask")]
+		public uint32 mask;
+		[CCode (cname = "dwForwardPolicy")]
+		public uint32 policy;
+		[CCode (cname = "dwForwardNextHop")]
+		public uint32 next_hop;
+		[CCode (cname = "dwForwardIfIndex")]
+		public uint32 if_index;
+		[CCode (cname = "dwForwardType")]
+		public uint32 forward_type;
+		[CCode (cname = "dwForwardProto")]
+		public uint32 proto;
+		[CCode (cname = "dwForwardAge")]
+		public uint32 age;
+		[CCode (cname = "dwForwardNextHopAS")]
+		public uint32 next_hop_as;
+		[CCode (cname = "dwForwardMetric1")]
+		public uint32 metric1;
+		[CCode (cname = "dwForwardMetric2")]
+		public uint32 metric2;
+		[CCode (cname = "dwForwardMetric3")]
+		public uint32 metric3;
+		[CCode (cname = "dwForwardMetric4")]
+		public uint32 metric4;
+		[CCode (cname = "dwForwardMetric5")]
+		public uint32 metric5;
+	}
+
+	[CCode (cname = "GetBestRoute", cheader_filename = "iphlpapi.h")]
+	public uint32 get_best_route(uint32 dest, uint32 source, out IpForwardRow row);
 }

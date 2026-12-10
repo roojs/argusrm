@@ -33,6 +33,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public Storage(Argus.Controller.Window window)
 		{
 			base("mounts_machine", "path");
+			this.core_columns = { "path", "display-total-bytes", "display-free-bytes" };
 			this.store = new Argus.Controller.Store.Mounts(window.app);
 			this.filter = new Argus.Controller.Filters.Mounts();
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {

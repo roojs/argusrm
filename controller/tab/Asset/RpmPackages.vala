@@ -54,6 +54,7 @@ namespace Argus.Controller.Tab.Asset
 		public RpmPackages(Argus.Controller.Window window)
 		{
 			base("rpm_packages", "name");
+			this.core_columns = { "name", "max-version" };
 			this.window = window;
 			this.store = new Argus.Controller.Store.RpmPackages(window.app);
 			this.filter = new Argus.Controller.Filters.RpmPackages();

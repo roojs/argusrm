@@ -54,6 +54,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public RpmPackages(Argus.Controller.Window window)
 		{
 			base("rpm_packages_machine", "name");
+			this.core_columns = { "name", "version" };
 			this.store = new Argus.Controller.Store.RpmPackages(window.app);
 			this.tasks = new Argus.Controller.Store.TaskTarget(window.app);
 			this.filter = new Argus.Controller.Filters.RpmPackages();

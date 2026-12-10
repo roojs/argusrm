@@ -42,6 +42,10 @@ namespace Argus.Agent.Windows
 		private int ticks = 0;
 		internal Argus.Shared.Register registration;
 		private uint browse_poll_id;
+		private string lan_host = "";
+		private int64 lan_checked = 0;
+		private bool lan_ok = false;
+		private string lan_warned = "";
 
 		/**
 		 * Start listening for tray clients and supervising ''argus-tray.exe''.
@@ -430,6 +434,27 @@ namespace Argus.Agent.Windows
 			return true;
 		}
 
+		private bool lan_matches(string host)
+		{
+			var now = GLib.get_monotonic_time();
+			if (this.lan_host != host ||
+				now - this.lan_checked >= 30 * 1000 * 1000) {
+				this.lan_host = host;
+				this.lan_checked = now;
+				var route = new Argus.Shared.Net.Route();
+				this.lan_ok = route.dns_lookup("argusrm-server.lan", host);
+			}
+			if (this.lan_ok) {
+				this.lan_warned = "";
+				return true;
+			}
+			if (this.lan_warned != host) {
+				this.lan_warned = host;
+				GLib.warning("broadcast %s is not argusrm-server.lan", host);
+			}
+			return false;
+		}
+
 		private bool browse_poll()
 		{
 			if (this.registration.status == Argus.Shared.Register.Status.BULK_PENDING) {
@@ -478,6 +503,9 @@ namespace Argus.Agent.Windows
 				this.registration.phase = Argus.Shared.Register.Phase.AWAITING_PIN;
 				this.registration.status = Argus.Shared.Register.Status.NEED_PIN;
 				this.application.state_changed();
+				return true;
+			}
+			if (this.application.browse.bulk && !this.lan_matches(host)) {
 				return true;
 			}
 			this.registration.batch = true;

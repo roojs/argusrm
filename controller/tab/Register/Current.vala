@@ -64,6 +64,7 @@ namespace Argus.Controller.Tab.Register
 		public Current(Argus.Controller.Window window)
 		{
 			base("agent", "display-name");
+			this.core_columns = { "display-name", "display-kind", "connected", "remove" };
 			this.window = window;
 			this.store = new Argus.Controller.Store.Agent(window.app);
 			var bar_spinner = new Adw.Spinner() {
@@ -107,52 +108,7 @@ namespace Argus.Controller.Tab.Register
 				this.activate_action("win.register", null);
 			});
 			this.bulk_registration.clicked.connect(() => {
-				if (this.store.busy) {
-					return;
-				}
-				var rpc = this.window.app.rpc;
-				if (rpc == null || !rpc.connected) {
-					var down = new Argus.Shared.Notice(
-						"Could not start bulk registration",
-						"The server connection is not open.");
-					down.add_response("ok", "OK");
-					down.present(this.window);
-					return;
-				}
-				this.bulk_registration.sensitive = false;
-				this.agent_registration.sensitive = false;
-				this.controller_registration.sensitive = false;
-				rpc.call.begin(new OLLMrpc.Request() {
-					method = "Offering.open",
-					args = OLLMrpc.args("b", true)
-				}, (obj, res) => {
-					OLLMrpc.Response response;
-					try {
-						response = rpc.call.end(res);
-					} catch (GLib.Error e) {
-						this.bulk_registration.sensitive = true;
-						this.agent_registration.sensitive = true;
-						this.controller_registration.sensitive = true;
-						var failed = new Argus.Shared.Notice(
-							"Could not start bulk registration", e.message);
-						failed.add_response("ok", "OK");
-						failed.present(this.window);
-						return;
-					}
-					if (response.error != null) {
-						this.bulk_registration.sensitive = true;
-						this.agent_registration.sensitive = true;
-						this.controller_registration.sensitive = true;
-						var failed = new Argus.Shared.Notice(
-							"Could not start bulk registration",
-							response.error.message);
-						failed.add_response("ok", "OK");
-						failed.present(this.window);
-						return;
-					}
-					this.bulk_registration.sensitive = true;
-					this.window.register_page.bulk_on = true;
-				});
+				this.on_bulk_registration_clicked.begin();
 			});
 			this.column_grid(this.store, true);
 			if (window.server.pem_client_certificate != "") {
@@ -276,6 +232,83 @@ namespace Argus.Controller.Tab.Register
 			this.map.connect(() => {
 				this.store.load();
 			});
+		}
+
+		/**
+		 * Bulk registration was clicked.
+		 *
+		 * Yields ''Offering.has_argusrm_dns'', warns when
+		 * that answer is no, then yields ''Offering.open''.
+		 * A no does not stop registration starting.
+		 */
+		private async void on_bulk_registration_clicked()
+		{
+			if (this.store.busy) {
+				return;
+			}
+			var rpc = this.window.app.rpc;
+			if (rpc == null || !rpc.connected) {
+				this.toasts.add_toast(new Adw.Toast(
+					"The server connection is not open."));
+				return;
+			}
+			this.bulk_registration.sensitive = false;
+			this.agent_registration.sensitive = false;
+			this.controller_registration.sensitive = false;
+			var ask = new OLLMrpc.Request();
+			ask.method = "Offering.has_argusrm_dns";
+			OLLMrpc.Response ready;
+			try {
+				ready = yield rpc.call(ask);
+			} catch (GLib.Error e) {
+				this.bulk_registration.sensitive = true;
+				this.agent_registration.sensitive = true;
+				this.controller_registration.sensitive = true;
+				this.toasts.add_toast(new Adw.Toast(
+					"The server connection dropped."));
+				return;
+			}
+			if (!ready.retval.get_boolean()) {
+				var missing = new Argus.Shared.Notice(
+					"Blind registration will not be accepted",
+					"Blind bulk registration will not work " +
+					"unless argusrm-server.lan is set up on the " +
+					"gateway and points at this machine.");
+				missing.add_response("ok", "OK");
+				missing.present(this.window);
+			}
+			var open = new OLLMrpc.Request();
+			open.method = "Offering.open";
+			open.args = OLLMrpc.args("b", true);
+			OLLMrpc.Response opened;
+			try {
+				opened = yield rpc.call(open);
+			} catch (GLib.Error e) {
+				this.bulk_registration.sensitive = true;
+				this.agent_registration.sensitive = true;
+				this.controller_registration.sensitive = true;
+				this.toasts.add_toast(new Adw.Toast(
+					"The server connection dropped."));
+				return;
+			}
+			if (opened.error == null) {
+				this.bulk_registration.sensitive = true;
+				this.agent_registration.sensitive = true;
+				this.controller_registration.sensitive = true;
+				this.window.register_page.bulk_on = true;
+				return;
+			}
+			this.bulk_registration.sensitive = true;
+			this.agent_registration.sensitive = true;
+			this.controller_registration.sensitive = true;
+			var message =
+				"This connection cannot open bulk registration.";
+			if (opened.error.message ==
+				"registration socket did not bind") {
+				message = "The registration port on this " +
+					"machine did not open.";
+			}
+			this.toasts.add_toast(new Adw.Toast(message));
 		}
 	}
 }

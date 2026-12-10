@@ -76,6 +76,7 @@ namespace Argus.Controller.Tab.Asset
 		public Programs(Argus.Controller.Window window)
 		{
 			base("programs", "name");
+			this.core_columns = { "name", "publisher", "uninstall-count" };
 			this.window = window;
 			this.store = new Argus.Controller.Store.Programs(window.app);
 			this.filter = new Argus.Controller.Filters.Programs();

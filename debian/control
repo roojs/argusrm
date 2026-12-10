@@ -23,6 +23,7 @@ Build-Depends:
  libnftables-dev,
  libnl-3-dev,
  libnl-route-3-dev,
+ libldns-dev,
  libocrpc-dev,
  libocsqlite-dev,
  freerdp3-dev,

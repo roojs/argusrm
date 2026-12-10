@@ -62,6 +62,17 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - The registration socket failing to bind is `registration socket did not bind`.
 - ℹ️ The method is `server/Offering/Rpc.vala`. The controller calls it from `controller/dialog/Pairing.vala` and `controller/cli/Pin.vala`.
 
+### `Offering.has_argusrm_dns`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments: none.
+- The server asks its default IPv4 gateway whether `argusrm-server.lan` is an address this server would publish.
+- Reply `retval` `b`: true when one published address is that name, false when it is not. A miss is not an error. The registration desk is unchanged.
+- **Bulk registration** calls it from `controller/tab/Register/Current.vala`, then calls `Offering.open` either way. A false reply is a warning that blind registration will not be accepted. `Offering.open` does not look up the name. PIN open does not call this.
+- A caller that is not a controller is `controller only`.
+- The method is `server/Offering/Rpc.vala`.
+
 ### `Offering.close`
 
 - Socket: the Unix socket, or a controller TLS connection.

@@ -85,7 +85,13 @@ shared_core_sources += paths_vala
 shared_core_sources += shared_osquery_sources
 shared_core_sources += shared_sqt_sources
 shared_core_sources += shared_sqv_sources
-shared_core_sources += files('linux/Net/Route.vala')
+if host_machine.system() == 'linux'
+	shared_core_sources += files('linux/Net/Route.vala')
+elif host_machine.system() == 'windows'
+	shared_core_sources += files('windows/Net/Route.vala')
+elif host_machine.system() == 'android'
+	shared_core_sources += files('android/Net/Route.vala')
+endif
 shared_vala_args = ocrpc_vala_args + ocsqlite_vala_args + [
 	'--pkg', 'sqlite3',
 ]
@@ -105,14 +111,36 @@ if host_machine.system() == 'linux'
 	]
 endif
 
+if host_machine.system() != 'android'
+	ldns = dependency('ldns')
+	shared_deps += ldns
+	shared_vala_args += [
+		'--vapidir', meson.project_source_root() / 'shared/vapi',
+		'--pkg', 'ldns',
+	]
+	# Meson adds --pkg ldns to every Vala target that links this
+	# library. The binding lives in shared/vapi, not on the
+	# system Vala path.
+	add_project_arguments(
+		'--vapidir', meson.project_source_root() / 'shared/vapi',
+		language: 'vala')
+endif
+
 # Client enroll (argus-shared-server omits this).
 shared_register_sources = files('Register.vala')
 shared_client_vala_args = shared_vala_args
 shared_client_c_args = shared_c_args
 shared_client_deps = shared_deps
 if host_machine.system() == 'windows'
-	shared_vala_args += ['-D', 'G_OS_WIN32']
-	shared_client_vala_args += ['-D', 'G_OS_WIN32']
+	shared_vala_args += [
+		'-D', 'G_OS_WIN32',
+		'--vapidir', meson.project_source_root() / 'win32',
+		'--pkg', 'win32',
+	]
+	shared_client_vala_args += [
+		'-D', 'G_OS_WIN32',
+		'--pkg', 'win32',
+	]
 	shared_register_sources += files(
 		'windows/Browse.vala',
 		'windows/TunnelScan.vala',

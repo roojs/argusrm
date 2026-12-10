@@ -65,5 +65,15 @@ namespace Nl
 		public void unref();
 
 		public unowned Address? get_pref_src();
+
+		[CCode (cname = "rtnl_route_nexthop_n", cheader_filename = "netlink/route/route.h")]
+		public unowned Nexthop? nexthop(int n);
+	}
+
+	[Compact]
+	[CCode (cname = "struct rtnl_nexthop", cprefix = "rtnl_route_nh_", cheader_filename = "netlink/route/nexthop.h")]
+	public class Nexthop
+	{
+		public unowned Address? get_gateway();
 	}
 }

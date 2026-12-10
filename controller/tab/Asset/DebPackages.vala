@@ -58,6 +58,7 @@ namespace Argus.Controller.Tab.Asset
 		public DebPackages(Argus.Controller.Window window)
 		{
 			base("deb_packages", "name");
+			this.core_columns = { "name", "max-version", "remove" };
 			this.window = window;
 			this.store = new Argus.Controller.Store.DebPackages(window.app);
 			this.filter = new Argus.Controller.Filters.DebPackages();

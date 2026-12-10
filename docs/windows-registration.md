@@ -128,7 +128,7 @@ Dismissing the notification leaves the tray on that line. Clicking the notificat
 
 ### 2.6 A bulk broadcast
 
-Hearing bulk registration enrolls this machine without asking for a number. That is one attempt, as in **2.3**. The PIN window stays closed. When the server has accepted the request into the waiting list, a notification appears.
+Hearing bulk registration enrolls this machine without asking for a number when `argusrm-server.lan` on this machine's default gateway is the broadcast address. Any other bulk broadcast leaves the tray on **Not registered — listening for server broadcast**. Typing an IP address and a PIN registers with that address and does not use that lookup. A PIN broadcast does not use it either. That is one attempt, as in **2.3**. The PIN window stays closed. When the server has accepted the request into the waiting list, a notification appears.
 
 **2.6**
 

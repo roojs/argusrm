@@ -70,6 +70,7 @@ namespace Argus.Controller.Tab
 		public Tasks(Argus.Controller.Window window)
 		{
 			base("task_targets", "display-task");
+			this.core_columns = { "agent-id-hostname", "display-task", "display-state" };
 			this.window = window;
 			this.store = new Argus.Controller.Store.TaskTarget(window.app);
 			this.filter = new Argus.Controller.Filters.Tasks();

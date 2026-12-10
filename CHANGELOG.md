@@ -8,7 +8,13 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.138] - Unreleased
+## [0.1.139] - Unreleased
+
+### Fixed
+
+- Windows bulk registration enrolls only when `argusrm-server.lan` on that machine's default gateway is the broadcast address. A typed IP address and a PIN do not use that lookup. Starting bulk registration warns when the name is missing and still opens the desk.
+
+## [0.1.138] - 2026-12-10
 
 ### Added
 

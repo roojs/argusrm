@@ -310,6 +310,27 @@ namespace Argus.Server.Offering
 			}
 		}
 
+		/**
+		 * Addresses a registration broadcast would publish.
+		 *
+		 * Same host choice as {@link update_bulk}: every interface
+		 * when the endpoint is ''0.0.0.0'', otherwise that host.
+		 *
+		 * @return dotted quads
+		 */
+		public string[] broadcast_addresses()
+		{
+			var host = this.endpoint;
+			var colon = host.last_index_of(":");
+			if (colon > 0) {
+				host = host.substring(0, colon);
+			}
+			if (host == "" || host == "0.0.0.0") {
+				return OLLMrpc.Transport.TcpListen.ifaces();
+			}
+			return { host };
+		}
+
 		public bool update_bulk(DeskState state)
 		{
 			switch (state) {
@@ -326,21 +347,7 @@ namespace Argus.Server.Offering
 						this.pending = false;
 						return false;
 					}
-					var host = this.endpoint;
-					var colon = host.last_index_of(":");
-					if (colon > 0) {
-						host = host.substring(0, colon);
-					}
-					if (host == "") {
-						host = "0.0.0.0";
-					}
-					string[] addrs = {};
-					if (host == "0.0.0.0") {
-						addrs = OLLMrpc.Transport.TcpListen.ifaces();
-					}
-					if (host != "0.0.0.0") {
-						addrs = { host };
-					}
+					var addrs = this.broadcast_addresses();
 					GLib.debug("publishing %s port %d",
 						string.joinv(" ", addrs), Argus.REGISTER_PORT);
 					this.pair_publish.txt.set("is-bulk", "1");

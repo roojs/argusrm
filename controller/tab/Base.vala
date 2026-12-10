@@ -50,6 +50,23 @@ namespace Argus.Controller.Tab
 		 */
 		public string expand_column { get; set; default = ""; }
 		/**
+		 * Database names that stay visible on a narrow grid.
+		 *
+		 * Empty means the grid keeps every turned-on column.
+		 * A repeated name marks the first column only.
+		 */
+		protected string[] core_columns = {};
+		/**
+		 * Columns from {@link column_menu}, in file order.
+		 */
+		private Gee.ArrayList<Gtk.ColumnViewColumn> menu_columns {
+			get; set; default = new Gee.ArrayList<Gtk.ColumnViewColumn>();
+		}
+		/**
+		 * True after the grid has fitted once.
+		 */
+		private bool fitted = false;
+		/**
 		 * Toast overlay wrapping {@link content}.
 		 */
 		public Adw.ToastOverlay toasts { get; private set; }
@@ -124,6 +141,79 @@ namespace Argus.Controller.Tab
 			this.child = this.toasts;
 		}
 
+#if ANDROID
+		/**
+		 * Allocate the page, then fit the grid the first time it has a width.
+		 *
+		 * @param width allocated width
+		 * @param height allocated height
+		 * @param baseline allocated baseline
+		 */
+		public override void size_allocate(int width, int height, int baseline)
+		{
+			base.size_allocate(width, height, baseline);
+			if (this.fitted || this.core_columns.length < 1) {
+				return;
+			}
+			if (this.grid.parent.get_width() < 1) {
+				return;
+			}
+			this.fitted = true;
+			this.fit_columns();
+		}
+#endif
+
+		/**
+		 * Show the core columns, then turned-on columns that fit.
+		 *
+		 * The menu action keeps the user's choice. This only
+		 * changes whether the column is on the grid. An empty
+		 * {@link core_columns} leaves the grid alone.
+		 * Core names are a {@link Gee.HashMap}. The first
+		 * column of a repeated name takes that entry.
+		 * A column whose width is not positive stays shown and
+		 * does not consume width.
+		 */
+		private void fit_columns()
+		{
+			if (this.core_columns.length < 1) {
+				return;
+			}
+			var space = this.grid.parent.get_width();
+			if (space < 1) {
+				return;
+			}
+			var cores = new Gee.HashMap<string, bool>();
+			foreach (var name in this.core_columns) {
+				cores.set(name, true);
+			}
+			var used = 0;
+			foreach (var column in this.menu_columns) {
+				if (!column.get_data<GLib.SimpleAction>(
+					"argus-column-action").state.get_boolean()) {
+					column.visible = false;
+					continue;
+				}
+				if (cores.unset(column.get_data<string>("argus-column-name"))) {
+					column.visible = true;
+					if (column.fixed_width > 0) {
+						used += column.fixed_width;
+					}
+					continue;
+				}
+				if (column.fixed_width < 1) {
+					column.visible = true;
+					continue;
+				}
+				if (used + column.fixed_width > space) {
+					column.visible = false;
+					continue;
+				}
+				column.visible = true;
+				used += column.fixed_width;
+			}
+		}
+
 		/**
 		 * Add this table's columns and its header menu.
 		 *
@@ -147,7 +237,7 @@ namespace Argus.Controller.Tab
 		 */
 		public GLib.SimpleActionGroup column_menu()
 		{
-			var columns = new Gee.ArrayList<Gtk.ColumnViewColumn>();
+			this.menu_columns.clear();
 			var menu = new GLib.Menu();
 			var menu_popup = new Gtk.PopoverMenu.from_model(menu) {
 				has_arrow = false,
@@ -183,27 +273,34 @@ namespace Argus.Controller.Tab
 					column.sorter = this.column_sorter(col.name, col.format);
 				}
 				this.grid.append_column(column);
-				columns.add(column);
+				column.set_data("argus-column-name", col.name);
+				this.menu_columns.add(column);
 				var action = new GLib.SimpleAction.stateful(
 					col.name, null, new GLib.Variant.boolean(col.visible));
+				column.set_data("argus-column-action", action);
 				action.change_state.connect((value) => {
-					if (value.get_boolean()) {
-						action.set_state(value);
-						column.visible = true;
-						return;
-					}
-					var others = 0;
-					foreach (var other in columns) {
-						if (other == column || !other.visible) {
-							continue;
+					if (!value.get_boolean()) {
+						var others = 0;
+						foreach (var other in this.menu_columns) {
+							if (other == column) {
+								continue;
+							}
+							if (!other.get_data<GLib.SimpleAction>(
+								"argus-column-action").state.get_boolean()) {
+								continue;
+							}
+							others++;
 						}
-						others++;
-					}
-					if (others < 1) {
-						return;
+						if (others < 1) {
+							return;
+						}
 					}
 					action.set_state(value);
-					column.visible = false;
+					if (this.core_columns.length > 0) {
+						this.fit_columns();
+						return;
+					}
+					column.visible = value.get_boolean();
 				});
 				group.add_action(action);
 				var item = new GLib.MenuItem(null, null);
@@ -451,6 +548,7 @@ namespace Argus.Controller.Tab
 		 *    the local date and time in the tooltip.
 		 *  * ''cidr'' appends the prefix length from ''mask'' to ''address''.
 		 *  * ''number'' is right aligned.
+		 *  * ''percent'' is that number with a ''%'' sign.
 		 *  * ''mhz'' is a megahertz count with commas and '' MHz'', right aligned.
 		 *  * ''bytes'' is a byte count, shown as a size, right aligned.
 		 *  * ''maxver'' is a label. It is red with white text when
@@ -487,7 +585,7 @@ namespace Argus.Controller.Tab
 		 *
 		 * @param name JSON name. A hyphen is an underscore.
 		 * @param format text, dim-text, controller-kind, recent-created,
-		 *   recent-last-connected, tick-registered, tick-connected, number,
+		 *   recent-last-connected, tick-registered, tick-connected, number, percent,
 		 *   bytes, mhz, date, elapsed, cidr, status, monitor-status, tick, leaf, bin, remove,
 		 *   archive, install, edit, play, edit-preview, check, rating, or kind
 		 * @param header_column true for the row header
@@ -653,6 +751,7 @@ namespace Argus.Controller.Tab
 						break;
 
 					case "number":
+					case "percent":
 					case "bytes":
 					case "mhz":
 						item.child = new Gtk.Label("") {
@@ -1209,6 +1308,10 @@ namespace Argus.Controller.Tab
 							.replace("KiB", "KB")
 							.replace(".0 ", " ");
 						((Gtk.Label) item.child).label = size;
+						break;
+
+					case "percent":
+						((Gtk.Label) item.child).label = shown + "%";
 						break;
 
 					default:

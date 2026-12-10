@@ -51,6 +51,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public InterfaceAddresses(Argus.Controller.Window window)
 		{
 			base("interface_addresses_machine", "address");
+			this.core_columns = { "interface", "address" };
 			this.store = new Argus.Controller.Store.InterfaceAddresses(window.app);
 			this.filter = new Argus.Controller.Filters.InterfaceAddresses();
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {

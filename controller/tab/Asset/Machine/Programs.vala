@@ -72,6 +72,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public Programs(Argus.Controller.Window window)
 		{
 			base("programs_machine", "name");
+			this.core_columns = { "name", "version" };
 			this.window = window;
 			this.store = new Argus.Controller.Store.Programs(window.app);
 			this.filter = new Argus.Controller.Filters.Programs();

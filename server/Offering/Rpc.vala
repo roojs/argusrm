@@ -36,6 +36,9 @@ namespace Argus.Server.Offering
 	{
 		public Application app { get; private set; }
 		public Network network { get; private set; }
+		internal Argus.Shared.Net.Route route {
+			get; set; default = new Argus.Shared.Net.Route();
+		}
 
 		private Gee.HashSet<string> rejected_provisional {
 			get; set; default = new Gee.HashSet<string>();
@@ -86,11 +89,49 @@ namespace Argus.Server.Offering
 				"enroll", "ssssbbss",
 				"status", "",
 				"ping", "",
+				"has_argusrm_dns", "",
 				"accept", "ai",
 				"reject", "ai"
 			);
 		}
 
+		/**
+		 * Whether this server's gateway has argusrm-server.lan
+		 * pointing at an address bulk registration would publish.
+		 *
+		 * The controller may be on another network, so the
+		 * lookup stays here. The notice text stays on the
+		 * controller. A miss is false, not an error.
+		 *
+		 * @param request controller RPC
+		 */
+		public void has_argusrm_dns(OLLMrpc.Request request)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			var ready = false;
+			foreach (var addr in this.network.broadcast_addresses()) {
+				if (this.route.dns_lookup("argusrm-server.lan", addr)) {
+					ready = true;
+					break;
+				}
+			}
+			request.reply(new OLLMrpc.Response() {
+				retval = OLLMrpc.val("b", ready)
+			});
+		}
+
+		/**
+		 * Open the registration desk.
+		 *
+		 * ''pending'' false opens the six-digit PIN window.
+		 * ''pending'' true opens bulk registration. Neither
+		 * path looks up argusrm-server.lan.
+		 *
+		 * @param request controller RPC
+		 * @param pending true for bulk registration
+		 */
 		public void open(OLLMrpc.Request request, bool pending)
 		{
 			if (!Argus.Shared.Agent.is_a_controller(request)) {
@@ -142,6 +183,17 @@ namespace Argus.Server.Offering
 			});
 		}
 
+		/**
+		 * Close the registration desk.
+		 *
+		 * ''pending'' false closes the PIN window.
+		 * ''pending'' true rejects every waiting machine,
+		 * withdraws the broadcast, and leaves the
+		 * registration socket up.
+		 *
+		 * @param request controller RPC
+		 * @param pending true for bulk registration
+		 */
 		public void close(OLLMrpc.Request request, bool pending)
 		{
 			if (!Argus.Shared.Agent.is_a_controller(request)) {
@@ -170,6 +222,16 @@ namespace Argus.Server.Offering
 			});
 		}
 
+		/**
+		 * Report whether a provisional registration is
+		 * still waiting.
+		 *
+		 * The reply message is ''pending'', ''accepted'',
+		 * or ''rejected''. The caller is the registration
+		 * socket that enrolled.
+		 *
+		 * @param request agent RPC
+		 */
 		public void status(OLLMrpc.Request request)
 		{
 			var rpc = request.connection as Net.SslConnection;
@@ -236,6 +298,24 @@ namespace Argus.Server.Offering
 			});
 		}
 
+		/**
+		 * Enroll a machine on the registration socket.
+		 *
+		 * A matching PIN signs the certificate request and
+		 * returns the client bundle. Pin ''0000'' with
+		 * ''batch'' true queues the machine while bulk
+		 * registration is open.
+		 *
+		 * @param request agent RPC
+		 * @param pin six-digit PIN, or ''0000'' for bulk
+		 * @param csr certificate request PEM
+		 * @param requester who asked to enroll
+		 * @param family OS family sent by the agent
+		 * @param is_controller true for a controller row
+		 * @param batch true for bulk registration
+		 * @param username login name
+		 * @param hostname machine name
+		 */
 		public void enroll(
 			OLLMrpc.Request request,
 			string pin,
@@ -599,6 +679,15 @@ namespace Argus.Server.Offering
 			});
 		}
 
+		/**
+		 * Refuse the selected waiting machines.
+		 *
+		 * Each id is an ''agent_pending'' row. The open
+		 * registration connection is told and disconnected.
+		 *
+		 * @param request controller RPC
+		 * @param ids pending row ids
+		 */
 		public void reject(OLLMrpc.Request request, int[] ids)
 		{
 			if (!Argus.Shared.Agent.is_a_controller(request)) {
@@ -703,6 +792,15 @@ namespace Argus.Server.Offering
 			});
 		}
 
+		/**
+		 * Accept the selected waiting machines.
+		 *
+		 * Each id becomes an agent row. The open
+		 * registration connection is told.
+		 *
+		 * @param request controller RPC
+		 * @param ids pending row ids
+		 */
 		public void accept(OLLMrpc.Request request, int[] ids)
 		{
 			if (!Argus.Shared.Agent.is_a_controller(request)) {
