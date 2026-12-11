@@ -22,9 +22,9 @@
 
 ### Success scenario
 
-- A version tag `v*` runs the Release workflow and uploads one signed Android App Bundle to Google Play Console.
+- A version tag `v*` runs the Release workflow and uploads one signed Android App Bundle to [Google Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing).
 - The Play release status is `draft` on the track chosen above.
-- Nobody has to press roll out for that upload to count as done. Starting the rollout stays a manual step in Play Console.
+- Nobody has to press roll out for that upload to count as done. Starting the rollout stays a manual step in [Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing).
 - The bundle application id is `org.roojs.argusrm_controller`.
 - `versionName` is the first `CHANGELOG.md` version. `versionCode` is that version packed with `sem121010`.
 - The first draft upload enrolls Play App Signing. Google creates the app signing key then. GitHub holds the upload keystore we create in phase 2, and the Play Developer API service-account JSON, as Actions secrets.
@@ -36,12 +36,12 @@
 ### Current behavior
 
 - What you said
-  - The Play Console app already exists on your account.
+  - The [Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/app-dashboard) app already exists on your account.
   - Automation should stop at a draft upload.
   - That upload happens on a release build.
   - The file is a signed AAB.
   - Signing material lives in GitHub.
-  - Setup includes manual Play Console and GitHub steps.
+  - Setup includes manual [Play Console](https://play.google.com/console) and GitHub steps.
   - The Play application id is `org.roojs.argusrm_controller`.
   - No release has been uploaded. Play App Signing is not set up.
 - Outcome
@@ -56,7 +56,7 @@
   - The file it copies is `.pixiewood/android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`.
   - The artifact file name uses `scripts/release/changelog.sh packaging-version`.
 - [`packaging/android/build-apk.sh`](../../packaging/android/build-apk.sh) runs the Pixiewood generate and Gradle assemble path copied from OLLMchat. It does not set a release signing config and it does not call `bundleRelease`.
-- [`packaging/android/pixiewood-argus.xml`](../../packaging/android/pixiewood-argus.xml) sets the application id and the Android version Pixiewood generates. Play Console's id is `org.roojs.argusrm_controller`.
+- [`packaging/android/pixiewood-argus.xml`](../../packaging/android/pixiewood-argus.xml) sets the application id and the Android version Pixiewood generates. [Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/app-dashboard)'s id is `org.roojs.argusrm_controller`.
 - [`shared/android/ArgusApplication.java`](../../shared/android/ArgusApplication.java) and [`shared/android/PairBrowse.java`](../../shared/android/PairBrowse.java) use Java package `org.roojs.argus`. [`packaging/android/build-apk.sh`](../../packaging/android/build-apk.sh) points the manifest application class at `org.roojs.argus.ArgusApplication`. That Java package is not the Play application id.
 
 ```xml
@@ -91,16 +91,20 @@ None.
 ### Proposed fix
 
 - The Play product names for this work:
-  - Google Play Console is where the app already exists. No release has been uploaded, so Play has no signing key for it yet.
+  - [Google Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/app-dashboard) is where the app already exists. No release has been uploaded, so Play has no signing key for it yet.
   - Play App Signing is the key Google creates on the first bundle upload and uses to re-sign what phones install. We never create that key and it never goes in GitHub.
   - The upload key is a second key we create before that first upload. CI signs the bundle with it. Google checks that signature, then re-signs with the Play App Signing key.
   - The Google Play Developer API is what the release workflow calls.
-  - A draft release is API `status: draft` on one track. Play Console shows that release as a draft until a person starts the rollout.
-- Internal testing is the track this proposal uses. Its API name is `internal`. Closed testing is `alpha`. Open testing is `beta`. Production is `production`.
+  - A draft release is API `status: draft` on one track. [Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing) shows that release as a draft until a person starts the rollout.
+- [Internal testing](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing) is the track this proposal uses. Its API name is `internal`. Closed testing is `alpha`. Open testing is `beta`. Production is `production`.
+- The page is [Test and release > Testing > Internal testing](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing).
+  - Testing is the submenu under Test and release.
+  - Internal testing is the item under Testing.
+  - The tag workflow uploads the draft onto that page.
 - A draft on internal testing can be created before the production store listing is finished. A production draft often waits on content rating, privacy policy, data safety, and target audience.
 - The upload runs from the tag Release workflow. It uses the same checkout the debug APK already built. `bundleRelease` is Gradle-only after that native build.
 - The GitHub release job keeps attaching the debug APK. The app bundle is a second artifact, downloaded only by the Play job.
-- Phases 1–4 are done in browsers and on your machine. They can be done before the code phases. Phases 5–7 land together once this proposal is approved and the secrets exist. Phase 8 is the check in Play Console.
+- Phases 1–4 are done in browsers and on your machine. They can be done before the code phases. Phases 5–7 land together once this proposal is approved and the secrets exist. Phase 8 is the check in [Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing).
 - Do not paste the keystore, its passwords, or the service-account JSON into chat or into this report.
 - The Play application id is `org.roojs.argusrm_controller`.
   - [`packaging/android/pixiewood-argus.xml`](../../packaging/android/pixiewood-argus.xml) `meta:id` changes to that id. Debug APKs and the Play bundle both come from this file, so both use it.
@@ -110,12 +114,12 @@ None.
 #### Phase 1 — Record the Play Console app
 
 - Why: the bundle's application id and the upload certificate have to match the app you already created. The API track has to be one the service account is allowed to use.
-- Where: Play Console, the existing app. No repo edit.
+- Where: [Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/app-dashboard), the existing app. No repo edit.
 - Depends on: none.
 - Steps:
   - Application id recorded: `org.roojs.argusrm_controller`.
-  - No release has been uploaded, so **App integrity** has no upload certificate yet. Skip looking for one.
-  - Open **Test and release → Internal testing**. Create that track if it is missing.
+  - No release has been uploaded, so [App integrity](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/keymanagement) has no upload certificate yet. Skip looking for one.
+  - Open [Test and release > Testing > Internal testing](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing).
   - Leave rollout, store listing, and tester lists for after the first draft exists.
 
 #### Phase 2 — Upload key
@@ -133,7 +137,7 @@ keytool -genkeypair -v \
   -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-  - Export the certificate Play Console shows you when it asks for the upload key. The first API upload can also register this certificate when none is enrolled yet.
+  - Export the certificate [Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/keymanagement) shows you when it asks for the upload key. The first API upload can also register this certificate when none is enrolled yet.
 
 ```bash
 keytool -exportcert -rfc \
@@ -143,21 +147,27 @@ keytool -exportcert -rfc \
 ```
 
   - Keep a copy of `argus-upload.keystore` somewhere you control besides GitHub. Losing it blocks later uploads until Play support resets the upload key.
-  - If **App integrity** already lists an upload certificate, stop and say so. That would mean a release was uploaded already, and this new keystore would be the wrong key.
+  - If [App integrity](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/keymanagement) already lists an upload certificate, stop and say so. That would mean a release was uploaded already, and this new keystore would be the wrong key.
 
 #### Phase 3 — Play Developer API service account
 
 - Why: the workflow authenticates to Play as a service account. Your user login is not the CI credential.
-- Where: Google Cloud and Play Console. No repo edit.
+- Where: [Google Cloud](https://console.cloud.google.com/) and the developer account home in [Play Console](https://play.google.com/console). No repo edit.
 - Depends on: phase 1.
-- Steps:
-  - In Play Console, open **Setup → API access** and link a Google Cloud project if one is not linked.
-  - In that Cloud project, enable **Google Play Android Developer API**.
-  - Create a service account. Create a JSON key and download it once.
-  - In Play Console **Users and permissions**, invite the service-account email on this app.
-  - Grant permission to view app information and to release to the chosen testing track.
-  - A production-track draft needs the production release permission instead. This proposal does not use that permission.
-  - Accept any Play Console prompt that the service account is pending. The API returns a permission error until the invite is active.
+- Steps in Google Cloud:
+  - Create a project, or use one you already have.
+  - Enable [Google Play Android Developer API](https://console.cloud.google.com/apis/library/androidpublisher.googleapis.com) on that project.
+  - Create a [service account](https://console.cloud.google.com/iam-admin/serviceaccounts) in that project.
+  - Create a JSON key and download it once.
+  - The address to invite is `client_email` in that file. It ends in `.iam.gserviceaccount.com`.
+- Steps in Play Console:
+  - On the developer account home, open [Users and permissions](https://play.google.com/console/users-and-permissions).
+  - Invite new users. Use that `client_email`.
+  - On App permissions, add `org.roojs.argusrm_controller`.
+  - Turn on View app information (read-only).
+  - Turn on Release apps to testing tracks.
+  - Click Invite user.
+  - The API returns a permission error until that grant is active.
 
 #### Phase 4 — GitHub Actions secrets
 
@@ -449,7 +459,7 @@ The `publish` job downloads every artifact from the jobs it needs. The debug APK
 
 #### Phase 7 — Upload the draft
 
-- Why: the tag build should leave a draft release in Play Console. It does not start a rollout.
+- Why: the tag build should leave a draft release in [Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing). It does not start a rollout.
 - Where: new `play-draft` job in [`.github/workflows/release.yml`](../../.github/workflows/release.yml).
 - Depends on: phases 3, 4, and 6.
 - The job runs only for a `v*` tag, after `android`.
@@ -492,10 +502,10 @@ Pin `uses` to a full commit SHA in the applied workflow. `v1` in this fence is t
 #### Phase 8 — Look at the draft
 
 - Why: the report is done when you can see the draft. Rollout is outside this report.
-- Where: Play Console, the track from phase 1. No repo edit.
+- Where: [Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing), [Test and release > Testing > Internal testing](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing). No repo edit.
 - Depends on: a tag release after phases 5–7.
 - Steps:
-  - Open the track. The new release is a draft for this `versionName` and `versionCode`.
+  - Open [Test and release > Testing > Internal testing](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing). The new release is a draft for this `versionName` and `versionCode`.
   - The signing section shows the upload key from phase 2, and Play App Signing's own app signing key.
   - Leave the draft there, or start the rollout yourself when you want testers to get it.
 
@@ -508,3 +518,4 @@ Pin `uses` to a full commit SHA in the applied workflow. `v1` in this fence is t
 - ℹ️ 2026-12-11: Play application id is `org.roojs.argusrm_controller`. Tree `meta:id` is still `org.roojs.argus`. Java package stays `org.roojs.argus`.
 - ℹ️ 2026-12-11: no Play release has been uploaded. No upload certificate. Phase 2 creates the upload key. The first draft upload enrolls Play App Signing.
 - ℹ️ Next after the decisions: apply phases 5–7 only. Phases 1–4 and 8 stay with the user.
+- ℹ️ 2026-12-11: Internal testing is **Test and release > Testing > Internal testing**. The draft upload uses that page. The service account is invited from the developer account home, Users and permissions.

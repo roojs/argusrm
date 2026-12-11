@@ -711,7 +711,7 @@ namespace Win32 {
 		public uint16 sin_port;
 		public InAddr sin_addr;
 		[CCode (array_length = false)]
-		public uint8[8] sin_zero;
+		public uint8 sin_zero[8];
 	}
 
 	[CCode (cname = "SOCKET_ADDRESS", cheader_filename = "ws2def.h", has_type_id = false, destroy_function = "")]
