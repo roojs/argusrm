@@ -292,6 +292,8 @@ namespace Argus.Controller.Tab.Register
 				return;
 			}
 			if (opened.error == null) {
+				this.window.registration_relay.start_relay(
+					(string[]) opened.retval, true);
 				this.bulk_registration.sensitive = true;
 				this.agent_registration.sensitive = true;
 				this.controller_registration.sensitive = true;

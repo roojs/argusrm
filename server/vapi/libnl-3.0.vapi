@@ -52,6 +52,9 @@ namespace Nl
 		public unowned Addr? next();
 
 		public unowned Address? get_local();
+
+		[CCode (cname = "rtnl_addr_get_prefixlen")]
+		public int get_prefixlen();
 	}
 
 	[Compact]

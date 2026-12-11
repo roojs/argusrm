@@ -42,6 +42,11 @@ namespace Argus.Server.Net
 		}
 
 		/**
+		 * IPv4 prefix length from netlink. Zero when unknown or not IPv4.
+		 */
+		public uint8 ipv4_prefix { get; set; default = 0; }
+
+		/**
 		 * True for loopback, link-local, private IPv4, and unique-local IPv6.
 		 */
 		public bool is_internal { get; set; default = true; }

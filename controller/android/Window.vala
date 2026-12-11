@@ -67,6 +67,12 @@ namespace Argus.Controller
 		public Tab.Tasks tasks_page;
 		public Tab.Register.Agent register_page;
 		/**
+		 * Office LAN mDNS relay when this controller opens registration.
+		 */
+		public Argus.Shared.RegistrationBroadcast registration_relay {
+			get; private set; default = new Argus.Shared.RegistrationBroadcast();
+		}
+		/**
 		 * Header of the active page.
 		 */
 		public Adw.HeaderBar content_header;

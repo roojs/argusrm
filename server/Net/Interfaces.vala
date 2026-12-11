@@ -75,6 +75,7 @@ namespace Argus.Server.Net
 			unowned Nl.Addr? addr = Nl.Addr.first(found);
 			while (addr != null) {
 				unowned Nl.Address? local = addr.get_local();
+				var prefix_len = addr.get_prefixlen();
 				addr = addr.next();
 				if (local == null) {
 					continue;
@@ -93,6 +94,10 @@ namespace Argus.Server.Net
 				GLib.Memory.copy((void*) copy, local.binary(), local.get_len());
 				var item = new Address();
 				item.address = new GLib.InetAddress.from_bytes(copy, family);
+				if (family == GLib.SocketFamily.IPV4 && prefix_len > 0 &&
+					prefix_len <= 32) {
+					item.ipv4_prefix = (uint8) prefix_len;
+				}
 				if (this.addresses.contains(item)) {
 					continue;
 				}

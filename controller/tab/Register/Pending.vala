@@ -105,6 +105,7 @@ namespace Argus.Controller.Tab.Register
 						this.toasts.add_toast(new Adw.Toast(response.error.message));
 						return;
 					}
+					this.window.registration_relay.stop();
 					this.queue.store.completion.clear();
 					this.queue.clear();
 					this.window.register_page.bulk_on = false;

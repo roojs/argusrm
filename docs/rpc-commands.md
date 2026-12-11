@@ -56,7 +56,8 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Direction: controller calls the server.
 - Arguments `b`: `pending` false opens the six-digit PIN window; `pending` true opens the bulk provisional window.
 - Opens the registration socket and publishes that port when not already polling. The app socket stays as it is.
-- Reply `retval` `as` when `pending` is false: index 0 is the six digits. Index 1 is the public IPv4 address, or empty when that lookup fails. Each later index is one address in the broadcast, `interface address` when the name is known. When `pending` is true, `msg` is `ok` only.
+- Reply `retval` `as` when `pending` is false: index 0 is the six digits. Index 1 is the public IPv4 address, or empty when that lookup fails. Middle indices, if any, are `interface address` lines from the server broadcast, same as today. The last four strings are always the office-rebroadcast tail: pairing UUID, registration port as decimal text, IPv4 to advertise in the office, then `1` or `0` for whether the initiator should publish that record on its LAN.
+- Reply `retval` `as` when `pending` is true: the four-string tail only, in the same order, plus `msg` `ok`.
 - The PIN lasts sixty seconds, until `Offering.enroll` accepts it, until `Offering.close`, or until this connection closes.
 - A caller that is not a controller is `controller only`.
 - The registration socket failing to bind is `registration socket did not bind`.

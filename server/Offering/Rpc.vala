@@ -123,6 +123,82 @@ namespace Argus.Server.Offering
 		}
 
 		/**
+		 * Pipe-separated {@link open} ''retval as'' (bulk, or PIN plus prefix).
+		 *
+		 * Ends with rebroadcast tail ''server_uuid|port|publish|rebroadcast''.
+		 * ''rebroadcast'' is ''1'' only when UUID and publish address exist
+		 * and the controller peer is IPv4-off-subnet per
+		 * {@link Argus.Server.Net.Address.ipv4_prefix}.
+		 *
+		 * @param net registration desk
+		 * @param request initiating controller
+		 * @param pin_prefix PIN fields before the tail; "" for bulk
+		 * @return pipe-separated reply; split on ''|'' for ''OLLMrpc.val''
+		 */
+		private string rebroadcast_info(
+			Network net,
+			OLLMrpc.Request request,
+			string pin_prefix)
+		{
+			var addrs = net.broadcast_addresses();
+			var packed = pin_prefix;
+			if (pin_prefix != "") {
+				packed += "|";
+			}
+			packed += net.pair_publish.server_uuid + "|" +
+				Argus.REGISTER_PORT.to_string() + "|" +
+				(addrs.length > 0 ? addrs[0] : "");
+			if (net.pair_publish.server_uuid == "" ||
+				addrs.length < 1 || addrs[0] == "") {
+				return packed + "|0";
+			}
+			var peer = "";
+			if (request.connection != null &&
+				request.connection.stream != null) {
+				try {
+					var remote = request.connection.stream
+						.get_remote_address() as GLib.InetSocketAddress;
+					if (remote != null) {
+						peer = remote.get_address().to_string();
+					}
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+				}
+			}
+			GLib.InetAddress peer_addr;
+			try {
+				peer_addr = new GLib.InetAddress.from_string(peer);
+			} catch (GLib.Error e) {
+				return packed + "|0";
+			}
+			if (peer_addr.get_family() != GLib.SocketFamily.IPV4 ||
+				peer_addr.to_bytes().length < 4) {
+				return packed + "|0";
+			}
+			unowned uint8[] peer_b = peer_addr.to_bytes();
+			uint32 peer_host = (uint32) (peer_b[0] << 24 | peer_b[1] << 16 |
+				peer_b[2] << 8 | peer_b[3]);
+			foreach (var row in this.app.interfaces.addresses) {
+				if (row.address.get_family() != GLib.SocketFamily.IPV4 ||
+					row.ipv4_prefix < 1) {
+					continue;
+				}
+				var local_b = row.address.to_bytes();
+				if (local_b.length < 4) {
+					continue;
+				}
+				uint32 local_host = (uint32) (local_b[0] << 24 | local_b[1] << 16 |
+					local_b[2] << 8 | local_b[3]);
+				uint32 mask = row.ipv4_prefix == 32 ? 0xffffffffu :
+					(~(uint32) 0) << (32 - row.ipv4_prefix);
+				if ((local_host & mask) == (peer_host & mask)) {
+					return packed + "|0";
+				}
+			}
+			return packed + "|1";
+		}
+
+		/**
 		 * Open the registration desk.
 		 *
 		 * ''pending'' false opens the six-digit PIN window.
@@ -150,6 +226,8 @@ namespace Argus.Server.Offering
 				net.supervising_connection = request.connection;
 				net.update_bulk(DeskState.ARM);
 				request.reply(new OLLMrpc.Response() {
+					retval = OLLMrpc.val("as",
+						this.rebroadcast_info(net, request, "").split("|")),
 					msg = "ok"
 				});
 				return;
@@ -170,14 +248,13 @@ namespace Argus.Server.Offering
 				} catch (GLib.Error e) {
 					GLib.warning("%s", e.message);
 				}
-				string[] retval = {};
-				retval += net.pin;
-				retval += ipv4;
-				foreach (var line in net.open_lines) {
-					retval += line;
+				var pin_prefix = net.pin + "|" + ipv4;
+				if (net.open_lines.length > 0) {
+					pin_prefix += "|" + string.joinv("|", net.open_lines);
 				}
 				request.reply(new OLLMrpc.Response() {
-					retval = OLLMrpc.val("as", retval),
+					retval = OLLMrpc.val("as",
+						this.rebroadcast_info(net, request, pin_prefix).split("|")),
 					msg = "ok"
 				});
 			});

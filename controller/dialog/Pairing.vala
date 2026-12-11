@@ -178,6 +178,7 @@ namespace Argus.Controller.Dialog
 			box.append(this.pages);
 			this.set_child(box);
 			this.closed.connect(() => {
+				this.window.registration_relay.stop();
 				this.pairing = false;
 				if (this.tick_id != 0) {
 					GLib.Source.remove(this.tick_id);
@@ -330,6 +331,8 @@ namespace Argus.Controller.Dialog
 						this.note.label = "The server did not return a number.";
 						return;
 					}
+					this.window.registration_relay.start_relay(
+						(string[]) response.retval, false);
 					this.pin_label.label = reply[0];
 					this.pin_label.select_region(0, 0);
 					this.tick_id = GLib.Timeout.add_seconds(1, () => {

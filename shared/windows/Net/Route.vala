@@ -114,5 +114,63 @@ namespace Argus.Shared.Net {
 			}
 			return false;
 		}
+
+		/**
+		 * Whether an IPv4 is available on a local interface.
+		 *
+		 * Scans every adapter from ''GetAdaptersAddresses'': IPv4
+		 * unicast only (anycast and multicast skipped). True when
+		 * ''address'' matches one of those assignments. Office
+		 * rebroadcast must not mDNS-advertise an address the
+		 * controller already has locally.
+		 *
+		 * @param address IPv4 in dotted decimal (open-reply publish address)
+		 * @return true when ''address'' is on a local interface here
+		 */
+		public static bool is_ipv4_available(string address)
+		{
+			if (address == "") {
+				return false;
+			}
+			uint32 want = 0;
+			if (Posix.inet_pton(Posix.AF_INET, address, &want) != 1) {
+				return false;
+			}
+			uint32 buflen = 15000;
+			uint8[] buffer = new uint8[buflen];
+			var flags = Win32.GAA_FLAG_SKIP_ANYCAST | Win32.GAA_FLAG_SKIP_MULTICAST;
+			var status = Win32.get_adapters_addresses(Win32.AF_INET, flags, null,
+				(Win32.IpAdapterAddresses*) buffer, &buflen);
+			if (status == Win32.ERROR_BUFFER_OVERFLOW) {
+				buffer = new uint8[buflen];
+				status = Win32.get_adapters_addresses(Win32.AF_INET, flags, null,
+					(Win32.IpAdapterAddresses*) buffer, &buflen);
+			}
+			if (status != Win32.ERROR_SUCCESS) {
+				GLib.warning("get adapters addresses failed: %u", status);
+				return false;
+			}
+			unowned Win32.IpAdapterAddresses* adapter =
+				(Win32.IpAdapterAddresses*) buffer;
+			while (adapter != null) {
+				unowned Win32.IpAdapterUnicastAddress* uni =
+					adapter.FirstUnicastAddress;
+				while (uni != null) {
+					if (uni.Address.lpSockaddr != null &&
+							uni.Address.iSockaddrLength >=
+							(int) sizeof(Win32.SockaddrIn)) {
+						unowned Win32.SockaddrIn* sa =
+							(Win32.SockaddrIn*) uni.Address.lpSockaddr;
+						if (sa.sin_family == Win32.AF_INET &&
+								sa.sin_addr.S_addr == want) {
+							return true;
+						}
+					}
+					uni = uni.Next;
+				}
+				adapter = adapter.Next;
+			}
+			return false;
+		}
 	}
 }

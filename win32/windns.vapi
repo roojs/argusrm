@@ -99,4 +99,47 @@ namespace WinDns {
 
 	[CCode (cheader_filename = "windns-include.h")]
 	public void DnsFree (void* data, DNS_FREE_TYPE free_type);
+
+	[CCode (cname = "PDNS_SERVICE_REGISTER_COMPLETE", cheader_filename = "windns-include.h", has_target = false)]
+	public delegate void DNS_SERVICE_REGISTER_COMPLETE (uint32 status, void* context, DNS_SERVICE_INSTANCE* instance);
+
+	[CCode (cheader_filename = "windns-include.h", has_type_id = false,
+		has_construct_function = false, destroy_function = "")]
+	public struct DNS_SERVICE_REGISTER_REQUEST {
+		public uint32 Version;
+		public uint32 InterfaceIndex;
+		public DNS_SERVICE_INSTANCE* pServiceInstance;
+		[CCode (delegate_target = false)]
+		public unowned DNS_SERVICE_REGISTER_COMPLETE pRegisterCompletionCallback;
+		public void* pQueryContext;
+		public bool unicastEnabled;
+
+		public DNS_SERVICE_REGISTER_REQUEST (
+			DNS_SERVICE_INSTANCE* instance,
+			unowned DNS_SERVICE_REGISTER_COMPLETE callback,
+			void* context = null,
+			uint32 interface_index = 0,
+			bool unicast_enabled = false)
+		{
+			this.Version = DNS_QUERY_REQUEST_VERSION1;
+			this.InterfaceIndex = interface_index;
+			this.pServiceInstance = instance;
+			this.pRegisterCompletionCallback = callback;
+			this.pQueryContext = context;
+			this.unicastEnabled = unicast_enabled;
+		}
+	}
+
+	[CCode (cheader_filename = "windns-include.h")]
+	public DNS_SERVICE_INSTANCE* DnsServiceConstructInstance (string16 pszInstanceName,
+		string16 pszHostName, uint32* ip4Address, void* ip6Address, uint16 wPort,
+		uint16 wPriority, uint16 wWeight, uint32 dwPropertyCount,
+		[CCode (array_length = false)] string16[]? keys,
+		[CCode (array_length = false)] string16[]? values);
+
+	[CCode (cheader_filename = "windns-include.h")]
+	public int DnsServiceRegister (ref DNS_SERVICE_REGISTER_REQUEST request, ref DNS_SERVICE_CANCEL cancel);
+
+	[CCode (cheader_filename = "windns-include.h")]
+	public int DnsServiceDeRegister (ref DNS_SERVICE_REGISTER_REQUEST request, ref DNS_SERVICE_CANCEL cancel);
 }

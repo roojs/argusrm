@@ -146,11 +146,13 @@ if host_machine.system() == 'windows'
 	]
 	shared_register_sources += files(
 		'windows/Browse.vala',
+		'windows/RegistrationBroadcast.vala',
 		'windows/TunnelScan.vala',
 	)
 	shared_client_deps += meson.get_compiler('c').find_library('dnsapi')
 	shared_client_vala_args += [
 		'--vapidir', meson.project_source_root() / 'win32', '--pkg', 'windns',
+		'--pkg', 'posix',
 	]
 	shared_client_c_args += [
 		'-DUNICODE', '-D_UNICODE',
@@ -162,6 +164,7 @@ elif host_machine.system() == 'android'
 		'android/freerdp-android.c',
 		'android/openssl-legacy.c',
 		'android/pair-browse.c',
+		'RegistrationBroadcast.vala',
 		'TunnelScan.vala',
 	)
 	shared_client_deps += meson.get_compiler('c').find_library('log')
@@ -172,7 +175,11 @@ elif host_machine.system() == 'android'
 	]
 	shared_client_c_args += ['-I' + meson.current_source_dir() / 'android']
 else
-	shared_register_sources += files('Browse.vala', 'TunnelScan.vala')
+	shared_register_sources += files(
+		'Browse.vala',
+		'RegistrationBroadcast.vala',
+		'TunnelScan.vala',
+	)
 	shared_client_deps += dependency('avahi-gobject')
 	shared_client_deps += dependency('avahi-client')
 endif

@@ -82,6 +82,12 @@ namespace Argus.Controller
 		public Tab.Tasks tasks_page;
 		public Tab.Register.Agent register_page;
 		/**
+		 * Office LAN mDNS relay when this controller opens registration.
+		 */
+		public Argus.Shared.RegistrationBroadcast registration_relay {
+			get; private set; default = new Argus.Shared.RegistrationBroadcast();
+		}
+		/**
 		 * Header of the page on the right.
 		 */
 		public Adw.HeaderBar content_header;
@@ -370,6 +376,9 @@ namespace Argus.Controller
 			if (!connected && this.was_connected
 				&& this.pages.visible_child_name != "dashboard") {
 				this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
+			}
+			if (!connected && this.was_connected) {
+				this.registration_relay.stop();
 			}
 			if (connected) {
 				this.title_label.label = "Argus RM " + Argus.VERSION;
