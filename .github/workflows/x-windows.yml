@@ -54,6 +54,7 @@ jobs:
             mingw-w64-ucrt-x86_64-libxml2
             mingw-w64-ucrt-x86_64-sqlite3
             mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-libxlsxwriter
             mingw-w64-ucrt-x86_64-nsis
 
       # The OLLMchat release publishes the MSYS packages. Install those

@@ -1,6 +1,6 @@
 # Windows controller build — certificate storage blocker
 
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
@@ -45,7 +45,7 @@
 
 ### Proposed fix (phased)
 
-#### Phase 1 — Credential PEM store, and the config set
+#### ✔️ Phase 1 — Credential PEM store, and the config set
 
 The payload is the same JSON Linux puts in libsecret. Windows encrypts it with DPAPI for the current user (`CryptProtectData` / `CryptUnprotectData`, no `CRYPTPROTECT_LOCAL_MACHINE`) and keeps the ciphertext in `HKCU\Software\roojs\ArgusController\credentials`, one value per server name.
 
@@ -1024,7 +1024,9 @@ None.
 
 ### LLM
 
-- ⏳ Phase 1 code is under **Proposed fix**. DPAPI ciphertext in HKCU. `Server` is `controller/linux/Server.vala`, `controller/android/Server.vala`, and `controller/windows/Server.vala`. Windows `Tab.Rdp` is `controller/windows/Rdp.vala`. Take control calls it. `Gtk.init_check()` replaces the `DISPLAY` / `WAYLAND_DISPLAY` test. Server names go through `g_utf8_to_utf16`.
+- ✔️ Phase 1 is in the tree. DPAPI ciphertext in HKCU. `Server` is `controller/linux/Server.vala`, `controller/android/Server.vala`, and `controller/windows/Server.vala`. Windows `Tab.Rdp` is `controller/windows/Rdp.vala`.
+- ✔️ 2026-12-11: user confirmed a running Windows controller (pairs with office-broadcast Phase 1).
+- ⏳ Phase 2 — controller NSIS or zip, restart without re-PIN verify, agent registration from that laptop.
 - ℹ️ User 2026-12-10: do the PEM store straight away. The controller build is the config set and is trivial. Recorded under **User reported**.
 - 🚫 On-disk credential JSON, including as a temporary stand-in. User 2026-11-24 and 2026-12-10.
 - ℹ️ `docs/bug-fix-process.md`
