@@ -19,6 +19,7 @@
 - 🔷 Our id is `org.roojs.argusrm_controller`.
 - 🔷 No release has been uploaded yet.
 - 🔷 Play App Signing is not set up. Nothing has been released.
+- 🔷 Phases 1–4 are done. Phase 5 is the build.
 
 ### Success scenario
 
@@ -104,7 +105,7 @@ None.
 - A draft on internal testing can be created before the production store listing is finished. A production draft often waits on content rating, privacy policy, data safety, and target audience.
 - The upload runs from the tag Release workflow. It uses the same checkout the debug APK already built. `bundleRelease` is Gradle-only after that native build.
 - The GitHub release job keeps attaching the debug APK. The app bundle is a second artifact, downloaded only by the Play job.
-- Phases 1–4 are done in browsers and on your machine. They can be done before the code phases. Phases 5–7 land together once this proposal is approved and the secrets exist. Phase 8 is the check in [Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing).
+- Phases 1–4 are done. Phases 5–7 are the build: stamp the changelog version, sign the app bundle, and upload the draft. Phase 8 is the check in [Play Console](https://play.google.com/console/developers/app/org.roojs.argusrm_controller/tracks/internal-testing).
 - Do not paste the keystore, its passwords, or the service-account JSON into chat or into this report.
 - The Play application id is `org.roojs.argusrm_controller`.
   - [`packaging/android/pixiewood-argus.xml`](../../packaging/android/pixiewood-argus.xml) `meta:id` changes to that id. Debug APKs and the Play bundle both come from this file, so both use it.
@@ -152,22 +153,28 @@ keytool -exportcert -rfc \
 #### Phase 3 — Play Developer API service account
 
 - Why: the workflow authenticates to Play as a service account. Your user login is not the CI credential.
-- Where: [Google Cloud](https://console.cloud.google.com/) and the developer account home in [Play Console](https://play.google.com/console). No repo edit.
+- Where: Google Cloud Console, and the developer account home in [Play Console](https://play.google.com/console). No repo edit.
 - Depends on: phase 1.
-- Steps in Google Cloud:
-  - Create a project, or use one you already have.
-  - Enable [Google Play Android Developer API](https://console.cloud.google.com/apis/library/androidpublisher.googleapis.com) on that project.
-  - Create a [service account](https://console.cloud.google.com/iam-admin/serviceaccounts) in that project.
-  - Create a JSON key and download it once.
-  - The address to invite is `client_email` in that file. It ends in `.iam.gserviceaccount.com`.
-- Steps in Play Console:
-  - On the developer account home, open [Users and permissions](https://play.google.com/console/users-and-permissions).
-  - Invite new users. Use that `client_email`.
-  - On App permissions, add `org.roojs.argusrm_controller`.
-  - Turn on View app information (read-only).
-  - Turn on Release apps to testing tracks.
-  - Click Invite user.
-  - The API returns a permission error until that grant is active.
+- Steps in Google Cloud Console:
+  - Project created: Argus RM.
+  - Service account created in that project. Account name: GitHub.
+  - Invite address: `github@argusrm.iam.gserviceaccount.com`.
+  - In project Argus RM, navigation menu → APIs & Services → Library.
+  - Search Google Play Android Developer API.
+  - Open that result.
+  - Enable.
+  - Navigation menu → IAM & Admin → Service Accounts.
+  - Open GitHub.
+  - Keys → Add key → Create new key.
+  - Key type JSON, then Create. The file downloads once.
+- Steps in Play Console, done:
+  - Manage account → Users and permissions → Invite new users.
+  - Email: `github@argusrm.iam.gserviceaccount.com`.
+  - Give permissions for specific apps → Add app. Tick the app. Apply.
+  - In Permissions for Argus RM controller, tick View app information (read-only).
+  - Under Releases, tick Release apps to testing tracks.
+  - Invite user.
+  - Users and permissions lists the account owner and `github@argusrm.iam.gserviceaccount.com`.
 
 #### Phase 4 — GitHub Actions secrets
 
@@ -517,5 +524,6 @@ Pin `uses` to a full commit SHA in the applied workflow. `v1` in this fence is t
 - ℹ️ Origin is `https://git.roojs.com/argusrm`. `scripts/release.sh` says the GitHub mirror runs the workflow. Secrets go on that mirror.
 - ℹ️ 2026-12-11: Play application id is `org.roojs.argusrm_controller`. Tree `meta:id` is still `org.roojs.argus`. Java package stays `org.roojs.argus`.
 - ℹ️ 2026-12-11: no Play release has been uploaded. No upload certificate. Phase 2 creates the upload key. The first draft upload enrolls Play App Signing.
-- ℹ️ Next after the decisions: apply phases 5–7 only. Phases 1–4 and 8 stay with the user.
-- ℹ️ 2026-12-11: Internal testing is **Test and release > Testing > Internal testing**. The draft upload uses that page. The service account is invited from the developer account home, Users and permissions.
+- ℹ️ 2026-12-11: Phases 1–4 are done. Phases 5–7 are the build and still wait on approval of Proposed fix. Phase 8 is the Play Console check after a tag.
+- ℹ️ 2026-12-11: Internal testing is **Test and release > Testing > Internal testing**. The draft upload uses that page. The service account invite is Manage account → Users and permissions card → Invite new users.
+- ℹ️ 2026-12-11: Cloud project name is Argus RM. Service account name is GitHub. Invite address is `github@argusrm.iam.gserviceaccount.com`. Play Console users list shows the account owner and that address.
