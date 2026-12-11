@@ -8,6 +8,16 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.145] - Unreleased
+
+### Added
+
+- Office registration relay: when the initiating controller is off the server's LAN, `Offering.open` returns a rebroadcast tail (pairing UUID, port, publish address, hint). A Windows controller can relay `_rpc._tcp` on the office LAN until bulk or PIN registration ends or TLS drops.
+
+### Changed
+
+- `OLLMchat` `PairPublish.server_uuid` (persisted in `server-uuid`) supplies the open-reply UUID; server subnet checks use each interface's netlink prefix length.
+
 ## [0.1.144] - Unreleased
 
 ### Fixed
