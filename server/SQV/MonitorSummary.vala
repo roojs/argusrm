@@ -119,7 +119,21 @@ namespace Argus.Server.SQV
 					monitor_check.id AS check_id,
 					COALESCE(NULLIF(agent.hostname, ''), NULLIF(agent.requester, ''),
 						CAST(agent.id AS TEXT)) AS machine,
-					CASE WHEN monitor_service.enabled = -1 THEN -1 ELSE 0 END AS enabled
+					CASE WHEN monitor_service.enabled = -1 THEN -1 ELSE 0 END AS enabled,
+					CASE
+						WHEN monitor_service.id IS NULL THEN 0
+						WHEN monitor_service.service_description = '' AND
+							monitor_service.check_interval_sec = 300 AND
+							monitor_service.timeout_sec = 10 AND
+							monitor_service.retry_interval_sec = 60 AND
+							monitor_service.max_check_attempts = 3 THEN 0
+						ELSE 1
+					END AS overriding,
+					COALESCE(monitor_service.service_description, '') AS override_description,
+					COALESCE(monitor_service.check_interval_sec, 0) AS override_interval,
+					COALESCE(monitor_service.timeout_sec, 0) AS override_timeout,
+					COALESCE(monitor_service.retry_interval_sec, 0) AS override_retry,
+					COALESCE(monitor_service.max_check_attempts, 0) AS override_attempts
 				FROM
 					monitor_check
 				JOIN

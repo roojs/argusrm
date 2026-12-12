@@ -248,6 +248,8 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorState` rows, omitted when no enabled check has a current non-OK result.
   - The displayed severity comes from `current_state`. `hard_state` remains the separately confirmed status and does not gate the list.
   - The rows include the issue start, last report time, and plugin output. The list also fills in `view_machine`, `view_check_name`, and `view_service_description` from the related tables. Timestamps are Unix seconds.
+  - `view_interval`, `view_timeout`, `view_retry`, and `view_attempts` are the global timing. `view_global_enabled` is true when that global row is enabled.
+  - `view_overriding` is true when this machine stores its own description or timing. A disable that still has the column defaults is not an override. The stored values are `view_override_description`, `view_override_interval`, `view_override_timeout`, `view_override_retry`, and `view_override_attempts`.
 
 ### `MonitorCheck.check`
 
@@ -262,7 +264,10 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Argument `i`: `agent.id`. An id below 1 is `agent id is required`.
 - Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorState` rows, omitted when that agent has no current checks.
   - One row per non-deleted check on that agent. OK, unchecked, and disabled checks are included.
-  - `view_check_name` is the check name. `view_service_description` is the global description, or empty when that check has no saved defaults.
+  - `view_check_name` is the check name. `view_machine` is the Assets Machine column: hostname, otherwise requester, otherwise the agent id.
+  - `view_service_description` is the global description, or empty when that check has no saved defaults.
+  - `view_interval`, `view_timeout`, `view_retry`, and `view_attempts` are the global timing. A check with no saved defaults uses 300, 10, 60, and 3.
+  - `view_overriding` is true when this machine stores its own description or timing. A disable that still has the column defaults is not an override. The stored values are `view_override_description`, `view_override_interval`, `view_override_timeout`, `view_override_retry`, and `view_override_attempts`.
   - `current_state` is the latest report, or `-1` when the agent has not reported. Timestamps are Unix seconds. A missing timestamp is zero.
   - `view_enabled` is true only when the global default is on and this agent has no disable.
   - `view_global_enabled` is true when the global default is on.
@@ -297,12 +302,23 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `msg`: `ok` after saving the defaults and machine changes. Invalid settings or stale check IDs return an error before writing.
 - After a change, sends [`agent.monitor_refresh`](#agentmonitor_refresh) to connected agents. Machine-only changes notify only the affected machines.
 
+### `MonitorService.machine`
+
+- Socket: Unix socket or controller TLS connection. Agents cannot call it.
+- Argument `o`: one `Argus.MonitorService` for a machine. `check_id` is that machine's `monitor_check.id`. `check_name` is empty.
+- A `check_interval_sec` below 1 clears the description and timing override. A disable row stays, with the column defaults. No row replies `ok` and writes nothing.
+- Any other interval stores the description and timing and keeps the current `enabled` value. A new row uses `enabled` 0, so it is not a disable.
+- A missing check is `The machine check list has changed or contains invalid choices.` Invalid timing is `Use positive timing values and a timeout of at most 4294967295 seconds.`
+- Reply `msg`: `ok`. After a write, sends [`agent.monitor_refresh`](#agentmonitor_refresh) to that agent. The schedule uses this row's description and timing when it is not a plain disable.
+
 ### `MonitorSummary.assets`
 
 - Socket: Unix socket or controller TLS connection. Agents cannot call it.
 - Argument `s`: exact check name.
-- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorAsset` rows, empty when no machine offers the check. Each row has `check_id`, `machine`, and `enabled`.
+- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorAsset` rows, empty when no machine offers the check. Each row has `check_id`, `machine`, `enabled`, and the override columns.
   - `enabled`: `0` follows the global setting and `-1` disables the check on that machine.
+  - `overriding` is true when that machine stores a description or timing that is not a plain disable.
+  - `override_description`, `override_interval`, `override_timeout`, `override_retry`, and `override_attempts` are that stored row. They are empty and zero when `overriding` is false.
 
 ### `OSQuery.sync`
 

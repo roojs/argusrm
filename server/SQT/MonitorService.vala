@@ -34,7 +34,8 @@ namespace Argus.Server.SQT
 			Argus.Shared.SQT.MonitorService.rpc_register();
 			OLLMrpc.Request.add_class(
 				"MonitorService", typeof(MonitorService),
-				"save", "oo"
+				"save", "oo",
+				"machine", "o"
 			);
 		}
 
@@ -185,6 +186,115 @@ namespace Argus.Server.SQT
 			foreach (var connection in this.app.ssl_listen.by_id.values.to_array()) {
 				if (connection.user.is_controller ||
 						(!defaults_changed && !changed_agents.contains((int) connection.user.id))) {
+					continue;
+				}
+				connection.write(new OLLMrpc.Notification() {
+					method = "agent.monitor_refresh"
+				});
+			}
+		}
+
+		/**
+		 * Save one machine's description and timing.
+		 *
+		 * An interval below 1 clears that override. A disable row
+		 * stays, with the column defaults. Any other call stores the
+		 * description and timing and keeps the current enabled value.
+		 * A new row is not a disable.
+		 *
+		 * @param request inbound RPC from a controller
+		 * @param data machine settings, with check_id set and an empty check name
+		 */
+		public void machine(OLLMrpc.Request request, GLib.Object? data)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			var settings = data as Argus.Shared.SQT.MonitorService;
+			if (settings == null || settings.check_id < 1 || settings.check_name != "") {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_PARAMS("check id is required")
+				});
+				return;
+			}
+			var checks = new Gee.ArrayList<Argus.Shared.SQT.MonitorCheck>();
+			Argus.Shared.SQT.MonitorCheck.query(this.app.db).select(@"
+				WHERE
+					id = $(settings.check_id) AND deleted_dt = 0
+				", checks);
+			if (checks.size == 0) {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_PARAMS("The machine check list has changed or contains invalid choices.")
+				});
+				return;
+			}
+			var clearing = settings.check_interval_sec < 1;
+			if (!clearing && (settings.timeout_sec < 1 || settings.timeout_sec > uint.MAX ||
+					settings.retry_interval_sec < 1 || settings.max_check_attempts < 1)) {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_PARAMS("Use positive timing values and a timeout of at most 4294967295 seconds.")
+				});
+				return;
+			}
+			var query = Argus.Shared.SQT.MonitorService.query(this.app.db);
+			var rows = new Gee.ArrayList<Argus.Shared.SQT.MonitorService>();
+			query.select(@"
+				WHERE
+					check_id = $(settings.check_id)
+				", rows);
+			var now = (int) new GLib.DateTime.now_utc().to_unix();
+			var agent_id = (int) checks.get(0).agent_id;
+			if (clearing) {
+				if (rows.size == 0) {
+					request.reply(new OLLMrpc.Response() { msg = "ok" });
+					return;
+				}
+				var row = rows.get(0);
+				if (row.enabled == -1 && row.service_description == "" &&
+						row.check_interval_sec == 300 && row.timeout_sec == 10 &&
+						row.retry_interval_sec == 60 && row.max_check_attempts == 3) {
+					request.reply(new OLLMrpc.Response() { msg = "ok" });
+					return;
+				}
+				if (row.enabled == -1) {
+					row.service_description = "";
+					row.check_interval_sec = 300;
+					row.timeout_sec = 10;
+					row.retry_interval_sec = 60;
+					row.max_check_attempts = 3;
+					row.deleted_dt = 0;
+					row.updated_dt = now;
+					query.updateById(row);
+				} else {
+					query.deleteId(row.id);
+				}
+			} else if (rows.size == 0) {
+				query.insert(new Argus.Shared.SQT.MonitorService() {
+					check_id = settings.check_id,
+					service_description = settings.service_description,
+					check_interval_sec = settings.check_interval_sec,
+					timeout_sec = settings.timeout_sec,
+					retry_interval_sec = settings.retry_interval_sec,
+					max_check_attempts = settings.max_check_attempts,
+					enabled = 0,
+					added_dt = now
+				});
+			} else {
+				var row = rows.get(0);
+				row.copy_from(settings, {
+					"id", "enabled", "agent-group-id", "anchor-dow", "anchor-min",
+					"added-dt", "updated-dt", "deleted-dt"
+				});
+				row.deleted_dt = 0;
+				row.updated_dt = now;
+				query.updateById(row);
+			}
+			checks.get(0).updated_dt = now;
+			Argus.Shared.SQT.MonitorCheck.query(this.app.db).updateById(checks.get(0));
+			this.app.db.backupDB();
+			request.reply(new OLLMrpc.Response() { msg = "ok" });
+			foreach (var connection in this.app.ssl_listen.by_id.values.to_array()) {
+				if (connection.user.is_controller || (int) connection.user.id != agent_id) {
 					continue;
 				}
 				connection.write(new OLLMrpc.Notification() {

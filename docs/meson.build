@@ -285,6 +285,8 @@ valadoc_sources += files(
   '../controller/tab/Monitoring/Output.vala',
   '../controller/tab/Monitoring/Services.vala',
   '../controller/tab/Monitoring/EditAssets.vala',
+  '../controller/tab/Monitoring/EditSettings.vala',
+  '../controller/tab/Monitoring/EditMachine.vala',
   '../controller/tab/Monitoring/Page.vala',
   '../controller/tab/Settings.vala',
   '../controller/tab/Tasks.vala',

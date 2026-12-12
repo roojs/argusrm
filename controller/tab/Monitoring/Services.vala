@@ -18,6 +18,7 @@ namespace Argus.Controller.Tab.Monitoring
 	{
 		private Argus.Controller.Store.Monitoring.Services store;
 		private Argus.Controller.Filters.MonitorServices filter;
+		private Argus.Controller.Dialog.EditMonitor dialog;
 
 		/**
 		 * Build the Monitors grid over the summary store.
@@ -29,6 +30,10 @@ namespace Argus.Controller.Tab.Monitoring
 			base("monitor_services", "service-description");
 			this.store = new Argus.Controller.Store.Monitoring.Services(window.app);
 			this.filter = new Argus.Controller.Filters.MonitorServices();
+			this.dialog = new Argus.Controller.Dialog.EditMonitor(window.app);
+			this.dialog.saved.connect(() => {
+				this.store.load.begin();
+			});
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
 			};
@@ -107,12 +112,7 @@ namespace Argus.Controller.Tab.Monitoring
 				});
 
 			this.action_confirmed.connect((row) => {
-				var dialog = new Argus.Controller.Dialog.EditMonitor(window.app,
-					(Argus.Shared.SQV.MonitorSummary) row);
-				dialog.saved.connect(() => {
-					this.store.load.begin();
-				});
-				dialog.present(this);
+				this.dialog.open(this, (Argus.Shared.SQV.MonitorSummary) row);
 			});
 			this.content.append(this.overlay);
 			this.store.failed.connect((message) => {

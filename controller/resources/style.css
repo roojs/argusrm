@@ -341,10 +341,13 @@ toggle-group > toggle:checked.keyboard-activating {
 }
 
 .edit-monitor-menu {
-	background-color: var(--window-bg-color);
+	background-color: var(--sidebar-bg-color);
+	color: var(--sidebar-fg-color);
 }
 
-.edit-monitor-menu row {
-	min-height: 48px;
+.edit-monitor-machine-head > separator {
+	min-height: 1px;
+	margin: 6px 12px;
+	background-color: color-mix(in srgb, currentColor 18%, transparent);
 }
 

@@ -38,9 +38,41 @@ namespace Argus.Shared.SQV
 		public bool use_default { get; set; default = true; }
 
 		/**
-		 * Show the edit icon when the draft enables this check.
+		 * Show the edit icon when the draft enables this check
+		 * and this machine is not the one already open.
 		 */
 		public bool edit_visible { get; set; default = false; }
+
+		/**
+		 * True when this machine stores a description or timing
+		 * that is not a plain disable.
+		 */
+		public bool overriding { get; set; default = false; }
+
+		/**
+		 * Stored description, or empty when {@link overriding} is false.
+		 */
+		public string override_description { get; set; default = ""; }
+
+		/**
+		 * Stored check interval in seconds, or zero when there is none.
+		 */
+		public int64 override_interval { get; set; default = 0; }
+
+		/**
+		 * Stored timeout in seconds, or zero when there is none.
+		 */
+		public int64 override_timeout { get; set; default = 0; }
+
+		/**
+		 * Stored retry in seconds, or zero when there is none.
+		 */
+		public int64 override_retry { get; set; default = 0; }
+
+		/**
+		 * Stored attempt count, or zero when there is none.
+		 */
+		public int64 override_attempts { get; set; default = 0; }
 
 		/**
 		 * Serialize the asset without its dialog state.

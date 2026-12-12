@@ -84,6 +84,25 @@ namespace Argus.Shared.SQT
 		public string view_service_description { get; set; default = ""; }
 
 		/**
+		 * Global timing for this check. Zero before the list fills them.
+		 */
+		public int64 view_interval { get; set; default = 0; }
+		public int64 view_timeout { get; set; default = 0; }
+		public int64 view_retry { get; set; default = 0; }
+		public int64 view_attempts { get; set; default = 0; }
+
+		/**
+		 * True when this machine stores its own description or timing.
+		 * A disable row that still has the column defaults is not one.
+		 */
+		public bool view_overriding { get; set; default = false; }
+		public string view_override_description { get; set; default = ""; }
+		public int64 view_override_interval { get; set; default = 0; }
+		public int64 view_override_timeout { get; set; default = 0; }
+		public int64 view_override_retry { get; set; default = 0; }
+		public int64 view_override_attempts { get; set; default = 0; }
+
+		/**
 		 * True when the global default is on and this agent has no disable.
 		 */
 		public bool view_enabled { get; set; default = false; }
@@ -165,6 +184,16 @@ namespace Argus.Shared.SQT
 				case "view-machine":
 				case "view-check-name":
 				case "view-service-description":
+				case "view-interval":
+				case "view-timeout":
+				case "view-retry":
+				case "view-attempts":
+				case "view-overriding":
+				case "view-override-description":
+				case "view-override-interval":
+				case "view-override-timeout":
+				case "view-override-retry":
+				case "view-override-attempts":
 				case "view-enabled":
 				case "view-global-enabled":
 				case "view-forced-off":

@@ -13,36 +13,110 @@ namespace Argus.Controller.Dialog
 	 * Editor for the global settings and machine choices of one check.
 	 *
 	 * Below 600sp the left column is a menu button and one square
-	 * icon for Settings and for Assets. The button opens those
-	 * names over the page, as the main window opens its places.
-	 * The page title is ''Edit Monitor - Settings'' or
-	 * ''Edit Monitor - Assets''. A wider dialog shows those same
-	 * icons beside the names in the sidebar.
+	 * icon for each page. The button opens those names over the page.
+	 * A wider dialog shows the same icons beside the names. The dialog
+	 * is built once. Each open loads a check and shows the machine
+	 * page when that open has a machine name. A global open keeps
+	 * the Assets edit icons. One of those opens that machine in
+	 * this dialog. Close there returns to Assets.
 	 *
 	 * == Example ==
 	 *
 	 * {{{
-	 * new Argus.Controller.Dialog.EditMonitor(app, row).present(window);
+	 * var dialog = new Argus.Controller.Dialog.EditMonitor(app);
+	 * dialog.open(window, row);
+	 * dialog.open(window, row, "server-1");
 	 * }}}
 	 */
 	public class EditMonitor : Adw.Dialog
 	{
 		private Application app;
 		private Argus.Shared.SQV.MonitorSummary row;
-		private Adw.EntryRow description;
-		private Gtk.CheckButton enabled;
-		private Adw.EntryRow interval;
-		private Gtk.DropDown interval_unit;
-		private int[] interval_units = { 1, 60, 3600, 86400 };
-		private Adw.EntryRow timeout;
-		private Adw.EntryRow retry;
-		private Adw.EntryRow attempts;
+		private Argus.Controller.Tab.Monitoring.EditSettings settings;
 		private Argus.Controller.Tab.Monitoring.EditAssets assets;
+		private Argus.Controller.Tab.Monitoring.EditMachine machine;
+		private Gtk.Stack pages;
+		private Gtk.ListBox list;
+		private Gee.HashMap<string, Gtk.ListBoxRow> page_rows;
+		private Gtk.Label settings_label;
+		private Gtk.StackPage settings_stack;
+		private Gtk.Label machine_label;
+		private Gtk.StackPage machine_stack;
+		private Gtk.Box machine_head;
+		private Gtk.Button machine_back;
+		private Argus.Controller.Widget.HoldButton machine_back_hold;
+		private Gtk.Button bottom_back;
+		private Argus.Controller.Widget.HoldButton bottom_back_hold;
+		private Gtk.Button save_button;
+		private Gtk.Button save_close;
+		private Gtk.ListBoxRow machine_icon;
+		private Gtk.ListBoxRow machine_row;
+		private Adw.WindowTitle content_title;
 		private Gtk.Label error;
 		private Gtk.Button cancel;
 		private Argus.Controller.Widget.HoldButton hold;
 		private Adw.ToastOverlay toasts;
 		private bool narrow = false;
+		private bool showing = false;
+		private bool loading = false;
+		private bool from_global = false;
+
+		/**
+		 * Assets Machine column for the open machine, or empty
+		 * when the dialog is showing the global pages.
+		 */
+		private string machine_name { get; set; default = ""; }
+
+		/**
+		 * A machine was opened from the global Assets list.
+		 */
+		private bool machine_picked { get; set; default = false; }
+
+		/**
+		 * The open machine's override differs from the loaded values.
+		 */
+		private bool machine_form_dirty { get; set; default = false; }
+
+		/**
+		 * Global settings, assets, or the machine form still need a save.
+		 */
+		private bool form_dirty { get; set; default = false; }
+
+		/**
+		 * Close that returns to Assets, shown when that form is clean.
+		 */
+		private bool show_machine_close { get; set; default = false; }
+
+		/**
+		 * Hold Close for a dirty machine form.
+		 */
+		private bool show_machine_hold { get; set; default = false; }
+
+		/**
+		 * Plain Cancel, shown when the dialog is clean and not on a
+		 * machine picked from Assets.
+		 */
+		private bool show_cancel { get; set; default = true; }
+
+		/**
+		 * Hold Cancel, shown when that same dialog has unsaved edits.
+		 */
+		private bool show_discard { get; set; default = false; }
+
+		/**
+		 * Save and Close, shown for a machine picked from Assets.
+		 */
+		private bool show_save_close { get; set; default = false; }
+		private bool close_after_save = true;
+		private bool assets_after_save = false;
+		private int64 check_id = 0;
+		private bool machine_overridden = false;
+		private Argus.Shared.SQT.MonitorService machine_saved {
+			get; set; default = new Argus.Shared.SQT.MonitorService();
+		}
+		private Argus.Shared.SQT.MonitorService pending_machine {
+			get; set; default = new Argus.Shared.SQT.MonitorService();
+		}
 
 		/**
 		 * The server saved the settings.
@@ -50,13 +124,11 @@ namespace Argus.Controller.Dialog
 		public signal void saved();
 
 		/**
-		 * Show the check name and edit a copy of its settings.
+		 * Build the pages. A check is loaded by {@link open}.
 		 *
 		 * @param app controller process with an open server connection
-		 * @param row selected check and its current defaults
 		 */
-		public EditMonitor(Application app, Argus.Shared.SQV.MonitorSummary row)
-		{
+		public EditMonitor(Application app) {
 			Object(
 				title: "Edit Monitor",
 				content_width: 720,
@@ -65,104 +137,177 @@ namespace Argus.Controller.Dialog
 				height_request: 480
 			);
 			this.app = app;
-			this.row = row;
+			this.row = new Argus.Shared.SQV.MonitorSummary();
 			var body = new Gtk.Box(Gtk.Orientation.VERTICAL, 12) {
 				margin_top = 18,
 				margin_bottom = 18,
 				margin_start = 18,
 				margin_end = 18
 			};
-			var settings = new Gtk.Box(Gtk.Orientation.VERTICAL, 12);
-
-			this.description = new Adw.EntryRow() {
-				title = "Description",
-				text = row.settings.service_description
-			};
-			this.enabled = new Gtk.CheckButton.with_label("Enabled") {
-				active = row.settings.enabled == 1
-			};
-			var details = new Adw.PreferencesGroup();
-			details.add(this.description);
-			settings.append(details);
-			settings.append(this.enabled);
-
-			var timing = new Adw.PreferencesGroup();
-			// Use the largest unit that preserves the saved interval exactly.
-			var unit = this.interval_units.length - 1;
-			while (row.settings.check_interval_sec % this.interval_units[unit] != 0) {
-				unit--;
-			}
-			this.interval = new Adw.EntryRow() {
-				title = "Check every",
-				text = (row.settings.check_interval_sec / this.interval_units[unit]).to_string(),
-				input_purpose = Gtk.InputPurpose.DIGITS
-			};
-			this.interval_unit = new Gtk.DropDown.from_strings({ "Seconds", "Minutes", "Hours", "Days" }) {
-				selected = (uint) unit,
-				valign = Gtk.Align.CENTER
-			};
-			this.interval_unit.update_property(Gtk.AccessibleProperty.LABEL, "Check interval unit", -1);
-			this.interval.add_suffix(this.interval_unit);
-			this.interval.get_delegate().insert_text.connect((input, text, length, ref position) => {
-				if (!GLib.Regex.match_simple("\\A[0-9]+\\z", text)) {
-					GLib.Signal.stop_emission_by_name(input, "insert-text");
-				}
-			});
-			timing.add(this.interval);
-
-			this.timeout = new Adw.EntryRow() {
-				title = "Timeout (seconds)",
-				text = row.settings.timeout_sec.to_string(),
-				input_purpose = Gtk.InputPurpose.DIGITS
-			};
-			this.timeout.get_delegate().insert_text.connect((input, text, length, ref position) => {
-				if (!GLib.Regex.match_simple("\\A[0-9]+\\z", text)) {
-					GLib.Signal.stop_emission_by_name(input, "insert-text");
-				}
-			});
-			timing.add(this.timeout);
-
-			this.retry = new Adw.EntryRow() {
-				title = "Retry after (seconds)",
-				text = row.settings.retry_interval_sec.to_string(),
-				input_purpose = Gtk.InputPurpose.DIGITS
-			};
-			this.retry.get_delegate().insert_text.connect((input, text, length, ref position) => {
-				if (!GLib.Regex.match_simple("\\A[0-9]+\\z", text)) {
-					GLib.Signal.stop_emission_by_name(input, "insert-text");
-				}
-			});
-			timing.add(this.retry);
-
-			this.attempts = new Adw.EntryRow() {
-				title = "Max attempts",
-				text = row.settings.max_check_attempts.to_string(),
-				input_purpose = Gtk.InputPurpose.DIGITS
-			};
-			this.attempts.get_delegate().insert_text.connect((input, text, length, ref position) => {
-				if (!GLib.Regex.match_simple("\\A[0-9]+\\z", text)) {
-					GLib.Signal.stop_emission_by_name(input, "insert-text");
-				}
-			});
-			timing.add(this.attempts);
-
-			this.enabled.bind_property("active", timing, "visible", GLib.BindingFlags.SYNC_CREATE);
-			settings.append(timing);
-
-			this.assets = new Argus.Controller.Tab.Monitoring.EditAssets(app, row.check_name);
-			this.enabled.bind_property("active", this.assets.store, "global-enabled", GLib.BindingFlags.SYNC_CREATE);
+			this.settings = new Argus.Controller.Tab.Monitoring.EditSettings(
+				new Argus.Shared.SQT.MonitorService());
+			this.assets = new Argus.Controller.Tab.Monitoring.EditAssets(app);
+			this.machine = new Argus.Controller.Tab.Monitoring.EditMachine();
+			this.settings.bind_property("service-enabled", this.assets.store, "global-enabled",
+				GLib.BindingFlags.SYNC_CREATE);
 			var pages = new Gtk.Stack() {
 				hexpand = true,
 				vexpand = true,
 				transition_type = Gtk.StackTransitionType.CROSSFADE
 			};
-			pages.add_titled(new Gtk.ScrolledWindow() {
-				child = settings
-			}, "settings", "Settings");
+			var icons = new Gee.HashMap<string, Gtk.ListBoxRow>();
+			var page_rows = new Gee.HashMap<string, Gtk.ListBoxRow>();
+			var icon_list = new Gtk.ListBox() {
+				selection_mode = Gtk.SelectionMode.SINGLE,
+				activate_on_single_click = true,
+				css_classes = { "navigation-sidebar" },
+				vexpand = true,
+				hexpand = false
+			};
+			var list = new Gtk.ListBox() {
+				selection_mode = Gtk.SelectionMode.SINGLE,
+				activate_on_single_click = true,
+				css_classes = { "navigation-sidebar" },
+				vexpand = true,
+				hexpand = true
+			};
+			var settings_page = new Gtk.ScrolledWindow() {
+				child = this.settings
+			};
+			pages.add_titled(settings_page, "settings", "Settings");
+			this.settings_stack = pages.get_page(settings_page);
+			var settings_icon = new Gtk.ListBoxRow() {
+				name = "settings",
+				child = new Gtk.Image.from_icon_name("preferences-system-symbolic") {
+					pixel_size = 16,
+					halign = Gtk.Align.CENTER,
+					valign = Gtk.Align.CENTER
+				}
+			};
+			icon_list.append(settings_icon);
+			icons.set("settings", settings_icon);
+			var settings_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+				margin_top = 6,
+				margin_bottom = 6,
+				margin_start = 12,
+				margin_end = 12
+			};
+			settings_box.append(new Gtk.Image.from_icon_name("preferences-system-symbolic") {
+				pixel_size = 16,
+				valign = Gtk.Align.CENTER
+			});
+			var settings_label = new Gtk.Label("Settings") {
+				xalign = 0,
+				hexpand = true
+			};
+			settings_box.append(settings_label);
+			var settings_row = new Gtk.ListBoxRow() {
+				name = "settings",
+				child = settings_box
+			};
+			list.append(settings_row);
+			page_rows.set("settings", settings_row);
 			pages.add_titled(this.assets, "assets", "Assets");
+			var assets_icon = new Gtk.ListBoxRow() {
+				name = "assets",
+				child = new Gtk.Image.from_icon_name("computer-symbolic") {
+					pixel_size = 16,
+					halign = Gtk.Align.CENTER,
+					valign = Gtk.Align.CENTER
+				}
+			};
+			icon_list.append(assets_icon);
+			icons.set("assets", assets_icon);
+			var assets_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+				margin_top = 6,
+				margin_bottom = 6,
+				margin_start = 12,
+				margin_end = 12
+			};
+			assets_box.append(new Gtk.Image.from_icon_name("computer-symbolic") {
+				pixel_size = 16,
+				valign = Gtk.Align.CENTER
+			});
+			assets_box.append(new Gtk.Label("Assets") {
+				xalign = 0,
+				hexpand = true
+			});
+			var assets_row = new Gtk.ListBoxRow() {
+				name = "assets",
+				child = assets_box
+			};
+			list.append(assets_row);
+			page_rows.set("assets", assets_row);
+			var machine_page = new Gtk.ScrolledWindow() {
+				child = this.machine
+			};
+			pages.add_titled(machine_page, "machine", "");
+			var machine_stack = pages.get_page(machine_page);
+			machine_stack.visible = false;
+			var machine_icon = new Gtk.ListBoxRow() {
+				name = "machine",
+				visible = false,
+				child = new Gtk.Image.from_icon_name("preferences-system-symbolic") {
+					pixel_size = 16,
+					halign = Gtk.Align.CENTER,
+					valign = Gtk.Align.CENTER
+				}
+			};
+			icon_list.append(machine_icon);
+			icons.set("machine", machine_icon);
+			var machine_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+				margin_top = 6,
+				margin_bottom = 6,
+				margin_start = 12,
+				margin_end = 12
+			};
+			machine_box.append(new Gtk.Image.from_icon_name("preferences-system-symbolic") {
+				pixel_size = 16,
+				valign = Gtk.Align.CENTER
+			});
+			var machine_label = new Gtk.Label("") {
+				xalign = 0,
+				hexpand = true
+			};
+			machine_box.append(machine_label);
+			var machine_row = new Gtk.ListBoxRow() {
+				name = "machine",
+				visible = false,
+				child = machine_box
+			};
+			list.append(machine_row);
+			var machine_head = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				visible = false,
+				css_classes = { "edit-monitor-machine-head" }
+			};
+			machine_head.append(new Gtk.Separator(Gtk.Orientation.HORIZONTAL) {
+				hexpand = true
+			});
+			var machine_back = new Gtk.Button.with_label("Close") {
+				halign = Gtk.Align.START,
+				margin_top = 6,
+				margin_bottom = 6,
+				margin_start = 12,
+				margin_end = 12,
+				visible = false,
+				css_classes = { "flat" }
+			};
+			var machine_back_hold = new Argus.Controller.Widget.HoldButton() {
+				label = "Close",
+				icon_name = "window-close-symbolic",
+				halign = Gtk.Align.START,
+				margin_start = 12,
+				margin_end = 12,
+				margin_bottom = 6,
+				visible = false
+			};
+			machine_head.append(machine_back);
+			machine_head.append(machine_back_hold);
+			machine_row.set_header(machine_head);
+			page_rows.set("machine", machine_row);
 			body.append(pages);
 
-			var content_title = new Adw.WindowTitle("Settings", row.check_name);
+			var content_title = new Adw.WindowTitle("Settings", "");
 			var content_bar = new Adw.ToolbarView() {
 				vexpand = true,
 				hexpand = true
@@ -191,54 +336,6 @@ namespace Argus.Controller.Dialog
 				visible = false,
 				css_classes = { "flat" }
 			};
-			var icon_list = new Gtk.ListBox() {
-				selection_mode = Gtk.SelectionMode.SINGLE,
-				activate_on_single_click = true,
-				css_classes = { "navigation-sidebar" },
-				vexpand = true,
-				hexpand = false
-			};
-			var list = new Gtk.ListBox() {
-				selection_mode = Gtk.SelectionMode.SINGLE,
-				activate_on_single_click = true,
-				css_classes = { "navigation-sidebar" },
-				vexpand = true,
-				hexpand = true
-			};
-			var stack_pages = pages.get_pages();
-			for (var i = 0u; i < stack_pages.get_n_items(); i++) {
-				var page = (Gtk.StackPage) stack_pages.get_item(i);
-				var icon_name = "preferences-system-symbolic";
-				if (page.name == "assets") {
-					icon_name = "computer-symbolic";
-				}
-				icon_list.append(new Gtk.ListBoxRow() {
-					name = page.name,
-					child = new Gtk.Image.from_icon_name(icon_name) {
-						pixel_size = 16,
-						halign = Gtk.Align.CENTER,
-						valign = Gtk.Align.CENTER
-					}
-				});
-				var row_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
-					margin_top = 6,
-					margin_bottom = 6,
-					margin_start = 12,
-					margin_end = 12
-				};
-				row_box.append(new Gtk.Image.from_icon_name(icon_name) {
-					pixel_size = 16,
-					valign = Gtk.Align.CENTER
-				});
-				row_box.append(new Gtk.Label(page.title) {
-					xalign = 0,
-					hexpand = true
-				});
-				list.append(new Gtk.ListBoxRow() {
-					name = page.name,
-					child = row_box
-				});
-			}
 			var rail = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
 				width_request = 48,
 				vexpand = true,
@@ -304,8 +401,8 @@ namespace Argus.Controller.Dialog
 					split.show_sidebar = false;
 				}
 				content_title.title = page_title;
-				var icon_row = icon_list.get_row_at_index(page_row.get_index());
-				if (icon_list.get_selected_row() != icon_row) {
+				var icon_row = icons.get(page_row.name);
+				if (icon_row != null && icon_list.get_selected_row() != icon_row) {
 					icon_list.select_row(icon_row);
 				}
 			});
@@ -321,12 +418,52 @@ namespace Argus.Controller.Dialog
 				if (page_row == null) {
 					return;
 				}
-				var text_row = list.get_row_at_index(page_row.get_index());
-				if (list.get_selected_row() != text_row) {
+				var text_row = page_rows.get(page_row.name);
+				if (text_row != null && list.get_selected_row() != text_row) {
 					list.select_row(text_row);
 				}
 			});
-			list.select_row(list.get_row_at_index(0));
+			this.pages = pages;
+			this.list = list;
+			this.page_rows = page_rows;
+			this.settings_label = settings_label;
+			this.machine_label = machine_label;
+			this.machine_stack = machine_stack;
+			this.machine_head = machine_head;
+			this.machine_back = machine_back;
+			this.machine_back_hold = machine_back_hold;
+			this.machine_icon = machine_icon;
+			this.machine_row = machine_row;
+			this.content_title = content_title;
+			this.bind_property("machine-name", this.machine_label, "label",
+				GLib.BindingFlags.SYNC_CREATE);
+			this.bind_property("machine-name", this.machine_stack, "title",
+				GLib.BindingFlags.SYNC_CREATE);
+			this.bind_property("machine-name", this.machine_stack, "visible",
+				GLib.BindingFlags.SYNC_CREATE,
+				(binding, from, ref to) => {
+					to.set_boolean(from.get_string() != "");
+					return true;
+				});
+			this.machine_stack.bind_property("visible", this.machine_head, "visible",
+				GLib.BindingFlags.SYNC_CREATE);
+			this.machine_stack.bind_property("visible", this.machine_icon, "visible",
+				GLib.BindingFlags.SYNC_CREATE);
+			this.machine_stack.bind_property("visible", this.machine_row, "visible",
+				GLib.BindingFlags.SYNC_CREATE);
+			this.bind_property("machine-name", this.settings_label, "label",
+				GLib.BindingFlags.SYNC_CREATE,
+				(binding, from, ref to) => {
+					var title = "Global settings";
+					if (from.get_string() == "") {
+						title = "Settings";
+					}
+					to.set_string(title);
+					return true;
+				});
+			this.settings_label.bind_property("label", this.settings_stack, "title",
+				GLib.BindingFlags.SYNC_CREATE);
+			list.select_row(page_rows.get("settings"));
 			var flag = GLib.Value(GLib.Type.BOOLEAN);
 			flag.set_boolean(true);
 			var breakpoint = new Adw.Breakpoint(new Adw.BreakpointCondition.length(
@@ -366,62 +503,284 @@ namespace Argus.Controller.Dialog
 				icon_name = "process-stop-symbolic",
 				visible = false
 			};
-			var save = new Gtk.Button.with_label("Save") { css_classes = { "suggested-action" } };
-			var buttons = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
-				halign = Gtk.Align.END,
-				vexpand = false
+			this.bottom_back = new Gtk.Button.with_label("Close") {
+				visible = false
 			};
+			this.bottom_back_hold = new Argus.Controller.Widget.HoldButton() {
+				label = "Close",
+				icon_name = "window-close-symbolic",
+				visible = false
+			};
+			this.save_button = new Gtk.Button.with_label("Save") {
+				css_classes = { "suggested-action" }
+			};
+			this.save_close = new Gtk.Button.with_label("Save and Close") {
+				visible = false,
+				css_classes = { "suggested-action" }
+			};
+			var buttons = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+				hexpand = true
+			};
+			buttons.append(this.bottom_back);
+			buttons.append(this.bottom_back_hold);
+			buttons.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+				hexpand = true
+			});
 			buttons.append(this.cancel);
 			buttons.append(this.hold);
-			buttons.append(save);
+			buttons.append(this.save_button);
+			buttons.append(this.save_close);
 			body.append(buttons);
+			this.bind_property("show-machine-close", this.machine_back, "visible", GLib.BindingFlags.SYNC_CREATE);
+			this.bind_property("show-machine-close", this.bottom_back, "visible", GLib.BindingFlags.SYNC_CREATE);
+			this.bind_property("show-machine-hold", this.machine_back_hold, "visible", GLib.BindingFlags.SYNC_CREATE);
+			this.bind_property("show-machine-hold", this.bottom_back_hold, "visible", GLib.BindingFlags.SYNC_CREATE);
+			this.bind_property("show-cancel", this.cancel, "visible", GLib.BindingFlags.SYNC_CREATE);
+			this.bind_property("show-discard", this.hold, "visible", GLib.BindingFlags.SYNC_CREATE);
+			this.bind_property("show-save-close", this.save_close, "visible", GLib.BindingFlags.SYNC_CREATE);
+			this.notify["show-save-close"].connect(() => {
+				if (this.show_save_close) {
+					this.save_button.remove_css_class("suggested-action");
+					return;
+				}
+				this.save_button.add_css_class("suggested-action");
+			});
 			this.toasts = new Adw.ToastOverlay() {
 				child = split
 			};
 			this.child = this.toasts;
 
-			this.cancel.clicked.connect(() => { this.close(); });
-			this.hold.short_click.connect(this.warn_discard);
-			this.hold.confirmed.connect(() => { this.force_close(); });
-			this.close_attempt.connect(this.warn_discard);
-			this.description.changed.connect(this.update_dirty);
-			this.enabled.toggled.connect(this.update_dirty);
-			this.interval.changed.connect(this.update_dirty);
-			this.interval_unit.notify["selected"].connect(() => { this.update_dirty(); });
-			this.timeout.changed.connect(this.update_dirty);
-			this.retry.changed.connect(this.update_dirty);
-			this.attempts.changed.connect(this.update_dirty);
-			this.assets.store.notify["dirty"].connect(() => { this.update_dirty(); });
-			save.clicked.connect(this.save);
+			this.closed.connect(() => {
+				this.showing = false;
+			});
+			this.cancel.clicked.connect(() => {
+				this.close();
+			});
+			this.hold.short_click.connect(() => {
+				if (!this.toasts.sensitive) {
+					return;
+				}
+				this.toasts.add_toast(new Adw.Toast("All changes will be lost. Press and hold to cancel."));
+			});
+			this.hold.confirmed.connect(() => {
+				this.force_close();
+			});
+			this.close_attempt.connect(() => {
+				if (!this.toasts.sensitive) {
+					return;
+				}
+				this.toasts.add_toast(new Adw.Toast("All changes will be lost. Press and hold to cancel."));
+			});
+			this.settings.changed.connect(() => {
+				this.update_dirty();
+			});
+			this.machine.fields.changed.connect(() => {
+				this.update_dirty();
+			});
+			this.machine.override_settings.toggled.connect(() => {
+				this.update_dirty();
+			});
+			this.assets.store.notify["dirty"].connect(() => {
+				this.update_dirty();
+			});
+			this.assets.action_confirmed.connect((asset_row) => {
+				this.pick_machine((Argus.Shared.SQV.MonitorAsset) asset_row);
+			});
+			this.machine_back.clicked.connect(() => {
+				this.loading = true;
+				this.check_id = 0;
+				this.assets.store.editing_check_id = 0;
+				this.machine_overridden = false;
+				this.machine_saved = new Argus.Shared.SQT.MonitorService();
+				this.machine.fill(this.row.settings);
+				this.machine_name = "";
+				this.list.select_row(this.page_rows.get("assets"));
+				this.loading = false;
+				this.update_dirty();
+			});
+			this.bottom_back.clicked.connect(() => {
+				this.loading = true;
+				this.check_id = 0;
+				this.assets.store.editing_check_id = 0;
+				this.machine_overridden = false;
+				this.machine_saved = new Argus.Shared.SQT.MonitorService();
+				this.machine.fill(this.row.settings);
+				this.machine_name = "";
+				this.list.select_row(this.page_rows.get("assets"));
+				this.loading = false;
+				this.update_dirty();
+			});
+			this.machine_back_hold.short_click.connect(() => {
+				if (!this.toasts.sensitive) {
+					return;
+				}
+				this.toasts.add_toast(new Adw.Toast("Save first. Press and hold to close."));
+			});
+			this.bottom_back_hold.short_click.connect(() => {
+				if (!this.toasts.sensitive) {
+					return;
+				}
+				this.toasts.add_toast(new Adw.Toast("Save first. Press and hold to close."));
+			});
+			this.machine_back_hold.confirmed.connect(() => {
+				this.loading = true;
+				this.check_id = 0;
+				this.assets.store.editing_check_id = 0;
+				this.machine_overridden = false;
+				this.machine_saved = new Argus.Shared.SQT.MonitorService();
+				this.machine.fill(this.row.settings);
+				this.machine_name = "";
+				this.list.select_row(this.page_rows.get("assets"));
+				this.loading = false;
+				this.update_dirty();
+			});
+			this.bottom_back_hold.confirmed.connect(() => {
+				this.loading = true;
+				this.check_id = 0;
+				this.assets.store.editing_check_id = 0;
+				this.machine_overridden = false;
+				this.machine_saved = new Argus.Shared.SQT.MonitorService();
+				this.machine.fill(this.row.settings);
+				this.machine_name = "";
+				this.list.select_row(this.page_rows.get("assets"));
+				this.loading = false;
+				this.update_dirty();
+			});
+			this.save_button.clicked.connect(() => {
+				this.close_after_save = this.check_id < 1 || !this.from_global;
+				this.assets_after_save = false;
+				this.save();
+			});
+			this.save_close.clicked.connect(() => {
+				this.close_after_save = false;
+				this.assets_after_save = true;
+				this.save();
+			});
 		}
 
 		/**
-		 * Show hold-to-cancel only while either page has unsaved edits.
+		 * Load one check and show the dialog.
+		 *
+		 * An empty machine name hides the machine page. A name shows
+		 * that page, selects it, and renames Settings to Global
+		 * settings. A check id lets Save write that machine's row.
+		 *
+		 * @param parent the page the dialog is shown over
+		 * @param row selected check and its current defaults
+		 * @param machine_name Assets Machine column, or empty
+		 * @param check_id monitor_check id, or zero for a global open
+		 * @param machine_settings stored override, or null to follow the global values
+		 */
+		public void open(
+			Gtk.Widget parent,
+			Argus.Shared.SQV.MonitorSummary row,
+			string machine_name = "",
+			int64 check_id = 0,
+			Argus.Shared.SQT.MonitorService? machine_settings = null
+		) {
+			if (this.showing) {
+				return;
+			}
+			this.loading = true;
+			this.row = row;
+			this.from_global = machine_name == "";
+			this.check_id = 0;
+			this.settings.fill(row.settings);
+			this.machine.fill(row.settings);
+			if (machine_settings != null) {
+				this.machine_saved = machine_settings;
+				this.machine.show_override(row.settings, machine_settings);
+			}
+			this.machine_overridden = machine_settings != null;
+			this.check_id = check_id;
+			this.assets.store.editing_check_id = check_id;
+			this.error.visible = false;
+			this.toasts.sensitive = true;
+			this.content_title.subtitle = row.check_name;
+			this.list.unselect_all();
+			var opening_name = this.from_global ? "settings" : "machine";
+			this.machine_name = machine_name;
+			this.loading = false;
+			this.list.select_row(this.page_rows.get(opening_name));
+			this.update_dirty();
+			this.assets.store.load.begin(row.check_name);
+			this.showing = true;
+			this.present(parent);
+		}
+
+		/**
+		 * Recompute the action flags. The buttons follow those
+		 * properties.
 		 */
 		private void update_dirty()
 		{
-			var seconds_per_unit = this.interval_units[this.interval_unit.selected];
-			var dirty = this.assets.store.dirty ||
-				this.description.text != this.row.settings.service_description ||
-				this.enabled.active != (this.row.settings.enabled == 1) ||
-				this.row.settings.check_interval_sec % seconds_per_unit != 0 ||
-				this.interval.text != (this.row.settings.check_interval_sec / seconds_per_unit).to_string() ||
-				this.timeout.text != this.row.settings.timeout_sec.to_string() ||
-				this.retry.text != this.row.settings.retry_interval_sec.to_string() ||
-				this.attempts.text != this.row.settings.max_check_attempts.to_string();
-			this.cancel.visible = !dirty;
-			this.hold.visible = dirty;
-			this.can_close = !dirty;
+			if (this.loading) {
+				return;
+			}
+			this.machine_picked = this.from_global && this.check_id > 0;
+			this.machine_form_dirty = false;
+			if (this.check_id > 0 &&
+				this.machine.override_settings.active != this.machine_overridden) {
+				this.machine_form_dirty = true;
+			}
+			if (this.check_id > 0 && this.machine.override_settings.active &&
+				!this.machine.fields.matches(this.machine_saved)) {
+				this.machine_form_dirty = true;
+			}
+			this.form_dirty = this.assets.store.dirty ||
+				!this.settings.matches(this.row.settings) ||
+				this.machine_form_dirty;
+			this.show_machine_close = this.machine_picked && !this.machine_form_dirty;
+			this.show_machine_hold = this.machine_picked && this.machine_form_dirty;
+			this.show_cancel = !this.machine_picked && !this.form_dirty;
+			this.show_discard = !this.machine_picked && this.form_dirty;
+			this.show_save_close = this.machine_picked;
+			this.can_close = !this.form_dirty;
 		}
 
 		/**
-		 * Explain how to discard changes when the dialog is editable.
+		 * Open one machine from the Assets edit icon.
+		 *
+		 * A dirty machine stays put until it is saved or the hold
+		 * completes. That row's edit icon hides while it is open.
+		 *
+		 * @param asset the machine row that was clicked
 		 */
-		private void warn_discard()
+		private void pick_machine(Argus.Shared.SQV.MonitorAsset asset)
 		{
-			if (this.toasts.sensitive) {
-				this.toasts.add_toast(new Adw.Toast("All changes will be lost. Press and hold to cancel."));
+			if (!this.from_global) {
+				return;
 			}
+			if (this.machine_form_dirty) {
+				if (this.toasts.sensitive) {
+					this.toasts.add_toast(new Adw.Toast("Save first. Press and hold to close."));
+				}
+				return;
+			}
+			this.loading = true;
+			this.check_id = 0;
+			this.machine_saved = new Argus.Shared.SQT.MonitorService();
+			this.machine_overridden = false;
+			this.machine_name = asset.machine;
+			this.machine.fill(this.row.settings);
+			if (asset.overriding) {
+				var saved = new Argus.Shared.SQT.MonitorService() {
+					check_id = asset.check_id,
+					service_description = asset.override_description,
+					check_interval_sec = asset.override_interval,
+					timeout_sec = asset.override_timeout,
+					retry_interval_sec = asset.override_retry,
+					max_check_attempts = asset.override_attempts
+				};
+				this.machine_saved = saved;
+				this.machine_overridden = true;
+				this.machine.show_override(this.row.settings, saved);
+			}
+			this.check_id = asset.check_id;
+			this.assets.store.editing_check_id = asset.check_id;
+			this.loading = false;
+			this.list.select_row(this.machine_row);
+			this.update_dirty();
 		}
 
 		/**
@@ -429,37 +788,27 @@ namespace Argus.Controller.Dialog
 		 */
 		private void save()
 		{
-			var seconds_per_unit = this.interval_units[this.interval_unit.selected];
-			int64 interval_count;
-			try {
-				int64.from_string(this.interval.text, out interval_count, 10, 1, int64.MAX / seconds_per_unit);
-			} catch (GLib.NumberParserError e) {
-				this.error.label = "Check interval must be a whole number from 1 to " +
-					(int64.MAX / seconds_per_unit).to_string() + " in the selected unit.";
-				this.error.visible = true;
-				return;
-			}
-			var timeout_sec = (int64) 0;
-			var retry_sec = (int64) 0;
-			var max_attempts = (int64) 0;
-			try {
-				int64.from_string(this.timeout.text, out timeout_sec);
-				int64.from_string(this.retry.text, out retry_sec);
-				int64.from_string(this.attempts.text, out max_attempts);
-			} catch (GLib.NumberParserError e) {
-				this.error.label = "Enter whole numbers for timing and attempts.";
-				this.error.visible = true;
-				return;
-			}
 			var edited = new Argus.Shared.SQT.MonitorService() {
-				check_name = this.row.check_name,
-				service_description = this.description.text,
-				enabled = this.enabled.active ? 1 : 0,
-				check_interval_sec = interval_count * seconds_per_unit,
-				timeout_sec = timeout_sec,
-				retry_interval_sec = retry_sec,
-				max_check_attempts = max_attempts
+				check_name = this.row.check_name
 			};
+			string message;
+			if (!this.settings.collect(edited, out message)) {
+				this.error.label = message;
+				this.error.visible = true;
+				return;
+			}
+			this.pending_machine = new Argus.Shared.SQT.MonitorService() {
+				check_id = this.check_id
+			};
+			if (this.check_id > 0 && !this.machine.override_settings.active) {
+				this.pending_machine.check_interval_sec = 0;
+			}
+			if (this.check_id > 0 && this.machine.override_settings.active &&
+				!this.machine.fields.collect(this.pending_machine, out message)) {
+				this.error.label = message;
+				this.error.visible = true;
+				return;
+			}
 			this.error.visible = false;
 			this.toasts.sensitive = false;
 			this.can_close = false;
@@ -476,9 +825,82 @@ namespace Argus.Controller.Dialog
 					this.error.visible = true;
 					return;
 				}
-				this.saved();
-				this.force_close();
+				if (this.pending_machine.check_id < 1) {
+					this.finish_save(edited, false, this.pending_machine);
+					return;
+				}
+				var machine_row = this.pending_machine;
+				this.pending_machine = new Argus.Shared.SQT.MonitorService();
+				this.app.rpc.call.begin(new OLLMrpc.Request() {
+					method = "MonitorService.machine",
+					args = OLLMrpc.args("o", machine_row)
+				}, (machine_obj, machine_result) => {
+					try {
+						this.app.rpc.call.end(machine_result);
+					} catch (GLib.Error machine_error) {
+						this.toasts.sensitive = true;
+						this.update_dirty();
+						this.error.label = machine_error.message;
+						this.error.visible = true;
+						return;
+					}
+					this.finish_save(edited, true, machine_row);
+				});
 			});
+		}
+
+		/**
+		 * Apply a successful save to the open dialog.
+		 *
+		 * Save and Close returns to Assets. Save on a machine picked
+		 * from Assets stays on that machine. Any other save closes
+		 * the dialog.
+		 *
+		 * @param edited the global row that was written
+		 * @param wrote_machine true when a machine row was written
+		 * @param machine_written that machine row, ignored otherwise
+		 */
+		private void finish_save(
+			Argus.Shared.SQT.MonitorService edited,
+			bool wrote_machine,
+			Argus.Shared.SQT.MonitorService machine_written
+		) {
+			this.row.settings.service_description = edited.service_description;
+			this.row.settings.enabled = edited.enabled;
+			this.row.settings.check_interval_sec = edited.check_interval_sec;
+			this.row.settings.timeout_sec = edited.timeout_sec;
+			this.row.settings.retry_interval_sec = edited.retry_interval_sec;
+			this.row.settings.max_check_attempts = edited.max_check_attempts;
+			this.assets.store.accept();
+			if (wrote_machine) {
+				var overriding = machine_written.check_interval_sec > 0;
+				this.machine_overridden = overriding;
+				this.machine_saved = new Argus.Shared.SQT.MonitorService();
+				if (overriding) {
+					this.machine_saved = machine_written;
+				}
+				this.assets.store.note_override(machine_written.check_id, overriding, machine_written);
+			}
+			this.saved();
+			this.toasts.sensitive = true;
+			if (this.assets_after_save) {
+				this.loading = true;
+				this.check_id = 0;
+				this.assets.store.editing_check_id = 0;
+				this.machine_overridden = false;
+				this.machine_saved = new Argus.Shared.SQT.MonitorService();
+				this.machine.fill(this.row.settings);
+				this.machine_name = "";
+				this.list.select_row(this.page_rows.get("assets"));
+				this.loading = false;
+				this.update_dirty();
+				return;
+			}
+			if (this.close_after_save) {
+				this.force_close();
+				return;
+			}
+			this.update_dirty();
 		}
 	}
 }

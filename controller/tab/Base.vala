@@ -567,8 +567,8 @@ namespace Argus.Controller.Tab
 		 *    {@link action_confirmed} and is disabled during refresh.
 		 *  * ''check'' displays a boolean row property and emits
 		 *    {@link toggle_changed} for user changes.
-		 *  * ''edit-preview'' is an inactive edit icon shown when its
-		 *    boolean row property is true.
+		 *  * ''edit-preview'' is an edit icon shown when its boolean
+		 *    row property is true. A click emits {@link action_confirmed}.
 		 *  * ''status'' is a centered circle. If the row has a
 		 *    ''tooltip-<name>'' string property, it is used as the
 		 *    mouseover tooltip.
@@ -673,13 +673,19 @@ namespace Argus.Controller.Tab
 						break;
 
 					case "edit-preview":
-						item.child = new Gtk.Button.from_icon_name("document-edit-symbolic") {
+						var preview = new Gtk.Button.from_icon_name("document-edit-symbolic") {
 							halign = Gtk.Align.CENTER,
 							valign = Gtk.Align.CENTER,
+							tooltip_text = "Edit",
 							css_classes = { "flat" },
-							sensitive = false,
 							visible = false
 						};
+						preview.clicked.connect(() => {
+							if (item.item != null) {
+								this.action_confirmed((GLib.Object) item.item);
+							}
+						});
+						item.child = preview;
 						break;
 
 					case "install":

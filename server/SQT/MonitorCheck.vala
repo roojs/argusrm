@@ -190,6 +190,18 @@ namespace Argus.Server.SQT
 					if (machine.deleted_dt == 0 && machine.enabled == -1) {
 						row.enabled = 0;
 					}
+					if (machine.deleted_dt == 0 && (
+						machine.service_description != "" ||
+						machine.check_interval_sec != 300 ||
+						machine.timeout_sec != 10 ||
+						machine.retry_interval_sec != 60 ||
+						machine.max_check_attempts != 3)) {
+						row.service_description = machine.service_description;
+						row.check_interval_sec = machine.check_interval_sec;
+						row.timeout_sec = machine.timeout_sec;
+						row.retry_interval_sec = machine.retry_interval_sec;
+						row.max_check_attempts = machine.max_check_attempts;
+					}
 					changed = changed || machine.added_dt >= since ||
 						machine.updated_dt >= since || machine.deleted_dt >= since;
 				}
@@ -357,6 +369,28 @@ namespace Argus.Server.SQT
 						CAST(agent.id AS TEXT)) AS view_machine,
 					monitor_service.check_name AS view_check_name,
 					monitor_service.service_description AS view_service_description,
+					COALESCE(monitor_service.check_interval_sec, 300) AS view_interval,
+					COALESCE(monitor_service.timeout_sec, 10) AS view_timeout,
+					COALESCE(monitor_service.retry_interval_sec, 60) AS view_retry,
+					COALESCE(monitor_service.max_check_attempts, 3) AS view_attempts,
+					CASE
+						WHEN monitor_service.enabled = 1 THEN 1
+						ELSE 0
+					END AS view_global_enabled,
+					CASE
+						WHEN override.id IS NULL THEN 0
+						WHEN override.service_description = '' AND
+							override.check_interval_sec = 300 AND
+							override.timeout_sec = 10 AND
+							override.retry_interval_sec = 60 AND
+							override.max_check_attempts = 3 THEN 0
+						ELSE 1
+					END AS view_overriding,
+					COALESCE(override.service_description, '') AS view_override_description,
+					COALESCE(override.check_interval_sec, 0) AS view_override_interval,
+					COALESCE(override.timeout_sec, 0) AS view_override_timeout,
+					COALESCE(override.retry_interval_sec, 0) AS view_override_retry,
+					COALESCE(override.max_check_attempts, 0) AS view_override_attempts,
 					monitor_state.current_state,
 					monitor_state.hard_state,
 					monitor_state.issue_since_ts,
@@ -373,6 +407,9 @@ namespace Argus.Server.SQT
 				JOIN
 					monitor_check ON monitor_check.agent_id = monitor_state.agent_id AND
 						monitor_check.check_name = monitor_service.check_name
+				LEFT JOIN
+					monitor_service AS override ON override.check_id = monitor_check.id AND
+						override.deleted_dt = 0
 				WHERE
 					monitor_state.current_state > $((int) Argus.Shared.Monitoring.CheckStatus.OK) AND
 					monitor_state.deleted_dt = 0 AND
@@ -483,22 +520,44 @@ namespace Argus.Server.SQT
 					COALESCE(monitor_state.received_ts, 0) AS received_ts,
 					COALESCE(monitor_state.plugin_output, '') AS plugin_output,
 					monitor_check.check_name AS view_check_name,
+					COALESCE(NULLIF(agent.hostname, ''), NULLIF(agent.requester, ''),
+						CAST(monitor_check.agent_id AS TEXT)) AS view_machine,
 					COALESCE(global_service.service_description, '') AS view_service_description,
+					COALESCE(global_service.check_interval_sec, 300) AS view_interval,
+					COALESCE(global_service.timeout_sec, 10) AS view_timeout,
+					COALESCE(global_service.retry_interval_sec, 60) AS view_retry,
+					COALESCE(global_service.max_check_attempts, 3) AS view_attempts,
 					CASE
 						WHEN global_service.id IS NOT NULL AND global_service.enabled = 1 THEN 1
 						ELSE 0
 					END AS view_global_enabled,
 					CASE
-						WHEN override.id IS NOT NULL THEN 1
+						WHEN override.id IS NOT NULL AND override.enabled = -1 THEN 1
 						ELSE 0
 					END AS view_forced_off,
 					CASE
 						WHEN global_service.id IS NOT NULL AND global_service.enabled = 1 AND
-							override.id IS NULL THEN 1
+							(override.id IS NULL OR override.enabled != -1) THEN 1
 						ELSE 0
-					END AS view_enabled
+					END AS view_enabled,
+					CASE
+						WHEN override.id IS NULL THEN 0
+						WHEN override.service_description = '' AND
+							override.check_interval_sec = 300 AND
+							override.timeout_sec = 10 AND
+							override.retry_interval_sec = 60 AND
+							override.max_check_attempts = 3 THEN 0
+						ELSE 1
+					END AS view_overriding,
+					COALESCE(override.service_description, '') AS view_override_description,
+					COALESCE(override.check_interval_sec, 0) AS view_override_interval,
+					COALESCE(override.timeout_sec, 0) AS view_override_timeout,
+					COALESCE(override.retry_interval_sec, 0) AS view_override_retry,
+					COALESCE(override.max_check_attempts, 0) AS view_override_attempts
 				FROM
 					monitor_check
+				LEFT JOIN
+					agent ON agent.id = monitor_check.agent_id
 				LEFT JOIN
 					monitor_service AS global_service ON global_service.check_id = 0 AND
 						global_service.agent_group_id = 0 AND
@@ -506,7 +565,7 @@ namespace Argus.Server.SQT
 						global_service.deleted_dt = 0
 				LEFT JOIN
 					monitor_service AS override ON override.check_id = monitor_check.id AND
-						override.enabled = -1 AND override.deleted_dt = 0
+						override.deleted_dt = 0
 				LEFT JOIN
 					monitor_state ON monitor_state.agent_id = monitor_check.agent_id AND
 						monitor_state.service_id = global_service.id AND

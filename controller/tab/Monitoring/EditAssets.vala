@@ -18,7 +18,7 @@ namespace Argus.Controller.Tab.Monitoring
 	 * == Example ==
 	 *
 	 * {{{
-	 * var assets = new EditAssets(app, "check_disk");
+	 * var assets = new EditAssets(app);
 	 * pages.add_titled(assets, "assets", "Assets");
 	 * }}}
 	 */
@@ -28,15 +28,14 @@ namespace Argus.Controller.Tab.Monitoring
 		private Argus.Controller.Filters.EditAssets filter;
 
 		/**
-		 * Show the available machines for one check.
+		 * Show the machine list. The check is chosen by each load.
 		 *
 		 * @param app controller process with an open server connection
-		 * @param check_name exact check name
 		 */
-		public EditAssets(Application app, string check_name)
+		public EditAssets(Application app)
 		{
 			base("monitor_edit_assets", "machine");
-			this.store = new Argus.Controller.Store.Monitoring.EditAssets(app, check_name);
+			this.store = new Argus.Controller.Store.Monitoring.EditAssets(app);
 			this.filter = new Argus.Controller.Filters.EditAssets();
 			this.column_grid(new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
@@ -51,6 +50,11 @@ namespace Argus.Controller.Tab.Monitoring
 			};
 			search.search_changed.connect((entry) => {
 				this.filter.search = entry.text;
+			});
+			this.store.notify["busy"].connect(() => {
+				if (this.store.busy) {
+					search.text = "";
+				}
 			});
 
 			var enable_all = new Gtk.Button.with_label("Enable All") {

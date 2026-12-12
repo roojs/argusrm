@@ -14,12 +14,14 @@ namespace Argus.Controller.Tab.Monitoring
 	 *
 	 * The list refreshes while this page is visible. The lower
 	 * tabs stay hidden until one issue is selected. Output lists
-	 * that issue. History stays empty.
+	 * that issue. History stays empty. Edit opens that machine's
+	 * check in Edit Monitor.
 	 */
 	public class Issues : Argus.Controller.Tab.Base
 	{
 		private Argus.Controller.Store.Monitoring.Issues store;
 		private Argus.Controller.Filters.MonitorIssues filter;
+		private Argus.Controller.Dialog.EditMonitor dialog;
 		private uint refresh_id = 0;
 
 		/**
@@ -34,6 +36,10 @@ namespace Argus.Controller.Tab.Monitoring
 			this.add_css_class("monitor-issues");
 			this.store = new Argus.Controller.Store.Monitoring.Issues(window.app);
 			this.filter = new Argus.Controller.Filters.MonitorIssues();
+			this.dialog = new Argus.Controller.Dialog.EditMonitor(window.app);
+			this.dialog.saved.connect(() => {
+				this.store.load.begin();
+			});
 			this.column_grid(new Gtk.FilterListModel(this.store, this.filter), true);
 			var selection = (Gtk.MultiSelection) this.grid.model;
 
@@ -143,6 +149,44 @@ namespace Argus.Controller.Tab.Monitoring
 			tab_row.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 				hexpand = true
 			});
+			var edit = new Gtk.Button.with_label("Edit") {
+				halign = Gtk.Align.END,
+				valign = Gtk.Align.CENTER
+			};
+			edit.clicked.connect(() => {
+				var picked = selection.get_selection();
+				if (picked.get_size() != 1) {
+					return;
+				}
+				var check = (Argus.Shared.SQT.MonitorState) selection.get_item(picked.get_nth(0));
+				var summary = new Argus.Shared.SQV.MonitorSummary() {
+					check_name = check.view_check_name,
+					service_description = check.view_service_description
+				};
+				summary.settings = new Argus.Shared.SQT.MonitorService() {
+					check_name = check.view_check_name,
+					service_description = check.view_service_description,
+					enabled = check.view_global_enabled ? 1 : 0,
+					check_interval_sec = check.view_interval,
+					timeout_sec = check.view_timeout,
+					retry_interval_sec = check.view_retry,
+					max_check_attempts = check.view_attempts
+				};
+				if (!check.view_overriding) {
+					this.dialog.open(this, summary, check.view_machine, check.check_id);
+					return;
+				}
+				this.dialog.open(this, summary, check.view_machine, check.check_id,
+					new Argus.Shared.SQT.MonitorService() {
+						check_id = check.check_id,
+						service_description = check.view_override_description,
+						check_interval_sec = check.view_override_interval,
+						timeout_sec = check.view_override_timeout,
+						retry_interval_sec = check.view_override_retry,
+						max_check_attempts = check.view_override_attempts
+					});
+			});
+			tab_row.append(edit);
 			// Placeholder. Resolve is not wired yet.
 			tab_row.append(new Gtk.Button.with_label("Resolve") {
 				halign = Gtk.Align.END,

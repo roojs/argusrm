@@ -189,6 +189,8 @@ sources = files(
 	'tab/Monitoring/Output.vala',
 	'tab/Monitoring/Services.vala',
 	'tab/Monitoring/EditAssets.vala',
+	'tab/Monitoring/EditSettings.vala',
+	'tab/Monitoring/EditMachine.vala',
 	'tab/Monitoring/Page.vala',
 	'tab/Settings.vala',
 	'tab/Tasks.vala',
