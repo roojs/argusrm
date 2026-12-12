@@ -1,6 +1,6 @@
 # Linux CLI bulk registration re-enrolls after accept and duplicates pending rows
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -49,7 +49,7 @@ None.
 
 ### Proposed fix
 
-### ✔️ Phase 1 — **8.10** bulk wait without second enroll ([`shared/Register.vala`](../../shared/Register.vala))
+### ✅ Phase 1 — **8.10** bulk wait without second enroll ([`shared/Register.vala`](../../shared/Register.vala))
 
 When the registration connection drops during `pending`, reopen with the provisional certificate and call `Offering.status`, then resume `Offering.ping` on that socket. Do not call `Offering.enroll` again in the wait loop.
 
@@ -61,12 +61,13 @@ The `while (this.verdict == 0)` branch that built a new `TlsClient` and called `
 
 On ping failure: new `TlsClient` with `server_row.tls_certificate()`, same notification handler as the first connection, then `Offering.status` (not `Offering.enroll`); continue the wait loop while still `pending`.
 
-### ✔️ Phase 2 — **6.6** server rejects queued enroll when host is already live ([`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala))
+### ✅ Phase 2 — **6.6** server rejects queued enroll when host is already live ([`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala))
 
 In the bulk `queued` path, after fingerprint **8.4**, if `hostname` matches an `agent` row with `status = 1`, reply `This machine is already registered.` and do not insert `agent_pending`.
 
 ### LLM
 
 - ✔️ 2026-12-10: Phases 1–2 applied. Verify on lab: bulk + `--request` + accept → one pending row, CLI success.
+- ✅ 2026-12-12: User confirmed the Linux CLI bulk run is done. One pending row, no second enroll.
 - ℹ️ `docs/registration-protocol.md` **8.11** two-second delay text is stale (accept before notify is intentional).
 - ℹ️ Log root on reporter machine: `/var/log/argus/`.

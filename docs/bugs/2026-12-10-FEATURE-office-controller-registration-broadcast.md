@@ -1,11 +1,10 @@
 # Office controller broadcasts registration when the server is off the LAN
 
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
-- 💩 Approve **Proposed fix → Phase 2** before Argus product code.
-- 💩 Approve OLLMchat [`2026-12-11-FEATURE-pair-publish-server-uuid.md`](../../../OLLMchat/docs/bugs/2026-12-11-FEATURE-pair-publish-server-uuid.md) before `rebroadcast_info` can use `pair_publish.server_uuid` (libocrpc change is not folded into this file).
+None.
 
 ### User reported
 
@@ -59,7 +58,7 @@
   - [`meson.build`](../../meson.build) always runs `subdir('controller')`, including on Windows.
   - [`controller/windows/Server.vala`](../../controller/windows/Server.vala) loads and stores PEM JSON through DPAPI (`win32/controller-credential.c`).
   - [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) local registration is still `#if LINUX` only. Remote PIN registration is the Windows path.
-- Phase 2 (office rebroadcast) — not implemented
+- Phase 2 (office rebroadcast) — code is in the tree; no lab run yet
 - [`controller/tab/Register/Current.vala`](../../controller/tab/Register/Current.vala) **Bulk registration** yields `Offering.has_argusrm_dns`, may show the blind-registration warning, then yields `Offering.open` with pending true.
 - [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `has_argusrm_dns` asks `Route.dns_lookup("argusrm-server.lan", addr)` for each [`broadcast_addresses()`](../../server/Offering/Network.vala) entry.
 - [`agent/windows/TrayServer.vala`](../../agent/windows/TrayServer.vala) `lan_matches` uses the same `dns_lookup` call before a bulk broadcast enroll.
@@ -87,7 +86,7 @@ None.
 - User confirmed 2026-12-11: a Windows controller runs.
 - See `2026-11-24-ISSUE-windows-controller-build.md` for the credential store and build wiring. Packaging and fleet verify there are still **Phase 2** on that report.
 
-#### Phase 2 — Initiating-controller office rebroadcast
+#### ✔️ Phase 2 — Initiating-controller office rebroadcast
 
 - **Wire:** `Offering.open` adds four trailing `as` strings on every successful open. Linux CLI callers ignore extras. PIN dialog still reads `retval[0]` as the six digits.
   - Index 0 — pairing UUID (same value as mDNS TXT `id`).
@@ -795,6 +794,7 @@ beside `windows/Browse.vala` and `windows/TunnelScan.vala` (not the shared stub)
 ### LLM
 
 - ℹ️ `docs/bug-fix-process.md`
+- ✔️ 2026-12-12: Phase 2 is in the tree (`rebroadcast_info`, open-reply tail, `RegistrationBroadcast`, start on the initiating controller, stop on close and disconnect). User asked to treat it as applied without a lab run. Lab verify is still open: office Windows controller off the server LAN, one rebroadcast, bulk and PIN.
 - ℹ️ Phase 2 fences added 2026-12-11 after user asked to review proposed code.
 - ℹ️ `2026-11-24-ISSUE-windows-controller-build.md` owns DPAPI storage and the Windows controller target.
 - ✔️ 2026-12-11: user confirmed a running Windows controller.

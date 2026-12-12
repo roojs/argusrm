@@ -1,6 +1,6 @@
 # Debian catalog refresh blocks server startup
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -59,7 +59,7 @@ None.
 
 ### Proposed fix
 
-#### Phase 1 — skip a fresh repository
+#### ✅ Phase 1 — skip a fresh repository
 
 **Why:** A sync from the last day is still the catalog we would fetch again.
 
@@ -95,7 +95,7 @@ None.
 			try {
 ```
 
-#### Phase 2 — worker thread
+#### ✅ Phase 2 — worker thread
 
 **Why:** `run_update` uses synchronous Soup. On the command-line thread it holds the process before `hold()`.
 
@@ -176,3 +176,4 @@ None.
 - ℹ️ `g_thread_unref` detaches a running thread. The `Thread` object is not stored.
 - ✔️ Applied in `server/Apt/CatalogImport.vala`, `server/Apt/CatalogRefresh.vala`, and `server/tests/apt-catalog.vala`.
 - ⏳ `ninja -C build server/argusrm-server server/argus-apt-catalog-test` stopped with `Error writing to build log: Permission denied`. The server binary was not rebuilt.
+- ✅ 2026-12-12: User closed this without a new startup run. A repository synced in the last day is skipped, and a due refresh runs on `apt-catalog` instead of the startup thread.

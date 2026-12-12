@@ -6,6 +6,9 @@ on:
       non_blocking:
         type: boolean
         default: false
+      play_bundle:
+        type: boolean
+        default: false
 
 jobs:
   android:
@@ -55,6 +58,10 @@ jobs:
           cp -a ../OLLMchat/android/local-build.local.env android/
           chmod +x scripts/android/*.sh packaging/android/*.sh
 
+      - name: Stamp Android version from the changelog
+        working-directory: argusrm
+        run: bash packaging/android/stamp-play-version.sh
+
       - name: Prepare and configure Pixiewood
         working-directory: argusrm
         env:
@@ -85,7 +92,37 @@ jobs:
           version="$(bash scripts/release/changelog.sh packaging-version)"
           cp "$source" "artifacts/ArgusController-${version}-android-arm64-debug.apk"
 
+      - name: Build signed Play app bundle
+        if: inputs.play_bundle
+        working-directory: argusrm
+        env:
+          ARGUS_UPLOAD_STORE_PASSWORD: ${{ secrets.ARGUS_UPLOAD_STORE_PASSWORD }}
+          ARGUS_UPLOAD_KEY_ALIAS: ${{ secrets.ARGUS_UPLOAD_KEY_ALIAS }}
+          ARGUS_UPLOAD_KEY_PASSWORD: ${{ secrets.ARGUS_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          store="${RUNNER_TEMP}/argus-upload.keystore"
+          echo "${{ secrets.ARGUS_UPLOAD_KEYSTORE_BASE64 }}" | base64 -d > "${store}"
+          export ARGUS_UPLOAD_STORE_FILE="${store}"
+          if [[ -z "${ANDROID_SDK_ROOT:-}" ]]; then
+            if [[ ! -e .android-sdk ]]; then
+              echo "error: Android SDK link .android-sdk is missing" >&2
+              exit 1
+            fi
+            ANDROID_SDK_ROOT="$(realpath .android-sdk)"
+            export ANDROID_SDK_ROOT
+          fi
+          bash packaging/android/sign-release-bundle.sh
+          rm -f "${store}"
+
       - uses: actions/upload-artifact@v4
         with:
           name: argusrm-android
           path: argusrm/artifacts/*.apk
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.play_bundle
+        with:
+          name: argusrm-android-aab
+          path: argusrm/artifacts/*.aab

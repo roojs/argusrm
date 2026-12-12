@@ -16,6 +16,7 @@ fi
 export PIXIEWOOD_MANIFEST="${PIXIEWOOD_MANIFEST:-$ARGUS_ROOT/packaging/android/pixiewood-argus.xml}"
 export PIXIEWOOD_USE_PIXIE="${PIXIEWOOD_USE_PIXIE:-1}"
 
+bash "$ARGUS_ROOT/packaging/android/stamp-play-version.sh"
 bash "$ARGUS_ROOT/packaging/android/stage-ollmchat-android-pins.sh"
 bash "$ARGUS_ROOT/packaging/android/check-pixie-only.sh" prebuild
 
