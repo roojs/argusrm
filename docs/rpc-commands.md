@@ -311,6 +311,16 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - A missing check is `The machine check list has changed or contains invalid choices.` Invalid timing is `Use positive timing values and a timeout of at most 4294967295 seconds.`
 - Reply `msg`: `ok`. After a write, sends [`agent.monitor_refresh`](#agentmonitor_refresh) to that agent. The schedule uses this row's description and timing when it is not a plain disable.
 
+### `MonitorResolution.save`
+
+- Socket: Unix socket or controller TLS connection. Agents cannot call it.
+- Arguments `sio`: `check_name`, then `monitor_check.id`, then the offered `Argus.MonitorResolution` rows.
+- `check_id` `0` replaces the global rows for that name. A positive `check_id` replaces that machine's rows and stores an empty `check_name`.
+- Each entry is one offered script: `script_id` and `is_automatic`. A script left out of the list is a deleted row. An empty list clears that check.
+- At most one entry has `is_automatic` set. A second one is `Only one resolution can run automatically.`
+- `check_id` below 1 with an empty name is `check name is required`. A missing machine check is `The machine check list has changed or contains invalid choices.` An unknown or repeated script is `The script list has changed or contains invalid choices.`
+- Reply `msg`: `ok`.
+
 ### `MonitorSummary.assets`
 
 - Socket: Unix socket or controller TLS connection. Agents cannot call it.

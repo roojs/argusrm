@@ -1,0 +1,6 @@
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+Script,view-file,ON,120,text,ON
+Application,app,ON,110,text,ON
+Offer,resolution-is-selected,ON,64,check,off
+Auto,resolution-is-automatic,ON,56,check,off

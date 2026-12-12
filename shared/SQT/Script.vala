@@ -49,14 +49,23 @@ namespace Argus.Shared.SQT
 		/**
 		 * File name from {@link path}, for the script column.
 		 *
-		 * A ''view_'' getter is rendered and is not stored.
+		 * An empty path uses {@link action}, so a stored script
+		 * still has a name. A ''view_'' getter is not stored.
 		 */
 		public string view_file {
 			owned get {
-				if (this.path == "") {
-					return "";
+				if (this.path != "") {
+					return GLib.Path.get_basename(this.path);
 				}
-				return GLib.Path.get_basename(this.path);
+				return this.action;
+			}
+		}
+		/**
+		 * Mouseover for the script name. The stored description.
+		 */
+		public string tooltip_view_file {
+			owned get {
+				return this.description;
 			}
 		}
 		/**

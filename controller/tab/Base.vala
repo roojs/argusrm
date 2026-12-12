@@ -571,7 +571,8 @@ namespace Argus.Controller.Tab
 		 *    row property is true. A click emits {@link action_confirmed}.
 		 *  * ''status'' is a centered circle. If the row has a
 		 *    ''tooltip-<name>'' string property, it is used as the
-		 *    mouseover tooltip.
+		 *    mouseover tooltip. A text column does the same when
+		 *    that property is set.
 		 *  * ''monitor-status'' is the Active Issues status. It shows the
 		 *    {@link Argus.Shared.Monitoring.CheckStatus} dot, or a spinner
 		 *    while that value is CHECKING.
@@ -1324,6 +1325,15 @@ namespace Argus.Controller.Tab
 						var text_label = (Gtk.Label) item.child;
 						text_label.label = shown;
 						text_label.tooltip_text = shown != "" ? shown : null;
+						var tip_prop = row.get_class().find_property("tooltip-" + name);
+						if (tip_prop != null) {
+							var tip_val = GLib.Value(GLib.Type.STRING);
+							row.get_property("tooltip-" + name, ref tip_val);
+							var tip = tip_val.get_string();
+							if (tip != null && tip != "") {
+								text_label.tooltip_text = tip;
+							}
+						}
 						if (name == "name") {
 							this.mark_explicit(text_label, row, header_column);
 						}

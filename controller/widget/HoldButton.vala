@@ -100,8 +100,6 @@ namespace Argus.Controller.Widget
 			content.append(text);
 			this.button = new Gtk.Button() {
 				child = content,
-				hexpand = true,
-				vexpand = true,
 				focus_on_click = false,
 				css_classes = { "flat" }
 			};
@@ -112,16 +110,14 @@ namespace Argus.Controller.Widget
 			});
 			this.bar = new Gtk.ProgressBar() {
 				valign = Gtk.Align.END,
-				hexpand = true,
+				halign = Gtk.Align.FILL,
 				fraction = 0,
 				visible = false,
 				can_target = false,
 				css_classes = { "hold-bar" }
 			};
 			var overlay = new Gtk.Overlay() {
-				child = this.button,
-				hexpand = true,
-				vexpand = true
+				child = this.button
 			};
 			overlay.add_overlay(this.bar);
 			this.append(overlay);

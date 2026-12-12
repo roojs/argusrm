@@ -3,7 +3,7 @@
 
 ### User decisions required
 
-- 💩 Approve **Phase 3** through **Phase 5** in **Proposed fix**. Phase 1 is already the current dialog. Phase 2 is the machine tab. Global resolutions are Phase 4. Machine resolutions are Phase 5.
+- 💩 Phase 6 stays unbuilt. An empty machine override still has no marker.
 - 💩 A machine that offers no scripts has no rows, which is the same as **Use global**. Say if an empty override needs its own marker.
 
 ### User reported
@@ -43,6 +43,13 @@
 - 🔷 The standard dialog keeps the word **Settings**. **Global settings** is reserved for the dialog that has the machine page.
 - 🔷 A wide dialog keeps **Edit Monitor** on the left column. The right header is the page name, with the check name underneath. A narrow dialog joins those three parts.
 - 🔷 Split resolutions into two phases. Global resolutions first, then the machine resolutions.
+- 🔷 Only one resolution can be automatic.
+- 🔷 When a check already offers scripts, the resolutions filter starts on Selected and hides the others. The choices are Selected, All, and each application.
+- 🔷 Phase 5 is the machine resolutions page.
+- 🔷 Phase 6 runs that automatic script once when the check changes to a problem, and records the run on the monitor status.
+- 🔷 That record is the task id on `monitor_state`. The same problem does not start another task.
+- 🔷 Active Issues shows that task when one was run. The task may have failed, and the issue can still be an error. The lower view shows the task, the history, and the last resolution's logs.
+- 🔷 Edit Monitor later gains **History** and **Graphs** pages. Graphs are not part of the first slice.
 
 ### Success scenario
 
@@ -63,6 +70,9 @@
 - A narrow dialog still omits the dropdown. Search is shown only after **Use global** is cleared.
 - The grid rows are the script library. The tick columns are **Offer** and **Auto**. There is no Play column.
 - **Offer** inserts a `monitor_resolution` row. **Auto** is the `is_automatic` column on that row. Clearing **Offer** removes the row, so `is_automatic` is not stored for a script that is not a resolution.
+- At most one **Auto** tick is on. Ticking **Auto** offers that script and clears **Auto** on the others. Clearing **Offer** clears **Auto**.
+- When that script runs, `monitor_state` stores the task id. Active Issues can open that task, its history, and the last resolution's logs while the issue is still an error.
+- Edit Monitor later adds **History** and **Graphs**. Those pages are not in the first slice of the automatic run.
 - A global row stores `check_name` and `check_id` 0. A machine row stores that machine's `monitor_check.id` in `check_id` and leaves `check_name` empty. **Use global** means the machine has no rows.
 - Both widths use this list. Below 600sp it is the menu. Wider than that, each named row keeps an icon beside the label. The separator is not a row you can select.
 
@@ -85,12 +95,12 @@
   - Store a selected resolution as a row mapping the check to a script id, with an automatic flag. Do not store a row for a script that is not selected.
   - The flag column is `is_automatic`. Booleans use an `is_` prefix.
 - Outcome
-  - The table and `Script.resolutions` are in the tree. The dialog is unchanged.
+  - The shared Resolutions page is in the dialog. Save writes `MonitorResolution.save`. One script can be automatic. The machine resolutions page and the automatic run are not built.
 
 ### Codebase observed behavior
 
 - [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) opens [`controller/dialog/EditMonitor.vala`](../../controller/dialog/EditMonitor.vala) from the Monitors grid edit icon, passing the check summary.
-- [`controller/dialog/EditMonitor.vala`](../../controller/dialog/EditMonitor.vala) title is `Edit Monitor`. The content header is the page name when the dialog is wide, and `Edit Monitor - ` plus the page name when it is narrow. The left list is **Settings** and **Assets**. Below 600sp those names move into a menu and the rail shows one icon each. Wider than that, the same icons sit beside the names.
+- [`controller/dialog/EditMonitor.vala`](../../controller/dialog/EditMonitor.vala) title is `Edit Monitor`. The content header is the page name when the dialog is wide, and `Edit Monitor - ` plus the page name when it is narrow. The left list is **Settings**, **Assets**, and **Resolutions**. Below 600sp those names move into a menu and the rail shows one icon each. Wider than that, the same icons sit beside the names. A machine open keeps that **Resolutions** row above the separator. It does not add the machine resolutions row.
 - Settings edits the description, the enabled tick, the interval, the timeout, the retry, and the max attempts. Save calls `MonitorService.save` with that global row and the Assets changes.
 - [`controller/tab/Monitoring/EditAssets.vala`](../../controller/tab/Monitoring/EditAssets.vala) lists machines for the check. **Use Default** follows the global row. Clearing it disables the check on that machine.
 - [`controller/tab/Asset/Machine/Monitors.vala`](../../controller/tab/Asset/Machine/Monitors.vala) is the per-machine grid. Its **Edit** column is a live edit button. The page does not connect `action_confirmed`, so the button does not open a dialog. The class comment says Edit is shown and does not open a dialog.
@@ -110,7 +120,7 @@ None.
 
 ### Proposed fix
 
-- Five phases. Phase 1 is the standard dialog and keeps the word **Settings**. Phase 2 adds the machine page and renames that shared page to **Global settings**. Phase 3 hooks the firing points. Phase 4 is the shared resolutions page. Phase 5 is the machine resolutions page.
+- Six phases. Phase 1 is the standard dialog and keeps the word **Settings**. Phase 2 adds the machine page and renames that shared page to **Global settings**. Phase 3 hooks the firing points. Phase 4 is the shared resolutions page. Phase 5 is the machine resolutions page. Phase 6 runs the one automatic script when the check fails.
 - [`shared/SQT/MonitorResolution.vala`](../../shared/SQT/MonitorResolution.vala) and `Script.resolutions` are already applied. Phase 4 and Phase 5 use them.
 - One `EditMonitor` dialog. A machine open adds a separator and the machine page. It does not open a second window.
 
@@ -218,22 +228,24 @@ Narrow, Android. The list is the menu. The machine name page is showing.
 - Clearing the tick and saving clears that override. A disable row stays, with the column defaults.
 - The agent schedule uses that description and timing when the row is not a plain disable. This phase does not add **Resolutions** and does not write `monitor_resolution`.
 
-#### Phase 4 — Global resolutions
+#### ✔️ Phase 4 — Global resolutions
 
 - Why: the shared resolutions page is its own pass, after the settings dialog and its firing points.
-- Where: [`controller/dialog/EditMonitor.vala`](../../controller/dialog/EditMonitor.vala), and a write call beside `Script.resolutions`.
+- Where: [`controller/dialog/EditMonitor.vala`](../../controller/dialog/EditMonitor.vala), and `MonitorResolution.save`.
 - Depends on: Phase 3.
 - A standard open adds **Resolutions** under **Assets** and still calls the first page **Settings**. A machine open adds that same **Resolutions** row under **Global settings**. It does not add the second **Resolutions** row yet.
 - The page uses the Assets bar and a grid that fills the page. [`controller/tab/Monitoring/EditAssets.vala`](../../controller/tab/Monitoring/EditAssets.vala) is that shape.
 - The bar is search and, when the dialog is wide, an **Application** dropdown. There is no **Use global** tick.
 - The grid loads live scripts from `Script.resolutions` with `check_id` 0. **Offer** and **Auto** show `resolution_is_selected` and `resolution_is_automatic`.
-- Save writes the global `monitor_resolution` rows for that `check_name`. **Offer** inserts or removes one row. **Auto** sets `is_automatic` on that row.
+- Save writes the global `monitor_resolution` rows for that `check_name` with `MonitorResolution.save`. **Offer** inserts or removes one row. **Auto** sets `is_automatic` on that row.
+- At most one **Auto** tick stays on. Ticking it also ticks **Offer** and clears **Auto** on every other script. Clearing **Offer** clears **Auto**. The server rejects a second automatic row.
 - Below 600sp the bar has no **Application** dropdown.
-- The dropdown lists **All** and each script application. **All** is the initial choice. Search filters the rows already limited by that choice.
+- The dropdown lists **Selected**, **All**, and each script application. When the check already offers a script, **Selected** is the initial choice and the other scripts are hidden. Otherwise **All** is the initial choice. Search filters the rows already limited by that choice.
 - Script names in the pictures are examples, not files in the library. **Application** is the script `app` value, the same column as on the Scripts page.
 - When the grid is shown, it fills the space under the bar. **Cancel** and **Save** stay under that, as on the other pages.
 - Columns are **Script**, **Application**, **Offer**, and **Auto**. There is no Play column. On a narrow dialog the **Application** column is omitted.
 - **Offer** means the script can be offered as a resolution. **Auto** means it runs as soon as the check reports a problem.
+- At most one **Auto** tick is on. Ticking **Auto** offers that script and clears **Auto** on the others. Clearing **Offer** clears **Auto**.
 
 Wide, shared resolutions:
 
@@ -271,17 +283,17 @@ Narrow, Android. No application dropdown, and no Application column.
 +------------------------------------------+
 ```
 
-#### Phase 5 — Machine resolutions
+#### ✔️ Phase 5 — Machine resolutions
 
 - Why: the machine resolutions page is a later pass than the shared page. It has **Use global** and its own rows.
-- Where: [`controller/dialog/EditMonitor.vala`](../../controller/dialog/EditMonitor.vala), using the same write call as Phase 4.
+- Where: [`controller/dialog/EditMonitor.vala`](../../controller/dialog/EditMonitor.vala), using the same write call as Phase 4. ✔️
 - Depends on: Phase 4. The empty-override marker stays unanswered, so **Use global** cleared with no **Offer** ticks is still no rows.
 - A machine open adds a second **Resolutions** row under the machine name. The row above the separator stays the shared page from Phase 4.
-- **Use global** is the right-hand control in the bar. It is ticked when the dialog opens.
-- Ticked: no search, no dropdown, and no grid. The space under the bar says **Uses global settings**.
-- Cleared: search on the left, the dropdown when the dialog is wide, and the grid. The tick stays on the right. Below 600sp there is no dropdown. Search appears only after the tick is cleared.
+- **Use global** is the right-hand control in the bar. It is ticked on open when that machine has no resolution rows. Rows of its own start with the tick off.
+- Ticked: no search, no filter, and no grid. The space under the bar says **Uses global settings**.
+- Cleared: search on the left, the same filter as the shared page, and the grid. The tick stays on the right. Search and the filter appear only after the tick is cleared.
 - The grid loads `Script.resolutions` for that machine's `monitor_check.id`.
-- Save writes that machine's `monitor_resolution` rows. **Use global** leaves the machine with no rows. Those rows replace the global set. They are not merged with it.
+- Save writes that machine's `monitor_resolution` rows with the same `MonitorResolution.save` call. **Use global** leaves the machine with no rows. Those rows replace the global set. They are not merged with it.
 
 Wide, one machine, as opened. **Use global** is ticked:
 
@@ -351,11 +363,22 @@ Narrow, Android, after **Use global** is cleared. Search is on the left. The tic
 +------------------------------------------+
 ```
 
+#### Phase 6 — Run the automatic resolution
+
+- Why: **Auto** does not run the script. This phase runs it when the check fails, then shows that attempt on the issue.
+- Where: the monitor schedule, after a check changes to a problem, and the lower view of Active Issues. Not started.
+- Depends on: Phase 4. A machine uses its own automatic script when Phase 5 has stored one, and the global script otherwise.
+- One check has one automatic script. When the check changes to a problem, run that script once as a task.
+- Store that task id on the `monitor_state` row. The same problem does not start another task. The id is how Active Issues finds the attempt.
+- The task may fail. The issue stays an error. Active Issues still shows the task.
+- The lower view of that issue shows the task, the check history, and the last resolution, including the task logs.
+- Edit Monitor later gains **History** and **Graphs** pages. Those pages are not the first slice of this phase.
+
 #### `monitor_resolution`
 
 - One row is one script offered as a resolution for one check. A script that is not offered has no row, so it has no `is_automatic` value.
 - The check key matches `monitor_service`. Global rows use `check_name` and `check_id` 0. Machine rows use `check_id` from `monitor_check` and an empty `check_name`.
-- `script_id` is `script.id`. `is_automatic` is 1 when **Auto** is ticked and 0 when it is not.
+- `script_id` is `script.id`. `is_automatic` is 1 when **Auto** is ticked and 0 when it is not. One live row for a check can have it set.
 - **Use global** on a machine stores no rows for that `check_id`. The machine then uses the `check_name` rows.
 - Clearing **Offer** removes that row. Clearing **Use global** and then ticking **Offer** inserts machine rows. Those rows replace the global set for that machine. They are not merged with it.
 - `added_dt`, `updated_dt`, and `deleted_dt` match the other monitor tables. A removed resolution is a deleted row, not `is_automatic` left behind.
@@ -381,6 +404,12 @@ CREATE UNIQUE INDEX monitor_resolution_default
 CREATE UNIQUE INDEX monitor_resolution_check
     ON monitor_resolution(check_id, script_id)
     WHERE check_id > 0 AND deleted_dt = 0;
+CREATE UNIQUE INDEX monitor_resolution_auto
+    ON monitor_resolution(check_name)
+    WHERE check_id = 0 AND is_automatic = 1 AND deleted_dt = 0;
+CREATE UNIQUE INDEX monitor_resolution_auto_check
+    ON monitor_resolution(check_id)
+    WHERE check_id > 0 AND is_automatic = 1 AND deleted_dt = 0;
 ```
 
 ### LLM
@@ -412,6 +441,8 @@ CREATE UNIQUE INDEX monitor_resolution_check
 - ✔️ Phase 1 is the current dialog. No change.
 - ✔️ Phase 2 keeps one dialog. `open` loads the check and shows the machine page when `machine_name` is set.
 - ✔️ Phase 3 opens that dialog from the machine Monitors **Edit** button and writes the machine override with `MonitorService.machine`.
-- ℹ️ Running a resolution when a check fails is not in these phases.
-- ✔️ `shared/SQT/MonitorResolution.vala` and `Script.resolutions` are in the tree. The dialog is not.
-- ℹ️ `docs/rpc-commands.md` `Script.resolutions`
+- ✔️ Phase 4 adds the shared Resolutions page and `MonitorResolution.save`. One script can be automatic.
+- ✔️ Phase 5 adds the machine Resolutions page under the machine name. **Use global** clears that machine's rows through `MonitorResolution.save`. An empty override still has no marker.
+- ℹ️ Phase 6 runs the automatic script once when the check changes to a problem and stores that task id on `monitor_state`. Active Issues shows the task, the history, and the last resolution's logs. Edit Monitor later adds **History** and **Graphs**. It is not built.
+- ✔️ `shared/SQT/MonitorResolution.vala`, `Script.resolutions`, and `MonitorResolution.save` are in the tree.
+- ℹ️ `docs/rpc-commands.md` `Script.resolutions` and `MonitorResolution.save`

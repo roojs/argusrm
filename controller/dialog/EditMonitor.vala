@@ -7,6 +7,8 @@
  * version 3 of the License, or (at your option) any later version.
  */
 
+using Argus.Controller;
+
 namespace Argus.Controller.Dialog
 {
 	/**
@@ -18,7 +20,9 @@ namespace Argus.Controller.Dialog
 	 * is built once. Each open loads a check and shows the machine
 	 * page when that open has a machine name. A global open keeps
 	 * the Assets edit icons. One of those opens that machine in
-	 * this dialog. Close there returns to Assets.
+	 * this dialog. Close there returns to Assets. Resolutions is
+	 * the shared script list, and a machine open adds that
+	 * machine's own list under its name. One script can be automatic.
 	 *
 	 * == Example ==
 	 *
@@ -32,9 +36,11 @@ namespace Argus.Controller.Dialog
 	{
 		private Application app;
 		private Argus.Shared.SQV.MonitorSummary row;
-		private Argus.Controller.Tab.Monitoring.EditSettings settings;
-		private Argus.Controller.Tab.Monitoring.EditAssets assets;
-		private Argus.Controller.Tab.Monitoring.EditMachine machine;
+		private Tab.Monitoring.EditSettings settings;
+		private Tab.Monitoring.EditAssets assets;
+		private Tab.Monitoring.EditResolutions resolutions;
+		private Tab.Monitoring.EditResolutions machine_resolutions;
+		private Tab.Monitoring.EditMachine machine;
 		private Gtk.Stack pages;
 		private Gtk.ListBox list;
 		private Gee.HashMap<string, Gtk.ListBoxRow> page_rows;
@@ -56,7 +62,7 @@ namespace Argus.Controller.Dialog
 		private Gtk.Button cancel;
 		private Argus.Controller.Widget.HoldButton hold;
 		private Adw.ToastOverlay toasts;
-		private bool narrow = false;
+		internal bool narrow { get; set; default = false; }
 		private bool showing = false;
 		private bool loading = false;
 		private bool from_global = false;
@@ -65,7 +71,7 @@ namespace Argus.Controller.Dialog
 		 * Assets Machine column for the open machine, or empty
 		 * when the dialog is showing the global pages.
 		 */
-		private string machine_name { get; set; default = ""; }
+		internal string machine_name { get; set; default = ""; }
 
 		/**
 		 * A machine was opened from the global Assets list.
@@ -78,35 +84,35 @@ namespace Argus.Controller.Dialog
 		private bool machine_form_dirty { get; set; default = false; }
 
 		/**
-		 * Global settings, assets, or the machine form still need a save.
+		 * Settings, assets, resolutions, or the machine form still need a save.
 		 */
 		private bool form_dirty { get; set; default = false; }
 
 		/**
 		 * Close that returns to Assets, shown when that form is clean.
 		 */
-		private bool show_machine_close { get; set; default = false; }
+		internal bool show_machine_close { get; set; default = false; }
 
 		/**
 		 * Hold Close for a dirty machine form.
 		 */
-		private bool show_machine_hold { get; set; default = false; }
+		internal bool show_machine_hold { get; set; default = false; }
 
 		/**
 		 * Plain Cancel, shown when the dialog is clean and not on a
 		 * machine picked from Assets.
 		 */
-		private bool show_cancel { get; set; default = true; }
+		internal bool show_cancel { get; set; default = true; }
 
 		/**
 		 * Hold Cancel, shown when that same dialog has unsaved edits.
 		 */
-		private bool show_discard { get; set; default = false; }
+		internal bool show_discard { get; set; default = false; }
 
 		/**
 		 * Save and Close, shown for a machine picked from Assets.
 		 */
-		private bool show_save_close { get; set; default = false; }
+		internal bool show_save_close { get; set; default = false; }
 		private bool close_after_save = true;
 		private bool assets_after_save = false;
 		private int64 check_id = 0;
@@ -144,10 +150,12 @@ namespace Argus.Controller.Dialog
 				margin_start = 18,
 				margin_end = 18
 			};
-			this.settings = new Argus.Controller.Tab.Monitoring.EditSettings(
+			this.settings = new Tab.Monitoring.EditSettings(
 				new Argus.Shared.SQT.MonitorService());
-			this.assets = new Argus.Controller.Tab.Monitoring.EditAssets(app);
-			this.machine = new Argus.Controller.Tab.Monitoring.EditMachine();
+			this.assets = new Tab.Monitoring.EditAssets(app);
+			this.resolutions = new Tab.Monitoring.EditResolutions(app);
+			this.machine_resolutions = new Tab.Monitoring.EditResolutions(app, true);
+			this.machine = new Tab.Monitoring.EditMachine();
 			this.settings.bind_property("service-enabled", this.assets.store, "global-enabled",
 				GLib.BindingFlags.SYNC_CREATE);
 			var pages = new Gtk.Stack() {
@@ -238,6 +246,37 @@ namespace Argus.Controller.Dialog
 			};
 			list.append(assets_row);
 			page_rows.set("assets", assets_row);
+			pages.add_titled(this.resolutions, "resolutions", "Resolutions");
+			var resolutions_icon = new Gtk.ListBoxRow() {
+				name = "resolutions",
+				child = new Gtk.Image.from_icon_name("system-run-symbolic") {
+					pixel_size = 16,
+					halign = Gtk.Align.CENTER,
+					valign = Gtk.Align.CENTER
+				}
+			};
+			icon_list.append(resolutions_icon);
+			icons.set("resolutions", resolutions_icon);
+			var resolutions_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+				margin_top = 6,
+				margin_bottom = 6,
+				margin_start = 12,
+				margin_end = 12
+			};
+			resolutions_box.append(new Gtk.Image.from_icon_name("system-run-symbolic") {
+				pixel_size = 16,
+				valign = Gtk.Align.CENTER
+			});
+			resolutions_box.append(new Gtk.Label("Resolutions") {
+				xalign = 0,
+				hexpand = true
+			});
+			var resolutions_row = new Gtk.ListBoxRow() {
+				name = "resolutions",
+				child = resolutions_box
+			};
+			list.append(resolutions_row);
+			page_rows.set("resolutions", resolutions_row);
 			var machine_page = new Gtk.ScrolledWindow() {
 				child = this.machine
 			};
@@ -305,6 +344,39 @@ namespace Argus.Controller.Dialog
 			machine_head.append(machine_back_hold);
 			machine_row.set_header(machine_head);
 			page_rows.set("machine", machine_row);
+			pages.add_titled(this.machine_resolutions, "machine-resolutions", "Resolutions");
+			var machine_resolutions_icon = new Gtk.ListBoxRow() {
+				name = "machine-resolutions",
+				visible = false,
+				child = new Gtk.Image.from_icon_name("system-run-symbolic") {
+					pixel_size = 16,
+					halign = Gtk.Align.CENTER,
+					valign = Gtk.Align.CENTER
+				}
+			};
+			icon_list.append(machine_resolutions_icon);
+			icons.set("machine-resolutions", machine_resolutions_icon);
+			var machine_resolutions_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+				margin_top = 6,
+				margin_bottom = 6,
+				margin_start = 12,
+				margin_end = 12
+			};
+			machine_resolutions_box.append(new Gtk.Image.from_icon_name("system-run-symbolic") {
+				pixel_size = 16,
+				valign = Gtk.Align.CENTER
+			});
+			machine_resolutions_box.append(new Gtk.Label("Resolutions") {
+				xalign = 0,
+				hexpand = true
+			});
+			var machine_resolutions_row = new Gtk.ListBoxRow() {
+				name = "machine-resolutions",
+				visible = false,
+				child = machine_resolutions_box
+			};
+			list.append(machine_resolutions_row);
+			page_rows.set("machine-resolutions", machine_resolutions_row);
 			body.append(pages);
 
 			var content_title = new Adw.WindowTitle("Settings", "");
@@ -352,6 +424,7 @@ namespace Argus.Controller.Dialog
 			page_box.append(rail);
 			page_box.append(content_bar);
 			var sidebar_header = new Adw.HeaderBar() {
+				title_widget = new Adw.WindowTitle("Edit Monitor", ""),
 				show_start_title_buttons = false,
 				show_end_title_buttons = false
 			};
@@ -451,6 +524,10 @@ namespace Argus.Controller.Dialog
 				GLib.BindingFlags.SYNC_CREATE);
 			this.machine_stack.bind_property("visible", this.machine_row, "visible",
 				GLib.BindingFlags.SYNC_CREATE);
+			this.machine_stack.bind_property("visible", machine_resolutions_row, "visible",
+				GLib.BindingFlags.SYNC_CREATE);
+			this.machine_stack.bind_property("visible", machine_resolutions_icon, "visible",
+				GLib.BindingFlags.SYNC_CREATE);
 			this.bind_property("machine-name", this.settings_label, "label",
 				GLib.BindingFlags.SYNC_CREATE,
 				(binding, from, ref to) => {
@@ -463,6 +540,10 @@ namespace Argus.Controller.Dialog
 				});
 			this.settings_label.bind_property("label", this.settings_stack, "title",
 				GLib.BindingFlags.SYNC_CREATE);
+			this.bind_property("narrow", this.resolutions, "wide",
+				GLib.BindingFlags.SYNC_CREATE | GLib.BindingFlags.INVERT_BOOLEAN);
+			this.bind_property("narrow", this.machine_resolutions, "wide",
+				GLib.BindingFlags.SYNC_CREATE | GLib.BindingFlags.INVERT_BOOLEAN);
 			list.select_row(page_rows.get("settings"));
 			var flag = GLib.Value(GLib.Type.BOOLEAN);
 			flag.set_boolean(true);
@@ -583,6 +664,12 @@ namespace Argus.Controller.Dialog
 			this.assets.store.notify["dirty"].connect(() => {
 				this.update_dirty();
 			});
+			this.resolutions.store.notify["dirty"].connect(() => {
+				this.update_dirty();
+			});
+			this.machine_resolutions.store.notify["dirty"].connect(() => {
+				this.update_dirty();
+			});
 			this.assets.action_confirmed.connect((asset_row) => {
 				this.pick_machine((Argus.Shared.SQV.MonitorAsset) asset_row);
 			});
@@ -649,12 +736,12 @@ namespace Argus.Controller.Dialog
 			this.save_button.clicked.connect(() => {
 				this.close_after_save = this.check_id < 1 || !this.from_global;
 				this.assets_after_save = false;
-				this.save();
+				this.save.begin();
 			});
 			this.save_close.clicked.connect(() => {
 				this.close_after_save = false;
 				this.assets_after_save = true;
-				this.save();
+				this.save.begin();
 			});
 		}
 
@@ -702,8 +789,12 @@ namespace Argus.Controller.Dialog
 			this.machine_name = machine_name;
 			this.loading = false;
 			this.list.select_row(this.page_rows.get(opening_name));
+			if (check_id > 0) {
+				this.machine_resolutions.store.load.begin(row.check_name, check_id);
+			}
 			this.update_dirty();
 			this.assets.store.load.begin(row.check_name);
+			this.resolutions.store.load.begin(row.check_name);
 			this.showing = true;
 			this.present(parent);
 		}
@@ -727,11 +818,18 @@ namespace Argus.Controller.Dialog
 				!this.machine.fields.matches(this.machine_saved)) {
 				this.machine_form_dirty = true;
 			}
+			var machine_rows_dirty = false;
+			if (this.check_id > 0) {
+				machine_rows_dirty = this.machine_resolutions.store.dirty;
+			}
 			this.form_dirty = this.assets.store.dirty ||
+				this.resolutions.store.dirty ||
+				machine_rows_dirty ||
 				!this.settings.matches(this.row.settings) ||
 				this.machine_form_dirty;
-			this.show_machine_close = this.machine_picked && !this.machine_form_dirty;
-			this.show_machine_hold = this.machine_picked && this.machine_form_dirty;
+			var machine_pending = this.machine_form_dirty || machine_rows_dirty;
+			this.show_machine_close = this.machine_picked && !machine_pending;
+			this.show_machine_hold = this.machine_picked && machine_pending;
 			this.show_cancel = !this.machine_picked && !this.form_dirty;
 			this.show_discard = !this.machine_picked && this.form_dirty;
 			this.show_save_close = this.machine_picked;
@@ -751,7 +849,8 @@ namespace Argus.Controller.Dialog
 			if (!this.from_global) {
 				return;
 			}
-			if (this.machine_form_dirty) {
+			if (this.check_id > 0 &&
+				(this.machine_form_dirty || this.machine_resolutions.store.dirty)) {
 				if (this.toasts.sensitive) {
 					this.toasts.add_toast(new Adw.Toast("Save first. Press and hold to close."));
 				}
@@ -778,15 +877,16 @@ namespace Argus.Controller.Dialog
 			}
 			this.check_id = asset.check_id;
 			this.assets.store.editing_check_id = asset.check_id;
+			this.machine_resolutions.store.load.begin(this.row.check_name, asset.check_id);
 			this.loading = false;
 			this.list.select_row(this.machine_row);
 			this.update_dirty();
 		}
 
 		/**
-		 * Apply the global defaults and any changed machine choices.
+		 * Apply the global defaults, a machine override, and the resolutions.
 		 */
-		private void save()
+		private async void save()
 		{
 			var edited = new Argus.Shared.SQT.MonitorService() {
 				check_name = this.row.check_name
@@ -809,44 +909,59 @@ namespace Argus.Controller.Dialog
 				this.error.visible = true;
 				return;
 			}
+			var wrote_machine = this.pending_machine.check_id > 0;
+			var machine_written = this.pending_machine;
 			this.error.visible = false;
 			this.toasts.sensitive = false;
 			this.can_close = false;
-			this.app.rpc.call.begin(new OLLMrpc.Request() {
-				method = "MonitorService.save",
-				args = OLLMrpc.args("oo", edited, this.assets.store.changes())
-			}, (obj, result) => {
-				try {
-					this.app.rpc.call.end(result);
-				} catch (GLib.Error e) {
-					this.toasts.sensitive = true;
-					this.update_dirty();
-					this.error.label = e.message;
-					this.error.visible = true;
-					return;
-				}
-				if (this.pending_machine.check_id < 1) {
-					this.finish_save(edited, false, this.pending_machine);
-					return;
-				}
-				var machine_row = this.pending_machine;
-				this.pending_machine = new Argus.Shared.SQT.MonitorService();
-				this.app.rpc.call.begin(new OLLMrpc.Request() {
-					method = "MonitorService.machine",
-					args = OLLMrpc.args("o", machine_row)
-				}, (machine_obj, machine_result) => {
-					try {
-						this.app.rpc.call.end(machine_result);
-					} catch (GLib.Error machine_error) {
-						this.toasts.sensitive = true;
-						this.update_dirty();
-						this.error.label = machine_error.message;
-						this.error.visible = true;
-						return;
-					}
-					this.finish_save(edited, true, machine_row);
+			try {
+				yield this.app.rpc.call(new OLLMrpc.Request() {
+					method = "MonitorService.save",
+					args = OLLMrpc.args("oo", edited, this.assets.store.changes())
 				});
-			});
+			} catch (GLib.Error e) {
+				this.toasts.sensitive = true;
+				this.update_dirty();
+				this.error.label = e.message;
+				this.error.visible = true;
+				return;
+			}
+			try {
+				yield this.resolutions.store.save();
+			} catch (GLib.Error e) {
+				this.toasts.sensitive = true;
+				this.update_dirty();
+				this.error.label = e.message;
+				this.error.visible = true;
+				return;
+			}
+			if (!wrote_machine) {
+				this.finish_save(edited, false, machine_written);
+				return;
+			}
+			this.pending_machine = new Argus.Shared.SQT.MonitorService();
+			try {
+				yield this.app.rpc.call(new OLLMrpc.Request() {
+					method = "MonitorService.machine",
+					args = OLLMrpc.args("o", machine_written)
+				});
+			} catch (GLib.Error e) {
+				this.toasts.sensitive = true;
+				this.update_dirty();
+				this.error.label = e.message;
+				this.error.visible = true;
+				return;
+			}
+			try {
+				yield this.machine_resolutions.store.save();
+			} catch (GLib.Error e) {
+				this.toasts.sensitive = true;
+				this.update_dirty();
+				this.error.label = e.message;
+				this.error.visible = true;
+				return;
+			}
+			this.finish_save(edited, true, machine_written);
 		}
 
 		/**

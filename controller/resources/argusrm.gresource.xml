@@ -24,6 +24,7 @@
     <file>columns/monitor_issue.csv</file>
     <file>columns/monitor_machine.csv</file>
     <file>columns/monitor_edit_assets.csv</file>
+    <file>columns/monitor_resolutions.csv</file>
   </gresource>
   <gresource prefix="/argusrm/icons">
     <file alias="scalable/apps/emblem-debian-symbolic.svg">icons/emblem-debian-symbolic.svg</file>

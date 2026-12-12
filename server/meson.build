@@ -72,6 +72,7 @@ sources = files(
 	'SQT/Agent.vala',
 	'SQT/MonitorCheck.vala',
 	'SQT/MonitorService.vala',
+	'SQT/MonitorResolution.vala',
 	'SQT/Process.vala',
 	'Git/Callbacks.vala',
 	'Win/namespace.vala',

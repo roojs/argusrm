@@ -23,6 +23,7 @@ namespace Argus.Server.SQT
 		Agent.rpc_register();
 		MonitorCheck.rpc_register();
 		MonitorService.rpc_register();
+		MonitorResolution.rpc_register();
 		Process.rpc_register();
 	}
 
@@ -40,6 +41,7 @@ namespace Argus.Server.SQT
 		OLLMrpc.Request.register("Agent", new Agent.for_rpc(app));
 		OLLMrpc.Request.register("MonitorCheck", new MonitorCheck.for_rpc(app));
 		OLLMrpc.Request.register("MonitorService", new MonitorService.for_rpc(app));
+		OLLMrpc.Request.register("MonitorResolution", new MonitorResolution.for_rpc(app));
 		OLLMrpc.Request.register("Process", new Process.for_rpc(app));
 	}
 }

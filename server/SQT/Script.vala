@@ -636,14 +636,23 @@ namespace Argus.Server.SQT
 				int_binds, text_binds, existing);
 			var now = (int) new GLib.DateTime.now_utc().to_unix();
 			if (existing.size > 0) {
-				if (entry.updated_dt > 0 && entry.updated_dt > existing.get(0).updated_dt) {
-					existing.get(0).body = entry.body;
-					existing.get(0).allow_all = entry.allow_all;
-					existing.get(0).updated_dt = entry.updated_dt;
-					Argus.Shared.SQT.Script.query(this.db).updateById(existing.get(0));
-					return true;
+				var row = existing.get(0);
+				var changed = false;
+				if (entry.updated_dt > 0 && entry.updated_dt > row.updated_dt) {
+					row.body = entry.body;
+					row.allow_all = entry.allow_all;
+					row.updated_dt = entry.updated_dt;
+					changed = true;
 				}
-				return false;
+				if (entry.description != "" && row.description != entry.description) {
+					row.description = entry.description;
+					changed = true;
+				}
+				if (!changed) {
+					return false;
+				}
+				Argus.Shared.SQT.Script.query(this.db).updateById(row);
+				return true;
 			}
 			entry.id = 0;
 			entry.script_repository_id = script_repository_id;

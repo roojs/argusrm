@@ -55,6 +55,8 @@ namespace Argus.Shared.SQT
 
 		/**
 		 * True when this resolution runs as soon as the check fails.
+		 *
+		 * At most one live row for a check has this set.
 		 */
 		public bool is_automatic { get; set; default = false; }
 		public int added_dt { get; set; default = 0; }
@@ -108,6 +110,12 @@ namespace Argus.Shared.SQT
 				CREATE UNIQUE INDEX IF NOT EXISTS monitor_resolution_check
 					ON monitor_resolution(check_id, script_id)
 					WHERE check_id > 0 AND deleted_dt = 0;
+				CREATE UNIQUE INDEX IF NOT EXISTS monitor_resolution_auto
+					ON monitor_resolution(check_name)
+					WHERE check_id = 0 AND is_automatic = 1 AND deleted_dt = 0;
+				CREATE UNIQUE INDEX IF NOT EXISTS monitor_resolution_auto_check
+					ON monitor_resolution(check_id)
+					WHERE check_id > 0 AND is_automatic = 1 AND deleted_dt = 0;
 				""");
 		}
 	}
