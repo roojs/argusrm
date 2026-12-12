@@ -240,11 +240,16 @@ add chain inet %s allowlist
 		 * Repeated calls leave one jump rule in the input chain.
 		 * {@link established} adds an earlier accept for packets
 		 * on TCP connections that already exist.
+		 *
+		 * @return true when enforcement is enabled
 		 */
-		public void enable()
+		public bool enable()
 		{
-			if (!this.ready || this.enabled) {
-				return;
+			if (!this.ready) {
+				return false;
+			}
+			if (this.enabled) {
+				return true;
 			}
 			var command = "flush chain inet " + this.table + " input\n";
 			if (this.established) {
@@ -256,29 +261,36 @@ add chain inet %s allowlist
 			if (this.context.run_cmd_from_buffer(command) != 0) {
 				GLib.warning("could not enable nftables for port %u: %s",
 					(uint) this.port, this.context.get_error_buffer().strip());
-				return;
+				return false;
 			}
 			this.enabled = true;
 			GLib.debug("firewall enforced on port %u", (uint) this.port);
+			return true;
 		}
 
 		/**
 		 * Stop enforcing the allowlist without destroying its sets.
 		 *
 		 * Repeated calls leave the input chain empty.
+		 *
+		 * @return true when enforcement is disabled
 		 */
-		public void disable()
+		public bool disable()
 		{
-			if (!this.ready || !this.enabled) {
-				return;
+			if (!this.ready) {
+				return false;
+			}
+			if (!this.enabled) {
+				return true;
 			}
 			if (this.context.run_cmd_from_buffer("flush chain inet " + this.table + " input") != 0) {
 				GLib.warning("could not disable nftables for port %u: %s",
 					(uint) this.port, this.context.get_error_buffer().strip());
-				return;
+				return false;
 			}
 			this.enabled = false;
 			GLib.debug("firewall open on port %u", (uint) this.port);
+			return true;
 		}
 	}
 }

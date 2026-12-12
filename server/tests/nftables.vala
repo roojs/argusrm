@@ -237,7 +237,7 @@ namespace Argus.Server
 			expect_quiet("reapplying the same allowlist sends no mutation");
 			check(before == after && before != "", "ruleset is unchanged by reapply", after + last_error);
 			expect_jump(false);
-			restarted.enable();
+			check(restarted.enable(), "enable reported success", "");
 			expect_quiet("enable installs the port jump");
 			expect_jump(true);
 			expect_member("allowed_ipv4", "192.0.2.51", true);
@@ -246,7 +246,7 @@ namespace Argus.Server
 			expect_quiet("repeating enable leaves the jump alone");
 			expect_jump(true);
 			expect_fixed_rules();
-			restarted.disable();
+			check(restarted.disable(), "disable reported success", "");
 			expect_quiet("disable removes the port jump");
 			expect_jump(false);
 			expect_member("allowed_ipv4", "192.0.2.51", true);
@@ -263,7 +263,8 @@ namespace Argus.Server
 			if (!change("delete element inet " + table + " allowed_ipv4 { 192.0.2.51 }")) {
 				return finish();
 			}
-			restarted.apply(allowlist({ "192.0.2.52", "2001:db8::51" }));
+			check(!restarted.apply(allowlist({ "192.0.2.52", "2001:db8::51" })),
+				"apply reported a failed allowlist update", "");
 			expect_warning("failed transaction is logged");
 			expect_member("allowed_ipv4", "192.0.2.52", false);
 			expect_member("allowed_ipv4", "192.0.2.51", false);

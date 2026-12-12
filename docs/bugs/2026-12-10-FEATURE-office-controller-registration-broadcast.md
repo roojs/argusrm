@@ -803,3 +803,4 @@ beside `windows/Browse.vala` and `windows/TunnelScan.vala` (not the shared stub)
 - ℹ️ Argus `Register.server_id` is the browse TXT UUID on agents; renaming that field is a separate Argus cleanup.
 - 🚫 Do not rebroadcast from every connected controller.
 - 🚫 No `Publish.vala` or `Rebroadcast.vala` on the controller. `rebroadcast_info` on `Rpc` is the only open-reply helper. Win32 register is `RegistrationBroadcast.vala` + `windns.vapi`, not `win32/*.c` product code.
+- ℹ️ 2026-12-12: GitHub Release windows job on `a523e22` failed with valac 0.56.19: `windns.vapi:117` `Creation method implementation in binding must be chained up`. A constructor body in a vapi is a binding creation method. `RegistrationBroadcast.start` fills `DNS_SERVICE_REGISTER_REQUEST` fields, the same way `Browse` fills `DNS_SERVICE_BROWSE_REQUEST`.

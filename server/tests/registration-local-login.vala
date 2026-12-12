@@ -86,6 +86,7 @@ namespace Argus.Server
 				GLib.printerr("fail temp data dir: %s\n", e.message);
 				return 1;
 			}
+			typeof(Application).class_ref();
 			Application.opt_data_dir = data_dir;
 			Application.opt_test_minimal = true;
 			GLib.print("step: server init\n");

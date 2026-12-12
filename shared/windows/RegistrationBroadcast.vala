@@ -165,10 +165,14 @@ namespace Argus.Shared
 				GLib.warning("office registration construct failed");
 				return false;
 			}
-			this.register_request = WinDns.DNS_SERVICE_REGISTER_REQUEST (
-				this.service_instance,
-				RegistrationBroadcast.register_proc,
-				this);
+			this.register_request = WinDns.DNS_SERVICE_REGISTER_REQUEST() {
+				Version = WinDns.DNS_QUERY_REQUEST_VERSION1,
+				InterfaceIndex = 0,
+				pServiceInstance = this.service_instance,
+				pRegisterCompletionCallback = RegistrationBroadcast.register_proc,
+				pQueryContext = this,
+				unicastEnabled = false
+			};
 			this.register_cancel = WinDns.DNS_SERVICE_CANCEL();
 			var status = WinDns.DnsServiceRegister(
 				ref this.register_request,

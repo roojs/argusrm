@@ -426,8 +426,7 @@ namespace Argus.Server
 				command_line.printerr("error: firewall allowlist was not applied\n");
 				return 1;
 			}
-			this.firewall.enable();
-			if (!this.firewall.enabled) {
+			if (!this.firewall.enable()) {
 				this.listen.stop();
 				command_line.printerr("error: firewall was not enabled\n");
 				return 1;
@@ -451,8 +450,7 @@ namespace Argus.Server
 				command_line.printerr("error: registration firewall was not applied\n");
 				return 1;
 			}
-			this.offering.firewall.enable();
-			if (!this.offering.firewall.enabled) {
+			if (!this.offering.firewall.enable()) {
 				this.listen.stop();
 				command_line.printerr("error: registration firewall was not enabled\n");
 				return 1;
