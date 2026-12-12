@@ -137,10 +137,13 @@ namespace Argus.Shared
 			if (Argus.Shared.Net.Route.is_ipv4_available(ipv4)) {
 				return false;
 			}
-			uint32 raw = 0;
-			if (Posix.inet_pton(Posix.AF_INET, ipv4, &raw) != 1) {
+			var inet = new GLib.InetAddress.from_string(ipv4);
+			if (inet == null || inet.get_family() != GLib.SocketFamily.IPV4) {
 				return false;
 			}
+			unowned uint8[] packed = inet.to_bytes();
+			uint32 raw = 0;
+			GLib.Memory.copy(&raw, packed, 4);
 			uint32[] ip4 = { raw, 0 };
 			var label = GLib.Environment.get_host_name();
 			var dot = label.index_of(".");

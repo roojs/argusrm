@@ -132,10 +132,13 @@ namespace Argus.Shared.Net {
 			if (address == "") {
 				return false;
 			}
-			uint32 want = 0;
-			if (Posix.inet_pton(Posix.AF_INET, address, &want) != 1) {
+			var inet = new GLib.InetAddress.from_string(address);
+			if (inet == null || inet.get_family() != GLib.SocketFamily.IPV4) {
 				return false;
 			}
+			unowned uint8[] packed = inet.to_bytes();
+			uint32 want = 0;
+			GLib.Memory.copy(&want, packed, 4);
 			uint32 buflen = 15000;
 			uint8[] buffer = new uint8[buflen];
 			var flags = Win32.GAA_FLAG_SKIP_ANYCAST | Win32.GAA_FLAG_SKIP_MULTICAST;
