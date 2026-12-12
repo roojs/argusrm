@@ -84,7 +84,7 @@ jobs:
           for file in artifacts/*; do
             [[ -f "${file}" ]] || continue
             case "${file}" in
-              *.aab|*/native-debug-symbols.zip) ;;
+              *.aab) ;;
               *.deb|*.rpm|*.exe|*.apk) release_files+=("${file}") ;;
               *) echo "Unknown release artifact: ${file}" >&2; exit 1 ;;
             esac
@@ -133,6 +133,5 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: org.roojs.argusrm_controller
           releaseFiles: aab/*.aab
-          debugSymbols: aab/native-debug-symbols.zip
           track: internal
           status: draft

@@ -23,6 +23,7 @@ package changelogs.
 ### Fixed
 
 - The Fedora package build installs libcap, and the documentation build loads the libcap vapi.
+- The Play draft uploads the signed app bundle. Native debug symbols were rejected by Play.
 
 ## [0.1.145] - Unreleased
 
