@@ -146,8 +146,11 @@ namespace Argus.Server.SQT
 				open.stop();
 			}
 			this.app.db.backupDB();
-			this.app.firewall.apply(
-				allowlist(this.app.db, this.app.interfaces));
+			string[] values = {};
+			foreach (var address in allowlist(this.app.db, this.app.interfaces)) {
+				values += address.to_string();
+			}
+			this.app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
 			this.app.broadcast(new OLLMrpc.Notification() {
 				method = "event.agent",
 				action = "removed"

@@ -129,6 +129,7 @@ namespace Argus.Server.SQT
 				"read", "i",
 				"list", "i",
 				"search", "sss",
+				"resolutions", "si",
 				"enable", "ii",
 				"disable", "ii",
 				"agents", "i"
@@ -457,6 +458,77 @@ namespace Argus.Server.SQT
 			Argus.Shared.SQT.Script.query(this.app.db).selectWhere(
 				"WHERE " + clauses + " ORDER BY script_repository_id ASC, id ASC",
 				int_binds, text_binds, rows);
+			var response = new OLLMrpc.Response() {
+				msg = "ok"
+			};
+			if (rows.size > 0) {
+				response.retval = OLLMrpc.val("o", rows);
+			}
+			request.reply(response);
+		}
+
+		/**
+		 * List live scripts with the resolution ticks for one check.
+		 *
+		 * ''check_id'' zero reads the global rows for ''check_name''.
+		 * A positive id reads that machine's rows. A script with no
+		 * row has ''resolution_is_selected'' and
+		 * ''resolution_is_automatic'' false.
+		 *
+		 * @param request inbound RPC from the controller
+		 * @param check_name global check name, used when ''check_id'' is zero
+		 * @param check_id ''monitor_check.id'', or zero for the global rows
+		 */
+		public void resolutions(OLLMrpc.Request request, string check_name, int check_id)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			if (check_id < 1 && check_name == "") {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_PARAMS("check name is required")
+				});
+				return;
+			}
+			var rows = new Gee.ArrayList<Argus.Shared.SQT.Script>();
+			var query = Argus.Shared.SQT.Script.query(this.app.db);
+			var stmt = query.selectPrepare("""
+				SELECT
+					script.id,
+					script.script_repository_id,
+					script.path,
+					script.platform,
+					script.app,
+					script.action,
+					script.body,
+					script.description,
+					script.allow_all,
+					script.added_dt,
+					script.updated_dt,
+					script.deleted_dt,
+					CASE WHEN monitor_resolution.id IS NULL THEN 0 ELSE 1 END AS resolution_is_selected,
+					COALESCE(monitor_resolution.is_automatic, 0) AS resolution_is_automatic
+				FROM
+					script
+				LEFT JOIN
+					monitor_resolution
+				ON
+					monitor_resolution.script_id = script.id AND
+					monitor_resolution.deleted_dt = 0 AND
+					(($check_id > 0 AND
+						monitor_resolution.check_id = $check_id AND
+						monitor_resolution.check_name = '') OR
+					($check_id = 0 AND
+						monitor_resolution.check_id = 0 AND
+						monitor_resolution.check_name = $check_name))
+				WHERE
+					script.deleted_dt = 0
+				ORDER BY
+					script.script_repository_id ASC, script.id ASC
+				""");
+			stmt.bind_int(stmt.bind_parameter_index("$check_id"), check_id);
+			stmt.bind_text(stmt.bind_parameter_index("$check_name"), check_name);
+			query.selectExecute(stmt, rows);
 			var response = new OLLMrpc.Response() {
 				msg = "ok"
 			};

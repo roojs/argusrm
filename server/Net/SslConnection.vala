@@ -108,8 +108,11 @@ namespace Argus.Server.Net
 			}
 			if (this.cert_fingerprint == "") {
 				GLib.debug("closing connection without client certificate (%s)", request.method);
-				this.app.firewall.apply(
-					SQT.Agent.allowlist(this.app.db, this.app.interfaces));
+				string[] values = {};
+				foreach (var address in SQT.Agent.allowlist(this.app.db, this.app.interfaces)) {
+					values += address.to_string();
+				}
+				this.app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
 				this.stop();
 				return false;
 			}
@@ -141,8 +144,11 @@ namespace Argus.Server.Net
 			}
 			GLib.debug("closing connection for failed certificate %s (%s)",
 				this.cert_fingerprint, request.method);
-			this.app.firewall.apply(
-				SQT.Agent.allowlist(this.app.db, this.app.interfaces));
+			string[] values = {};
+			foreach (var address in SQT.Agent.allowlist(this.app.db, this.app.interfaces)) {
+				values += address.to_string();
+			}
+			this.app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
 			this.stop();
 			return false;
 		}

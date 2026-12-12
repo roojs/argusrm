@@ -16,7 +16,7 @@ A normal installation is system-wide:
 - Programs: `/usr/bin`
 - Configuration: `/etc/argusrm`
 - Runtime data: `/var/lib/argusrm`
-- Service logs: `/var/log/argusrm/server.log` and `/var/log/argusrm/agent.log`
+- Service logs: `/var/log/argusrm/server.log` for the worker, `/var/log/argusrm/server-root.log` for the root firewall process, and `/var/log/argusrm/agent.log`
 
 The project defaults to the system prefix `/usr`, not `/usr/local` or
 `~/.local`.
@@ -96,6 +96,30 @@ A probe that is not registered is built by name, for example
 
 ```sh
 sudo meson install -C build
+```
+
+`meson install` does not create the `argusrm` system account. The server
+worker runs as that account, and `/var/lib/argusrm` has to belong to it.
+A package install does this in its scripts. After a source install, create
+the account before starting the service.
+
+On Debian and Ubuntu:
+
+```sh
+sudo adduser --system --quiet --group --home /var/lib/argusrm --no-create-home argusrm
+sudo mkdir -p /var/lib/argusrm /var/log/argusrm
+sudo chmod 0700 /var/lib/argusrm
+sudo chown -R argusrm:argusrm /var/lib/argusrm /var/log/argusrm
+```
+
+On Fedora:
+
+```sh
+sudo sh -c 'getent group argusrm >/dev/null || groupadd -r argusrm'
+sudo sh -c 'getent passwd argusrm >/dev/null || useradd -r -g argusrm -d /var/lib/argusrm -M -s /sbin/nologin argusrm'
+sudo mkdir -p /var/lib/argusrm /var/log/argusrm
+sudo chmod 0700 /var/lib/argusrm
+sudo chown -R argusrm:argusrm /var/lib/argusrm /var/log/argusrm
 ```
 
 On systemd, reload the unit files:

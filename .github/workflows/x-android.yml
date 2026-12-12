@@ -125,4 +125,6 @@ jobs:
         if: inputs.play_bundle
         with:
           name: argusrm-android-aab
-          path: argusrm/artifacts/*.aab
+          path: |
+            argusrm/artifacts/*.aab
+            argusrm/artifacts/native-debug-symbols.zip

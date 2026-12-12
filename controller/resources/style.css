@@ -329,3 +329,22 @@ toggle-group > toggle:checked.keyboard-activating {
 	color: #c01c28;
 }
 
+.edit-monitor-rail {
+	background-color: var(--window-bg-color);
+	border-right: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.edit-monitor-rail row {
+	min-width: 48px;
+	min-height: 48px;
+	padding: 0;
+}
+
+.edit-monitor-menu {
+	background-color: var(--window-bg-color);
+}
+
+.edit-monitor-menu row {
+	min-height: 48px;
+}
+

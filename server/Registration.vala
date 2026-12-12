@@ -270,7 +270,11 @@ namespace Argus.Server
 							is_controller = false
 						});
 					this.app.db.backupDB();
-					this.app.firewall.apply(SQT.Agent.allowlist(this.app.db, this.app.interfaces));
+					string[] values = {};
+					foreach (var address in SQT.Agent.allowlist(this.app.db, this.app.interfaces)) {
+						values += address.to_string();
+					}
+					this.app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
 					request.reply(new OLLMrpc.Response() {
 						retval = OLLMrpc.val("o", data),
 						msg = "ok"
@@ -300,7 +304,11 @@ namespace Argus.Server
 				return;
 			}
 			this.app.db.backupDB();
-			this.app.firewall.apply(SQT.Agent.allowlist(this.app.db, this.app.interfaces));
+			string[] values = {};
+			foreach (var address in SQT.Agent.allowlist(this.app.db, this.app.interfaces)) {
+				values += address.to_string();
+			}
+			this.app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
 			request.reply(new OLLMrpc.Response() {
 				retval = OLLMrpc.val("o", data),
 				msg = "ok"
@@ -366,8 +374,11 @@ namespace Argus.Server
 						return;
 					}
 					this.app.db.backupDB();
-					this.app.firewall.apply(
-						SQT.Agent.allowlist(this.app.db, this.app.interfaces));
+					string[] values = {};
+					foreach (var address in SQT.Agent.allowlist(this.app.db, this.app.interfaces)) {
+						values += address.to_string();
+					}
+					this.app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
 					request.reply(new OLLMrpc.Response() {
 						msg = "ok"
 					});
@@ -394,7 +405,11 @@ namespace Argus.Server
 				}
 				Argus.Shared.Agent.query(this.app.db).deleteWhere(where, int_binds, text_binds);
 				this.app.db.backupDB();
-				this.app.firewall.apply(SQT.Agent.allowlist(this.app.db, this.app.interfaces));
+				string[] values = {};
+				foreach (var address in SQT.Agent.allowlist(this.app.db, this.app.interfaces)) {
+					values += address.to_string();
+				}
+				this.app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
 				request.reply(new OLLMrpc.Response() {
 					msg = "ok"
 				});
@@ -415,7 +430,11 @@ namespace Argus.Server
 				"WHERE fingerprint = $fingerprint AND is_controller = $is_controller",
 				int_binds, text_binds);
 			this.app.db.backupDB();
-			this.app.firewall.apply(SQT.Agent.allowlist(this.app.db, this.app.interfaces));
+			string[] values = {};
+			foreach (var address in SQT.Agent.allowlist(this.app.db, this.app.interfaces)) {
+				values += address.to_string();
+			}
+			this.app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
 			});

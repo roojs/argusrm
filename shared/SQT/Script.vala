@@ -67,6 +67,21 @@ namespace Argus.Shared.SQT
 		 */
 		public string view_repo { get; set; default = ""; }
 		/**
+		 * True when a live monitor resolution offers this script.
+		 *
+		 * ''Script.resolutions'' fills this from the join. It is not
+		 * a column of ''script''. Other script calls leave it false.
+		 */
+		public bool resolution_is_selected { get; set; default = false; }
+		/**
+		 * True when the offered resolution runs as soon as the check fails.
+		 *
+		 * ''Script.resolutions'' fills this from
+		 * ''monitor_resolution.is_automatic''. False when the script
+		 * is not offered. It is not a column of ''script''.
+		 */
+		public bool resolution_is_automatic { get; set; default = false; }
+		/**
 		 * Hash comment from one of the two lines after ''#!''.
 		 * Empty when neither line is a hash comment.
 		 */

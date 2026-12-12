@@ -1,4 +1,5 @@
-/var/log/argusrm/server.log {
+/var/log/argusrm/server.log
+/var/log/argusrm/server-root.log {
 	weekly
 	rotate 8
 	compress

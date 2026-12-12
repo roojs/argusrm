@@ -24,7 +24,7 @@ namespace Argus.Controller.Tab
 	 * A {@link Gtk.ColumnView} over {@link Argus.Controller.Store.Script}.
 	 * The bar is the search entry. Search matches the repository,
 	 * the application, the file name, and the description. Play does
-	 * not start a task.
+	 * not start a task. Clone, pull, and remove reload this list.
 	 *
 	 * == Example ==
 	 *
@@ -104,6 +104,9 @@ namespace Argus.Controller.Tab
 				var notice = new Argus.Shared.Notice(heading, message);
 				notice.add_response("ok", "OK");
 				notice.present(this);
+			});
+			this.window.app.scripts_changed.connect(() => {
+				this.store.load();
 			});
 			this.store.load();
 		}

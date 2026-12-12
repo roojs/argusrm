@@ -152,13 +152,16 @@ namespace Argus.Controller.Tab
 			});
 			this.store.saved.connect(() => {
 				this.toasts.add_toast(new Adw.Toast("Cloned"));
+				this.window.app.scripts_changed();
 			});
 			this.store.pulled.connect((count) => {
 				this.toasts.add_toast(new Adw.Toast(
 					"Pulled " + count.to_string() + " scripts"));
+				this.window.app.scripts_changed();
 			});
 			this.store.removed.connect(() => {
 				this.toasts.add_toast(new Adw.Toast("Removed"));
+				this.window.app.scripts_changed();
 			});
 			this.clone_button.clicked.connect(() => {
 				if (this.store.busy) {

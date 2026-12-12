@@ -34,17 +34,14 @@ namespace Argus.Server.Offering
 	 * ''Agent.offer'' from new code. The management TLS socket and app
 	 * firewall stay on {@link Application}.
 	 *
-	 * {@link firewall} is constructed for the registration port from
-	 * {@link Application.registration}. {@link firewall.apply} and
-	 * {@link firewall.enable} are the caller's job at startup.
+	 * Desk state calls {@link Application.firewall_send} for the
+	 * registration table.
 	 */
 	public class Network : GLib.Object
 	{
 		public Application app { get; private set; }
 
 		public Net.SslListen listen { get; private set; }
-
-		public Net.NFTables firewall { get; private set; }
 
 		public OLLMrpc.Transport.PairPublish pair_publish {
 			get; set; default = new OLLMrpc.Transport.PairPublish() {
@@ -113,17 +110,6 @@ namespace Argus.Server.Offering
 			};
 			this.endpoint_value = registration;
 			this.listen.endpoint = registration;
-			var register_port = Argus.REGISTER_PORT;
-			var colon = registration.last_index_of(":");
-			if (colon > 0) {
-				int.try_parse(registration.substring(colon + 1), out register_port);
-			}
-			if (register_port < 1 || register_port > 65535) {
-				register_port = Argus.REGISTER_PORT;
-			}
-			this.firewall = new Net.NFTables((uint16) register_port) {
-				established = true
-			};
 		}
 
 		public bool update_listener(bool up)
@@ -220,7 +206,7 @@ namespace Argus.Server.Offering
 						string.joinv(" ", addrs), Argus.REGISTER_PORT);
 					this.pair_publish.txt.set("is-bulk", "0");
 					this.pair_publish.start(addrs, (uint16) Argus.REGISTER_PORT);
-					this.firewall.disable();
+					this.app.firewall_send.begin("Firewall.disable_registration", OLLMrpc.args(""));
 					string[] nets = {};
 					Linux.Network.IfAddrs listed;
 					if (Linux.Network.getifaddrs(out listed) != 0) {
@@ -299,7 +285,7 @@ namespace Argus.Server.Offering
 					this.armed_pin = "";
 					this.open_lines = {};
 					this.pair_publish.stop();
-					this.firewall.enable();
+					this.app.firewall_send.begin("Firewall.enable_registration", OLLMrpc.args(""));
 					this.update_listener(false);
 					return true;
 
@@ -352,7 +338,7 @@ namespace Argus.Server.Offering
 						string.joinv(" ", addrs), Argus.REGISTER_PORT);
 					this.pair_publish.txt.set("is-bulk", "1");
 					this.pair_publish.start(addrs, (uint16) Argus.REGISTER_PORT);
-					this.firewall.disable();
+					this.app.firewall_send.begin("Firewall.disable_registration", OLLMrpc.args(""));
 					return true;
 
 				case DeskState.ARM:
@@ -363,7 +349,7 @@ namespace Argus.Server.Offering
 					this.pending = false;
 					this.polling = true;
 					this.pair_publish.stop();
-					this.firewall.enable();
+					this.app.firewall_send.begin("Firewall.enable_registration", OLLMrpc.args(""));
 					return true;
 
 				case DeskState.CLOSED:
@@ -374,7 +360,7 @@ namespace Argus.Server.Offering
 					this.armed_pin = "";
 					this.open_lines = {};
 					this.pair_publish.stop();
-					this.firewall.enable();
+					this.app.firewall_send.begin("Firewall.enable_registration", OLLMrpc.args(""));
 					this.update_listener(false);
 					return true;
 

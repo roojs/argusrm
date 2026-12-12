@@ -1,0 +1,11 @@
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+Status,display-status,ON,0,monitor-status,off
+Status output,plugin-output,ON,0,text,off
+Check,view-check-label,ON,0,text,off
+Machine,view-machine,ON,0,text,off
+Duration,view-issue-since-ts,ON,0,elapsed,off
+Since,issue-since-ts,ON,0,date,off
+Last state change,last-state-change-ts,ON,0,date,off
+Last hard change,last-hard-change-ts,ON,0,date,off
+Last report,received-ts,ON,0,date,off

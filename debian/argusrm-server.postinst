@@ -44,8 +44,16 @@ restart_server_after_upgrade() {
 	fi
 }
 
-if [ "$1" = "configure" ] && [ -n "$2" ]; then
-	restart_server_after_upgrade
+if [ "$1" = "configure" ]; then
+	if ! getent passwd argusrm >/dev/null; then
+		adduser --system --quiet --group --home /var/lib/argusrm --no-create-home argusrm
+	fi
+	mkdir -p /var/lib/argusrm /var/log/argusrm
+	chmod 0700 /var/lib/argusrm
+	chown -R argusrm:argusrm /var/lib/argusrm /var/log/argusrm
+	if [ -n "$2" ]; then
+		restart_server_after_upgrade
+	fi
 fi
 
 exit 0

@@ -21,7 +21,18 @@ namespace Argus.Server
 	int main(string[] args)
 	{
 		Argus.Shared.Tls.prefer_hybrid();
-		var app = new Application();
-		return app.run(args);
+		foreach (var arg in args) {
+			switch (arg) {
+				case "--help":
+				case "-h":
+				case "--give-me-a-certificate":
+				case "--foreground":
+					var app = new Application();
+					return app.run(args);
+				default:
+					break;
+			}
+		}
+		return Application.fork(args);
 	}
 }

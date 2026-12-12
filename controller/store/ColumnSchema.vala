@@ -62,7 +62,7 @@ namespace Argus.Controller.Store
 
 		/**
 		 * Display format (''text'', ''number'', ''bytes'', ''mhz'',
-		 * ''date'', ''status'', ''expander'', etc.).
+		 * ''date'', ''elapsed'', ''status'', ''expander'', etc.).
 		 */
 		public string format { get; set; default = "text"; }
 
@@ -180,6 +180,51 @@ namespace Argus.Controller.Store
 					var full = when.format("%Y-%m-%d %H:%M:%S");
 					if (full != null) {
 						ret.tooltip = full;
+					}
+					return ret;
+
+				case "elapsed":
+					int64 elapsed_stamp = 0;
+					if (prop.value_type == GLib.Type.INT64) {
+						elapsed_stamp = value.get_int64();
+					}
+					if (prop.value_type == GLib.Type.INT) {
+						elapsed_stamp = (int64) value.get_int();
+					}
+					if (elapsed_stamp < 1) {
+						return ret;
+					}
+					var elapsed_when = new GLib.DateTime.from_unix_local(elapsed_stamp);
+					if (elapsed_when != null) {
+						var elapsed_tip = elapsed_when.format("%Y-%m-%d %H:%M:%S");
+						if (elapsed_tip != null) {
+							ret.tooltip = elapsed_tip;
+						}
+					}
+					var diff = new GLib.DateTime.now_local().to_unix() - elapsed_stamp;
+					if (diff < 0) {
+						diff = 0;
+					}
+					if (diff < 60) {
+						ret.val = diff.to_string() + "s";
+						return ret;
+					}
+					if (diff < 3600) {
+						ret.val = (diff / 60).to_string() + "m";
+						return ret;
+					}
+					if (diff < 86400) {
+						var rem_mins = (diff % 3600) / 60;
+						ret.val = (diff / 3600).to_string() + "h";
+						if (rem_mins > 0) {
+							ret.val += " " + rem_mins.to_string() + "m";
+						}
+						return ret;
+					}
+					var rem_hours = (diff % 86400) / 3600;
+					ret.val = (diff / 86400).to_string() + "d";
+					if (rem_hours > 0) {
+						ret.val += " " + rem_hours.to_string() + "h";
 					}
 					return ret;
 

@@ -91,6 +91,26 @@ namespace Argus.Server
 			this.firewall = new Net.NFTables((uint16) app_port);
 		}
 
+		internal async bool firewall_send(string method, Gee.ArrayList<GLib.Value?> args)
+		{
+			if (method == "Firewall.apply_management") {
+				string[] values = (string[]) args.get(0).get_boxed();
+				var addresses = new Gee.ArrayList<GLib.InetAddress>();
+				foreach (var value in values) {
+					var address = new GLib.InetAddress.from_string(value);
+					if (address == null) {
+						return false;
+					}
+					addresses.add(address);
+				}
+				return this.firewall.apply(addresses);
+			}
+			if (method == "Firewall.enable_management") {
+				return this.firewall.enable();
+			}
+			return false;
+		}
+
 		public void broadcast(OLLMrpc.Notification notification)
 		{
 			if (this.listen != null) {

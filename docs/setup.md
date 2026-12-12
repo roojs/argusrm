@@ -95,7 +95,7 @@ Registration succeeded. The Argus Remote Manager agent is running and connected.
 
 `--server` is that IPv4 address. `--pin` is the six digits from the server. Registration enables and starts the agent service. On systemd that is `argusrm-agent.service`. On SysV init it is `/etc/init.d/argusrm-agent`. The agent stores its certificate and then connects to the server.
 
-Logs are in `/var/log/argusrm/server.log` and `/var/log/argusrm/agent.log`.
+Logs are in `/var/log/argusrm/server.log` for the worker, `/var/log/argusrm/server-root.log` for the root firewall process, and `/var/log/argusrm/agent.log`.
 
 ## 4. Set up the controller on the desktop
 

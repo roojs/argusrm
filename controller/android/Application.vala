@@ -52,6 +52,13 @@ namespace Argus.Controller
 		 * @param agent_id host that posted the change
 		 */
 		public signal void db_changed(string table, int agent_id);
+		/**
+		 * Script rows for a library were replaced.
+		 *
+		 * Clone, pull, and remove emit this after the server
+		 * reply. The Scripts page reloads.
+		 */
+		public signal void scripts_changed();
 
 		/**
 		 * Main window opened after a connection answers.

@@ -27,6 +27,7 @@
  * {@link DistributableVersion} is one uploaded file for that product.
  * {@link AptUrl}, {@link AptPkg}, and {@link AptPkgDepends} are the
  * Debian repository dependency catalog.
+ * {@link MonitorResolution} offers a script as a resolution for a check.
  * {@link Server} is a client-local saved management-server row;
  * it is not created by {@link init_db} on the management server.
  *
@@ -54,6 +55,7 @@ namespace Argus.Shared.SQT
 		Distributable.rpc_register();
 		DistributableVersion.rpc_register();
 		MonitorService.rpc_register();
+		MonitorResolution.rpc_register();
 		MonitorState.rpc_register();
 		Server.rpc_register();
 	}
@@ -77,6 +79,7 @@ namespace Argus.Shared.SQT
 		AptPkgDepends.init_db(db);
 		MonitorCheck.init_db(db);
 		MonitorService.init_db(db);
+		MonitorResolution.init_db(db);
 		MonitorState.init_db(db);
 	}
 }

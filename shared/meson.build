@@ -56,6 +56,7 @@ shared_sqt_sources = files(
 	'SQT/MonitorGroup.vala',
 	'SQT/MonitorGroupMember.vala',
 	'SQT/MonitorService.vala',
+	'SQT/MonitorResolution.vala',
 	'SQT/MonitorCheck.vala',
 	'SQT/MonitorState.vala',
 	'SQT/Server.vala',

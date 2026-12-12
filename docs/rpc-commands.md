@@ -12,16 +12,37 @@ A call name is `Class.method`. The letters in `OLLMrpc.args` are the argument ty
 - `as` string array
 - `b` bool, `i` int, `x` int64, `t` uint64
 
-ℹ️ The full letter list is `OLLMrpc.args` in `libocrpc/namespace.vala`.
+The full letter list is `OLLMrpc.args` in `libocrpc/namespace.vala`.
 
-ℹ️ How to pack and read `Request.args` / `Response.retval` (empty object lists, `string[]` in Vala, live handles) is in OLLMchat [`docs/bin-rpc-protocol.md`](https://github.com/roojs/OLLMchat/blob/master/docs/bin-rpc-protocol.md). This file is Argus **method** reference only (names, sockets, reply shape).
+How to pack and read `Request.args` / `Response.retval` (empty object lists, `string[]` in Vala, live handles) is in OLLMchat [`docs/bin-rpc-protocol.md`](https://github.com/roojs/OLLMchat/blob/master/docs/bin-rpc-protocol.md). This file is Argus **method** reference only (names, sockets, reply shape).
 
 ---
 
 ## Direction
 
-- 🔷 A normal call is the client calling a method on the server. The server replies.
-- 🔷 Remote command execution is the other way. The server sends a client notification to the connected agent. See [2.0 Phase 4](plans/done/2.0-DONE-agent.md).
+- A normal call is the client calling a method on the server. The server replies.
+- Remote command execution is the other way. The server sends a client notification to the connected agent. See [2.0 Phase 4](plans/done/2.0-DONE-agent.md).
+
+---
+
+## Firewall server
+
+Private root helper. Not a management or registration call.
+
+Socket: `/run/argusrm/firewall.sock`, mode `0600`, owner `argusrm`. The firewall server checks `SO_PEERCRED` and accepts only uid `argusrm`.
+
+The firewall server reads the management port from `/etc/argusrm/socket` and the registration port from `/etc/argusrm/register`. Missing files use `Argus.SOCKET_PORT` and `Argus.REGISTER_PORT`. The RPC arguments do not carry a port.
+
+- `Firewall.apply_management` arguments `as`: address strings. Reply `retval` `b`. Registered as `S` so the handler receives the array length.
+- `Firewall.enable_management` arguments: none. Reply `retval` `b`.
+- `Firewall.apply_registration` arguments `as`: address strings. Reply `retval` `b`. Registered as `S` so the handler receives the array length.
+- `Firewall.enable_registration` arguments: none. Reply `retval` `b`.
+- `Firewall.disable_registration` arguments: none. Reply `retval` `b`.
+- `RPC-Daemon.hello` arguments `iss`: protocol, client name, version. Reply `retval` `s` is `Argus.VERSION`. This is the socket handshake only.
+
+There is no management disable call. An address that is not an IP string is `invalid address`. Any other uid is `firewall socket owner only`.
+
+The firewall server implements them in `server/Net/FirewallServer.vala` by calling `Net.NFTables`. Existing worker call sites stay on `Net.NFTables`.
 
 ---
 
@@ -47,7 +68,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
   - The private key is not in the reply. The client already has it and stores it on the row.
   - The download address is not in the reply. The agent writes `download` as the host it connected to and `Argus.DOWNLOAD_PORT`.
 - A matching pin replaces an active controller row for that username and hostname. The old row is removed, a live connection for it is closed, and the new certificate is saved. The server log says `replaced registration` with the login and machine name.
-- ℹ️ The method is `server/Offering/Rpc.vala`. The agent calls it from `shared/Register.vala`.
+- The method is `server/Offering/Rpc.vala`. The agent calls it from `shared/Register.vala`.
 - A matching pin broadcasts `event.pair` with action `done` and disconnects that registration client. The registration socket stays up. A rejected pin broadcasts `event.pair` with action `rejected`. The first queued `0000` for a certificate request broadcasts `event.pair` with action `pending`. A repeat of that request does not. The queued connection is not closed for silence. It closes when bulk registration is shut down, or when that row is rejected.
 
 ### `Offering.open`
@@ -61,7 +82,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - The PIN lasts sixty seconds, until `Offering.enroll` accepts it, until `Offering.close`, or until this connection closes.
 - A caller that is not a controller is `controller only`.
 - The registration socket failing to bind is `registration socket did not bind`.
-- ℹ️ The method is `server/Offering/Rpc.vala`. The controller calls it from `controller/dialog/Pairing.vala` and `controller/cli/Pin.vala`.
+- The method is `server/Offering/Rpc.vala`. The controller calls it from `controller/dialog/Pairing.vala` and `controller/cli/Pin.vala`.
 
 ### `Offering.has_argusrm_dns`
 
@@ -80,7 +101,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Direction: controller calls the server.
 - Arguments `b`: `pending` false closes the PIN window and disconnects the registration clients. `pending` true writes `Offering.reject` on every open registration connection, disconnects those clients, withdraws the broadcast, and leaves the registration socket up. Those pending rows are deleted two seconds later. Agent rows that were accepted and have never connected are deleted immediately, and the app firewall is rebuilt.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `server/Offering/Rpc.vala`. The pairing dialog calls it when the header X closes the PIN window (`pending` false).
+- The method is `server/Offering/Rpc.vala`. The pairing dialog calls it when the header X closes the PIN window (`pending` false).
 
 ### `Offering.status`
 
@@ -89,7 +110,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments: none.
 - Reply `msg`: `pending` while the fingerprint is in `agent_pending`; `accepted` after `Offering.accept` promoted the row to `agent` with `status = 1`; `rejected` after `Offering.reject` removed that pending row (client wipes local cert).
 - No client certificate: `provisional certificate required`. Unknown fingerprint: `unknown registration`.
-- ℹ️ The method is `server/Offering/Rpc.vala`.
+- The method is `server/Offering/Rpc.vala`.
 
 ### `Offering.ping`
 
@@ -98,7 +119,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments: none.
 - Reply `msg`: `ok`.
 - The same connection stays open. Accept and reject write `Offering.accept` or `Offering.reject` on it.
-- ℹ️ The method is `server/Offering/Rpc.vala`.
+- The method is `server/Offering/Rpc.vala`.
 
 ### `AgentService.hello` / `AgentService.status` / `AgentService.register`
 
@@ -111,7 +132,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - `AgentService.disconnect`: no arguments. Ends an active remote control session immediately at the signed-in user's request, stops the sharing helper, reports `FAIL_USER_DISCONNECTED`, and broadcasts `agent.desktop_active` `(false)`. Reply `msg`: `ok`.
 - `AgentService.reset_registration`: no args, reply `msg`: `ok`. Clears saved registration and resumes browse listen.
 - Notification `agent.desktop_active` `b`: `active` flag. Sent when remote control starts (`true`) and ends (`false`). While active, the tray updates its tooltip and adds a `Disconnect remote control` action.
-- ℹ️ The handlers are in `agent/windows/TrayServer.vala`, called from `agent/windows/tray/Tray.vala`.
+- The handlers are in `agent/windows/TrayServer.vala`, called from `agent/windows/tray/Tray.vala`.
 
 ### `Registration.certificate`
 
@@ -122,7 +143,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Refuses an active row for the same role and host (controller: username + hostname; agent: hostname).
 - Reply `retval` `o`: `Argus.Shared.SQT.Server` (PEM fields, `addresses`, optional `download` / `download_path` for agents).
 - Controller row: `status = 0` until first TLS hello. Agent row: `status = 1`.
-- ℹ️ [`server/Registration.vala`](../../server/Registration.vala).
+- [`server/Registration.vala`](../../server/Registration.vala).
 
 ### `Registration.deregister`
 
@@ -132,7 +153,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - On the app socket the string must be that connection's certificate fingerprint. The matching controller row is deleted. A missing row is still success.
 - On the Unix socket the peer uid must be `0`. The literal `agent` deletes active managed-agent rows (`is_controller = 0`, `status = 1`) for this host's hostname (Gtk **Remove on server** after local data was cleared). Sixty four lowercase hex digits delete that fingerprint. Any other string is a username and deletes every controller row for that username on this server's hostname (pending or active, any `ip`).
 - An empty string is `fingerprint is required`. A Unix caller that is not root is `root is required`. A TLS fingerprint that is not the peer certificate is `fingerprint is required`.
-- ℹ️ The method is `server/Registration.vala`.
+- The method is `server/Registration.vala`.
 
 ### `RPC-Daemon.hello`
 
@@ -145,7 +166,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `msg`: `ok` when the first two numbers match, otherwise the warning sentence.
 - Reply `retval` `s`: the server version. A missing or empty reply is `0.0.0`. The client refuses when the server's first two numbers are older than its own, with the same sentence. An older client still connects and logs the warning.
 - An accepted hello on the app socket stores that client version on the `agent` row. A blank version is left unchanged. When the stored value changes, controllers are told with `event.agent` action `version`.
-- ℹ️ The method is `server/Daemon.vala`.
+- The method is `server/Daemon.vala`.
 
 ### `Agent.list`
 
@@ -158,8 +179,8 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - `last_connected` is the unix time of the latest app-socket session. `0` means it has never connected.
 - `version` is the release from the last app-socket hello. Empty until that machine sends one.
 - `connected` is true while that machine's app socket is open. It is not a database column.
-- ℹ️ The method is `server/SQT/Agent.vala`. `Store.MachineGeneral` calls `Agent.list` with the selected machine id for the **General** tab **Connection** expander.
-- 💩 The command line prints `id` and `requester`.
+- The method is `server/SQT/Agent.vala`. `Store.MachineGeneral` calls `Agent.list` with the selected machine id for the **General** tab **Connection** expander.
+- The command line prints `id` and `requester`.
 
 ### `Agent.remove`
 
@@ -169,7 +190,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Deletes that row, writes `agent.removed` on its app socket, closes that socket, and refreshes the address allowlist.
 - Broadcasts `event.agent` with action `removed`. No arguments.
 - An unknown id is `unknown machine`. A caller that is not a controller is `controller only`.
-- ℹ️ The method is `server/SQT/Agent.vala`.
+- The method is `server/SQT/Agent.vala`.
 
 ### `Offering.reject`
 
@@ -178,7 +199,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `ai`: the ticked `agent_pending.id` values.
 - Writes `Offering.reject` on each ticked row's open registration connection, disconnects that client, and replies `ok`. Those rows are deleted two seconds later. The certificate request is remembered until the next bulk open. The registration window stays open. The app firewall is not changed.
 - An empty list is `nothing selected`. A caller that is not a controller is `controller only`.
-- ℹ️ The method is `server/Offering/Rpc.vala`. The pairing dialog calls it from **Reject**.
+- The method is `server/Offering/Rpc.vala`. The pairing dialog calls it from **Reject**.
 
 ### `Offering.accept`
 
@@ -188,7 +209,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Each ticked row becomes an `agent` row with `status` `1`, that fingerprint, and that address. The pending row is deleted. The app firewall is rebuilt from the allowlist. `Offering.accept` is then written on that row's open registration connection. The reply is `ok`. The registration window stays open.
 - Broadcasts `event.agent` with action `accepted`.
 - An empty list is `nothing selected`. A caller that is not a controller is `controller only`.
-- ℹ️ The method is `server/Offering/Rpc.vala`. The pairing dialog calls it from **Accept**.
+- The method is `server/Offering/Rpc.vala`. The pairing dialog calls it from **Accept**.
 
 ### `MonitorCheck.sync`
 
@@ -199,7 +220,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Adds new names, restores returning names, and marks missing names deleted. Unchanged rows are not rewritten. An empty list marks all checks for that agent deleted.
 - The Linux agent sends its audit when it connects, including at startup. It sends nothing if the scan fails or finds no checks.
 - Reply `msg`: `ok` after applying the list. The updates are not wrapped in a transaction. Repeating the full list can repair a partially applied audit.
-- ℹ️ The method is `server/SQT/MonitorCheck.vala`. The agent calls it from `agent/Connection.vala`.
+- The method is `server/SQT/MonitorCheck.vala`. The agent calls it from `agent/Connection.vala`.
 
 ### `MonitorCheck.schedule`
 
@@ -208,7 +229,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Argument `x`: `0` for the full enabled schedule, or the server cutoff from the last successful reply. A refresh includes changes in the cutoff second.
 - Reply `msg`: `ok`. Reply `args` `x`: the new cutoff in Unix seconds, even when there are no rows.
 - Reply `retval` `o`: an array of `Argus.MonitorService` rows, omitted when empty. Rows contain the machine's `check_id`, `check_name`, and effective timing settings. In a refresh, `enabled = 0` removes a check from the schedule.
-- ℹ️ The handler is `server/SQT/MonitorCheck.vala`. The agent calls it from `agent/Monitoring/Schedule.vala` on connect and after [`agent.monitor_refresh`](#agentmonitor_refresh).
+- The handler is `server/SQT/MonitorCheck.vala`. The agent calls it from `agent/Monitoring/Schedule.vala` on connect and after [`agent.monitor_refresh`](#agentmonitor_refresh).
 
 ### `MonitorCheck.report`
 
@@ -217,7 +238,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Argument `o`: one `Argus.MonitorState` with the check ID, latest status, and report sequence.
 - Reply `msg`: `ok` after storing the result or acknowledging a duplicate or obsolete check.
 - The issue start is the first reported non-OK result in the current problem. Confirmation and severity changes do not reset it. A reported OK clears it.
-- ℹ️ The handler is `server/SQT/MonitorCheck.vala`. The agent sends pending results from `agent/Monitoring/Schedule.vala`.
+- The handler is `server/SQT/MonitorCheck.vala`. The agent sends pending results from `agent/Monitoring/Schedule.vala`.
 
 ### `MonitorCheck.issues`
 
@@ -287,8 +308,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 
 - Socket: the app socket. The client certificate is already on that connection. That certificate selects `agent.id`. The snapshot is stored against it.
 - Direction: agent calls the server.
-- 🔷 One call per table. The arguments are the table name and the array of row objects.
-- Arguments `so`: the table name, then the array.
+- Arguments `so`: the table name, then the array of row objects. One call per table.
 - Tables: `system_info`, `cpu_info`, `logged_in_users`, `interface_addresses`, and `os_version`, then one package class, plus `package_updates` on Linux (`APT` / `DNF`) from `PackageMonitor.send_pending`. On APT, `Apt.History.send` posts `apt_explicit_install` from `Execute.send_startup` and again from `PackageMonitor.apt` after a dpkg change.
 - The package class follows `os_version.package_manager`. APT sends `DebPackages`. DNF sends `RpmPackages`. WIN sends `Programs`. Any other value sends no package class.
 - On Windows, before `Programs` sync the agent runs `ExeEnrichment` (`locate`, `enrich`, `attach`) and fills PE fields on each row when a path resolves: `file_sha256`, `signing_result`, `signer_cert_sha256`, `signer_subject_key_id`, `signer_publisher`, `signer_issuer`, `signer_serial`. An appx package whose manifest names no executable is stored with `signing_result` `NoExecutable`. Registry `publisher` is unchanged. Enrichment is cached per path in agent `win_file_identity` (`client_db`).
@@ -298,7 +318,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - The row objects are `Argus.Shared.OSQuery`. The property name is the column name.
 - Wire aliases: `SystemInfo`, `CpuInfo`, `LoggedInUsers`, `Users`, `Groups`, `UserGroups`, `InterfaceAddresses`, `OsVersion`, `DebPackages`, `RpmPackages`, `Programs`, `PackageUpdates`, `AptSources`, `AptExplicitInstall`.
 - Reply `msg`: `ok`. An unknown name, a name that is not a row class, or a row the apply rejects is an error.
-- ℹ️ `Execute.send_startup` posts the machine tables, then `Execute.send_packages`. A later package change posts `Execute.send_packages` again. `Initialize` installs `osqueryi` and does not query.
+- `Execute.send_startup` posts the machine tables, then `Execute.send_packages`. A later package change posts `Execute.send_packages` again. `Initialize` installs `osqueryi` and does not query.
 
 ### `SystemInfo.list`
 
@@ -315,7 +335,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - `logged-in-users` is not a column of `system_info`. The list reads rows already stored. It does not ask the agent.
 - `major`, `minor`, and `patch` are text here, so a missing row stays blank. They are not columns of `system_info`.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/SystemInfo.vala`. `Store.SystemInfo` calls `SystemInfo.list(0, true)` and `Store.MachineGeneral` calls `SystemInfo.list(agent_id, false)`. [5.8](plans/5.8-assets-page.md).
+- The method is `shared/OSQuery/SystemInfo.vala`. `Store.SystemInfo` calls `SystemInfo.list(0, true)` and `Store.MachineGeneral` calls `SystemInfo.list(agent_id, false)`. [5.8](plans/5.8-assets-page.md).
 
 ### `OsVersion.list`
 
@@ -325,7 +345,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `retval` `o`: an array of `OsVersion` rows (`deleted_dt = 0`) for that `agent_id`. An `agent_id` less than one returns an empty array.
 - `pkgs_status` uses the same codes as `SystemInfo.list`: `0` up to date, `2` updates waiting, `-1` unchecked or unsupported.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/OsVersion.vala`. `Store.MachineGeneral` calls it.
+- The method is `shared/OSQuery/OsVersion.vala`. `Store.MachineGeneral` calls it.
 
 ### `OsReleases.list`
 
@@ -334,7 +354,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array containing zero or one `OsReleases` row matching that host's `os_version` (`platform`, `major`, `minor`, with `os_version.deleted_dt = 0`). An `agent_id` less than one returns an empty array.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OsReleases.vala`. `Store.MachineGeneral` calls it.
+- The method is `shared/OsReleases.vala`. `Store.MachineGeneral` calls it.
 
 ### `CpuInfo.list`
 
@@ -343,7 +363,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array of `CpuInfo` rows (`deleted_dt = 0`) for that `agent_id` when `agent_id` is in `agent`, ordered by `device_id`. An `agent_id` less than one returns an empty array.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/CpuInfo.vala`. `Store.MachineGeneral` calls it for the per-machine **General** tab (one key-value block per processor).
+- The method is `shared/OSQuery/CpuInfo.vala`. `Store.MachineGeneral` calls it for the per-machine **General** tab (one key-value block per processor).
 
 ### `Uptime.list`
 
@@ -352,7 +372,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array of `Uptime` rows (`deleted_dt = 0`) for that `agent_id` when `agent_id` is in `agent`. An `agent_id` less than one returns an empty array. Osquery returns one row per host.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/Uptime.vala`. `Store.MachineGeneral` calls it for the per-machine **General** tab **Uptime** expander.
+- The method is `shared/OSQuery/Uptime.vala`. `Store.MachineGeneral` calls it for the per-machine **General** tab **Uptime** expander.
 
 ### `Mounts.list`
 
@@ -361,7 +381,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array of `Mounts` rows (`deleted_dt = 0`) for that `agent_id` when `agent_id` is in `agent`, ordered by `path`. An `agent_id` less than one returns an empty array.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/Mounts.vala`. `Store.Mounts` calls it for the per-machine **Storage** tab.
+- The method is `shared/OSQuery/Mounts.vala`. `Store.Mounts` calls it for the per-machine **Storage** tab.
 
 ### `LoggedInUsers.list`
 
@@ -370,7 +390,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array of `LoggedInUsers` rows (`deleted_dt = 0`) for that `agent_id` when `agent_id` is in `agent`, ordered by `time DESC, user`. An `agent_id` less than one returns an empty array.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/LoggedInUsers.vala`. Used by `SystemInfo.list` and `Users.list` joins; no dedicated controller tab after the Users change.
+- The method is `shared/OSQuery/LoggedInUsers.vala`. Used by `SystemInfo.list` and `Users.list` joins; no dedicated controller tab after the Users change.
 
 ### `Users.list`
 
@@ -379,7 +399,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array of `Users` rows (`deleted_dt = 0`) for that `agent_id` when `agent_id` is in `agent`, ordered by `uid, username`. Stored columns are the osquery `users` fields plus audit timestamps. Joined (not stored): `gid_groupname` (primary `groups.groupname`), `logged_in_users_time` (`MAX` of live `logged_in_users.time` for that username), `groups_groupnames` (`GROUP_CONCAT` of member `groups.groupname` via live `user_groups`). An `agent_id` less than one returns an empty array.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/Users.vala`. `Store.Users` calls it. The columns are `columns/users.csv`.
+- The method is `shared/OSQuery/Users.vala`. `Store.Users` calls it. The columns are `columns/users.csv`.
 
 ### `Groups.list`
 
@@ -388,7 +408,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array of `Groups` rows (`deleted_dt = 0`) for that `agent_id` when `agent_id` is in `agent`, ordered by `gid, groupname`. Stored columns are the osquery `groups` fields plus audit timestamps. Derived (not stored): `member_count` (`COUNT(DISTINCT user_groups.uid)` for live memberships of live users); `users_uid_ge_1000_member_count` (same join, counting only members with `uid >= 1000` and `uid != 65534`). An `agent_id` less than one returns an empty array.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/Groups.vala`. `Store.Groups` calls it. The columns are `columns/groups.csv`.
+- The method is `shared/OSQuery/Groups.vala`. `Store.Groups` calls it. The columns are `columns/groups.csv`.
 
 ### `InterfaceAddresses.list`
 
@@ -397,7 +417,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array of `InterfaceAddresses` rows (`deleted_dt = 0`) for that `agent_id` when `agent_id` is in `agent`, ordered by `interface, address`. An `agent_id` less than one returns an empty array.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/InterfaceAddresses.vala`. `Store.InterfaceAddresses` calls it.
+- The method is `shared/OSQuery/InterfaceAddresses.vala`. `Store.InterfaceAddresses` calls it.
 
 ### `DebPackages.list`
 
@@ -407,7 +427,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `retval` `o`: an array of `DebPackages` rows. A host whose `agent_id` is not in `agent` is left out.
 - When `since` is zero, the reply fills `update_since` from `package_updates` (`0` when no update is waiting), and `explicit` and `leaf`. When `agent_id` is greater than zero it also fills `installed_dt` from `apt_explicit_install` (`0` when that name was not an explicit install). When `agent_id` and `since` are zero, the reply also fills `arch`, `section`, `priority`, `source`, `maintainer`, `min_version`, `max_version`, `max_size`, and `installed`. Those are not stored columns. `min_version` and `max_version` are the minimum and maximum of `version`, a hyphen, and `revision`. An empty revision leaves the trailing hyphen.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/DebPackages.vala`. `Store.DebPackages` calls it. The columns are `columns/deb_packages.csv`. [5.9](plans/done/5.9-DONE-assets-software.md).
+- The method is `shared/OSQuery/DebPackages.vala`. `Store.DebPackages` calls it. The columns are `columns/deb_packages.csv`. [5.9](plans/done/5.9-DONE-assets-software.md).
 
 ### `RpmPackages.list`
 
@@ -417,7 +437,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `retval` `o`: an array of `RpmPackages` rows. A host whose `agent_id` is not in `agent` is left out.
 - When `since` is zero, the reply fills `update_since` from `package_updates` (`0` when no update is waiting). When `agent_id` and `since` are zero, the reply also fills `arch`, `package_group`, `source`, `vendor`, `min_version`, `max_version`, `max_size`, and `installed`. Those are not stored columns. `min_version` and `max_version` are the minimum and maximum of `epoch`, a colon, `version`, a hyphen, and `release`.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/RpmPackages.vala`. `Store.RpmPackages` calls it. The columns are `columns/rpm_packages.csv`. [5.9](plans/done/5.9-DONE-assets-software.md).
+- The method is `shared/OSQuery/RpmPackages.vala`. `Store.RpmPackages` calls it. The columns are `columns/rpm_packages.csv`. [5.9](plans/done/5.9-DONE-assets-software.md).
 
 ### `Programs.list`
 
@@ -427,7 +447,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `retval` `o`: an array of `Programs` rows. On the every-agent list, a host whose `agent_id` is not in `agent` is left out.
 - When `since` is zero, the reply fills `source`, `publisher`, `language`, `identifying_number`, `install_date`, `install_location`, `install_source`, `uninstall_string`, `architecture`, `scope`, `user_account`, `extra`, `min_version`, `max_version`, `installed`, and `uninstall_count`. Rows are grouped by `source` and `name`. The added columns are not stored. `uninstall_count` is how many of those machines have an uninstall string, or an Appx install location. On one machine that count is `0` or `1`, and the reply also fills `file_sha256`, `signing_result`, `signer_cert_sha256`, `signer_subject_key_id`, `signer_publisher`, `signer_issuer`, and `signer_serial`. Both current lists also fill `rating` from `program_class`. That is a `Rating` number: `1` system, `2` installed, `3` unknown, `4` bad. A row with no category is `0`.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/Programs.vala`. `Store.Programs` calls it. The columns are `columns/programs.csv`. [5.9](plans/done/5.9-DONE-assets-software.md).
+- The method is `shared/OSQuery/Programs.vala`. `Store.Programs` calls it. The columns are `columns/programs.csv`. [5.9](plans/done/5.9-DONE-assets-software.md).
 
 ### `Programs.refresh`
 
@@ -448,7 +468,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `ss`: exact `programs.name`, then `programs.source`. An empty `source` matches every source.
 - Reply `retval` `o`: an array of live `Programs` rows (`deleted_dt = 0`) for that `name` and `source` whose `agent_id` is in `agent`, ordered by `agent_id`, with `uninstall_count` set to `1` when `uninstall_string` is non-empty.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/OSQuery/Programs.vala`.
+- The method is `shared/OSQuery/Programs.vala`.
 
 ### `ProgramMatrix.matrix`
 
@@ -457,7 +477,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments: none.
 - Reply `retval` `o`: an array of `ProgramMatrix` rows. One row per `agent_id`, `source`, and `name`. `version` is the highest version on that machine. `machine` is `system_info.computer_name`, or the agent hostname, requester, or id. `logged_in_users` is the distinct live sessions, excluding `login`, `reboot`, and `runlevel`. `operating_system` is the joined `os_version` name and version. `publisher` is filled. `rating` comes from `program_class` (`0` when that pair has no category). The same rows `Programs.list` leaves out stay out. A service on a machine that also has a `programs` row of the same name stays out. A host whose `agent_id` is not in `agent` is left out. A Windows machine with no remaining package is one row with an empty `source` and `name`. Ordered by `source`, `name`, then `agent_id`, with those empty machine rows after the packages.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `shared/SQV/ProgramMatrix.vala`. The Windows Software page uses it to write the version spreadsheet.
+- The method is `shared/SQV/ProgramMatrix.vala`. The Windows Software page uses it to write the version spreadsheet.
 
 ### `ProgramClass.classify`
 
@@ -465,7 +485,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Direction: controller calls the server.
 - Arguments `iS`: the `ProgramClass.Rating` number, then one key per selected software-tab row. `1` is system, `2` is installed, `3` is unknown, `4` is bad. Each key is `source`, a newline, and `name`. That pair is the row on the Software page. The number is stored in `program_class`, not on `programs`.
 - Reply: empty success. A caller that is not a controller is `controller only`. Another category is `Unknown category`. A key with no source is `The row has no source and name`.
-- ℹ️ The method is `shared/OSQuery/ProgramClass.vala`. The Windows lists call it from the category footer.
+- The method is `shared/OSQuery/ProgramClass.vala`. The Windows lists call it from the category footer.
 
 ### `PackageMachine.machines`
 
@@ -474,7 +494,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `ss`: exact package name, and `kind`. `kind` is `deb`, `rpm`, or `programs`.
 - Reply `retval` `o`: an array of `PackageMachine` rows. One row per agent still in `agent` that has a live row of that name. The machine name is `system_info.computer_name`, or the agent hostname, requester, or id. `logged_in_users` is the distinct live sessions excluding `login`, `reboot`, and `runlevel` (case-insensitive). Debian `version` is version and revision. RPM `version` is epoch, version, and release. Windows `version` is `programs.version`. `update_since` is the earliest `package_updates.since` for that name on that agent, or zero when none is waiting. `uninstall_string` is the Windows uninstall command, or empty. Ordered by the machine name.
 - A caller that is not a controller is `controller only`. An unknown `kind` is `unknown package list`.
-- ℹ️ The method is `server/SQV/PackageMachine.vala`. `Store.PackageMachines` calls it. The Software dialog is `controller/dialog/PackageMachines.vala`.
+- The method is `server/SQV/PackageMachine.vala`. `Store.PackageMachines` calls it. The Software dialog is `controller/dialog/PackageMachines.vala`.
 
 ### `AptDepends.removed`
 
@@ -483,7 +503,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `s`: exact `apt_pkg.name`.
 - Reply `retval` `o`: an array of `AptDepends` rows. Each name is a package that depends on that name, or that depends on one of those, through Depends and Pre-Depends. The named package is not a row. An unknown name is an empty array. The same edge in more than one `apt_url` is one row. The column view sorts the names.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `server/SQV/AptDepends.vala`. `Store.AptDepends` calls it. Holding Remove on the Debian Software grid opens `controller/dialog/AptDepends.vala`.
+- The method is `server/SQV/AptDepends.vala`. `Store.AptDepends` calls it. Holding Remove on the Debian Software grid opens `controller/dialog/AptDepends.vala`.
 
 ### `Process.watch`
 
@@ -493,7 +513,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `msg` `ok`. Nothing is written to the database.
 - A signal older than two minutes is forgotten. The first fresh watcher sends `agent.osquery_watch` with action `start` to that agent, when the agent's app socket is open.
 - A caller that is not a controller is `controller only`.
-- ℹ️ The method is `server/SQT/Process.vala`. The Processes tab calls it when that tab exists.
+- The method is `server/SQT/Process.vala`. The Processes tab calls it when that tab exists.
 
 ### `Process.report`
 
@@ -502,327 +522,488 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments: none.
 - Reply `msg` `keep` while a controller signal for this agent is fresher than two minutes. Otherwise `msg` `stop`.
 - A controller, or an agent id below one, is `agent only`.
-- ℹ️ The method is `server/SQT/Process.vala`. The agent calls it once a minute after `agent.osquery_watch` start.
+- The method is `server/SQT/Process.vala`. The agent calls it once a minute after `agent.osquery_watch` start.
 
 ---
 
 ## Downloads
 
-Not an RPC call. [1.1](plans/1.1-implementation.md).
+Not an RPC call. The download socket only accepts an HTTP GET.
 
-- 🔷 The download socket only listens for download requests.
-- 🔷 The agent fetches with a standard HTTP GET over TLS.
-- 🔷 The GET is authenticated with the client certificate. The server allows or refuses that certificate.
-- 🔷 The URL is `https://` plus the registration host, `Argus.DOWNLOAD_PORT`, and the URL path from registration.
-- 🔷 The saved basename is that path's last segment.
-- 🚫 `Download.get` is not this fetch.
-- ℹ️ `OLLMrpc.Transport.HttpClient` posts an RPC body. It is not this GET.
+- The agent fetches with a standard HTTP GET over TLS. The client certificate authenticates it. The server allows or refuses that certificate.
+- The URL is `https://` plus the registration host, `Argus.DOWNLOAD_PORT`, and the URL path from registration. The saved basename is that path's last segment.
+- `Download.get` is not this fetch. `OLLMrpc.Transport.HttpClient` posts an RPC body. It is not this GET.
 
 ---
 
 ## Notifications
 
-The server sends these. The agent listens. [2.0 Phase 4](plans/done/2.0-DONE-agent.md).
+The server sends these. There is no reply. A broadcast goes to every connection. A client notification goes to one connection. Both are one `OLLMrpc.Notification`, and nothing on it says which delivery was used. The call that writes it does.
 
-- 🔷 The connected agent has a class that listens for notifications.
-- 🔷 The command class deals with the command notifications.
-- 🔷 Every notification has a method. The listener switches on it.
-- 💩 `Application.notification` in `agent/Application.vala`. Method `agent.task.run` runs an `Argus.Task`. Method `agent.run` runs an `Argus.Command`. Method `agent.send` follows up on one. Method `agent.removed` deletes the stored certificate. Any other method returns. After `open_connection` the process connects `TlsClient.notification` and calls `TlsClient.watch`. [2.4-DONE-listen.md](plans/done/2.4-DONE-listen.md).
+`agent/Application.vala` listens after the TLS connection opens. `agent.task.run` runs an `Argus.Task`. `agent.run` runs an `Argus.Command`. `agent.send` follows up on one. `agent.removed` deletes the stored certificate. Any other method returns.
 
-- 🔷 A notification is for one connection. There are two deliveries.
-  - A broadcast notification goes to every connection.
-  - A client notification goes to one connection.
-- 🔷 The run data goes to the agent as a client notification.
-- 🚫 Signals and `RPC-Live-Subscribe` are not these calls. Bubble is not these calls.
-- ℹ️ Both deliveries are one `OLLMrpc.Notification`. It has no matching response id.
-  - `Connection.write` sends it to that connection.
-  - `Listen.broadcast` sends it to every connection.
-  - Nothing on the notification marks which delivery it is. The call that writes it does.
-- ℹ️ `libocrpc/Notification.vala`, `libocrpc/Transport/Connection.vala`, `libocrpc/Transport/Listen.vala`.
+### `Argus.Command`
 
-### Argus command
+The object on `agent.run`. The wire name is `Argus.Command`. Linux and Windows each register that alias. The build compiles one of them.
 
-- 🔷 The notification name says the agent receives it. That name is not the object.
-- 🔷 The object set on the notification is an Argus command. Not an RPC method. Not what the agent sends.
-- 🔷 On the server it is `Argus.Server.Command`. The server makes it.
-- 🔷 On the agent it is `Argus.Agent.Command`. The agent executes it.
-- 🔷 The two classes do not have to be the same. The server command maps to the agent command.
-- 🔷 Down the wire the object is called `Argus.Command`.
-- 🔷 The run data is the identifier, the command, the environment variables, and the current working directory.
-- 🔷 That set has to run the command on Windows and on Linux.
-- ℹ️ `g_spawn_async` takes `working_directory`, `argv`, and `envp`. `CreateProcess` takes `lpCurrentDirectory`, `lpCommandLine`, and `lpEnvironment`.
-- 🔷 `Argus.Agent.Command` is a Linux class and a Windows class. They monitor the sockets differently. One class wrapped in ifdefs would be overwhelming.
-- 🚫 A base class is not the split.
-- 💩 `agent/linux/Command.vala`, `agent/windows/Command.vala`, and `agent/android/Command.vala` are all `Argus.Agent.Command`. The build compiles one of them. Each registers the bin alias `Argus.Command`. Linux runs `sh -c` and watches stdout and stderr with `IOChannel.add_watch`. Windows runs `cmd.exe /c` and waits with `IOChannel.win32_poll`. Stdin, stdout, and stderr stay open on those two. An empty `cwd` or an empty `environment` inherits the agent process. The Android `run` does not spawn. It sends `Command.stdout` with an empty chunk.
-- 💩 Properties on both: `identifier` `i`, `command` `s`, `environment` `as`, `cwd` `s`.
-- 💩 Each environment entry is `NAME=value`. `cwd` is the current working directory.
-- 💩 The `agent.run` notification `args` hold one `Argus.Command` (tests / legacy). Scheduled tasks use `agent.task.run` with one `Argus.Task`.
-
-- 💩 Dispatch-only on `Argus.Task` when sent on `agent.task.run`: `download_path` `s`, `identifier` `i`, `environment` `as`, `cwd` `s`. Not SQLite columns.
+- `identifier` `i`, `command` `s`, `environment` `as`, `cwd` `s`.
+- Each environment entry is `NAME=value`. An empty `cwd` or an empty `environment` inherits the agent process.
+- Linux runs `sh -c`. Windows runs `cmd.exe /c`. Android does not spawn. It sends `Command.stdout` with an empty chunk.
 
 ### `event.pair`
 
-- 🔷 Broadcast. `Offering.enroll` sends it.
-- 💩 Action `done` means the pin was accepted. Action `rejected` means the pin was refused. Action `pending` means a flagged `0000` was queued. Arguments `isssb`: the `agent_pending` id, the peer address, the machine name, the certificate fingerprint, and true when this request replaces an accepted agent with the same hostname. An already stored fingerprint is not enrolled again. The reply is `This machine is already registered.` Action `stalled` means the accepted agent did not connect. Argument `s` is the fingerprint.
-- ℹ️ The pairing dialog and `argusrm-controller --pin` listen for it. The agent page reloads on `done`.
+Broadcast. `Offering.enroll` sends it. No reply.
+
+- Arguments `isssb` for action `done`, `rejected`, or `pending`: the `agent_pending` id, the peer address, the machine name, the certificate fingerprint, and true when this request replaces an accepted agent with the same hostname.
+- `done` means the pin was accepted. `rejected` means the pin was refused. `pending` means a flagged `0000` was queued.
+- An already stored fingerprint is not enrolled again. The enroll reply is `This machine is already registered.`
+- Action `stalled` means the accepted agent did not connect. Argument `s`: the fingerprint.
+- The pairing dialog and `argusrm-controller --pin` listen for it. The agent page reloads on `done`.
 
 ### `event.agent`
 
-- 🔷 Broadcast. The app socket sends it.
-- 💩 Action `connected` is a known certificate joining. Argument `s` is that certificate fingerprint. Action `disconnected` is that socket stopping. Action `accepted` is `Offering.accept` making a pending certificate permanent. Action `removed` is `Agent.remove` deleting that machine. No arguments.
-- ℹ️ The agent page reloads on this notification.
+Broadcast on the app socket. No reply.
+
+- Action `connected`: a known certificate joined. Argument `s`: that certificate fingerprint.
+- Action `disconnected`: that socket stopped. No arguments.
+- Action `accepted`: `Offering.accept` made a pending certificate permanent. No arguments.
+- Action `removed`: `Agent.remove` deleted that machine. No arguments.
+- The agent page reloads on this notification.
 
 ### `event.task`
 
-- 🔷 Broadcast when a task is queued, started, or ended.
-- 🔷 Action `queued`, `started`, or `ended`.
+Broadcast when a task is queued, started, or ended. No reply.
+
+- Action: `queued`, `started`, or `ended`.
 
 ### `event.osquery`
 
-- 🔷 Broadcast after every successful `OSQuery.sync`.
-- 💩 Arguments `i`: `agent_id` of the connection that posted the sync.
-- 💩 Action: the sync class name (`DebPackages`, `SystemInfo`, …).
-- ℹ️ The controller relays this as `Application.db_changed`; listeners filter on `action`.
+Broadcast after every successful `OSQuery.sync`. No reply.
+
+- Arguments `i`: `agent_id` of the connection that posted the sync.
+- Action: the sync class name (`DebPackages`, `SystemInfo`, and the other table names).
+- The controller relays this as `Application.db_changed`. Listeners filter on `action`.
 
 ### `agent.removed`
 
-- 🔷 Client notification on the machine `Agent.remove` is deleting.
-- 💩 No arguments. The agent deletes its stored `client.pem`. The server then closes that socket.
+Client notification on the machine `Agent.remove` is deleting. No reply.
+
+- Arguments: none.
+- The agent deletes its stored `client.pem`. The server then closes that socket.
 
 ### `agent.task.run`
 
-- 🔷 Scheduled task dispatch. `server/SQT/Task.run` sends this.
-- 💩 Arguments: one `Argus.Task` with `command`, `dist_version_id`, and dispatch bolts (`download_path`, `identifier`, `environment`, `cwd`).
+Client notification. `server/SQT/Task.run` sends it. No reply.
+
+- Arguments `o`: one `Argus.Task`.
+- The task carries `command`, `dist_version_id`, and the dispatch fields `download_path` `s`, `identifier` `i`, `environment` `as`, and `cwd` `s`. Those four fields are not SQLite columns.
 
 ### `agent.run`
 
-- 🔷 Direct command (tests / legacy). Not used by the task scheduler.
-- 💩 Arguments: one `Argus.Command`.
+Client notification for a direct command. Tests and older callers use it. The task scheduler does not. No reply.
+
+- Arguments `o`: one `Argus.Command`.
 
 ### `agent.osquery_watch`
 
-- 🔷 Client notification on the agent a controller has started watching.
-- 💩 Action `start`. No arguments. The agent calls `Process.report` once a minute. `keep` continues. `stop`, or a lost socket, ends the tick. There is no stop notification.
+Client notification on the agent a controller has started watching. No reply.
+
+- Action: `start`. Arguments: none.
+- The agent calls `Process.report` once a minute. `keep` continues. `stop`, or a lost socket, ends the tick. There is no stop notification.
 
 ### `agent.monitor_refresh`
 
-- Socket: the connected agent's app socket. Direction: server to agent.
-- Arguments: none. Reply: none.
+Client notification on the connected agent's app socket. No reply.
+
+- Arguments: none.
 - Sent after `MonitorService.save` changes defaults or a machine override. The agent queues a [`MonitorCheck.schedule`](#monitorcheckschedule) pull using its last cutoff.
 
 ### `agent.monitor_check`
 
-- Socket: the owning agent's app TLS socket. Direction: server to agent.
-- Arguments `i`: one accepted check ID. Reply: none.
+Client notification on the owning agent's app socket. No reply.
+
+- Arguments `i`: one accepted check id.
 - `Task.finish` sends the same notification when that task's `post_exec_check` matches a live check on the machine that just finished.
 
 ### `agent.send`
 
-- 🔷 A later notification can follow up on a running command. The method is `agent.send`, and it has an id.
-- 💩 The id is the command `identifier` int. Arguments `is`: identifier, then the text. `Command.send` writes that text to the command's stdin. Android logs and does not write.
-- 💩 `Notification.id` is an int. It is not this id.
+Client notification. A follow-up on a running command. No reply.
+
+- Arguments `is`: the command `identifier`, then the text.
+- `Command.send` writes that text to the command's stdin. Android logs it and does not write.
+- `Notification.id` is a different int. It is not this identifier.
 
 ### `agent.status`
 
-- 🔷 Broadcast from `AgentService` over the loopback TCP port the service bound (4142 through 4151) to connected `argus-tray.exe` clients.
-- 💩 Arguments `issi`: status flags `i` (same bit layout as `AgentService.status` `retval`), tip `s`, attempt host `s`, seconds left `i`. Bit 7 is the 30 second reconnect window. Bit 8 is a live remote desktop read. The host is empty and the seconds are `0` when bit 7 is clear.
+Broadcast from `AgentService` on the loopback TCP port the service bound (4142 through 4151) to connected `argus-tray.exe` clients. No reply.
+
+- Arguments `issi`: status flags, tip, attempt host, seconds left.
+- The flags use the same bits as `AgentService.status`. Bit 7 is the 30 second reconnect window. Bit 8 is a live remote desktop read. The host is empty and the seconds are `0` when bit 7 is clear.
 
 ## Server, after those calls
 
-The agent does not do this. The handler is `server/Command.vala`.
+The agent does not send these. The handler is `server/Command.vala`.
 
-- 🔷 Argus appends each `Command.stdout` chunk to a file.
-- 💩 Argus appends each `Command.stderr` chunk to the stderr file.
-- 💩 `Command.stdin` appends the command line to the stdin file after the agent has spawned the child.
-- 💩 `Command.send` appends its text to the stdin file.
-- 💩 `Task.run` stores `localstatedir/log/argusrm/commands/yyyy/mm/dd/` from the day the command starts. The default is `/var/log/argusrm`. Later stdin, stdout, and stderr append in that directory. The file is `{agent.id}-{identifier}` plus `.stdin`, `.stdout`, or `.stderr`. An identifier less than `1` is refused.
-- 🔷 Argus then sends a client notification on the controller that set `task_target.is_watched`, when that connection is still up. An unwatched target does not send one.
-- 🔷 A controller that initialized an install can watch that install.
-- 🔷 The type name says the controller receives it.
-- 💩 `Connection.running` is that check. The notification method is `controller.stdin`, `controller.stdout`, or `controller.stderr`. Arguments are `is`: identifier, then that chunk.
-- 💩 The agent calls `Command.ended` when the child is dead. Arguments `ii`: identifier, then the exit code. The server stores that code on the task target and writes `controller.ended`.
-
-### `Command.run`
-
-- 🔷 The controller does not call this. `--command` creates a task, adds the agent, and approves it. [7.1 Phase 1.5](plans/7.1-tasks-implementation.md).
-- 🔷 `Task.run` sends `agent.task.run` with one `Argus.Task`.
-
-### `Command.send`
-
-- 🔷 The controller calls this on the server. The server then sends the `send` notification to the agent that accepted that `run`.
-- 💩 Arguments `is`: identifier, then the text. The same callers as `Command.run`.
-
-### `controller.monitor_checked`
-
-- Socket: the controller socket that submitted `MonitorCheck.check`. Direction: server to controller.
-- Arguments `o`: the saved `Argus.MonitorState`, including its `check_id` and issue display fields. Reply: none.
-- Sent after `MonitorCheck.report` stores a result for a check ID that was accepted by `MonitorCheck.check`.
+Each `Command.stdout` chunk is appended to a file, and each `Command.stderr` chunk to the stderr file. `Command.stdin` appends the command line after the child has spawned. `Command.send` appends its text to the stdin file. `Task.run` stores the files under `localstatedir/log/argusrm/commands/yyyy/mm/dd/` from the day the command starts. The default directory is `/var/log/argusrm`. The file is `{agent.id}-{identifier}` plus `.stdin`, `.stdout`, or `.stderr`. An identifier less than `1` is refused.
 
 ### `controller.stdin`
 
-- 🔷 Notification on the controller connection that is watching the run, when that connection is still up.
-- 💩 Argus sends this after `Command.stdin`. Arguments `is`: identifier, then the command line.
+Notification on the controller connection that is watching the run, when that connection is still up. No reply.
+
+- Arguments `is`: identifier, then the command line.
+- Sent after `Command.stdin`. An unwatched target does not send one.
 
 ### `controller.stdout`
 
-- 🔷 Notification on the controller connection that initialized the run, when that connection is still up.
-- 💩 Argus sends this after each `Command.stdout`. Arguments `is`: identifier, then that stdout chunk.
+Notification on the controller connection that initialized the run, when that connection is still up. No reply.
+
+- Arguments `is`: identifier, then that stdout chunk.
+- Sent after each `Command.stdout`.
 
 ### `controller.stderr`
 
-- 🔷 Notification on the controller connection that initialized the run, when that connection is still up.
-- 💩 Argus sends this after each `Command.stderr`. Arguments `is`: identifier, then that stderr chunk.
+Notification on the controller connection that initialized the run, when that connection is still up. No reply.
+
+- Arguments `is`: identifier, then that stderr chunk.
+- Sent after each `Command.stderr`.
 
 ### `controller.ended`
 
-- 🔷 Notification on the controller connection that initialized the run, when that connection is still up.
-- 💩 Argus sends this after `Command.ended`. Arguments `i`: identifier.
+Notification on the controller connection that initialized the run, when that connection is still up. No reply.
 
----
+- Arguments `i`: identifier.
+- Sent after `Command.ended`. The server has stored the exit code on the task target.
+
+### `controller.monitor_checked`
+
+Notification on the controller socket that submitted `MonitorCheck.check`. No reply.
+
+- Arguments `o`: the saved `Argus.MonitorState`, including its `check_id` and issue display fields.
+- Sent after `MonitorCheck.report` stores a result for a check id that `MonitorCheck.check` accepted.
 
 ## Calls the agent sends for a run
 
-The agent sends these on the app socket from `Command.run`. They are RPC calls.
+The agent sends these on the app socket while a command is running. Each one is a call, and the server replies.
 
 ### `Command.stdin`
 
-- 🔷 The agent sends this after the child has been spawned.
-- 🔷 The text is the command line, with a trailing newline. A failed spawn does not send it.
-- 💩 Arguments `is`: identifier, command line.
+- Socket: the app socket. The agent calls the server after the child has been spawned.
+- Arguments `is`: identifier, then the command line. The text has a trailing newline. A failed spawn does not send it.
+- Reply: the server appends that line to the stdin log.
 
 ### `Command.stdout`
 
-- 🔷 The agent sends this as stdout arrives.
-- 🔷 Each call is the next stdout chunk. The command is not resent.
-- 💩 Arguments `is`: identifier, chunk.
+- Socket: the app socket. The agent calls the server as stdout arrives.
+- Arguments `is`: identifier, then that stdout chunk. The command is not resent.
+- Reply: the server appends the chunk to the stdout log.
 
 ### `Command.stderr`
 
-- 🔷 The agent sends this as stderr arrives.
-- 🔷 Each call is the next stderr chunk. The command is not resent.
-- 💩 Arguments `is`: identifier, chunk.
+- Socket: the app socket. The agent calls the server as stderr arrives.
+- Arguments `is`: identifier, then that stderr chunk. The command is not resent.
+- Reply: the server appends the chunk to the stderr log.
 
 ### `Command.ended`
 
-- 🔷 The agent sends this when the child is dead.
-- 💩 Arguments `ii`: identifier, then the exit code.
-
----
+- Socket: the app socket. The agent calls the server when the child is dead.
+- Arguments `ii`: identifier, then the exit code.
+- Reply: the server stores that code on the task target and writes `controller.ended`.
 
 ## Remote desktop
 
-Socket: the app socket. A second connection to that same port. No other listen.
+Socket: the app socket, and a second connection to that same port. There is no other listen.
 
 ### `Relay.join`
 
-- 🔷 The second connection calls this to start streaming. Argument `s`: `agent` or `view`.
-- 🔷 Reply: empty success. The server stores that connection for the role.
-- 🚫 The first connection does not call this. Desktop bytes do not travel on this call.
+- Socket: the second connection.
+- Arguments `s`: `agent` or `view`.
+- Reply: empty success. The server stores that connection for the role.
+- The first connection does not call this. Desktop bytes do not travel on this call.
 
 ### `Relay.write`
 
-- 🔷 One desktop chunk from the stream connection. Argument `ay`: the bytes.
-- 🔷 Reply first, then notification `relay.data` on the other stream connection, with that `ay`.
-- 🚫 Not sent on the first connection. Not `agent.run`.
+- Socket: the stream connection.
+- Arguments `ay`: one desktop chunk.
+- Reply: empty success, then notification `relay.data` on the other stream connection with that `ay`.
+- Not sent on the first connection.
 
 ### `relay.data`
 
-- 🔷 Notification on the other stream connection. Argument `ay`: the chunk from `Relay.write`.
+Notification on the other stream connection. No reply.
+
+- Arguments `ay`: the chunk from `Relay.write`.
 
 ### `Relay.start`
 
-- 🔷 Socket: the app socket. The first connection.
-- 🔷 Direction: controller calls the server.
-- 🔷 Argument `i`: `agent.id`.
-- 🔷 The server writes notification `relay.start` on that agent's app connection. No arguments. That is not the desktop.
-- 🔷 Reply: empty success. A disconnected agent is `The machine is not connected.` A request that is not on the machine socket is `The desktop request did not arrive on the server's machine socket.` A caller that is not a controller is `controller only`.
-- 🔷 When that agent has already joined, the reply is followed by notification `relay.ticket` (when a Remote Assistance ticket is active) and `relay.ready` on this controller connection.
+- Socket: the app socket. The first connection. A controller calls the server.
+- Arguments `i`: `agent.id`.
+- Reply: empty success. The server writes notification `relay.start` on that agent's app connection. That notification has no arguments and is not the desktop.
+- A disconnected agent is `The machine is not connected.` A request that is not on the machine socket is `The desktop request did not arrive on the server's machine socket.` A caller that is not a controller is `controller only`.
+- When that agent has already joined, the reply is followed by `relay.ticket` (when a Remote Assistance ticket is active) and `relay.ready` on this controller connection.
 
 ### `relay.start`
 
-- 🔷 Notification on the agent's app connection. No arguments. When a user is signed in, the Windows agent requests consent via `argus-tray` and starts `IRDPSRAPISharingSession`; when nobody is signed in, it enables TermService (on supported editions) and opens the second connection.
+Notification on the agent's app connection. No reply.
+
+- Arguments: none.
+- When a user is signed in, the Windows agent requests consent via `argus-tray` and starts `IRDPSRAPISharingSession`. When nobody is signed in, it enables TermService on supported editions and opens the second connection.
 
 ### `Relay.stop`
 
-- 🔷 Socket: the app socket. The first connection.
-- 🔷 Direction: controller calls the server when closing an RDP tab.
-- 🔷 Argument `i`: `agent.id`.
-- 🔷 Clears the server seat state and writes notification `relay.stop` to that agent's app connection. Reply: empty success. A caller that is not a controller is `controller only`.
+- Socket: the app socket. The first connection. A controller calls the server when closing an RDP tab.
+- Arguments `i`: `agent.id`.
+- Reply: empty success. The server clears the seat and writes notification `relay.stop` on that agent's app connection.
+- A caller that is not a controller is `controller only`.
 
 ### `relay.stop`
 
-- 🔷 Notification on the agent's app connection. No arguments. The Windows agent retires its tunnel, stops any active desktop-sharing helper, and broadcasts `agent.desktop_active` `(false)` to `argus-tray`.
+Notification on the agent's app connection. No reply.
+
+- Arguments: none.
+- The Windows agent retires its tunnel, stops any active desktop-sharing helper, and broadcasts `agent.desktop_active` `(false)` to `argus-tray`.
 
 ### `Relay.ticket`
 
-- 🔷 Socket: the app socket. The agent's first connection.
-- 🔷 Direction: Windows agent calls the server before opening its second connection.
-- 🔷 Arguments `ss`: RACS2 connection string XML and one-time invitation password (both empty for unattended TermService).
-- 🔷 Reply: empty success. A caller that is not that agent is `The desktop ticket did not arrive on the agent's socket.`
+- Socket: the app socket. The agent's first connection. The Windows agent calls the server before opening its second connection.
+- Arguments `ss`: RACS2 connection string XML, then the one-time invitation password. Both are empty for unattended TermService.
+- Reply: empty success. A caller that is not that agent is `The desktop ticket did not arrive on the agent's socket.`
 
 ### `relay.ticket`
 
-- 🔷 Notification on the controller connection that called `Relay.start`, sent immediately before `relay.ready` when taking over a signed-in desktop via `IRDPSRAPISharingSession`. Arguments `iss`: `agent.id`, RACS2 connection string XML, one-time invitation password.
+Notification on the controller connection that called `Relay.start`, sent immediately before `relay.ready` when taking over a signed-in desktop. No reply.
+
+- Arguments `iss`: `agent.id`, RACS2 connection string XML, one-time invitation password.
 
 ### `relay.ready`
 
-- 🔷 Notification on the controller connection that called `Relay.start`. Argument `i`: `agent.id`. The stream has started. This is not the desktop bytes.
+Notification on the controller connection that called `Relay.start`. No reply.
+
+- Arguments `i`: `agent.id`.
+- The stream has started. This is not the desktop bytes.
 
 ### `Relay.report`
 
-- 🔷 Socket: the app socket. The agent's first connection, or the server for a step it already knows. The server calls the same forward without this RPC.
-- 🔷 Direction: agent calls the server.
-- 🔷 Arguments `ii`: `Argus.Rdp.State`, then the attempt. Attempt `0` is the first time. Attempt `1` is "Trying 1 of 3".
-- 🔷 Reply: empty success. A caller that is not that agent is `The desktop report did not arrive on the agent's socket.`
-- 🔷 The server writes notification `relay.status` on the controller connection that called `Relay.start`. That write is that one socket. It is not `Application.broadcast`.
+- Socket: the app socket. The agent's first connection. The agent calls the server. The server also forwards a step it already knows without this call.
+- Arguments `ii`: `Argus.Rdp.State`, then the attempt. Attempt `0` is the first time. Attempt `1` is "Trying 1 of 3".
+- Reply: empty success. A caller that is not that agent is `The desktop report did not arrive on the agent's socket.`
+- The server writes `relay.status` on the controller connection that called `Relay.start`. That write is that one socket.
 
 ### `relay.status`
 
-- 🔷 Notification written on the controller connection that called `Relay.start`. Arguments `iii`: `agent.id`, `Argus.Rdp.State`, attempt. Other controllers and the agent do not receive it.
-- 🔷 The sentence is `Argus.Rdp.State.line` on the controller. The wire value is the enum, not the sentence.
-- 🔷 The server log line is `relay.status` plus `Argus.Rdp.State.to_string`. The last line is how far down the desktop flow that run got.
+Notification on the controller connection that called `Relay.start`. Other controllers and the agent do not receive it. No reply.
+
+- Arguments `iii`: `agent.id`, `Argus.Rdp.State`, attempt.
+- The controller shows `Argus.Rdp.State.line`. The wire value is the enum, not that sentence.
+- The server log line is `relay.status` plus `Argus.Rdp.State.to_string`.
 
 ### `Relay.view`
 
-- 🔷 Socket: the controller's second connection to the same port.
-- 🔷 Argument `i`: `agent.id`.
-- 🔷 Reply: empty success, then both sides are forwarded.
-- 🔷 A view that arrives after a byte has already been forwarded gets no reply until `Relay.fresh`. The server writes notification `relay.cut` on that agent's app connection.
+- Socket: the controller's second connection to the same port.
+- Arguments `i`: `agent.id`.
+- Reply: empty success, then both sides are forwarded.
+- A view that arrives after a byte has already been forwarded gets no reply until `Relay.fresh`. The server writes `relay.cut` on that agent's app connection.
 
 ### `relay.cut`
 
-- 🔷 Notification on the agent's app connection. No arguments. The agent closes its connection to Windows and opens a new one, then calls `Relay.fresh`.
+Notification on the agent's app connection. No reply.
+
+- Arguments: none.
+- The agent closes its connection to Windows, opens a new one, and calls `Relay.fresh`.
 
 ### `Relay.fresh`
 
-- 🔷 Socket: the agent stream connection. No arguments.
-- 🔷 Reply: empty success. The held `Relay.view` is answered. Forwarding starts at the next byte, which is the first byte of the new Windows connection.
-- 🚫 The server does not read Remote Desktop messages to find this cut.
-
----
+- Socket: the agent stream connection.
+- Arguments: none.
+- Reply: empty success. The held `Relay.view` is answered. Forwarding starts at the next byte, which is the first byte of the new Windows connection.
+- The server does not read Remote Desktop messages to find this cut.
 
 ## Tasks
 
-Controller calls for the script library and tasks. Defined in [7.1](plans/7.1-tasks-implementation.md).
+Controller calls, except `Task.agent_boot`. A caller that is not a controller is `controller only`.
 
-- `ScriptRepository.clone` `o`, `pull` `i`, `remove` `i`, `list` — in the tree. Clone uses libgit2 (`Ggit`). The row is written after the checkout succeeds.
-- `Distributable.list` — no arguments. Reply `o`: live `distributable` rows, one per product, with `version`, `size`, `version_id`, and `filename` from the latest live `distributable_version`. A row with `deleted_dt` set is absent. Osquery in the package store is not a row.
-- `DistributeMachine.machines` `ss` — `programs.name`, then `os_version.platform`. Reply `o`: an array of `Argus.DistributeMachine`. One row per registered agent (`status` 1) whose latest live `os_version.platform` matches. `machine` is `system_info.computer_name`, or the agent hostname, requester, or id. `existing` is the latest live `programs.version` for that name, or empty. `logged_in_users` is `GROUP_CONCAT(DISTINCT logged_in_users.user)` excluding `login`, `reboot`, and `runlevel` (case-insensitive) for that agent, or empty. A caller that is not a controller is `controller only`.
-- `Distributable.archive` `i` — `distributable.id`. Sets `deleted_dt` and `updated_dt`. The file stays in the package store.
-- `Distributable.begin` `sx` — file name, size in bytes. Reply `i`: an upload id, the unix time plus a sequence so two uploads in the same second differ. The bytes are not in this call. The server remembers the name, the size, and the calling agent (`0` on the Unix socket) and opens `packages/distributables/incoming/{id}`.
-- `Distributable.chunk` `ixay` — upload id, offset, bytes. The offset must be the number of bytes already stored. A chunk is at most 1 MiB.
-- `Distributable.complete` `i` — upload id. The stored length must equal the size from `begin`. The server reads the NSIS installer. The product name and version come from the PE version resource; when that resource has no name, a deflate-compressed script still supplies `DisplayName` and `DisplayVersion`. LZMA scripts are not read. It then moves the file to `packages/distributables/{sha256}.exe`, and inserts the `distributable` and `distributable_version` rows. Reply `o`: that `distributable`, with `version`, `size`, and `version_id`. A live row with the same platform and name gets another version. The same bytes on that row return the version already stored. A file that is not NSIS, or that has no product name and version, is deleted and the reply is an error.
-- `Distributable.cancel` `i` — upload id. Deletes the partial file.
-- `Script.create` `ss`, `update` `is`, `read` `i`, `list` `i`, `search` `sss` (`platform`, `app`, `action` -> `o` array), `enable` `ii`, `disable` `ii`, `agents` `i`
-- `Task.create` `o`, `update` `o`, `list`, `target` `iai`, `watch` `i`, `approve` `ib`, `submit` `oaib` (`task`, `ai` `agent_ids`, `watch` -> `o` targets), `duplicate` `i`, `targets` `i`, `all_targets` (no args -> `o` joined targets), `logs` `i` (`target_id` -> `as` `[stdout, stderr, stdin]`), `agent_boot` (no registered arguments; an optional `s` install log may be present on the request)
-- `Task.submit` stores `dist_version_id` on `task`. `0` means the task has no installer file. A non-zero value must be a live `distributable_version.id`. The id is not stored on `task_target`.
-- `task.post_exec_check` is a monitor `check_name`. Empty means the task does not recheck a monitor. When a target finishes, the server looks up that machine's live `monitor_check` for the name and sends [`agent.monitor_check`](#agentmonitor_check). No controller screen sets this value yet.
-- `Task.all_targets` leaves out a target whose `task` or `agent` row is gone. Removing a machine drops that machine's runs from the list.
-- `ai` in `args()` is the array, then its length. `Task.submit` is `OLLMrpc.args("oaib", task, ids, ids.length, false)`. `Task.target` is `OLLMrpc.args("iai", task_id, agents, agents.length)`. The method still receives `int[]`.
+`ai` in `OLLMrpc.args` is the array, then its length. `Task.submit` is `OLLMrpc.args("oaib", task, ids, ids.length, false)`. `Task.target` is `OLLMrpc.args("iai", task_id, agents, agents.length)`. The method still receives `int[]`.
+
+### `ScriptRepository.clone`
+
+- Arguments `o`: one `Argus.ScriptRepository` with the URL, optional alias, and credentials.
+- Reply `o`: the stored row. The checkout runs first. The row is written only after that succeeds.
+
+### `ScriptRepository.pull`
+
+- Arguments `i`: repository id.
+- Reply: the clone is updated.
+
+### `ScriptRepository.remove`
+
+- Arguments `i`: repository id.
+- Reply: the clone and its row are removed.
+
+### `ScriptRepository.list`
+
+- Arguments: none.
+- Reply `o`: the clone rows. `scripts/` is not in this list. An empty list has no `retval`.
+
+### `Script.create`
+
+- Arguments `ss`: a path below `scripts/`, then the file body.
+- Reply `o`: the stored `script` row.
+- An absolute path, an empty path, or a path that already exists is `invalid path` or `already exists`.
+
+### `Script.update`
+
+- Arguments `is`: `script.id`, then the new body.
+- Reply `o`: the updated `script` row.
+- A row that is not a local `scripts/` file is `unknown local script`.
+
+### `Script.read`
+
+- Arguments `i`: `script.id`.
+- Reply `s`: the file body.
+
+### `Script.list`
+
+- Arguments `i`: repository id, or `0` for `scripts/`.
+- Reply `o`: the script rows in that repository. An empty list has no `retval`.
+
+### `Script.search`
+
+- Arguments `sss`: `platform`, `app`, `action`. An empty string matches any value.
+- Reply `o`: the live script rows. Repository `0` comes first. An empty list has no `retval`.
+
+### `Script.resolutions`
+
+- Arguments `si`: `check_name`, then `monitor_check.id`.
+- `check_id` `0` uses the global `monitor_resolution` rows for that name. A positive `check_id` uses that machine's rows.
+- Reply `o`: the live `script` rows as `Argus.Script`.
+- `resolution_is_selected` is true when a live resolution row offers that script. `resolution_is_automatic` is that row's flag, or false when the script is not offered. Both are join fields on `Argus.Script`, not stored columns of `script`.
+- `check_id` below 1 with an empty name is `check name is required`.
+
+### `Script.enable`
+
+- Arguments `ii`: `script.id`, then `agent.id`.
+- Reply `o`: the `script_perm` row.
+- An unknown script or agent is `unknown script or agent`.
+
+### `Script.disable`
+
+- Arguments `ii`: `script.id`, then `agent.id`.
+- Reply `msg`: `ok`.
+
+### `Script.agents`
+
+- Arguments `i`: `script.id`.
+- Reply `o`: the `script_perm` rows for that script. An empty list has no `retval`.
+
+### `Distributable.list`
+
+- Arguments: none.
+- Reply `o`: live `distributable` rows, one per product, with `version`, `size`, `version_id`, and `filename` from the latest live `distributable_version`.
+- A row with `deleted_dt` set is absent. Osquery in the package store is not a row.
+
+### `Distributable.archive`
+
+- Arguments `i`: `distributable.id`.
+- Reply: that row's `deleted_dt` and `updated_dt` are set. The file stays in the package store.
+
+### `Distributable.begin`
+
+- Arguments `sx`: file name, then size in bytes.
+- Reply `i`: an upload id. The unix time plus a sequence, so two uploads in the same second differ.
+- The bytes are not in this call. The server remembers the name, the size, and the calling agent (`0` on the Unix socket) and opens `packages/distributables/incoming/{id}`.
+
+### `Distributable.chunk`
+
+- Arguments `ixay`: upload id, offset, bytes.
+- Reply: the chunk is stored. The offset must be the number of bytes already stored. A chunk is at most 1 MiB.
+
+### `Distributable.complete`
+
+- Arguments `i`: upload id.
+- Reply `o`: the `distributable`, with `version`, `size`, and `version_id`.
+- The stored length must equal the size from `begin`. The server reads the NSIS installer. The product name and version come from the PE version resource. When that resource has no name, a deflate-compressed script still supplies `DisplayName` and `DisplayVersion`. LZMA scripts are not read.
+- The file moves to `packages/distributables/{sha256}.exe`. A live row with the same platform and name gets another version. The same bytes on that row return the version already stored. A file that is not NSIS, or that has no product name and version, is deleted and the reply is an error.
+
+### `Distributable.cancel`
+
+- Arguments `i`: upload id.
+- Reply: the partial file is deleted.
+
+### `DistributeMachine.machines`
+
+- Arguments `ss`: `programs.name`, then `os_version.platform`.
+- Reply `o`: an array of `Argus.DistributeMachine`. One row per registered agent (`status` 1) whose latest live `os_version.platform` matches.
+- `machine` is `system_info.computer_name`, or the agent hostname, requester, or id.
+- `existing` is the latest live `programs.version` for that name, or empty.
+- `logged_in_users` is the distinct live sessions on that agent, excluding `login`, `reboot`, and `runlevel`. Empty when there are none.
+
+### `Task.create`
+
+- Arguments `o`: one `Argus.Task`.
+- Reply `o`: the stored task. It is a draft. The inbound id and completion time are discarded. A template with a schedule at or after zero is stored with schedule `-1`.
+- An unusable script or an empty command with no installer is `invalid task`. An unknown `script_id` is `unknown script`.
+
+### `Task.update`
+
+- Arguments `o`: one `Argus.Task`. The row id selects the task.
+- Reply `o`: the updated task. Completion and approval are kept.
+- An unknown id is `unknown task`. An approved task is `task is approved`.
+
+### `Task.list`
+
+- Arguments: none.
+- Reply `o`: the tasks and templates. An empty list has no `retval`.
+
+### `Task.target`
+
+- Arguments `iai`: `task.id`, then the agent ids and their length.
+- Reply `o`: the targets added to that draft.
+- An unknown task is `unknown task`. An approved task is `task is approved`.
+
+### `Task.approve`
+
+- Arguments `ib`: `task.id`, then true to approve or false to return it to draft.
+- Reply `msg`: `ok`.
+- An unknown task is `unknown task`. A schedule that has already passed is `task schedule has passed`. A task with no targets is `task has no targets`.
+
+### `Task.watch`
+
+- Arguments `i`: `task_target.id`.
+- Reply `o`: that target, with this connection recorded as the watcher.
+- An unknown target is `unknown target`.
+
+### `Task.submit`
+
+- Arguments `oaib`: the task, the agent ids and their length, then true to watch those targets.
+- Reply `o`: the created targets.
+- `dist_version_id` `0` means the task has no installer file. A non-zero value must be a live `distributable_version.id`. That id is not stored on `task_target`. An unknown version is `unknown distributable version`.
+- `post_exec_check` is a monitor `check_name`. Empty means the task does not recheck a monitor. When a target finishes, the server looks up that machine's live `monitor_check` for the name and sends [`agent.monitor_check`](#agentmonitor_check).
+
+### `Task.duplicate`
+
+- Arguments `i`: source `task.id`.
+- Reply `o`: the new draft. The task fields and the target selection are copied. Target execution state is cleared.
+- An unknown task is `unknown task`.
+
+### `Task.targets`
+
+- Arguments `i`: `task.id`.
+- Reply `o`: that task's targets. An empty list has no `retval`.
+
+### `Task.all_targets`
+
+- Arguments: none.
+- Reply `o`: joined targets. A target whose task or agent row is gone is left out. Removing a machine drops that machine's runs from the list.
+
+### `Task.logs`
+
+- Arguments `i`: `task_target.id`.
+- Reply `as`: stdout, stderr, then stdin.
+- A saved log longer than 32000 bytes is cut to its end.
+- An unknown target is `unknown target`.
 
 ### `Task.agent_boot`
 
 - Socket: the app socket. The agent calls the server at the end of `Execute.send_startup`. This process has no child yet.
-- No registered arguments. The request may carry one string: the Argus `install.log`, when this process was just replaced and that log shows the service is running.
-- The server ends this agent's targets with `started > 0`, `ended = 0`, and `is_cancelled = 0`. With that log, the stored exit code is 0 and the log is stdout. Without it, the stored exit code is 127 and stderr is `agent started and this task was not running`. `event.task` `ended` is broadcast. That command is not dispatched again.
-- Reply: `ok`. A controller caller is refused.
+- Arguments: none registered. The request may carry one string, the Argus `install.log`, when this process was just replaced and that log shows the service is running.
+- Reply `msg`: `ok`. A controller caller is refused.
+- The server ends this agent's targets with `started` greater than `0`, `ended` `0`, and `is_cancelled` `0`. With that log, the stored exit code is `0` and the log is stdout. Without it, the stored exit code is `127` and stderr is `agent started and this task was not running`. `event.task` `ended` is broadcast. That command is not dispatched again.

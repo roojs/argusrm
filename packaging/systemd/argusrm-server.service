@@ -5,13 +5,11 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+ExecStartPre=/bin/sh -c 'getent passwd argusrm >/dev/null || { echo "error: user argusrm does not exist" >&2; exit 1; }'
 ExecStart=/usr/bin/argusrm-server
 Restart=on-failure
 RestartSec=5s
-StateDirectory=argusrm
-StateDirectoryMode=0700
 ConfigurationDirectory=argusrm
-LogsDirectory=argusrm
 Environment=ARGUS_LOG_DIR=/var/log/argusrm
 
 [Install]

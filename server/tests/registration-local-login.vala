@@ -117,9 +117,12 @@ namespace Argus.Server
 			Registration.rpc_register();
 			OLLMrpc.Request.register("Registration", new Registration(app));
 			OLLMrpc.Request.register("RPC-Daemon", new Daemon());
-			app.firewall = new Net.NFTables(test_port);
-			app.firewall.apply(SQT.Agent.allowlist(app.db, app.interfaces));
-			app.firewall.enable();
+			string[] values = {};
+			foreach (var address in SQT.Agent.allowlist(app.db, app.interfaces)) {
+				values += address.to_string();
+			}
+			app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
+			app.firewall_send.begin("Firewall.enable_management", OLLMrpc.args(""));
 			if (!app.ssl_listen.listen()) {
 				GLib.printerr("fail TLS listen on %s\n", app.socket);
 				return 1;

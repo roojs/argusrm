@@ -23,7 +23,8 @@
  * sent to. {@link PackageMachine} is one machine that has a package
  * name. {@link ProgramMatrix} is one Windows package on one
  * machine. {@link AptDepends} is one package in a Debian dependency
- * preview. None of these types has a table. The stored rows stay in
+ * preview. None of these types has a table.
+ * The stored rows stay in
  * {@link Argus.Shared.SQT}.
  *
  * == Example ==

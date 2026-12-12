@@ -291,7 +291,11 @@ namespace Argus.Server.Offering
 				this.reject_single(row);
 			}
 			this.drop_unfinished();
-			this.app.firewall.apply(SQT.Agent.allowlist(this.app.db, this.app.interfaces));
+			string[] values = {};
+			foreach (var address in SQT.Agent.allowlist(this.app.db, this.app.interfaces)) {
+				values += address.to_string();
+			}
+			this.app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
 			this.waiting.clear();
 			net.update_bulk(DeskState.POLLING);
 			request.reply(new OLLMrpc.Response() {
@@ -598,9 +602,12 @@ namespace Argus.Server.Offering
 			net.pin = "";
 			net.accepting = false;
 			net.pair_publish.stop();
-			net.firewall.enable();
-			this.app.firewall.apply(
-				SQT.Agent.allowlist(this.app.db, this.app.interfaces));
+			this.app.firewall_send.begin("Firewall.enable_registration", OLLMrpc.args(""));
+			string[] values = {};
+			foreach (var address in SQT.Agent.allowlist(this.app.db, this.app.interfaces)) {
+				values += address.to_string();
+			}
+			this.app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
 			this.app.download_listen.listen();
 			this.enroll_success(request, signed, family, null, agent_row);
 			request.connection.stop();
@@ -875,8 +882,11 @@ namespace Argus.Server.Offering
 				this.request_key.unset((int) row.id);
 			}
 			this.app.db.backupDB();
-			this.app.firewall.apply(
-				SQT.Agent.allowlist(this.app.db, this.app.interfaces));
+			string[] values = {};
+			foreach (var address in SQT.Agent.allowlist(this.app.db, this.app.interfaces)) {
+				values += address.to_string();
+			}
+			this.app.firewall_send.begin("Firewall.apply_management", OLLMrpc.args("as", values));
 			this.app.broadcast(new OLLMrpc.Notification() {
 				method = "event.agent",
 				action = "accepted"

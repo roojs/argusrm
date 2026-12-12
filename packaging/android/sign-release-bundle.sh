@@ -44,7 +44,10 @@ if marker not in text:
 text = text.replace(marker, block + marker, 1)
 text2, n = re.subn(
     r"(release \{\n)",
-    r"\1            signingConfig signingConfigs.upload\n",
+    "\\1            signingConfig signingConfigs.upload\n"
+    "            ndk {\n"
+    "                debugSymbolLevel 'FULL'\n"
+    "            }\n",
     text,
     count=1,
 )
@@ -70,3 +73,24 @@ jarsigner -verify "${bundles[0]}" >/dev/null
 version="$(bash "${ROOT}/scripts/release/changelog.sh" packaging-version)"
 mkdir -p "${ROOT}/artifacts"
 cp "${bundles[0]}" "${ROOT}/artifacts/ArgusController-${version}-android-arm64.aab"
+
+jni="${ROOT}/.pixiewood/android/app/src/main/jniLibs"
+controller="${jni}/arm64-v8a/libargus-controller.so"
+if [[ ! -f "${controller}" ]]; then
+	echo "error: unstripped controller library missing: ${controller}" >&2
+	exit 1
+fi
+if ! readelf -S "${controller}" | grep -q '\.symtab'; then
+	echo "error: ${controller} has no symbol table for Play" >&2
+	exit 1
+fi
+stage="$(mktemp -d)"
+mkdir -p "${stage}/lib"
+cp -a "${jni}/." "${stage}/lib/"
+rm -f "${ROOT}/artifacts/native-debug-symbols.zip"
+(
+	cd "${stage}"
+	zip -qr "${ROOT}/artifacts/native-debug-symbols.zip" lib
+)
+rm -rf "${stage}"
+unzip -l "${ROOT}/artifacts/native-debug-symbols.zip" | grep -q 'lib/arm64-v8a/libargus-controller.so'

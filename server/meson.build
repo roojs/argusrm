@@ -20,6 +20,7 @@ deps = [
 	dependency('libgit2-glib-1.0'),
 	meson.get_compiler('c').find_library('git2'),
 	dependency('libnftables'),
+	dependency('libcap'),
 	meson.get_compiler('c').find_library('ocrpc'),
 ]
 deps += shared_server_dep
@@ -43,6 +44,7 @@ sources = files(
 	'Net/SslConnection.vala',
 	'Net/Download.vala',
 	'Net/NFTables.vala',
+	'Net/FirewallServer.vala',
 	'Net/Address.vala',
 	'Net/Interfaces.vala',
 	'Application.vala',
@@ -404,6 +406,29 @@ executable(
 	build_by_default: false,
 	install: false,
 )
+firewall_connect_test = executable(
+	'argus-firewall-connect',
+	files('tests/firewall-connect.vala'),
+	dependencies: [
+		dependency('glib-2.0'),
+		dependency('gobject-2.0'),
+		dependency('gio-2.0'),
+		dependency('gee-0.8'),
+		dependency('json-glib-1.0'),
+		dependency('libsoup-3.0'),
+		ocrpc_dep,
+	],
+	vala_args: ocrpc_vala_args + [
+		'--pkg', 'gio-2.0', '--pkg', 'gee-0.8',
+		'--pkg', 'json-glib-1.0', 		'--pkg', 'libsoup-3.0',
+		'--pkg', 'posix',
+		'--pkg', 'linux',
+	],
+	export_dynamic: true,
+	build_by_default: false,
+	install: false,
+)
+test('firewall-connect', firewall_connect_test, timeout: 15)
 executable(
 	'flow-dummy-server',
 	files('tests/flow-dummy-server.vala'),

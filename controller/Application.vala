@@ -93,6 +93,13 @@ namespace Argus.Controller
 		 */
 		public signal void db_changed(string table, int agent_id);
 		/**
+		 * Script rows for a library were replaced.
+		 *
+		 * Clone, pull, and remove emit this after the server
+		 * reply. The Scripts page reloads.
+		 */
+		public signal void scripts_changed();
+		/**
 		 * True while {@link Window} is on screen.
 		 *
 		 * {@link Dialog.Bootstrap} does not quit when this is true.

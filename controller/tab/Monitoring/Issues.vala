@@ -12,8 +12,9 @@ namespace Argus.Controller.Tab.Monitoring
 	/**
 	 * Current monitoring issues and the lower detail tabs.
 	 *
-	 * The list refreshes while this page is visible. The lower pages
-	 * reserve space for output and history without loading either.
+	 * The list refreshes while this page is visible. The lower
+	 * tabs stay hidden until one issue is selected. Output lists
+	 * that issue. History stays empty.
 	 */
 	public class Issues : Argus.Controller.Tab.Base
 	{
@@ -22,13 +23,14 @@ namespace Argus.Controller.Tab.Monitoring
 		private uint refresh_id = 0;
 
 		/**
-		 * Build the Active Issues grid and its placeholder tabs.
+		 * Build the Active Issues grid, the Output page, and History.
 		 *
 		 * @param window desktop controller window
 		 */
 		public Issues(Argus.Controller.Window window)
 		{
 			base("monitor_issues", "view-status-output");
+			this.core_columns = { "display-status", "view-machine", "view-status-output" };
 			this.add_css_class("monitor-issues");
 			this.store = new Argus.Controller.Store.Monitoring.Issues(window.app);
 			this.filter = new Argus.Controller.Filters.MonitorIssues();
@@ -108,24 +110,86 @@ namespace Argus.Controller.Tab.Monitoring
 			this.content.append(toolbar);
 
 			var pages = new Adw.ViewStack() { vexpand = true };
-			pages.add_titled(new Gtk.Box(Gtk.Orientation.VERTICAL, 0), "output", "Output");
+			var output = new Output();
+			pages.add_titled(output, "output", "Output");
 			pages.add_titled(new Gtk.Box(Gtk.Orientation.VERTICAL, 0), "history", "History");
-			var details = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) { height_request = 96 };
-			details.append(new Adw.ViewSwitcher() {
-				stack = pages,
-				policy = Adw.ViewSwitcherPolicy.WIDE,
-				margin_top = 6,
-				margin_bottom = 4
+			var tabs = new Adw.ToggleGroup() {
+				orientation = Gtk.Orientation.HORIZONTAL,
+				valign = Gtk.Align.CENTER
+			};
+			tabs.add(new Adw.Toggle() {
+				name = "output",
+				label = "Output"
 			});
+			tabs.add(new Adw.Toggle() {
+				name = "history",
+				label = "History"
+			});
+			tabs.active_name = "output";
+			tabs.notify["active-name"].connect(() => {
+				var name = tabs.active_name;
+				if (name == null || name == "") {
+					return;
+				}
+				pages.visible_child_name = name;
+			});
+			var tab_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+				margin_top = 6,
+				margin_bottom = 4,
+				margin_start = 12,
+				margin_end = 12
+			};
+			tab_row.append(tabs);
+			tab_row.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+				hexpand = true
+			});
+			// Placeholder. Resolve is not wired yet.
+			tab_row.append(new Gtk.Button.with_label("Resolve") {
+				halign = Gtk.Align.END,
+				valign = Gtk.Align.CENTER
+			});
+			var details = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				visible = false,
+				hexpand = true,
+				vexpand = true
+			};
+			details.append(tab_row);
 			details.append(pages);
-			this.content.append(new Gtk.Paned(Gtk.Orientation.VERTICAL) {
+			var paned = new Gtk.Paned(Gtk.Orientation.VERTICAL) {
 				start_child = this.overlay,
 				end_child = details,
 				resize_start_child = true,
-				resize_end_child = false,
-				shrink_end_child = false,
+				resize_end_child = true,
+				shrink_end_child = true,
 				vexpand = true
+			};
+			selection.selection_changed.connect((position, n_items) => {
+				var picked = selection.get_selection();
+				if (picked.get_size() != 1) {
+					output.store.clear();
+					details.visible = false;
+					return;
+				}
+				if (!details.visible) {
+					details.visible = true;
+					paned.position = paned.get_height() / 2;
+				}
+				output.store.show((Argus.Shared.SQT.MonitorState) selection.get_item(picked.get_nth(0)));
 			});
+			selection.items_changed.connect((position, removed, added) => {
+				var picked = selection.get_selection();
+				if (picked.get_size() != 1) {
+					output.store.clear();
+					details.visible = false;
+					return;
+				}
+				if (!details.visible) {
+					details.visible = true;
+					paned.position = paned.get_height() / 2;
+				}
+				output.store.show((Argus.Shared.SQT.MonitorState) selection.get_item(picked.get_nth(0)));
+			});
+			this.content.append(paned);
 			this.store.failed.connect((message) => {
 				this.toasts.add_toast(new Adw.Toast("Could not load active issues: " + message));
 			});

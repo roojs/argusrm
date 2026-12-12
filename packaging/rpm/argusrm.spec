@@ -40,6 +40,7 @@ Requires: libocrpc
 Requires: libocsqlite
 Requires: libosinfo
 Requires: osinfo-db
+Requires(pre): shadow-utils
 Recommends: avahi
 
 %description
@@ -92,7 +93,15 @@ argusrm-controller-cli from the server package.
 %install
 %meson_install
 
+%pre
+getent group argusrm >/dev/null || groupadd -r argusrm
+getent passwd argusrm >/dev/null || \
+	useradd -r -g argusrm -d /var/lib/argusrm -M -s /sbin/nologin argusrm
+
 %post
+mkdir -p /var/lib/argusrm /var/log/argusrm
+chmod 0700 /var/lib/argusrm
+chown -R argusrm:argusrm /var/lib/argusrm /var/log/argusrm
 %systemd_post argusrm-server.service
 if [ "$1" -eq 1 ]; then
   systemctl enable --now argusrm-server.service >/dev/null 2>&1 || :

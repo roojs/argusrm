@@ -88,13 +88,6 @@ namespace Argus.Server
 		public Net.Interfaces interfaces { get; private set; }
 
 		/**
-		 * Firewall for the app socket port. {@link command_line}
-		 * builds it, applies {@link SQT.Agent.allowlist}, and enables it
-		 * before that socket accepts connections.
-		 */
-		public Net.NFTables firewall { get; internal set; }
-
-		/**
 		 * Certificate rows. The file is ''argus.sqlite'' under
 		 * {@link Argus.SERVER_DATA_DIR}.
 		 */
@@ -122,6 +115,7 @@ namespace Argus.Server
 
 		private static bool opt_debug;
 		private static bool opt_debug_critical;
+		private static bool opt_foreground;
 		private static string opt_socket;
 		private static string opt_download;
 		private static string opt_register;
@@ -133,12 +127,14 @@ namespace Argus.Server
 		public static bool opt_test_minimal = false;
 		private static bool debug_on;
 		private static bool debug_critical_enabled;
+		private static string debug_log_name = "server.log";
 		private static GLib.FileStream? debug_log_file;
 		private static bool debug_log_in_progress;
 
 		private const GLib.OptionEntry[] app_options = {
 			{ "debug", 'd', 0, GLib.OptionArg.NONE, ref opt_debug, "Enable debug output", null },
 			{ "debug-critical", 0, 0, GLib.OptionArg.NONE, ref opt_debug_critical, "Treat critical warnings as errors", null },
+			{ "foreground", 0, 0, GLib.OptionArg.NONE, ref opt_foreground, "Run in this process and do not fork", null },
 			{ "socket", 0, 0, GLib.OptionArg.STRING, ref opt_socket, "App socket host:port", "HOST:PORT" },
 			{ "download", 0, 0, GLib.OptionArg.STRING, ref opt_download, "Download socket host:port", "HOST:PORT" },
 			{ "register", 0, 0, GLib.OptionArg.STRING, ref opt_register, "Registration socket host:port", "HOST:PORT" },
@@ -148,6 +144,178 @@ namespace Argus.Server
 				"Local Unix enrollment", "agent|controller" },
 			{ null }
 		};
+
+		private bool firewall_connected = false;
+		private OLLMrpc.Client.SocketSession firewall_session;
+
+		/**
+		 * Send one call to the firewall server.
+		 *
+		 * The caller builds ''args'' with {@link OLLMrpc.args}.
+		 * Yields the connect and the call on the worker main loop.
+		 *
+		 * @param method firewall server RPC name
+		 * @param args request arguments
+		 * @return true when the firewall server accepted it
+		 */
+		internal async bool firewall_send(string method, Gee.ArrayList<GLib.Value?> args)
+		{
+			if (!this.firewall_connected) {
+				var session = new OLLMrpc.Client.SocketSession("", "", "/run/argusrm/firewall.sock") {
+					live_handles = false,
+					call_timeout_seconds = 5
+				};
+				var hello_args = OLLMrpc.args("iss", 1, "argusrm-server", Argus.VERSION);
+				var hello = new OLLMrpc.Request() {
+					method = "RPC-Daemon.hello",
+					args = hello_args
+				};
+				if (!yield session.connect(hello)) {
+					return false;
+				}
+				this.firewall_session = session;
+				this.firewall_connected = true;
+			}
+			var request = new OLLMrpc.Request() {
+				method = method,
+				args = args
+			};
+			try {
+				var response = yield this.firewall_session.call(request);
+				if (response.error != null) {
+					return false;
+				}
+				return response.retval.get_boolean();
+			} catch (GLib.Error e) {
+				return false;
+			}
+		}
+
+		private async void open_services(GLib.ApplicationCommandLine command_line)
+		{
+			string[] values = {};
+			foreach (var address in SQT.Agent.allowlist(this.db, this.interfaces)) {
+				values += address.to_string();
+			}
+			if (!yield this.firewall_send("Firewall.apply_management", OLLMrpc.args("as", values))) {
+				this.listen.stop();
+				command_line.printerr("error: firewall allowlist was not applied\n");
+				Process.exit(1);
+			}
+			if (!yield this.firewall_send("Firewall.enable_management", OLLMrpc.args(""))) {
+				this.listen.stop();
+				command_line.printerr("error: firewall was not enabled\n");
+				Process.exit(1);
+			}
+			if (!yield this.firewall_send("Firewall.apply_registration", OLLMrpc.args("as", new string[0]))) {
+				this.listen.stop();
+				command_line.printerr("error: registration firewall was not applied\n");
+				Process.exit(1);
+			}
+			if (!yield this.firewall_send("Firewall.enable_registration", OLLMrpc.args(""))) {
+				this.listen.stop();
+				command_line.printerr("error: registration firewall was not enabled\n");
+				Process.exit(1);
+			}
+			if (!this.ssl_listen.listen()) {
+				this.listen.stop();
+				command_line.printerr("error: app socket did not bind\n");
+				Process.exit(1);
+			}
+			if (!this.download_listen.listen()) {
+				command_line.printerr(
+					"warning: download socket did not bind; registration and management stay up\n");
+			}
+			this.scheduler.start();
+			this.os_update.start();
+			this.catalog_refresh.start();
+			GLib.debug("staying up");
+		}
+
+		/**
+		 * Fork the daemon into a root firewall server and an argusrm worker.
+		 *
+		 * The child drops to ''argusrm'', keeps
+		 * {@link LibCap.CAP_NET_BIND_SERVICE}, then constructs. The
+		 * parent registers {@link Net.FirewallServer} and runs
+		 * {@link Net.FirewallServer.serve}. It does not construct
+		 * this class. ''--help'',
+		 * ''--give-me-a-certificate'', and ''--foreground'' are
+		 * handled in ''main'' and do not reach here.
+		 * ''--foreground'' runs the worker in this process so a
+		 * debugger stays attached.
+		 *
+		 * @param args process arguments
+		 * @return process exit code
+		 */
+		public static int fork(string[] args)
+		{
+			if (Posix.geteuid() != 0) {
+				GLib.printerr("root is required\n");
+				return 1;
+			}
+			unowned Posix.Passwd? worker = Posix.getpwnam("argusrm");
+			if (worker == null) {
+				GLib.printerr("error: user argusrm does not exist\n");
+				return 1;
+			}
+			int[] pipe_fds = new int[2];
+			if (Posix.pipe(pipe_fds) != 0) {
+				GLib.printerr("error: could not create the ready pipe\n");
+				return 1;
+			}
+			var pid = Posix.fork();
+			if (pid < 0) {
+				GLib.printerr("error: could not fork\n");
+				return 1;
+			}
+			if (pid == 0) {
+				Posix.close(pipe_fds[1]);
+				if (LibCap.prctl(LibCap.PR_SET_PDEATHSIG, Posix.Signal.TERM) != 0) {
+					Posix._exit(1);
+				}
+				uint8[] ready = new uint8[1];
+				if (Posix.read(pipe_fds[0], ready, 1) != 1) {
+					Posix._exit(1);
+				}
+				Posix.close(pipe_fds[0]);
+				if (LibCap.prctl(LibCap.PR_SET_KEEPCAPS, 1) != 0) {
+					Posix._exit(1);
+				}
+				Posix.gid_t[] groups = { worker.pw_gid };
+				if (Linux.setgroups(groups) != 0 ||
+					Posix.setgid(worker.pw_gid) != 0 ||
+					Posix.setuid(worker.pw_uid) != 0) {
+					Posix._exit(1);
+				}
+				int[] keep = { LibCap.CAP_NET_BIND_SERVICE };
+				var caps = new LibCap.Cap();
+				if (LibCap.cap_set_flag(caps, LibCap.CapFlag.PERMITTED, 1, keep, LibCap.CapFlagValue.SET) != 0 ||
+					LibCap.cap_set_flag(caps, LibCap.CapFlag.EFFECTIVE, 1, keep, LibCap.CapFlagValue.SET) != 0 ||
+					LibCap.cap_set_proc(caps) != 0) {
+					GLib.printerr("error: could not keep the bind capability\n");
+					Posix._exit(1);
+				}
+				var app = new Application();
+				Posix._exit(app.run(args));
+			}
+			Posix.close(pipe_fds[0]);
+			Application.debug_log_name = "server-root.log";
+			GLib.Log.set_default_handler((dom, lvl, msg) => {
+				Application.debug_log(dom, lvl, msg);
+			});
+			var firewall = new Net.FirewallServer() {
+				uid = (uint32) worker.pw_uid,
+				gid = (uint32) worker.pw_gid,
+				child = pid,
+				ready_fd = pipe_fds[1]
+			};
+			OLLMrpc.rpc_register();
+			Net.FirewallServer.rpc_register();
+			OLLMrpc.Request.register("Firewall", firewall);
+			OLLMrpc.Request.register("RPC-Daemon", firewall);
+			return firewall.serve();
+		}
 
 		/**
 		 * Create the process.
@@ -213,9 +381,9 @@ namespace Argus.Server
 		/**
 		 * Parse arguments, open both sockets, and stay up.
 		 *
-		 * The process must be root. Otherwise it prints
-		 * ''root is required'' and returns before certificates
-		 * or the firewall. ''--help'' still prints. ''--debug''
+		 * {@link fork} checks root before the split. This method
+		 * runs as ''argusrm'' in the worker. ''--help'' still prints.
+		 * ''--debug''
 		 * shows log lines on stderr. ''--socket'' is the
 		 * app RPC. ''--download'' is the download socket.
 		 * ''--register'' is the registration socket. When a flag
@@ -275,10 +443,6 @@ namespace Argus.Server
 					command_line, opt_give_certificate);
 				Posix._exit(code);
 				return code;
-			}
-			if (Posix.geteuid() != 0) {
-				command_line.printerr("root is required\n");
-				return 1;
 			}
 			this.socket = opt_socket;
 			this.download = opt_download;
@@ -420,17 +584,6 @@ namespace Argus.Server
 				command_line.printerr("error: app socket port is invalid\n");
 				return 1;
 			}
-			this.firewall = new Net.NFTables((uint16) port);
-			if (!this.firewall.apply(SQT.Agent.allowlist(this.db, this.interfaces))) {
-				this.listen.stop();
-				command_line.printerr("error: firewall allowlist was not applied\n");
-				return 1;
-			}
-			if (!this.firewall.enable()) {
-				this.listen.stop();
-				command_line.printerr("error: firewall was not enabled\n");
-				return 1;
-			}
 			var register_colon = this.registration.last_index_of(":");
 			var register_port = Argus.REGISTER_PORT;
 			if (register_colon > 0 && !int.try_parse(this.registration.substring(register_colon + 1), out register_port)) {
@@ -443,31 +596,7 @@ namespace Argus.Server
 				command_line.printerr("error: registration socket port is invalid\n");
 				return 1;
 			}
-			if (this.offering.firewall == null ||
-				!this.offering.firewall.apply(
-					new Gee.ArrayList<GLib.InetAddress>())) {
-				this.listen.stop();
-				command_line.printerr("error: registration firewall was not applied\n");
-				return 1;
-			}
-			if (!this.offering.firewall.enable()) {
-				this.listen.stop();
-				command_line.printerr("error: registration firewall was not enabled\n");
-				return 1;
-			}
-			if (!this.ssl_listen.listen()) {
-				this.listen.stop();
-				command_line.printerr("error: app socket did not bind\n");
-				return 1;
-			}
-			if (!this.download_listen.listen()) {
-				command_line.printerr(
-					"warning: download socket did not bind; registration and management stay up\n");
-			}
-			this.scheduler.start();
-			this.os_update.start();
-			this.catalog_refresh.start();
-			GLib.debug("staying up");
+			this.open_services.begin(command_line);
 			this.hold();
 			return 0;
 		}
@@ -585,7 +714,7 @@ namespace Argus.Server
 				var log_dir = configured_log_dir == null || configured_log_dir == "" ?
 					GLib.Path.build_filename(GLib.Environment.get_user_cache_dir(), "argusrm") :
 					configured_log_dir;
-				var log_file_path = GLib.Path.build_filename(log_dir, "server.log");
+				var log_file_path = GLib.Path.build_filename(log_dir, debug_log_name);
 				if (!GLib.FileUtils.test(log_dir, GLib.FileTest.IS_DIR)) {
 					GLib.DirUtils.create_with_parents(log_dir, 0755);
 				}
