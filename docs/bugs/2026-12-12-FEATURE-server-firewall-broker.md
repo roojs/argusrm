@@ -48,16 +48,106 @@ None yet.
 
 ### Proposed fix
 
-- Fork in `main()` after `prefer_hybrid()` and before `new Application()`. The parent stays root and runs the broker. The child drops to `argusrm`, keeps only `CAP_NET_BIND_SERVICE`, then constructs `Application`.
+- `main()` runs help and `--give-me-a-certificate` in-process. Anything else calls `Application.fork()`. That static method forks before `new Application()`. The parent stays root and runs the broker. The child drops to `argusrm`, keeps only `CAP_NET_BIND_SERVICE`, then constructs `Application`.
 - The broker owns both `Net.NFTables` instances. The worker talks to it through `Net.FirewallClient`, which has the same `apply()`, `enable()`, and `disable()` signatures. Call sites that already use those methods stay as they are.
 - `disable()` is registered only for the registration table. The management client has no disable method.
 - Creating the `argusrm` account and the systemd `RuntimeDirectory` are not in this proposal. Startup fails if the account is missing. The broker creates `/run/argusrm` itself.
 
-#### 1. `server/main.vala` — fork before `Application`
+#### 1. `server/vapi/libcap.vapi` — prctl and libcap
 
-- Why: `Application` opens sqlite and initializes Ggit and GIO. The fork has to happen before that, while the process is still single-threaded.
-- Where: Replace `main()`. The externs sit in the same namespace, above `main()`.
+- Why: `prctl` and the capability names are not in the Vala 0.56 bindings. `prctl` comes from glibc. Narrowing the capability set uses libcap (`cap_init`, `cap_set_flag`, `cap_set_proc`). The include list is once on `namespace LibCap`.
+- Where: New file.
 - Depends on: None.
+
+##### Add — new file `server/vapi/libcap.vapi`
+
+```vala
+/* Names match sys/prctl.h and sys/capability.h. sys/capability.h includes linux/capability.h. */
+
+[CCode (cprefix = "", lower_case_cprefix = "", cheader_filename = "sys/prctl.h,sys/capability.h")]
+namespace LibCap {
+
+	public const int PR_SET_PDEATHSIG;
+	public const int PR_GET_PDEATHSIG;
+	public const int PR_GET_KEEPCAPS;
+	public const int PR_SET_KEEPCAPS;
+
+	[CCode (sentinel = "")]
+	public int prctl (int option, ...);
+
+	public const int CAP_CHOWN;
+	public const int CAP_DAC_OVERRIDE;
+	public const int CAP_DAC_READ_SEARCH;
+	public const int CAP_FOWNER;
+	public const int CAP_FSETID;
+	public const int CAP_KILL;
+	public const int CAP_SETGID;
+	public const int CAP_SETUID;
+	public const int CAP_SETPCAP;
+	public const int CAP_LINUX_IMMUTABLE;
+	public const int CAP_NET_BIND_SERVICE;
+	public const int CAP_NET_BROADCAST;
+	public const int CAP_NET_ADMIN;
+	public const int CAP_NET_RAW;
+	public const int CAP_IPC_LOCK;
+	public const int CAP_IPC_OWNER;
+	public const int CAP_SYS_MODULE;
+	public const int CAP_SYS_RAWIO;
+	public const int CAP_SYS_CHROOT;
+	public const int CAP_SYS_PTRACE;
+	public const int CAP_SYS_PACCT;
+	public const int CAP_SYS_ADMIN;
+	public const int CAP_SYS_BOOT;
+	public const int CAP_SYS_NICE;
+	public const int CAP_SYS_RESOURCE;
+	public const int CAP_SYS_TIME;
+	public const int CAP_SYS_TTY_CONFIG;
+	public const int CAP_MKNOD;
+	public const int CAP_LEASE;
+	public const int CAP_AUDIT_WRITE;
+	public const int CAP_AUDIT_CONTROL;
+	public const int CAP_SETFCAP;
+	public const int CAP_MAC_OVERRIDE;
+	public const int CAP_MAC_ADMIN;
+	public const int CAP_SYSLOG;
+	public const int CAP_WAKE_ALARM;
+	public const int CAP_BLOCK_SUSPEND;
+	public const int CAP_AUDIT_READ;
+	public const int CAP_PERFMON;
+	public const int CAP_BPF;
+	public const int CAP_CHECKPOINT_RESTORE;
+	public const int CAP_LAST_CAP;
+
+	[CCode (cname = "cap_flag_t", cprefix = "CAP_", has_type_id = false)]
+	public enum CapFlag {
+		EFFECTIVE,
+		PERMITTED,
+		INHERITABLE
+	}
+
+	[CCode (cname = "cap_flag_value_t", cprefix = "CAP_", has_type_id = false)]
+	public enum CapFlagValue {
+		CLEAR,
+		SET
+	}
+
+	[Compact]
+	[CCode (cname = "struct _cap_struct", free_function = "cap_free", has_type_id = false)]
+	public class Cap {
+		[CCode (cname = "cap_init")]
+		public Cap ();
+	}
+
+	public int cap_set_flag (Cap cap, CapFlag flag, int ncap, [CCode (array_length = false)] int[] values, CapFlagValue value);
+	public int cap_set_proc (Cap cap);
+}
+```
+
+#### 2. `server/main.vala` — direct launch, otherwise `Application.fork`
+
+- Why: Help and `--give-me-a-certificate` stay in this process. The split is the next call.
+- Where: Replace `main()`.
+- Depends on: §6.
 
 ##### Remove — the current `main()`
 
@@ -70,109 +160,25 @@ None yet.
 	}
 ```
 
-##### Replace with — help and certificate stay in-process, the daemon forks
+##### Replace with — in-process for help and certificate, then fork
 
 ```vala
-	[CCode (cname = "prctl", cheader_filename = "sys/prctl.h")]
-	extern int prctl(int option, ulong arg2, ulong arg3, ulong arg4, ulong arg5);
-
-	[CCode (cname = "struct __user_cap_header_struct", cheader_filename = "linux/capability.h", has_type_id = false, destroy_function = "")]
-	struct CapHeader {
-		public uint32 version;
-		public int pid;
-	}
-
-	[CCode (cname = "struct __user_cap_data_struct", cheader_filename = "linux/capability.h", has_type_id = false, destroy_function = "")]
-	struct CapData {
-		public uint32 effective;
-		public uint32 permitted;
-		public uint32 inheritable;
-	}
-
-	[CCode (cname = "capset", cheader_filename = "sys/capability.h")]
-	extern int capset(ref CapHeader header, CapData[] data);
-
 	int main(string[] args)
 	{
 		Argus.Shared.Tls.prefer_hybrid();
-		var direct = false;
 		foreach (var arg in args) {
 			if (arg == "--help" || arg == "-h" || arg == "--give-me-a-certificate") {
-				direct = true;
+				var app = new Application();
+				return app.run(args);
 			}
 		}
-		if (direct) {
-			var app = new Application();
-			return app.run(args);
-		}
-		if (Posix.geteuid() != 0) {
-			GLib.printerr("root is required\n");
-			return 1;
-		}
-		var worker = Posix.getpwnam("argusrm");
-		if (worker == null) {
-			GLib.printerr("error: user argusrm does not exist\n");
-			return 1;
-		}
-		int[] pipe_fds = new int[2];
-		if (Posix.pipe(pipe_fds) != 0) {
-			GLib.printerr("error: could not create the broker pipe\n");
-			return 1;
-		}
-		var pid = Posix.fork();
-		if (pid < 0) {
-			GLib.printerr("error: could not fork\n");
-			return 1;
-		}
-		if (pid == 0) {
-			Posix.close(pipe_fds[1]);
-			if (prctl(1, Posix.SIGTERM, 0, 0, 0) != 0) {
-				Posix._exit(1);
-			}
-			uint8[] ready = new uint8[1];
-			if (Posix.read(pipe_fds[0], ready, 1) != 1) {
-				Posix._exit(1);
-			}
-			Posix.close(pipe_fds[0]);
-			if (prctl(8, 1, 0, 0, 0) != 0) {
-				Posix._exit(1);
-			}
-			Posix.gid_t[] groups = { worker.pw_gid };
-			if (Linux.setgroups(groups) != 0 ||
-				Posix.setgid(worker.pw_gid) != 0 ||
-				Posix.setuid(worker.pw_uid) != 0) {
-				Posix._exit(1);
-			}
-			var header = CapHeader() {
-				version = 0x20080522,
-				pid = 0
-			};
-			CapData[] caps = {
-				CapData() {
-					effective = 1 << 10,
-					permitted = 1 << 10,
-					inheritable = 0
-				},
-				CapData()
-			};
-			if (capset(ref header, caps) != 0) {
-				GLib.printerr("error: could not keep the bind capability\n");
-				Posix._exit(1);
-			}
-			var app = new Application();
-			Posix._exit(app.run(args));
-		}
-		Posix.close(pipe_fds[0]);
-		return Net.FirewallBroker.serve(worker, pid, pipe_fds[1]);
+		return Application.fork(args);
 	}
 ```
 
-- `prctl(1, …)` is `PR_SET_PDEATHSIG` so the child dies if the parent dies. `prctl(8, 1, …)` is `PR_SET_KEEPCAPS`. Capability version `0x20080522` is version 3. Bit 10 is `CAP_NET_BIND_SERVICE`.
-- The child waits on the pipe until the parent has the broker socket open. `app.run()` uses `_exit` so the child does not flush the parent's stdio buffers.
+#### 3. `server/meson.build` — link libcap
 
-#### 2. `server/meson.build` — link libcap
-
-- Why: `capset` comes from libcap.
+- Why: `cap_set_flag` and `cap_set_proc` come from libcap. The dependency name selects `server/vapi/libcap.vapi`. `server_vala_args` already passes that vapidir.
 - Where: The server `deps` list, after `libnftables`.
 - Depends on: §1.
 
@@ -193,11 +199,11 @@ After `'Net/NFTables.vala',` in `sources`:
 	'Net/FirewallClient.vala',
 ```
 
-#### 3. `server/Net/FirewallBroker.vala` — root process, two `Net.NFTables` instances
+#### 4. `server/Net/FirewallBroker.vala` — root process, two `Net.NFTables` instances
 
 - Why: The parent is the only process that may change nftables. Ports come from the same config files the worker uses, not from RPC.
 - Where: New file.
-- Depends on: §1.
+- Depends on: None.
 
 ##### Add — new file `server/Net/FirewallBroker.vala`
 
@@ -235,7 +241,7 @@ namespace Argus.Server.Net
 			var app_port = broker.configured_port("socket", Argus.SOCKET_PORT);
 			var register_port = broker.configured_port("register", Argus.REGISTER_PORT);
 			if (app_port == 0 || register_port == 0) {
-				Posix.kill(child, Posix.SIGTERM);
+				Posix.kill(child, Posix.Signal.TERM);
 				Posix.close(ready_fd);
 				return 1;
 			}
@@ -245,19 +251,19 @@ namespace Argus.Server.Net
 			};
 			if (!broker.registration.enable()) {
 				GLib.printerr("error: registration firewall was not enabled\n");
-				Posix.kill(child, Posix.SIGTERM);
+				Posix.kill(child, Posix.Signal.TERM);
 				Posix.close(ready_fd);
 				return 1;
 			}
 			if (!broker.listen(worker)) {
-				Posix.kill(child, Posix.SIGTERM);
+				Posix.kill(child, Posix.Signal.TERM);
 				Posix.close(ready_fd);
 				return 1;
 			}
 			uint8[] go = { 0 };
 			if (Posix.write(ready_fd, go, 1) != 1) {
 				Posix.close(ready_fd);
-				Posix.kill(child, Posix.SIGTERM);
+				Posix.kill(child, Posix.Signal.TERM);
 				return 1;
 			}
 			Posix.close(ready_fd);
@@ -265,8 +271,8 @@ namespace Argus.Server.Net
 			GLib.ChildWatch.add(child, (pid, status) => {
 				loop.quit();
 			});
-			Posix.signal(Posix.SIGTERM, () => {
-				Posix.kill(child, Posix.SIGTERM);
+			Posix.signal(Posix.Signal.TERM, () => {
+				Posix.kill(child, Posix.Signal.TERM);
 				loop.quit();
 			});
 			loop.run();
@@ -490,11 +496,11 @@ namespace Argus.Server.Net
 }
 ```
 
-#### 4. `server/Net/FirewallClient.vala` — worker calls with the same three methods
+#### 5. `server/Net/FirewallClient.vala` — worker calls with the same three methods
 
 - Why: Registration, the desk, and the allowlist refresh keep calling `apply()`, `enable()`, and `disable()`. Those calls become RPC. A missing broker returns false.
 - Where: New file.
-- Depends on: §3.
+- Depends on: §4.
 
 ##### Add — new file `server/Net/FirewallClient.vala`
 
@@ -629,15 +635,108 @@ namespace Argus.Server.Net
 
 - `connect.begin` sends `RPC-Daemon.hello`, the same way `--give-me-a-certificate` does. The broker answers that hello and does not compare versions.
 
-#### 5. `server/Application.vala` — worker is not root, firewall calls go to the client
+#### 6. `server/Application.vala` — `fork()`, then the worker uses the client
 
-- Why: The child has already dropped root. The management object is a client. Startup still refuses to listen when the broker reports failure.
-- Where: The root check in `command_line()`, the `firewall` property, and the management construction.
-- Depends on: §4.
+- Why: The split has to happen before the constructor. A static method runs before `new Application()`, so sqlite and `Ggit.init()` stay in the child. The management object is a client. Startup still refuses to listen when the broker reports failure.
+- Where: `Application.fork()` immediately before the constructor. The root check in `command_line()`, the `firewall` property, and the management construction.
+- Depends on: §1 and §5.
+
+##### Add — `Application.fork()` before the constructor
+
+Immediately before `public Application()`.
+
+```vala
+		/**
+		 * Fork the daemon into a root broker and an argusrm worker.
+		 *
+		 * The child drops to ''argusrm'', keeps
+		 * {@link LibCap.CAP_NET_BIND_SERVICE}, then constructs. The
+		 * parent runs {@link Net.FirewallBroker.serve} and does not
+		 * construct this class. ''--help'' and
+		 * ''--give-me-a-certificate'' are handled in ''main'' and
+		 * do not reach here.
+		 *
+		 * @param args process arguments
+		 * @return process exit code
+		 */
+		public static int fork(string[] args)
+		{
+			if (Posix.geteuid() != 0) {
+				GLib.printerr("root is required\n");
+				return 1;
+			}
+			var worker = Posix.getpwnam("argusrm");
+			if (worker == null) {
+				GLib.printerr("error: user argusrm does not exist\n");
+				return 1;
+			}
+			int[] pipe_fds = new int[2];
+			if (Posix.pipe(pipe_fds) != 0) {
+				GLib.printerr("error: could not create the broker pipe\n");
+				return 1;
+			}
+			var pid = Posix.fork();
+			if (pid < 0) {
+				GLib.printerr("error: could not fork\n");
+				return 1;
+			}
+			if (pid == 0) {
+				Posix.close(pipe_fds[1]);
+				if (LibCap.prctl(LibCap.PR_SET_PDEATHSIG, Posix.Signal.TERM) != 0) {
+					Posix._exit(1);
+				}
+				uint8[] ready = new uint8[1];
+				if (Posix.read(pipe_fds[0], ready, 1) != 1) {
+					Posix._exit(1);
+				}
+				Posix.close(pipe_fds[0]);
+				if (LibCap.prctl(LibCap.PR_SET_KEEPCAPS, 1) != 0) {
+					Posix._exit(1);
+				}
+				Posix.gid_t[] groups = { worker.pw_gid };
+				if (Linux.setgroups(groups) != 0 ||
+					Posix.setgid(worker.pw_gid) != 0 ||
+					Posix.setuid(worker.pw_uid) != 0) {
+					Posix._exit(1);
+				}
+				int[] keep = { LibCap.CAP_NET_BIND_SERVICE };
+				var caps = new LibCap.Cap();
+				if (LibCap.cap_set_flag(caps, LibCap.CapFlag.PERMITTED, 1, keep, LibCap.CapFlagValue.SET) != 0 ||
+					LibCap.cap_set_flag(caps, LibCap.CapFlag.EFFECTIVE, 1, keep, LibCap.CapFlagValue.SET) != 0 ||
+					LibCap.cap_set_proc(caps) != 0) {
+					GLib.printerr("error: could not keep the bind capability\n");
+					Posix._exit(1);
+				}
+				var app = new Application();
+				Posix._exit(app.run(args));
+			}
+			Posix.close(pipe_fds[0]);
+			return Net.FirewallBroker.serve(worker, pid, pipe_fds[1]);
+		}
+
+```
+
+- `LibCap.prctl(LibCap.PR_SET_PDEATHSIG, Posix.Signal.TERM)` kills the child if the parent dies. `LibCap.prctl(LibCap.PR_SET_KEEPCAPS, 1)` keeps the permitted set across `setuid`. `new LibCap.Cap()` is an empty set; the two `cap_set_flag` calls put only `CAP_NET_BIND_SERVICE` in the permitted and effective sets, and `cap_set_proc` installs that set.
+- The child waits on the pipe until the parent has the broker socket open. `app.run()` uses `_exit` so the child does not flush the parent's stdio buffers.
+
+##### Remove — daemon root sentence in the `command_line` docblock
+
+```vala
+		 * The process must be root. Otherwise it prints
+		 * ''root is required'' and returns before certificates
+		 * or the firewall. ''--help'' still prints.
+```
+
+##### Replace with — the worker is already `argusrm`
+
+```vala
+		 * {@link fork} checks root before the split. This method
+		 * runs as ''argusrm'' in the worker. ''--help'' still prints.
+```
 
 ##### Remove — daemon root check in `command_line()`
 
-Delete these lines. `main()` already rejects a non-root daemon. `--give-me-a-certificate` still checks root inside `issue_local_certificate()`.
+Delete these lines. `Application.fork()` already rejects a non-root daemon. `--give-me-a-certificate` still checks root inside `issue_local_certificate()`.
 
 ```vala
 			if (Posix.geteuid() != 0) {
@@ -672,11 +771,11 @@ Delete these lines. `main()` already rejects a non-root daemon. `--give-me-a-cer
 
 The `apply()` and `enable()` checks under that line stay.
 
-#### 6. `server/Offering/Network.vala` — registration client, same desk calls
+#### 7. `server/Offering/Network.vala` — registration client, same desk calls
 
 - Why: The registration table lives in the broker, with `established` set there. Desk `enable()` and `disable()` calls stay on `this.firewall`.
 - Where: The property and the end of `Network()`.
-- Depends on: §4.
+- Depends on: §5.
 
 ##### Remove — property type
 
@@ -737,11 +836,11 @@ In `server/Application.vala` `command_line()`, the registration apply condition:
   - `server/SQT/Agent.vala` `apply()`
 - [`server/tests/offering-test-application.vala`](../../server/tests/offering-test-application.vala) keeps `Net.NFTables` on its own `Application.firewall`. That binary does not run the broker. Its registration desk uses `Network.firewall`, which becomes the client and returns false when `/run/argusrm/firewall.sock` is absent.
 
-#### 7. In-process tests that assign `Application.firewall`
+#### 8. In-process tests that assign `Application.firewall`
 
 - Why: The property type changes, so those two assignments have to construct the client or the test binaries do not build.
 - Where: The single assignment in each test.
-- Depends on: §5.
+- Depends on: §6.
 
 ##### Remove — `server/tests/registration-certificate.vala`
 
@@ -769,11 +868,11 @@ In `server/Application.vala` `command_line()`, the registration apply condition:
 
 The following `apply()` and `enable()` lines stay. Do not run either test until `opt_data_dir` survives `new Application()`.
 
-#### 8. `docs/rpc-commands.md` — broker methods
+#### 9. `docs/rpc-commands.md` — broker methods
 
 - Why: A new `Request.add_class` entry is recorded with the change.
 - Where: New section after `## Direction`.
-- Depends on: §3.
+- Depends on: §4.
 
 ##### Add — after the Direction bullets
 
@@ -798,11 +897,11 @@ There is no management disable call. An address that is not an IP string is `inv
 The worker calls these through `server/Net/FirewallClient.vala`. The broker implements them in `server/Net/FirewallBroker.vala` by calling `Net.NFTables`.
 ```
 
-#### 9. `docs/meson.build` — valadoc inputs
+#### 10. `docs/meson.build` — valadoc inputs
 
 - Why: New server sources are listed for valadoc.
 - Where: The server source list, after `NFTables.vala`.
-- Depends on: §2.
+- Depends on: §3.
 
 ##### Add — after `'../server/Net/NFTables.vala',`
 
@@ -814,6 +913,8 @@ The worker calls these through `server/Net/FirewallClient.vala`. The broker impl
 ### LLM
 
 - ℹ️ `enable()` and `disable()` already return bool. That work is closed.
+- ℹ️ `Application.fork` is a static method. Vala does not call `get_type()` from a static method, so class init, `Ggit.init()`, and sqlite stay inside `new Application()`, which the parent never calls.
+- ℹ️ `server/vapi/libcap.vapi` binds `prctl` from glibc and `cap_init` / `cap_set_flag` / `cap_set_proc` from libcap. A scratch `valac` of that vapi produced `prctl(PR_SET_PDEATHSIG, SIGTERM)`, `cap_set_flag(..., CAP_NET_BIND_SERVICE, ...)`, and `cap_set_proc`. `Posix.SIGTERM` is deprecated; the proposal uses `Posix.Signal.TERM`.
 - ℹ️ Package creation of the `argusrm` user, ownership of the database and TLS files, and the systemd `User=` / `RuntimeDirectory` stay out of this proposal. The broker creates `/run/argusrm` at runtime. Startup exits if `getpwnam("argusrm")` fails.
 - ℹ️ The broker's `RPC-Daemon.hello` only finishes the Unix socket handshake. It is not the management hello in `server/Daemon.vala`.
 - 🚫 Do not run `registration-certificate` or `registration-local-login` as part of applying this. They still clear `opt_data_dir` inside `new Application()` and then bind `/var/lib/argusrm`.

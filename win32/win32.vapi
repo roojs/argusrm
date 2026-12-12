@@ -685,27 +685,28 @@ namespace Win32 {
 	[CCode (cheader_filename = "desktop-share.h")]
 	public void argus_rdp_share_close (void* handle);
 
-	[CCode (cname = "AF_INET", cheader_filename = "ws2def.h")]
+	[CCode (cname = "AF_INET", cheader_filename = "iphlpapi-include.h")]
 	public const int AF_INET;
 
-	[CCode (cname = "ERROR_BUFFER_OVERFLOW", cheader_filename = "winerror.h")]
+	[CCode (cname = "ERROR_BUFFER_OVERFLOW", cheader_filename = "iphlpapi-include.h")]
 	public const uint32 ERROR_BUFFER_OVERFLOW;
 
-	[CCode (cname = "ERROR_SUCCESS", cheader_filename = "winerror.h")]
+	[CCode (cname = "ERROR_SUCCESS", cheader_filename = "iphlpapi-include.h")]
 	public const uint32 ERROR_SUCCESS;
 
-	[CCode (cname = "GAA_FLAG_SKIP_ANYCAST", cheader_filename = "iphlpapi.h")]
+	[CCode (cname = "GAA_FLAG_SKIP_ANYCAST", cheader_filename = "iphlpapi-include.h")]
 	public const uint32 GAA_FLAG_SKIP_ANYCAST;
 
-	[CCode (cname = "GAA_FLAG_SKIP_MULTICAST", cheader_filename = "iphlpapi.h")]
+	[CCode (cname = "GAA_FLAG_SKIP_MULTICAST", cheader_filename = "iphlpapi-include.h")]
 	public const uint32 GAA_FLAG_SKIP_MULTICAST;
 
-	[CCode (cname = "IN_ADDR", cheader_filename = "ws2def.h", has_type_id = false, destroy_function = "")]
+	[CCode (cname = "IN_ADDR", cheader_filename = "iphlpapi-include.h", has_type_id = false, destroy_function = "")]
 	public struct InAddr {
+		[CCode (cname = "S_un.S_addr")]
 		public uint32 S_addr;
 	}
 
-	[CCode (cname = "SOCKADDR_IN", cheader_filename = "ws2def.h", has_type_id = false, destroy_function = "")]
+	[CCode (cname = "SOCKADDR_IN", cheader_filename = "iphlpapi-include.h", has_type_id = false, destroy_function = "")]
 	public struct SockaddrIn {
 		public int16 sin_family;
 		public uint16 sin_port;
@@ -714,13 +715,13 @@ namespace Win32 {
 		public uint8 sin_zero[8];
 	}
 
-	[CCode (cname = "SOCKET_ADDRESS", cheader_filename = "ws2def.h", has_type_id = false, destroy_function = "")]
+	[CCode (cname = "SOCKET_ADDRESS", cheader_filename = "iphlpapi-include.h", has_type_id = false, destroy_function = "")]
 	public struct SocketAddress {
 		public void* lpSockaddr;
 		public int iSockaddrLength;
 	}
 
-	[CCode (cname = "IP_ADAPTER_UNICAST_ADDRESS", cheader_filename = "iphlpapi.h", has_type_id = false, destroy_function = "")]
+	[CCode (cname = "IP_ADAPTER_UNICAST_ADDRESS", cheader_filename = "iphlpapi-include.h", has_type_id = false, destroy_function = "")]
 	public struct IpAdapterUnicastAddress {
 		[CCode (cname = "Length")]
 		public uint32 length;
@@ -730,22 +731,19 @@ namespace Win32 {
 		public SocketAddress Address;
 	}
 
-	[CCode (cname = "IP_ADAPTER_ADDRESSES", cheader_filename = "iphlpapi.h", has_type_id = false, destroy_function = "")]
+	[CCode (cname = "IP_ADAPTER_ADDRESSES", cheader_filename = "iphlpapi-include.h", has_type_id = false, destroy_function = "")]
 	public struct IpAdapterAddresses {
-		public uint32 Length;
-		public uint64 Luid;
-		public uint32 IfIndex;
+		public uint64 Alignment;
 		public IpAdapterAddresses* Next;
 		public uint8* AdapterName;
-		public void* FirstAnycastAddress;
 		public IpAdapterUnicastAddress* FirstUnicastAddress;
 	}
 
-	[CCode (cname = "GetAdaptersAddresses", cheader_filename = "iphlpapi.h")]
+	[CCode (cname = "GetAdaptersAddresses", cheader_filename = "iphlpapi-include.h")]
 	public uint32 get_adapters_addresses(uint32 family, uint32 flags, void* reserved,
 		IpAdapterAddresses* adapter_addresses, uint32* size_pointer);
 
-	[CCode (cname = "MIB_IPFORWARDROW", cheader_filename = "iphlpapi.h", has_type_id = false, destroy_function = "")]
+	[CCode (cname = "MIB_IPFORWARDROW", cheader_filename = "iphlpapi-include.h", has_type_id = false, destroy_function = "")]
 	public struct IpForwardRow {
 		[CCode (cname = "dwForwardDest")]
 		public uint32 dest;
@@ -777,7 +775,7 @@ namespace Win32 {
 		public uint32 metric5;
 	}
 
-	[CCode (cname = "GetBestRoute", cheader_filename = "iphlpapi.h")]
+	[CCode (cname = "GetBestRoute", cheader_filename = "iphlpapi-include.h")]
 	public uint32 get_best_route(uint32 dest, uint32 source, out IpForwardRow row);
 
 	[CCode (cheader_filename = "controller-credential.h")]
