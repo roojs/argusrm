@@ -14,7 +14,7 @@ package changelogs.
 
 - Edit Monitor edits one check for every machine and for one machine in the same dialog. Resolutions offer scripts, and one of them can be automatic. A machine can keep the global resolutions, or store its own. A row with automatic off stops the global automatic script on that machine.
 - A check that becomes a problem runs that automatic script once. The task id stays on the monitor state when the check returns to OK. The next problem starts another task when that task is older than the issue.
-- A release tag uploads a signed Android App Bundle as an internal Google Play draft.
+- A release tag publishes the signed Android app bundle to Google Play internal testing.
 
 ### Changed
 
@@ -23,7 +23,7 @@ package changelogs.
 ### Fixed
 
 - The Fedora package build installs libcap, and the documentation build loads the libcap vapi.
-- The Play draft uploads the signed app bundle. Native debug symbols were rejected by Play.
+- The Play internal release uploads the signed app bundle. Native debug symbols stay off until the Pixie packages ship them.
 
 ## [0.1.145] - Unreleased
 
