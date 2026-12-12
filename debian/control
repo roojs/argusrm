@@ -21,6 +21,7 @@ Build-Depends:
  libsecret-1-dev,
  libgit2-glib-1.0-dev,
  libnftables-dev,
+ libcap-dev,
  libnl-3-dev,
  libnl-route-3-dev,
  libldns-dev,

@@ -20,6 +20,10 @@ package changelogs.
 
 - The server splits into a root process for the firewall and `argusrm` for the database and RPC.
 
+### Fixed
+
+- The Fedora package build installs libcap, and the documentation build loads the libcap vapi.
+
 ## [0.1.145] - Unreleased
 
 ### Added

@@ -29,6 +29,7 @@ BuildRequires: pkgconfig(avahi-gobject)
 BuildRequires: pkgconfig(avahi-client)
 BuildRequires: pkgconfig(libgit2-glib-1.0)
 BuildRequires: pkgconfig(libnftables)
+BuildRequires: pkgconfig(libcap)
 BuildRequires: pkgconfig(libnl-3.0)
 BuildRequires: pkgconfig(ldns)
 BuildRequires: libocrpc-devel
