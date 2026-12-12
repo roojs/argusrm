@@ -71,6 +71,12 @@ namespace Argus.Shared.SQT
 		 */
 		public int64 issue_since_ts { get; set; default = 0; }
 
+		/**
+		 * Resolution task for the latest problem, kept after the
+		 * check returns to OK. Zero when none has been started.
+		 */
+		public int64 task_id { get; set; default = 0; }
+
 		public int64 execution_time_ms { get; set; default = 0; }
 		public string plugin_output { get; set; default = ""; }
 		public string last_perfdata { get; set; default = ""; }
@@ -116,6 +122,18 @@ namespace Argus.Shared.SQT
 		 * True when this agent has a saved disable.
 		 */
 		public bool view_forced_off { get; set; default = false; }
+
+		/**
+		 * ''task_target.started'', or ''task.scheduled'' while the
+		 * task has not started. Zero when {@link task_id} is unset.
+		 */
+		public int64 view_resolution_runtime { get; set; default = 0; }
+
+		/**
+		 * True when the latest check is OK and {@link task_id} is
+		 * still set, so the UI can see that a task was run.
+		 */
+		public bool view_clean_last_check { get; set; default = false; }
 
 		/**
 		 * Prefer the description, with the check name as a fallback.
@@ -174,34 +192,12 @@ namespace Argus.Shared.SQT
 		 */
 		public override void bin_write_prop(OLLMrpc.Bin.Stream ctx, GLib.ParamSpec prop) throws GLib.Error
 		{
-			if ((prop.flags & GLib.ParamFlags.WRITABLE) == 0) {
+			if ((prop.flags & GLib.ParamFlags.WRITABLE) == 0 || prop.name == "display-status") {
 				return;
 			}
-			switch (prop.name) {
-				case "display-status":
-					return;
-
-				case "view-machine":
-				case "view-check-name":
-				case "view-service-description":
-				case "view-interval":
-				case "view-timeout":
-				case "view-retry":
-				case "view-attempts":
-				case "view-overriding":
-				case "view-override-description":
-				case "view-override-interval":
-				case "view-override-timeout":
-				case "view-override-retry":
-				case "view-override-attempts":
-				case "view-enabled":
-				case "view-global-enabled":
-				case "view-forced-off":
-				case "issue-since-ts":
-					if (this.view_check_name == "") {
-						return;
-					}
-					break;
+			if ((prop.name.has_prefix("view") || prop.name == "issue-since-ts") &&
+				this.view_check_name == "") {
+				return;
 			}
 			this.bin_default_write_prop(ctx, prop);
 		}
@@ -246,6 +242,7 @@ namespace Argus.Shared.SQT
 					last_state_change_ts INT64 NOT NULL DEFAULT 0,
 					last_hard_change_ts  INT64 NOT NULL DEFAULT 0,
 					issue_since_ts       INT64 NOT NULL DEFAULT 0,
+					task_id              INT64 NOT NULL DEFAULT 0,
 					execution_time_ms    INT64 NOT NULL DEFAULT 0,
 					plugin_output        TEXT NOT NULL DEFAULT '',
 					last_perfdata        TEXT NOT NULL DEFAULT '',
@@ -258,13 +255,25 @@ namespace Argus.Shared.SQT
 					ON monitor_state(current_state) WHERE current_state > 0;
 				""");
 			Argus.Shared.init_db_audit(db, "monitor_state");
+			var has_issue_since = false;
+			var has_task = false;
 			foreach (var column in new SQ.Schema(db).load("monitor_state")) {
 				if (column.name == "issue_since_ts") {
-					return;
+					has_issue_since = true;
+				}
+				if (column.name == "task_id") {
+					has_task = true;
 				}
 			}
-			db.exec("ALTER TABLE monitor_state ADD COLUMN issue_since_ts INT64 NOT NULL DEFAULT 0;");
-			db.schema_cache.unset("monitor_state");
+			if (!has_issue_since) {
+				db.exec("ALTER TABLE monitor_state ADD COLUMN issue_since_ts INT64 NOT NULL DEFAULT 0;");
+			}
+			if (!has_task) {
+				db.exec("ALTER TABLE monitor_state ADD COLUMN task_id INT64 NOT NULL DEFAULT 0;");
+			}
+			if (!has_issue_since || !has_task) {
+				db.schema_cache.unset("monitor_state");
+			}
 		}
 	}
 }

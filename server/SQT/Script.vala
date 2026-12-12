@@ -539,6 +539,73 @@ namespace Argus.Server.SQT
 		}
 
 		/**
+		 * Queue this script on one agent and return the task id.
+		 *
+		 * The task is approved and scheduled now, with one target.
+		 * ''post_exec_check'' is run when the target finishes.
+		 * A missing script or an agent that may not run it returns 0.
+		 *
+		 * @param script_id ''script.id''
+		 * @param agent_id agent that will run it
+		 * @param post_exec_check monitor check name, or empty
+		 * @return the new ''task.id'', or 0 when it was not queued
+		 */
+		public int64 run(int64 script_id, int64 agent_id, string post_exec_check)
+		{
+			var scripts = new Gee.ArrayList<Argus.Shared.SQT.Script>();
+			var script_binds = new Gee.HashMap<string, int>();
+			script_binds.set("id", (int) script_id);
+			Argus.Shared.SQT.Script.query(this.db).selectWhere(
+				"WHERE id = $id AND deleted_dt = 0", script_binds, null, scripts);
+			if (scripts.size == 0) {
+				GLib.warning(@"resolution script $(script_id) is missing");
+				return 0;
+			}
+			var script = scripts.get(0);
+			if (!script.allow_all) {
+				var perms = new Gee.ArrayList<Argus.Shared.SQT.ScriptPerm>();
+				var perm_binds = new Gee.HashMap<string, int>();
+				perm_binds.set("script_id", (int) script.id);
+				perm_binds.set("agent_id", (int) agent_id);
+				Argus.Shared.SQT.ScriptPerm.query(this.db).selectWhere(
+					"WHERE script_id = $script_id AND agent_id = $agent_id",
+					perm_binds, null, perms);
+				if (perms.size == 0) {
+					GLib.warning(@"script $(script.id) is not enabled on agent $(agent_id)");
+					return 0;
+				}
+			}
+			var now = new GLib.DateTime.now_utc().to_unix();
+			var task_name = script.action;
+			if (task_name == "") {
+				task_name = post_exec_check;
+			}
+			var task = new Argus.Shared.SQT.Task() {
+				name = task_name,
+				is_script = true,
+				script_id = script.id,
+				post_exec_check = post_exec_check,
+				is_draft = false,
+				is_template = false,
+				scheduled = now,
+				created_by = agent_id,
+				approved_by = agent_id
+			};
+			Argus.Shared.SQT.Task.query(this.db).insert(task);
+			Argus.Shared.SQT.TaskTarget.query(this.db).insert(new Argus.Shared.SQT.TaskTarget() {
+				task_id = task.id,
+				agent_id = agent_id
+			});
+			this.db.backupDB();
+			this.app.broadcast(new OLLMrpc.Notification() {
+				method = "event.task",
+				action = "queued"
+			});
+			this.app.scheduler.reschedule();
+			return task.id;
+		}
+
+		/**
 		 * Import missing default scripts from bundled JSON catalogs.
 		 */
 		public void import_defaults()

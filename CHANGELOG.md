@@ -8,6 +8,18 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.146] - Unreleased
+
+### Added
+
+- Edit Monitor edits one check for every machine and for one machine in the same dialog. Resolutions offer scripts, and one of them can be automatic. A machine can keep the global resolutions, or store its own. A row with automatic off stops the global automatic script on that machine.
+- A check that becomes a problem runs that automatic script once. The task id stays on the monitor state when the check returns to OK. The next problem starts another task when that task is older than the issue.
+- A release tag uploads a signed Android App Bundle as an internal Google Play draft.
+
+### Changed
+
+- The server splits into a root process for the firewall and `argusrm` for the database and RPC.
+
 ## [0.1.145] - Unreleased
 
 ### Added

@@ -327,10 +327,12 @@ namespace Argus.Server.SQT
 				}
 				row.copy_from(report, {
 					"id", "check-id", "agent-id", "service-id", "received-ts", "last-state-change-ts",
-					"hard-state", "last-hard-change-ts", "issue-since-ts", "added-dt", "updated-dt", "deleted-dt",
+					"hard-state", "last-hard-change-ts", "issue-since-ts", "task-id",
+					"added-dt", "updated-dt", "deleted-dt",
 					"view-machine", "view-check-name", "view-service-description", "display-status"
 				});
 				row.received_ts = now;
+				this.start_resolution(row, report.check_id, checks.get(0).check_name, agent.id);
 				if (row.id != 0) {
 					row.updated_dt = (int) now;
 					query.updateById(row);
@@ -345,6 +347,94 @@ namespace Argus.Server.SQT
 					method = "controller.monitor_checked",
 					args = OLLMrpc.args("o", row)
 				});
+			}
+		}
+
+		/**
+		 * Start one automatic resolution when a problem begins.
+		 *
+		 * Machine rows replace the global set. ''is_automatic'' 0
+		 * does not fall through to the global script. No machine
+		 * rows use the global automatic script. A stored task
+		 * whose run time is at least ''issue_since_ts'' already
+		 * covers this problem. OK keeps ''task_id''.
+		 *
+		 * @param row state row being saved
+		 * @param check_id this machine's ''monitor_check.id''
+		 * @param check_name global check name
+		 * @param agent_id agent that reported
+		 */
+		private void start_resolution(
+			Argus.Shared.SQT.MonitorState row,
+			int64 check_id,
+			string check_name,
+			int64 agent_id
+		) {
+			if (row.current_state <= (int) Argus.Shared.Monitoring.CheckStatus.OK) {
+				return;
+			}
+			if (row.task_id > 0) {
+				var tasks = new Gee.ArrayList<Argus.Shared.SQT.Task>();
+				var task_binds = new Gee.HashMap<string, int>();
+				task_binds.set("id", (int) row.task_id);
+				Argus.Shared.SQT.Task.query(this.app.db).selectWhere(
+					"WHERE id = $id", task_binds, null, tasks);
+				if (tasks.size > 0) {
+					var targets = new Gee.ArrayList<Argus.Shared.SQT.TaskTarget>();
+					var target_binds = new Gee.HashMap<string, int>();
+					target_binds.set("task_id", (int) row.task_id);
+					target_binds.set("agent_id", (int) agent_id);
+					Argus.Shared.SQT.TaskTarget.query(this.app.db).selectWhere(
+						"WHERE task_id = $task_id AND agent_id = $agent_id",
+						target_binds, null, targets);
+					var runtime = tasks.get(0).scheduled;
+					if (targets.size > 0 && targets.get(0).started > 0) {
+						runtime = targets.get(0).started;
+					}
+					if (runtime >= row.issue_since_ts) {
+						return;
+					}
+				}
+			}
+			var machine_rows = new Gee.ArrayList<Argus.Shared.SQT.MonitorResolution>();
+			Argus.Shared.SQT.MonitorResolution.query(this.app.db).select(@"
+				WHERE
+					deleted_dt = 0 AND
+					check_id = $(check_id) AND
+					check_name = ''
+				", machine_rows);
+			var script_id = (int64) 0;
+			if (machine_rows.size > 0) {
+				foreach (var resolution in machine_rows) {
+					if (!resolution.is_automatic) {
+						continue;
+					}
+					script_id = resolution.script_id;
+					break;
+				}
+			}
+			if (machine_rows.size == 0) {
+				var names = new Gee.HashMap<string, string>();
+				names.set("name", check_name);
+				var global_rows = new Gee.ArrayList<Argus.Shared.SQT.MonitorResolution>();
+				Argus.Shared.SQT.MonitorResolution.query(this.app.db).selectWhere("""
+					WHERE
+						deleted_dt = 0 AND
+						check_id = 0 AND
+						check_name = $name AND
+						is_automatic = 1
+					""", new Gee.HashMap<string, int>(), names, global_rows);
+				if (global_rows.size > 0) {
+					script_id = global_rows.get(0).script_id;
+				}
+			}
+			if (script_id < 1) {
+				return;
+			}
+			var started = new Argus.Server.SQT.Script.for_rpc(this.app).run(
+				script_id, agent_id, check_name);
+			if (started > 0) {
+				row.task_id = started;
 			}
 		}
 
@@ -397,7 +487,17 @@ namespace Argus.Server.SQT
 					monitor_state.last_state_change_ts,
 					monitor_state.last_hard_change_ts,
 					monitor_state.received_ts,
-					monitor_state.plugin_output
+					monitor_state.plugin_output,
+					COALESCE(monitor_state.task_id, 0) AS task_id,
+					CASE
+						WHEN task_target.started > 0 THEN task_target.started
+						ELSE COALESCE(task.scheduled, 0)
+					END AS view_resolution_runtime,
+					CASE
+						WHEN monitor_state.current_state = 0 AND
+							COALESCE(monitor_state.task_id, 0) > 0 THEN 1
+						ELSE 0
+					END AS view_clean_last_check
 				FROM
 					monitor_state
 				JOIN
@@ -410,6 +510,11 @@ namespace Argus.Server.SQT
 				LEFT JOIN
 					monitor_service AS override ON override.check_id = monitor_check.id AND
 						override.deleted_dt = 0
+				LEFT JOIN
+					task ON task.id = monitor_state.task_id
+				LEFT JOIN
+					task_target ON task_target.task_id = task.id AND
+						task_target.agent_id = monitor_state.agent_id
 				WHERE
 					monitor_state.current_state > $((int) Argus.Shared.Monitoring.CheckStatus.OK) AND
 					monitor_state.deleted_dt = 0 AND
@@ -553,7 +658,17 @@ namespace Argus.Server.SQT
 					COALESCE(override.check_interval_sec, 0) AS view_override_interval,
 					COALESCE(override.timeout_sec, 0) AS view_override_timeout,
 					COALESCE(override.retry_interval_sec, 0) AS view_override_retry,
-					COALESCE(override.max_check_attempts, 0) AS view_override_attempts
+					COALESCE(override.max_check_attempts, 0) AS view_override_attempts,
+					COALESCE(monitor_state.task_id, 0) AS task_id,
+					CASE
+						WHEN task_target.started > 0 THEN task_target.started
+						ELSE COALESCE(task.scheduled, 0)
+					END AS view_resolution_runtime,
+					CASE
+						WHEN COALESCE(monitor_state.current_state, -1) = 0 AND
+							COALESCE(monitor_state.task_id, 0) > 0 THEN 1
+						ELSE 0
+					END AS view_clean_last_check
 				FROM
 					monitor_check
 				LEFT JOIN
@@ -570,6 +685,11 @@ namespace Argus.Server.SQT
 					monitor_state ON monitor_state.agent_id = monitor_check.agent_id AND
 						monitor_state.service_id = global_service.id AND
 						monitor_state.deleted_dt = 0
+				LEFT JOIN
+					task ON task.id = monitor_state.task_id
+				LEFT JOIN
+					task_target ON task_target.task_id = task.id AND
+						task_target.agent_id = monitor_state.agent_id
 				WHERE
 					monitor_check.agent_id = $(agent_id) AND monitor_check.deleted_dt = 0
 				ORDER BY
