@@ -87,7 +87,7 @@ shared_core_sources += shared_osquery_sources
 shared_core_sources += shared_sqt_sources
 shared_core_sources += shared_sqv_sources
 if host_machine.system() == 'linux'
-	shared_core_sources += files('linux/Net/Route.vala')
+	shared_core_sources += files('linux/Net/Route.vala', 'linux/Restart.vala')
 elif host_machine.system() == 'windows'
 	shared_core_sources += files('windows/Net/Route.vala')
 elif host_machine.system() == 'android'

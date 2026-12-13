@@ -21,6 +21,11 @@ namespace Argus.Agent
 	int main(string[] args)
 	{
 		Argus.Shared.Tls.prefer_hybrid();
+		foreach (var arg in args) {
+			if (arg == "--restart") {
+				return new Argus.Shared.Restart().systemctl();
+			}
+		}
 		var app = new Linux.Application();
 		return app.run(args);
 	}

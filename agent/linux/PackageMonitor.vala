@@ -209,6 +209,18 @@ namespace Argus.Agent
 					foreach (var fd in fds) {
 						Posix.close(fd);
 					}
+					var busy = false;
+					if (Argus.Agent.Command.running != null) {
+						foreach (var command in Argus.Agent.Command.running.values) {
+							if (!command.child_done) {
+								busy = true;
+								break;
+							}
+						}
+					}
+					if (!busy) {
+						new Argus.Shared.Restart().run(Argus.AGENT_EXECUTABLE);
+					}
 					this.later = 0;
 					return false;
 				});
@@ -299,6 +311,18 @@ namespace Argus.Agent
 					this.send_pending();
 					foreach (var held in fds) {
 						Posix.close(held);
+					}
+					var busy = false;
+					if (Argus.Agent.Command.running != null) {
+						foreach (var command in Argus.Agent.Command.running.values) {
+							if (!command.child_done) {
+								busy = true;
+								break;
+							}
+						}
+					}
+					if (!busy) {
+						new Argus.Shared.Restart().run(Argus.AGENT_EXECUTABLE);
 					}
 					this.later = 0;
 					return false;

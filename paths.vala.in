@@ -11,9 +11,11 @@ namespace Argus
 {
 	public const string AGENT_DATA_DIR = "@AGENT_DATA_DIR@";
 	public const string AGENT_SYSVINIT = "@AGENT_SYSVINIT@";
+	public const string SERVER_SYSVINIT = "@SERVER_SYSVINIT@";
 	public const string SERVER_SYSCONFDIR = "@SERVER_SYSCONFDIR@";
 	public const string SERVER_DATA_DIR = "@SERVER_DATA_DIR@";
 	public const string CONTROLLER_EXECUTABLE = "@CONTROLLER_EXECUTABLE@";
+	public const string AGENT_EXECUTABLE = "@AGENT_EXECUTABLE@";
 	public const string SERVER_EXECUTABLE = "@SERVER_EXECUTABLE@";
 	public const string LOG_DIR = "@LOG_DIR@";
 	public const int SOCKET_PORT = @SOCKET_PORT@;

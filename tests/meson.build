@@ -76,7 +76,7 @@ if host_machine.system() == 'linux'
 		monitoring_local_tls_live,
 		nrpe_tls_bindings,
 		dependencies: [dependency('gio-2.0'), nrpe_tls_dep],
-		vala_args: ['--pkg', 'gio-2.0', '-D', 'LINUX'],
+		vala_args: ocrpc_vala_args + ['--pkg', 'gio-2.0', '-D', 'LINUX'],
 		build_by_default: false,
 		install: false,
 	)

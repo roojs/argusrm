@@ -29,6 +29,8 @@ namespace Argus.Server
 				case "--foreground":
 					var app = new Application();
 					return app.run(args);
+				case "--restart":
+					return new Argus.Shared.Restart().systemctl();
 				default:
 					break;
 			}

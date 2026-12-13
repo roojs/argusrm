@@ -112,7 +112,7 @@ fi
 %systemd_preun argusrm-server.service
 
 %postun
-%systemd_postun_with_restart argusrm-server.service
+%systemd_postun argusrm-server.service
 
 %post -n argusrm-agent
 systemctl daemon-reload
@@ -121,7 +121,7 @@ systemctl daemon-reload
 %systemd_preun argusrm-agent.service
 
 %postun -n argusrm-agent
-%systemd_postun_with_restart argusrm-agent.service
+%systemd_postun argusrm-agent.service
 
 %files
 %license LICENSE

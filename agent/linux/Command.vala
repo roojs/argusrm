@@ -109,7 +109,7 @@ namespace Argus.Agent
 		private GLib.InputStream stderr_pipe;
 		private bool stdout_done = false;
 		private bool stderr_done = false;
-		private bool child_done = false;
+		internal bool child_done = false;
 		private int exit_code = 1;
 
 		/**
@@ -260,6 +260,19 @@ namespace Argus.Agent
 				GLib.warning("%s", e.message);
 			}
 			Command.send_lock.unlock();
+			var busy = false;
+			if (Command.running != null) {
+				foreach (var command in Command.running.values) {
+					if (!command.child_done) {
+						busy = true;
+						break;
+					}
+				}
+			}
+			if (busy) {
+				return;
+			}
+			new Argus.Shared.Restart().run(Argus.AGENT_EXECUTABLE);
 		}
 
 		/**

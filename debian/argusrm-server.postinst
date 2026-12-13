@@ -3,47 +3,6 @@ set -e
 
 #DEBHELPER#
 
-# Restart an enabled or running service after apt upgrade (systemd or SysV).
-
-pid1_is_systemd() {
-	if [ ! -d /run/systemd/system ]; then
-		return 1
-	fi
-	pid1="$(ps -p 1 -o comm= 2>/dev/null | tr -d '[:space:]')"
-	[ "$pid1" = "systemd" ]
-}
-
-sysv_enabled() {
-	name="$1"
-	for pattern in "/etc/rc?.d/S??$name" "/etc/rc.d/rc?.d/S??$name"; do
-		for link in $pattern; do
-			if [ -e "$link" ]; then
-				return 0
-			fi
-		done
-	done
-	return 1
-}
-
-restart_server_after_upgrade() {
-	if [ ! -x /etc/init.d/argusrm-server ]; then
-		return 0
-	fi
-	if pid1_is_systemd; then
-		if systemctl is-enabled --quiet argusrm-server.service 2>/dev/null; then
-			deb-systemd-invoke restart argusrm-server.service
-		fi
-		return 0
-	fi
-	if sysv_enabled argusrm-server; then
-		invoke-rc.d argusrm-server restart
-		return 0
-	fi
-	if /etc/init.d/argusrm-server status >/dev/null 2>&1; then
-		invoke-rc.d argusrm-server restart
-	fi
-}
-
 if [ "$1" = "configure" ]; then
 	if ! getent passwd argusrm >/dev/null; then
 		adduser --system --quiet --group --home /var/lib/argusrm --no-create-home argusrm
@@ -51,9 +10,6 @@ if [ "$1" = "configure" ]; then
 	mkdir -p /var/lib/argusrm /var/log/argusrm
 	chmod 0700 /var/lib/argusrm
 	chown -R argusrm:argusrm /var/lib/argusrm /var/log/argusrm
-	if [ -n "$2" ]; then
-		restart_server_after_upgrade
-	fi
 fi
 
 exit 0

@@ -56,6 +56,7 @@ valadoc_sources = files(
   '../shared/TunnelScan.vala',
   '../shared/RegistrationBroadcast.vala',
   '../shared/linux/Net/Route.vala',
+  '../shared/linux/Restart.vala',
   '../shared/RegisterWindow.vala',
   '../shared/Notice.vala',
 )

@@ -73,6 +73,114 @@ namespace Argus.Agent.Monitoring
 		public string perfdata { get; private set; default = ""; }
 
 		/**
+		 * Result of {@link probe} for this process.
+		 */
+		internal enum ProbeStatus
+		{
+			UNTESTED,
+			FOUND,
+			NOT_FOUND
+		}
+
+		/**
+		 * Current probe state for this process.
+		 */
+		private static ProbeStatus test_status = ProbeStatus.UNTESTED;
+
+		/**
+		 * Client kept by {@link probe}.
+		 */
+		private static Client discovered { get; set; default = new Client(); }
+
+		/**
+		 * True for candidate clients created inside {@link probe}, so
+		 * their {@link run} call does not probe again.
+		 */
+		private bool is_probe = false;
+
+		/**
+		 * Find a local address and TLS mode the daemon accepts.
+		 *
+		 * Builds a new {@link Client} for 127.0.0.1 and each address
+		 * from {@link OLLMrpc.Transport.TcpListen.ifaces}, trying TLS
+		 * then plaintext. Stores the first that answers
+		 * ''_NRPE_CHECK'' in {@link discovered} and sets
+		 * {@link test_status} to {@link ProbeStatus.FOUND}. When none
+		 * answers, sets {@link ProbeStatus.NOT_FOUND} so later calls
+		 * do not probe again. A failure on one candidate, including a
+		 * timeout, tries the next.
+		 *
+		 * @throws GLib.Error when no address accepts the probe
+		 */
+		internal async void probe() throws GLib.Error
+		{
+			switch (Client.test_status) {
+				case ProbeStatus.FOUND:
+					this.host = Client.discovered.host;
+					this.plaintext = Client.discovered.plaintext;
+					return;
+				case ProbeStatus.NOT_FOUND:
+					throw new GLib.IOError.FAILED("NRPE did not accept a local address");
+				case ProbeStatus.UNTESTED:
+					break;
+			}
+			string[] candidates = {};
+			candidates += "127.0.0.1";
+			foreach (var ip in OLLMrpc.Transport.TcpListen.ifaces()) {
+				candidates += ip;
+			}
+			var addresses = candidates[0:candidates.length];
+			var reported = false;
+			GLib.Error failure = new GLib.IOError.FAILED("NRPE did not accept a local address");
+			foreach (var address in addresses) {
+				var tls = new Client() {
+					host = address,
+					port = this.port,
+					timeout_sec = this.timeout_sec,
+					plaintext = false,
+					is_probe = true
+				};
+				try {
+					yield tls.run("_NRPE_CHECK");
+					Client.discovered = tls;
+					Client.test_status = ProbeStatus.FOUND;
+					this.host = tls.host;
+					this.plaintext = tls.plaintext;
+					return;
+				} catch (GLib.TlsError.NOT_TLS e) {
+				} catch (GLib.Error e) {
+					if (!reported) {
+						failure = e;
+						reported = true;
+					}
+					continue;
+				}
+				var plain = new Client() {
+					host = address,
+					port = this.port,
+					timeout_sec = this.timeout_sec,
+					plaintext = true,
+					is_probe = true
+				};
+				try {
+					yield plain.run("_NRPE_CHECK");
+					Client.discovered = plain;
+					Client.test_status = ProbeStatus.FOUND;
+					this.host = plain.host;
+					this.plaintext = plain.plaintext;
+					return;
+				} catch (GLib.Error e) {
+					if (!reported) {
+						failure = e;
+						reported = true;
+					}
+				}
+			}
+			Client.test_status = ProbeStatus.NOT_FOUND;
+			throw failure;
+		}
+
+		/**
 		 * Send a probe or check name and store the reply text.
 		 *
 		 * TLS is the default. When the peer closes the handshake
@@ -97,6 +205,9 @@ namespace Argus.Agent.Monitoring
 			var timeout_sec = this.timeout_sec;
 			if (timeout_sec == 0) {
 				throw new GLib.IOError.INVALID_ARGUMENT("NRPE check timeout must be greater than zero");
+			}
+			if (!this.is_probe) {
+				yield this.probe();
 			}
 
 			// NRPE's fixed header and integers use big-endian byte order.
@@ -134,24 +245,14 @@ namespace Argus.Agent.Monitoring
 			});
 			deadline.attach(GLib.MainContext.ref_thread_default());
 			var frame = new uint8[0];
-			var plaintext = this.plaintext;
-			while (true) {
-				try {
-					frame = yield this.exchange(request, plaintext, cancellable);
-					break;
-				} catch (GLib.IOError.CANCELLED e) {
-					deadline.destroy();
-					throw new GLib.IOError.TIMED_OUT("NRPE check timed out after %u seconds", timeout_sec);
-				} catch (GLib.TlsError.NOT_TLS e) {
-					if (plaintext) {
-						deadline.destroy();
-						throw e;
-					}
-					plaintext = true;
-				} catch (GLib.Error e) {
-					deadline.destroy();
-					throw e;
-				}
+			try {
+				frame = yield this.exchange(request, this.plaintext, cancellable);
+			} catch (GLib.IOError.CANCELLED e) {
+				deadline.destroy();
+				throw new GLib.IOError.TIMED_OUT("NRPE check timed out after %u seconds", timeout_sec);
+			} catch (GLib.Error e) {
+				deadline.destroy();
+				throw e;
 			}
 			deadline.destroy();
 
@@ -210,20 +311,16 @@ namespace Argus.Agent.Monitoring
 		) throws GLib.Error {
 			// A parameter array does not stay alive across yield.
 			var message = request[0:request.length];
-			var local_tls = false;
-#if LINUX
-			local_tls = !plaintext && (this.host == "127.0.0.1" || this.host == "localhost");
-#endif
+			var local_tls = !plaintext;
 			var socket_client = new GLib.SocketClient() {
 				enable_proxy = false,
 				tls = !plaintext && !local_tls,
 				family = local_tls ? GLib.SocketFamily.IPV4 : GLib.SocketFamily.INVALID
 			};
-			// Loopback lookup can dial ::1, which NRPE rejects.
 			GLib.SocketConnectable endpoint = GLib.NetworkAddress.parse(this.host, this.port);
 			if (local_tls) {
 				endpoint = new GLib.InetSocketAddress(
-					(!) new GLib.InetAddress.from_string("127.0.0.1"), this.port);
+					(!) new GLib.InetAddress.from_string(this.host), this.port);
 			}
 			var connection = yield socket_client.connect_async(endpoint, cancellable);
 			var frame = new uint8[16];

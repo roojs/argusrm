@@ -203,6 +203,9 @@ namespace Argus.Server.Net
 				loop.quit();
 				return false;
 			});
+			GLib.Timeout.add_seconds(60, () => {
+				return new Argus.Shared.Restart().run(Argus.SERVER_EXECUTABLE);
+			});
 			loop.run();
 			return 0;
 		}

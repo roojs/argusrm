@@ -123,9 +123,11 @@ paths_vala = configure_file(
 	configuration: {
 		'AGENT_DATA_DIR': localstatedir / 'lib' / 'argusrm-agent' / 'argus',
 		'AGENT_SYSVINIT': sysconfdir / 'init.d' / 'argusrm-agent',
+		'SERVER_SYSVINIT': sysconfdir / 'init.d' / 'argusrm-server',
 		'SERVER_SYSCONFDIR': sysconfdir / 'argusrm',
 		'SERVER_DATA_DIR': localstatedir / 'lib' / 'argusrm',
 		'CONTROLLER_EXECUTABLE': bindir / 'argusrm-controller',
+		'AGENT_EXECUTABLE': agent_cli_executable,
 		'SERVER_EXECUTABLE': server_executable,
 		'LOG_DIR': localstatedir / 'log' / 'argusrm',
 		'SOCKET_PORT': get_option('socket_port').to_string(),
