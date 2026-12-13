@@ -143,28 +143,41 @@ namespace Argus.Controller.Tab
 
 #if ANDROID
 		/**
-		 * Allocate the page, then fit the grid the first time it has a width.
+		 * Fit the grid the first time this page is mapped.
 		 *
-		 * @param width allocated width
-		 * @param height allocated height
-		 * @param baseline allocated baseline
+		 * {@link Adw.Bin} has a layout manager, so
+		 * {@link Gtk.Widget.size_allocate} is never called.
+		 * The scrolled width is known once the page is on screen.
 		 */
-		public override void size_allocate(int width, int height, int baseline)
+		public override void map()
 		{
-			base.size_allocate(width, height, baseline);
+			base.map();
 			if (this.fitted || this.core_columns.length < 1) {
 				return;
 			}
-			if (this.grid.parent.get_width() < 1) {
+			if (this.grid.parent.get_width() > 0) {
+				this.fitted = true;
+				this.fit_columns();
 				return;
 			}
-			this.fitted = true;
-			this.fit_columns();
+			this.add_tick_callback(() => {
+				if (this.fitted || this.core_columns.length < 1 || !this.get_mapped()) {
+					return false;
+				}
+				if (this.grid.parent.get_width() < 1) {
+					return true;
+				}
+				this.fitted = true;
+				this.fit_columns();
+				return false;
+			});
 		}
 #endif
 
 		/**
 		 * Show the core columns, then turned-on columns that fit.
+		 *
+		 * Turned-on core widths are counted before that scan.
 		 *
 		 * The menu action keeps the user's choice. This only
 		 * changes whether the column is on the grid. An empty
@@ -191,14 +204,26 @@ namespace Argus.Controller.Tab
 			foreach (var column in this.menu_columns) {
 				if (!column.get_data<GLib.SimpleAction>(
 					"argus-column-action").state.get_boolean()) {
+					continue;
+				}
+				if (!cores.unset(column.get_data<string>("argus-column-name"))) {
+					continue;
+				}
+				if (column.fixed_width > 0) {
+					used += column.fixed_width;
+				}
+			}
+			foreach (var name in this.core_columns) {
+				cores.set(name, true);
+			}
+			foreach (var column in this.menu_columns) {
+				if (!column.get_data<GLib.SimpleAction>(
+					"argus-column-action").state.get_boolean()) {
 					column.visible = false;
 					continue;
 				}
 				if (cores.unset(column.get_data<string>("argus-column-name"))) {
 					column.visible = true;
-					if (column.fixed_width > 0) {
-						used += column.fixed_width;
-					}
 					continue;
 				}
 				if (column.fixed_width < 1) {
@@ -211,6 +236,44 @@ namespace Argus.Controller.Tab
 				}
 				column.visible = true;
 				used += column.fixed_width;
+			}
+			this.pick_expand();
+		}
+
+		/**
+		 * Give spare width to one visible column.
+		 *
+		 * The named {@link expand_column} grows when it is on the
+		 * grid. When the width pass has hidden it, the last visible
+		 * text column grows instead.
+		 */
+		private void pick_expand()
+		{
+			Gtk.ColumnViewColumn? named = null;
+			Gtk.ColumnViewColumn? text = null;
+			Gtk.ColumnViewColumn? last = null;
+			foreach (var column in this.menu_columns) {
+				if (!column.visible) {
+					column.expand = false;
+					continue;
+				}
+				last = column;
+				if (column.get_data<string>("argus-column-name") == this.expand_column) {
+					named = column;
+				}
+				if (column.get_data<string>("argus-column-format") == "text") {
+					text = column;
+				}
+			}
+			var grow = named;
+			if (grow == null) {
+				grow = text;
+			}
+			if (grow == null) {
+				grow = last;
+			}
+			foreach (var column in this.menu_columns) {
+				column.expand = grow != null && column == grow;
 			}
 		}
 
@@ -274,6 +337,7 @@ namespace Argus.Controller.Tab
 				}
 				this.grid.append_column(column);
 				column.set_data("argus-column-name", col.name);
+				column.set_data("argus-column-format", col.format);
 				this.menu_columns.add(column);
 				var action = new GLib.SimpleAction.stateful(
 					col.name, null, new GLib.Variant.boolean(col.visible));

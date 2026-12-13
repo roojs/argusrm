@@ -22,8 +22,9 @@ namespace Argus.Controller.Tab.Asset.Machine
 	 * Per-agent monitor results in {@link Detail}.
 	 *
 	 * The grid follows Active Issues, without the machine column.
-	 * Edit opens the shared Edit Monitor dialog on this machine.
-	 * The last column enables or disables that check on this agent.
+	 * Status is the first column. Edit opens the shared Edit
+	 * Monitor dialog on this machine. Enabled turns that check
+	 * on or off for this agent.
 	 *
 	 * == Example ==
 	 *
@@ -47,6 +48,12 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public Monitors(Argus.Controller.Window window)
 		{
 			base("monitor_machine", "view-status-output");
+			this.core_columns = {
+				"display-status",
+				"view-check-label",
+				"edit",
+				"view-enabled"
+			};
 			this.store = new Argus.Controller.Store.Monitoring.AgentChecks(window.app);
 			this.filter = new Argus.Controller.Filters.AgentChecks();
 			this.dialog = new Argus.Controller.Dialog.EditMonitor(window.app);

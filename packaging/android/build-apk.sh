@@ -81,6 +81,12 @@ install_argus_icons() {
     mkdir -p "$(dirname "$dest_file")"
     cp -rL "$src" "$dest_file"
   done < "$manifest"
+  # Pixiewood writes assets/afpr before this copy. Android recopies files/
+  # only when those 128 bytes change, so a new icon has to change them.
+  local fingerprint="$ROOT_DIR/.pixiewood/android/app/src/main/assets/afpr"
+  if [ -f "$fingerprint" ]; then
+    dd if=/dev/urandom of="$fingerprint" bs=128 count=1 status=none
+  fi
 }
 
 patch_argus_manifest() {
