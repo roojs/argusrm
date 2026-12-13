@@ -1,5 +1,5 @@
 # Android Closed testing releases require manual rollout
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -84,3 +84,4 @@ None yet.
 - ℹ️ [Google Play's testing guide](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en) says a user opted into Internal testing is not eligible for Open or Closed testing until opting out of Internal. Use the actual tester account and Console track when verifying delivery.
 - ✔️ Parsed the updated workflow and compared it with `HEAD`. Only the Play track and the step's display name changed. `git diff --check` passed for the workflow.
 - ℹ️ No tag was created and nothing was published. The next tagged release still needs to confirm delivery to the intended Closed testing track and installation by an opted-in tester.
+- ✅ 2026-12-13: User confirmed this work is complete. Report closed and moved to `docs/bugs/done/`. A future tag still exercises the `alpha` / `completed` upload.

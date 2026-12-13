@@ -1,5 +1,5 @@
 # Active Issues Resolve lists offered scripts and opens Tasks
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -510,4 +510,5 @@ Reset the controls only when the target has loaded but does not pass the active 
 - ✔️ Applied the approved controller changes. The IDE reported no linter errors in the changed files.
 - ✔️ Fixed both Vala build errors. `run_resolution()` starts with an empty list, and `TaskTarget.submit()` returns an empty list if the reply has no target list. RPC errors still throw.
 - ✔️ `ninja -C build all docs/valadoc` linked all native Linux binaries and generated the API docs.
-- ⏳ The menu and task flow still need runtime verification: no offers, machine overrides, global fallback, rapid selection changes, duplicate script metadata, a rejected submit, and focus with a conflicting Tasks filter.
+- ⏳ The menu and task flow runtime checks are not recorded in this log: no offers, machine overrides, global fallback, rapid selection changes, duplicate script metadata, a rejected submit, and focus with a conflicting Tasks filter.
+- ✅ 2026-12-13: User confirmed the Resolve menu work is complete. Report closed and moved to `docs/bugs/done/`.

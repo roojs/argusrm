@@ -8,6 +8,18 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.147] - Unreleased
+
+### Added
+
+- Active Issues has a Resolve menu. It lists the scripts offered for the selected issue, and a machine's own offers replace the global ones. The chosen script runs on that machine, and Tasks opens on that run. The menu is hidden when nothing is offered.
+
+### Changed
+
+- The agent and the server replace themselves after their own package upgrade. The package scripts no longer stop or restart a running service. The agent waits until it has no command child left, and the server then restarts its unit on systemd and on SysV init.
+- Monitoring reaches an NRPE daemon that allows this machine's network address and not `127.0.0.1`. The agent tries loopback and each local address, with TLS and then plaintext, and keeps the one that answers.
+- A release tag publishes the signed Android app bundle to Google Play Closed testing, not to an Internal testing draft.
+
 ## [0.1.146] - Unreleased
 
 ### Added
