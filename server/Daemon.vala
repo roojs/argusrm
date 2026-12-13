@@ -34,16 +34,19 @@ namespace Argus.Server
 	 * OLLMrpc.Request.register("RPC-Daemon", new Argus.Server.Daemon());
 	 * }}}
 	 */
-	public class Daemon : GLib.Object
+	public class Daemon : OLLMrpc.Daemon
 	{
 		/**
 		 * Register ''RPC-Daemon.hello''.
 		 */
-		public static void rpc_register()
+		public static new void rpc_register()
 		{
+			OLLMrpc.Daemon.rpc_register();
+			OLLMrpc.Bin.register_alias("Daemon", typeof(Daemon));
 			OLLMrpc.Request.add_class(
 				"RPC-Daemon", typeof(Daemon),
-				"hello", "iss"
+				"hello", "iss",
+				"resume", "isss"
 			);
 		}
 
@@ -94,8 +97,78 @@ namespace Argus.Server
 			}
 			request.reply(new OLLMrpc.Response() {
 				msg = notice,
-				retval = OLLMrpc.val("s", mine.version)
+				retval = OLLMrpc.val("o", mine)
 			});
+		}
+
+		/**
+		 * Alternative to hello when the client set allow_resume.
+		 *
+		 * An empty session_uuid allocates a new UUID. A UUID this
+		 * server still holds reuses that name table after this reply.
+		 *
+		 * @param request the inbound call
+		 * @param protocol client protocol number
+		 * @param client client name
+		 * @param version client version
+		 * @param session_uuid UUID from the previous resume, or empty
+		 */
+		public void resume(
+			OLLMrpc.Request request,
+			int protocol,
+			string client,
+			string version,
+			string session_uuid
+		) {
+			var theirs = version == "" ? "0.0.0" : version;
+			GLib.debug("resume %s %d %s", client, protocol, theirs);
+			var mine = new OLLMrpc.Daemon();
+			mine.version = Argus.VERSION;
+			var notice = "ok";
+			var order = mine.compare(theirs, 2);
+			if (order < 0) {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_PARAMS(
+						"The server is " + mine.version + ". This client is " + theirs + ".")
+				});
+				return;
+			}
+			if (order > 0) {
+				notice = "This client is " + theirs + ". The server is " + mine.version + ".";
+				GLib.warning("%s", notice);
+			}
+			var parked = (OLLMrpc.Bin.Stream) null;
+			var bins = OLLMrpc.Transport.Connection.resume_bins;
+			if (request.connection.allow_resume && session_uuid != ""
+				&& bins != null && bins.has_key(session_uuid)) {
+				var seen = OLLMrpc.Transport.Connection.resume_seen.get(session_uuid);
+				var now = (int) (GLib.get_monotonic_time() / 1000000);
+				if (now - seen <= 1800) {
+					parked = bins.get(session_uuid);
+				}
+				bins.unset(session_uuid);
+				OLLMrpc.Transport.Connection.resume_seen.unset(session_uuid);
+			}
+			var uuid = GLib.Uuid.string_random();
+			if (parked != null) {
+				uuid = session_uuid;
+			}
+			if (request.connection.allow_resume) {
+				request.connection.session_uuid = uuid;
+			}
+			mine.session_uuid = uuid;
+			request.reply(new OLLMrpc.Response() {
+				msg = notice,
+				retval = OLLMrpc.val("o", mine)
+			});
+			if (parked == null) {
+				return;
+			}
+			parked.in_stream = request.connection.bin.in_stream;
+			parked.out_stream = request.connection.bin.out_stream;
+			parked.connection = request.connection;
+			parked.live_handles = request.connection.live_handles;
+			request.connection.bin = parked;
 		}
 	}
 }

@@ -152,6 +152,7 @@ namespace Argus.Controller
 					Argus.Shared.SQT.Server.init_db(this.client_db);
 				}
 				OLLMrpc.rpc_register();
+				OLLMrpc.Daemon.rpc_register();
 				Argus.Shared.Agent.rpc_register();
 				Argus.Shared.OSQuery.rpc_register();
 				Argus.Shared.OsReleases.rpc_register();

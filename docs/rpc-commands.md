@@ -164,8 +164,18 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - A client newer on the first two numbers is refused. The error says both full versions.
 - A client older on the first two numbers, or a client that omitted the version, is accepted. `msg` is the warning sentence. The server also logs that warning.
 - Reply `msg`: `ok` when the first two numbers match, otherwise the warning sentence.
-- Reply `retval` `s`: the server version. A missing or empty reply is `0.0.0`. The client refuses when the server's first two numbers are older than its own, with the same sentence. An older client still connects and logs the warning.
+- Reply `retval` `o`: an `OLLMrpc.Daemon` carrying the server version and, when the connection set `allow_resume`, the session UUID. The client refuses when the server's first two numbers are older than its own, with the same sentence. An older client still connects and logs the warning.
 - An accepted hello on the app socket stores that client version on the `agent` row. A blank version is left unchanged. When the stored value changes, controllers are told with `event.agent` action `version`.
+- The method is `server/Daemon.vala`.
+
+### `RPC-Daemon.resume`
+
+- Socket: the management socket. Sent instead of `RPC-Daemon.hello` when the client set `allow_resume`. This includes the first connection, where the session UUID is empty.
+- Direction: a controller or an agent calls the server. The first call on that socket.
+- Arguments `isss`: the protocol number, the client name, the client version, and the session UUID from the previous resume, or empty.
+- An empty UUID allocates a new one. A UUID this server still holds reuses its wire-name table, so the reconnect does not rebuild it.
+- Reply `msg`: `ok`, or the version warning sentence.
+- Reply `retval` `o`: an `OLLMrpc.Daemon` carrying the server version and the session UUID to send next time.
 - The method is `server/Daemon.vala`.
 
 ### `Agent.list`

@@ -1,16 +1,10 @@
 # The Android controller drops its server connection and falls back to the Dashboard
 
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
-- ✅ Answered by measurement: the frequent drop is a process freeze after the screen goes off, not Doze and not network policy. Exempting `org.roojs.argusrm_controller` from battery optimisation keeps the socket up. See **Measured on device**.
-- 💩 Whether the app should offer a *Battery: unrestricted* prompt that opens the system exemption page. That is a page control, needs no manifest permission, and works today.
-- ⏳ **Phase 2** (reconnect policy) is deferred, not awaiting approval. Reconnect is waiting on the library. No reconnect code is in the tree.
-- 💩 Approve **Proposed fix** phases 1 and 3 before product edits. Phase 1 stops the page reset and Phase 3 is the idle keepalive; neither needs anything outside this repo.
-- 💩 **Phase 4** changes the `Task.submit` signature, so it needs a deliberate yes. The replay it enables is only safe with the idempotency key in that phase.
-- 💩 **Phase 5** cannot be verified from this session. It needs a real disconnect captured on the `10.9.188.77` server, which refuses the local SSH keys.
-- 💩 **Phase 6** (foreground service plus wake lock) is not blocked by the manifest schema as this report first said. It is a port from OLLMchat and needs a decision on the permanent notification. Say whether it is in scope before it is attempted.
+- 💩 Should the controller run an Android foreground service to keep the socket open? It is the only change that stops the drop rather than surviving it, but it shows a permanent notification while the app is open. Held at your request; not blocking the work below.
 
 ### User reported
 
@@ -20,104 +14,121 @@
 - 🔷 It sounds like Android power saving kills sockets. Keep the socket open while the app is foreground and stop memory from killing it while active.
 - 🔷 As a backup, prefer a fast reconnect rather than the current fallback to the Dashboard and then reconnecting.
 - 🔷 Queue the outstanding items so they are sent later, but ideally it should not disconnect at all.
+- 🔷 It should still go back to the Dashboard if there is a real issue and the autoreconnect fails.
 
 ### Success scenario
 
 - The controller process is never killed while the app is foreground.
 - Queueing a task does not drop the server connection. Tasks opens on the new run and its log appears.
-- If the connection does drop, the page the user is on stays put. A connection banner appears and the page reloads the data once the connection is back.
-- Reconnect starts within a second of the drop, not after a fixed five second poll and a navigation reset.
-- A task queued while the connection is down is delivered once the connection returns, and it is delivered once only. It is not duplicated.
-- Leaving and re-entering the app does not silently lose a queued task.
+- A drop reconnects without dropping back to the Dashboard first.
+- The Dashboard is shown when the automatic reconnect has given up.
+- A task outstanding at the moment of a drop is sent once, not twice.
 
 ### Current behavior
 
 - What you said
-  - The crash is reported for both a deliberate Update / select all / Upgrade and for doing nothing at all after the update.
+  - The crash happens on a deliberate Update / select all / Upgrade, and also when doing nothing after the upgrade.
 - Tool calls
   - `adb shell dumpsys activity exit-info org.roojs.argusrm_controller`
   - `adb shell ps -A | grep argusrm_controller`
-  - `adb shell cat /proc/net/tcp` (repeated each second)
-  - `adb logcat -b crash -d` and `adb logcat -d --pid=<controller>`
+  - `adb shell cat /proc/net/tcp`, repeated each second
+  - `adb logcat -b crash -d`, and `adb logcat -d --pid=<controller>`
   - `adb shell input tap` on Machines, Update, Select all, Upgrade selected
   - `adb exec-out screencap -p` after each tap
 - Observable outcome
-  - The process did not die during the reproduction. pid `16731` was running from `10:56:40` through the whole session.
-  - No new `ApplicationExitInfo` entry was written during any reproduction attempt. The newest record is still `10:56:33` with `reason=1 (EXIT_SELF) status=0`.
-  - The crash buffer is empty and there is no tombstone for `argusrm_controller`.
-  - There is no ANR trace later than `2026-12-06`.
-  - Tasks was reached: my own reproduction queued `apt upgrade` rows and opened Tasks on `roojscloud — apt upgrade` with the log pane reading `Waiting for the agent.`
-  - The management connection dropped at `11:11:06` after roughly a minute with no requests, and by `11:11:26` the app was no longer the resumed activity. The app's socket to the management port was then left in `SYN_SENT` for at least twenty seconds.
-  - Once the app was foreground again the reconnect completed on its own. A new socket to port 817 was established and the Dashboard showed connected again.
-  - The UI falls back to the Dashboard with the logo whenever the connection is down.
+  - The process never died. pid `16731` ran from `10:56:40` through the whole session.
+  - No new `ApplicationExitInfo` record was written. The newest is still `10:56:33` with `reason=1 (EXIT_SELF) status=0`.
+  - The crash buffer is empty, there is no tombstone, and there is no ANR later than `2026-12-06`.
+  - Tasks was reached: the reproduction queued `apt upgrade` rows and opened Tasks on `roojscloud — apt upgrade` with the log reading `Waiting for the agent.`
+  - The management connection dropped at `11:11:06` after roughly a minute with no requests, and the UI fell back to the Dashboard.
+  - The app's socket to the management port was then left in `SYN_SENT` for at least twenty seconds.
+  - Once the app was foreground again the reconnect completed on its own.
 
 ### Codebase observed behavior
 
-- [`controller/android/Window.vala`](../../controller/android/Window.vala) runs the whole reconnect policy from a one second `GLib.Timeout`. When `app.rpc.connected` is false it moves the sidebar selection back to row 0, which is the Dashboard.
+- [`controller/android/Window.vala`](../../controller/android/Window.vala) runs the whole reconnect policy from a one second `GLib.Timeout`, and moves the sidebar to row 0 whenever `connected` goes false.
 
 ```vala
-if (!connected && this.was_connected
-	&& this.pages.visible_child_name != "dashboard") {
-	this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
-}
+			if (!connected && this.was_connected
+				&& this.pages.visible_child_name != "dashboard") {
+				this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
+			}
 ```
 
-- The same method tears the old session down itself and then waits a fixed five seconds between attempts. Nothing else in the tree retries a connection.
+- The same method tears the session down and waits a fixed five seconds between attempts.
 
 ```vala
-/* Monotonic time is microseconds. Retry every 5 seconds on Android. */
-this.next_reconnect = now + (int64) 5 * 1000000;
+			this.next_reconnect = now + (int64) 5 * 1000000;
 ```
 
-- The reconnect failure path only writes a warning. It does not raise any UI state, back off, or retry faster after a short outage.
+- The failure path only writes a warning. It does not raise UI state or retry faster.
 
 ```vala
-} catch (GLib.Error e) {
-	GLib.warning("management reconnect failed %s %s", rpc.socket_path,
-		rpc.connect_error != "" ? rpc.connect_error : e.message);
-}
+			} catch (GLib.Error e) {
+				GLib.warning("management reconnect failed %s %s", rpc.socket_path,
+					rpc.connect_error != "" ? rpc.connect_error : e.message);
 ```
 
-- The ocrpc client session turns every in flight request into a failed reply when the socket goes away. The request is dropped, not held. The source is the OLLMchat `libocrpc` package that pixiewood links against, not a file in this tree.
+- [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) creates the management session with no recovery opt-in.
 
 ```vala
-GLib.warning("disconnect abort %s id=%d socket_path=%s",
-	entry.request.method, entry.request.id, socket_path);
-entry.done_response = new Response() {
-	id = entry.request.id,
-	error = new Error.INTERNAL_ERROR("Client: disconnected")
-};
+			var rpc = new OLLMrpc.Client.TlsSession(
+				"tcp://" + host + ":" + server.port.to_string()) {
+				live_handles = true,
+				call_timeout_seconds = 5,
+				force_localhost_tls = true
+			};
 ```
 
-- [`controller/store/TaskTarget.vala`](../../controller/store/TaskTarget.vala) reports that error and stops. There is no queue and no retry, so a `Task.submit` in flight at the moment of a drop is lost.
+- [`server/Net/SslListen.vala`](../../server/Net/SslListen.vala) builds every management connection without resume.
 
 ```vala
-} catch (GLib.Error e) {
-	this.failed("Could not queue task", e.message);
-	throw e;
-}
+					var rpc = new SslConnection(conn, this.app) {
+						io = tls,
+						cert_fingerprint = fingerprint
+					};
 ```
 
-- [`server/Net/SslListen.vala`](../../server/Net/SslListen.vala) sets a fifteen second socket timeout on every management connection. Registration connections are exempt.
+- [`server/Net/SslConnection.vala`](../../server/Net/SslConnection.vala) accepts only the `hello` greeting, in both the approved and the pending branch.
 
 ```vala
-if (this.registration) {
-	conn.socket.timeout = 0;
-}
-if (!this.registration) {
-	conn.socket.timeout = 15; // 15s
-}
+				if (row.status == 1) {
+					this.replace_existing = request.method == "RPC-Daemon.hello";
 ```
 
-- [`controller/dialog/Upgrade.vala`](../../controller/dialog/Upgrade.vala) closes the dialog and selects Tasks only after `submitted` arrives. A failed submit leaves the dialog open while the window navigates itself back to the Dashboard.
-- [`controller/android/Application.vala`](../../controller/android/Application.vala) has no wake lock, no keepalive, and no foreground service. The `rpc` property is a plain `OLLMrpc.Client.SocketSession` created in [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala).
-- [`packaging/android/pixiewood-argus.xml`](../../packaging/android/pixiewood-argus.xml) declares no service and no permission. [`packaging/android/build-apk.sh`](../../packaging/android/build-apk.sh) `patch_argus_manifest` already adds permissions and the application class to the generated manifest with `sed`, and OLLMchat's copy of that script adds a `<service>` element the same way. The schema limitation is not what blocks a foreground service.
+- [`server/Daemon.vala`](../../server/Daemon.vala) registers `hello` only, and replies with a bare version string.
+
+```vala
+			request.reply(new OLLMrpc.Response() {
+				msg = notice,
+				retval = OLLMrpc.val("s", mine.version)
+			});
+```
+
+- [`controller/store/TaskTarget.vala`](../../controller/store/TaskTarget.vala) reports a submit failure and stops. There is no queue and no retry.
+
+```vala
+			} catch (GLib.Error e) {
+				this.failed("Could not queue task", e.message);
+				throw e;
+			}
+```
+
+- [`server/Net/SslListen.vala`](../../server/Net/SslListen.vala) sets a fifteen second socket timeout on management connections. Registration connections are exempt.
+
+```vala
+				if (!this.registration) {
+					conn.socket.timeout = 15; // 15s
+				}
+```
+
+- [`controller/android/Application.vala`](../../controller/android/Application.vala) has no wake lock, no keepalive, and no foreground service.
 
 ### Debugging
 
 #### Current debug output
 
-`/var/log/argusrm/server.log` on this machine, the phone session that ended before the reproduction. The TLS session ends four seconds after the last request, and the server reports the peer closing first.
+Server log, the session before the reproduction. TLS ends four seconds after the last request and the server reports the peer closing first.
 
 ```text
 10:55:43.161420: recv id=7 method=Agent.list conn=0x5c5da9e7e380
@@ -125,15 +136,7 @@ if (!this.registration) {
 10:55:47.351154: SslConnection.vala:175: closing connection 18
 ```
 
-`adb shell dumpsys activity exit-info org.roojs.argusrm_controller`, after every reproduction attempt. No new record was added by the attempts; the newest is still the session that ended at `10:56:33`.
-
-```text
-ApplicationExitInfo #0:
-  timestamp=2026-12-13 10:56:33.801 pid=14137
-  process=org.roojs.argusrm_controller reason=1 (EXIT_SELF) subreason=0 status=0
-```
-
-`adb shell cat /proc/net/tcp`, decoding `16BC090A` as the phone `10.9.188.22` and `4DBC090A` as the server `10.9.188.77`, with `0331` as the management port 817. The management socket disappears and the reconnect is left half open.
+`/proc/net/tcp`, with `16BC090A` as the phone `10.9.188.22`, `4DBC090A` as the server `10.9.188.77`, and `0331` as port 817. The socket disappears and the reconnect is left half open.
 
 ```text
 11:11:04 established=1
@@ -142,26 +145,13 @@ ApplicationExitInfo #0:
    4: 16BC090A:C646 4DBC090A:0331 02 00000001:00000000   (state 02 = SYN_SENT)
 ```
 
-`adb shell` from the same phone to the same server during the `SYN_SENT` window. The network was up and the server was reachable, so the failed connect is inside the app.
+From the same phone, during the `SYN_SENT` window, to the same host and port. The network was up, so the failed connect is inside the app.
 
 ```text
 printf "x" | nc -w 5 10.9.188.77 817   -> rc=0
 ```
 
-#### Debug code added (remove when complete)
-
-None. No product code was changed for this report.
-
-#### Measured on device (2026-12-13)
-
-Method. The app was left foreground on Tasks, then `adb shell input keyevent KEYCODE_SLEEP` with no further input. `cat /proc/net/tcp` was sampled every 8 to 15 seconds for the socket to `10.9.188.77:817`, alongside `dumpsys deviceidle`, `dumpsys netpolicy`, and `dumpsys activity processes`. Device settings changed for the test were restored afterwards.
-
-- Screen on, app foreground, idle 90 s: `ESTABLISHED` on every sample. No drop.
-- Screen off, app foreground, app **not** exempt from battery optimisation: the socket leaves the table entirely after 15 to 30 s and stays gone for the rest of the run. The process stays alive; it is never killed.
-- Screen off, app foreground, app **exempt** from battery optimisation: `ESTABLISHED` on every sample for 120 s, twice over.
-- The result flips back when the exemption is removed. Two exempt runs kept the socket; three non exempt runs lost it.
-- The socket vanishing and not returning for two minutes is the whole mechanism. [`controller/android/Window.vala`](../../controller/android/Window.vala) polls once a second and would reconnect within six seconds. It did not, so the main loop was not running: the process was frozen, the one second timer was not ticking, and nothing retried until the app was foreground again.
-- Freeze confirmed directly, not inferred. `/sys/fs/cgroup/apps/uid_10668/pid_16731/cgroup.freeze` reads `0` while the socket is up, then flips to `1` on the same sample the socket leaves the table, and stays `1` while it is gone:
+App foreground on Tasks, then `input keyevent KEYCODE_SLEEP`, sampling the socket every 8–15 s. `cgroup.freeze` reads `0` while the socket is up and flips to `1` on the sample it leaves.
 
 ```text
 t=15s socket=[SYN]   cgroup.freeze=0
@@ -172,189 +162,344 @@ t=75s socket=[gone]  cgroup.freeze=1
 t=90s socket=[gone]  cgroup.freeze=1
 ```
 
-- Two distinct failure modes, both real. The `SYN_SENT` wedge happens first, while the process is still running (`cgroup.freeze=0`), and it sometimes clears by itself on the next retry: the `t=15s` `SYN` became `ESTAB` at `t=30s`. The freeze then arrives and clears the socket entirely. So the reconnect needs to survive both, and the wedge is the one that can be fixed in the app.
-- It is not Doze and not a network policy. `dumpsys deviceidle` reported `mState=INACTIVE`, never `IDLE`. `dumpsys netpolicy` reported `Device idle: false`. `dumpsys deviceidle disable` did not change the result. The `UID=10668` policy line read `blocked_state={blocked=APP_BACKGROUND,...} effective=NONE` while the app was top, so background data was not blocked.
-- Routing was identical for the app and for the shell that could still reach the server. `ip route get 10.9.188.77 uid 10668` and `uid 2000` both resolve to `dev tun0 table 1062 src 10.9.188.22`.
-- The half open socket wedges permanently. One `SYN_SENT` to `10.9.188.77:817` stayed in the table for over twenty minutes, still retransmitting, while `nc -w 5 10.9.188.77 817` from the same phone returned `rc=0` immediately.
-- That wedge explains itself. `reconnecting` is set before `rpc.connect.begin` and cleared only in the callback. A freeze during the attempt means the callback never runs, so `reconnecting` stays true and `check_connection` returns early at `if (connected || rpc == null || this.reconnecting)`. The client is also built without a connect timeout in the OLLMchat `libocrpc` transport, so the half open connect never fails on its own either. One freeze during a reconnect therefore leaves the controller offline until it is restarted.
-- The phone's screen timeout is 600000 ms, so ten minutes. That fits the user's "it disconnects even doing nothing": the screen sleeps on its own while the app is the resumed activity, and the drop follows the screen, not the user.
+#### Debug code added (remove when complete)
+
+None. No instrumentation was added.
 
 ### Proposed fix
 
-#### Phase 0 — Stop the drop with a device setting (no product edit)
+#### ✔️ Phase 1 — Client opts in to resume and redial
 
-- The drop is the process being frozen after the screen goes off, so the cheapest fix is the setting that exempts this app from battery optimisation. It is measured in **Measured on device** and needs no code.
-- Manual form, for the user to apply on the phone now:
+`controller/dialog/Bootstrap.vala`, the management session.
+
+**Remove**
+
+```vala
+				force_localhost_tls = true
+```
+
+**Replace with**
+
+```vala
+				force_localhost_tls = true,
+				allow_resume = true,
+				allow_reconnect = true
+```
+
+#### ✔️ Phase 2 — Server accepts and answers resume
+
+`server/Net/SslListen.vala`, the management connection.
+
+**Remove**
+
+```vala
+						cert_fingerprint = fingerprint
+```
+
+**Replace with**
+
+```vala
+						cert_fingerprint = fingerprint,
+						allow_resume = true
+```
+
+`server/Daemon.vala`, register `resume` and the subclass alias.
+
+**Remove**
+
+```vala
+		public static void rpc_register()
+		{
+			OLLMrpc.Request.add_class(
+				"RPC-Daemon", typeof(Daemon),
+				"hello", "iss"
+			);
+		}
+```
+
+**Replace with**
+
+```vala
+		public static new void rpc_register()
+		{
+			OLLMrpc.Daemon.rpc_register();
+			OLLMrpc.Bin.register_alias("Daemon", typeof(Daemon));
+			OLLMrpc.Request.add_class(
+				"RPC-Daemon", typeof(Daemon),
+				"hello", "iss",
+				"resume", "isss"
+			);
+		}
+```
+
+`server/Daemon.vala`, subclass the library type, which carries `session_uuid`.
+
+**Remove**
+
+```vala
+	public class Daemon : GLib.Object
+```
+
+**Replace with**
+
+```vala
+	public class Daemon : OLLMrpc.Daemon
+```
+
+`server/Daemon.vala`, the `hello` reply must carry the session UUID. A string cannot.
+
+**Remove**
+
+```vala
+			request.reply(new OLLMrpc.Response() {
+				msg = notice,
+				retval = OLLMrpc.val("s", mine.version)
+			});
+```
+
+**Replace with**
+
+```vala
+			request.reply(new OLLMrpc.Response() {
+				msg = notice,
+				retval = OLLMrpc.val("o", mine)
+			});
+```
+
+`server/Daemon.vala`, `resume`, after `hello()`.
+
+**Add**
+
+```vala
+		/**
+		 * Alternative to hello when the client set allow_resume.
+		 *
+		 * An empty session_uuid allocates a new UUID. A UUID this
+		 * server still holds reuses that name table after this reply.
+		 *
+		 * @param request the inbound call
+		 * @param protocol client protocol number
+		 * @param client client name
+		 * @param version client version
+		 * @param session_uuid UUID from the previous resume, or empty
+		 */
+		public void resume(
+			OLLMrpc.Request request,
+			int protocol,
+			string client,
+			string version,
+			string session_uuid
+		) {
+			var theirs = version == "" ? "0.0.0" : version;
+			GLib.debug("resume %s %d %s", client, protocol, theirs);
+			var mine = new OLLMrpc.Daemon();
+			mine.version = Argus.VERSION;
+			var notice = "ok";
+			var order = mine.compare(theirs, 2);
+			if (order < 0) {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_PARAMS(
+						"The server is " + mine.version + ". This client is " + theirs + ".")
+				});
+				return;
+			}
+			if (order > 0) {
+				notice = "This client is " + theirs + ". The server is " + mine.version + ".";
+				GLib.warning("%s", notice);
+			}
+			var parked = (OLLMrpc.Bin.Stream) null;
+			var bins = OLLMrpc.Transport.Connection.resume_bins;
+			if (request.connection.allow_resume && session_uuid != ""
+				&& bins != null && bins.has_key(session_uuid)) {
+				var seen = OLLMrpc.Transport.Connection.resume_seen.get(session_uuid);
+				var now = (int) (GLib.get_monotonic_time() / 1000000);
+				if (now - seen <= 1800) {
+					parked = bins.get(session_uuid);
+				}
+				bins.unset(session_uuid);
+				OLLMrpc.Transport.Connection.resume_seen.unset(session_uuid);
+			}
+			var uuid = GLib.Uuid.string_random();
+			if (parked != null) {
+				uuid = session_uuid;
+			}
+			if (request.connection.allow_resume) {
+				request.connection.session_uuid = uuid;
+			}
+			mine.session_uuid = uuid;
+			request.reply(new OLLMrpc.Response() {
+				msg = notice,
+				retval = OLLMrpc.val("o", mine)
+			});
+			if (parked == null) {
+				return;
+			}
+			parked.in_stream = request.connection.bin.in_stream;
+			parked.out_stream = request.connection.bin.out_stream;
+			parked.connection = request.connection;
+			parked.live_handles = request.connection.live_handles;
+			request.connection.bin = parked;
+		}
+```
+
+`controller/Application.vala` and `controller/android/Application.vala`, register the `Daemon` alias on the client, beside the other `rpc_register` calls.
+
+**Add**
+
+```vala
+			OLLMrpc.Daemon.rpc_register();
+```
+
+#### ✔️ Phase 3 — Certificate gate accepts resume
+
+`server/Net/SslConnection.vala`. Both greeting names must pass, because with `allow_resume` set the first connection asks to resume too.
+
+**Remove**
+
+```vala
+			if (rows.size > 0) {
+				var row = rows.get(0);
+				if (row.status == 1) {
+					this.replace_existing = request.method == "RPC-Daemon.hello";
+					this.user = row;
+					this.replace_existing = false;
+					return true;
+				}
+				if (row.status == 0 && row.is_controller &&
+					request.method == "RPC-Daemon.hello") {
+```
+
+**Replace with**
+
+```vala
+			if (rows.size > 0) {
+				var row = rows.get(0);
+				var handshake = request.method == "RPC-Daemon.hello"
+					|| request.method == "RPC-Daemon.resume";
+				if (row.status == 1) {
+					this.replace_existing = handshake;
+					this.user = row;
+					this.replace_existing = false;
+					return true;
+				}
+				if (row.status == 0 && row.is_controller && handshake) {
+```
+
+#### ✔️ Phase 4 — Document resume
+
+`docs/rpc-commands.md`, the `hello` reply is an object now.
+
+**Remove**
 
 ```text
-Settings → Apps → Argus RM → Battery → Unrestricted
+- Reply `retval` `s`: the server version. A missing or empty reply is `0.0.0`. The client refuses when the server's first two numbers are older than its own, with the same sentence. An older client still connects and logs the warning.
 ```
 
-- Equivalent command, and the one used for the measurement:
+**Replace with**
 
-```bash
-adb shell cmd deviceidle whitelist +org.roojs.argusrm_controller
+```text
+- Reply `retval` `o`: an `OLLMrpc.Daemon` carrying the server version and, when the connection set `allow_resume`, the session UUID. The client refuses when the server's first two numbers are older than its own, with the same sentence. An older client still connects and logs the warning.
 ```
 
-- This is per device and does not ship with the app. It is worth doing first because it removes the drop while the rest is built, and it is the only lever here that stops the freeze rather than surviving it.
-- What it does not do: it does not cover a process the user swipes away, and it does not stop Android reclaiming memory under real pressure. Phase 6 is still the only complete answer.
-- If the app should ask, that is a prompt on the Settings page that opens the system page for this package. The intent is `Settings.ACTION_APPLICATION_DETAILS_SETTINGS` with the package URI, or `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` to land on the list. No permission is needed for either, so it fits today's manifest.
+`docs/rpc-commands.md`, after the `RPC-Daemon.hello` entry.
 
-#### Phase 1 — Stop navigating the user back to the Dashboard
+**Add**
 
-- [`controller/android/Window.vala`](../../controller/android/Window.vala) moves the sidebar selection to row 0 whenever the connection drops. That is the "crash" the user sees: the page they were on disappears and the Dashboard logo fills the screen.
-- The page should stay where the user left it. The `Offline` title, the title tap retry, and the Dashboard reconnect button already cover the connection affordances.
+```text
+### `RPC-Daemon.resume`
 
-#### Remove
-
-```vala
-if (!connected && this.was_connected
-	&& this.pages.visible_child_name != "dashboard") {
-	this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
-}
+- Socket: the management socket. Sent instead of `RPC-Daemon.hello` when the client set `allow_resume`. This includes the first connection, where the session UUID is empty.
+- Direction: a controller or an agent calls the server. The first call on that socket.
+- Arguments `isss`: the protocol number, the client name, the client version, and the session UUID from the previous resume, or empty.
+- An empty UUID allocates a new one. A UUID this server still holds reuses its wire-name table, so the reconnect does not rebuild it.
+- Reply `msg`: `ok`, or the version warning sentence.
+- Reply `retval` `o`: an `OLLMrpc.Daemon` carrying the server version and the session UUID to send next time.
+- The method is `server/Daemon.vala`.
 ```
 
-- Nothing replaces this block. The connection state is already shown by the title and the reconnect button.
+#### ⏳ Phase 5 — Android foreground service (held)
 
-#### Phase 2 — Reconnect policy: deferred, awaiting the library
+Held at your request. No fences written.
 
-- **Not to be implemented here yet.** Reconnect is being left as it is until `libocrpc` says how a reconnect should work. Anything written against the current client would have to be rewritten when that lands.
-- What is already measured and worth keeping, because it will constrain whatever the library decides:
-  - As written today this phase cannot work. Its cap runs on the same one second timer that is frozen, so a cap placed there never fires during a freeze.
-  - The retry delay is a fixed five seconds counted from a one second poll, so a drop costs up to six seconds before the first attempt.
-  - A connect attempt has no deadline of its own. `connected` is only set after the TLS handshake, and in the observed drop the socket sat in `SYN_SENT` while the retry flag stayed set, so the poll returned early and nothing ever restarted the attempt.
-  - `OLLMrpc.Client.SocketSession.disconnect` returns immediately when `connected` is false, so the client cannot close a half open attempt itself.
-  - `reconnecting` is set before `rpc.connect.begin` and cleared only in its callback, so a freeze during an attempt latches the controller offline until restart.
-- These are properties of the current client API, not of this window, so the fix belongs wherever the library decides to put reconnect. Carry the measurements over; do not re-derive them.
-- Library side of the same problem: `docs/bugs/2026-12-13-ISSUE-reconnect-discards-wire-name-tables.md` in the OLLMchat tree, which also covers the name-table rebuild that makes a reconnect expensive.
-
-#### Phase 3 — Keep the session alive while the window is on screen
-
-- Nothing is sent on the management socket between user actions, so a socket that Android or the server has already dropped looks healthy until the next call fails.
-- Send `RPC-Daemon.hello` every twenty seconds while the window is mapped, and stop on `unmap`. The method is already registered, returns the server version, and writes nothing. No new RPC method is added.
-- This also separates the two candidate causes. If the socket survives idle keepalives in the foreground, the drop is Android freezing the process or the server timing out an idle connection. If it drops mid-keepalive, the server is closing it.
-- The measurement already answered this: the process is frozen, so the keepalive cannot run either. Keep this phase as the diagnostic for the server side and as an idle timeout guard, not as a cure for the freeze. A keepalive sent from a frozen main loop is never sent.
-
-#### Add
-
-- Field beside the other connection fields in [`controller/android/Window.vala`](../../controller/android/Window.vala).
-
-```vala
-private uint keepalive_id = 0;
-```
-
-#### Add
-
-- In `open()`, beside the existing `connection_check_id` setup.
-
-```vala
-this.map.connect(() => {
-	if (this.keepalive_id != 0) {
-		return;
-	}
-	this.keepalive_id = GLib.Timeout.add_seconds(20, () => {
-		var live = this.app.rpc;
-		if (live == null || !live.connected) {
-			return true;
-		}
-		live.call.begin(new OLLMrpc.Request() {
-			method = "RPC-Daemon.hello",
-			args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
-		}, null, (obj, res) => {
-			try {
-				live.call.end(res);
-			} catch (GLib.Error e) {
-				GLib.debug("keepalive failed %s", e.message);
-			}
-		});
-		return true;
-	});
-});
-this.unmap.connect(() => {
-	if (this.keepalive_id == 0) {
-		return;
-	}
-	GLib.Source.remove(this.keepalive_id);
-	this.keepalive_id = 0;
-});
-```
-
-#### Phase 4 — Deliver a queued task after the connection returns
-
-- A `Task.submit` in flight when the socket drops is failed and thrown away, so the queued run never exists.
-- The root fix is an idempotency key, not a blind retry. `Task.submit` is not idempotent, and the disconnected error proves only that the reply was lost.
-- Add a key argument to `Task.submit`, record it on the server, and have the controller replay a held submission after the session reports connected. A replay that the server has already seen returns the existing targets instead of queueing a second run.
-- The signature change is a new argument, so [`docs/rpc-commands.md`](../../docs/rpc-commands.md) is updated in the same change.
-
-#### Replace with
-
-- In [`server/SQT/Task.vala`](../../server/SQT/Task.vala), the submit registration gains the key.
-
-```vala
-"submit", "oaibs",
-```
-
-#### Replace with
-
-- In the same file, `submit` takes the key and returns the existing targets when that key was already seen.
-
-```vala
-public void submit(
-	OLLMrpc.Request request,
-	Argus.Shared.SQT.Task row,
-	int[] agent_ids,
-	bool watch,
-	string key = ""
-) {
-```
-
-#### Replace with
-
-- In [`controller/store/TaskTarget.vala`](../../controller/store/TaskTarget.vala), `submit` passes a key generated once per queued task, and the disconnected error keeps the task for replay instead of reporting failure.
-
-```vala
-request.args = OLLMrpc.args("oaibs", task, ids, count, false, key);
-```
-
-#### Phase 5 — Measure what closes the server session
-
-- [`server/Net/SslListen.vala`](../../server/Net/SslListen.vala) sets `conn.socket.timeout = 15` on management connections only. On a blocking operation that turns a stall into a closed socket.
-- Whether that is what closes these sessions is unproven. With Phase 3 running, reproduce the drop and read that server's `/var/log/argusrm/server.log` at the moment of the close.
-- Do not remove the timeout until that log shows it firing. The timeout may be protecting the server from a dead client.
-
-#### Phase 6 — Keep the process alive while the app is active
-
-- A foreground service with a partial wake lock is the Android answer for a socket that must stay open, and it also stops the process being frozen while the user is using it.
-- **Correction to the earlier note in this report: the manifest schema is not a blocker.** [`packaging/android/pixiewood-argus.xml`](../../packaging/android/pixiewood-argus.xml) has no service element and [`.android-tools/gtk-android-builder/pixiewood.xsd`](../../.android-tools/gtk-android-builder/pixiewood.xsd) defines none, but the build never relies on the schema for this. [`packaging/android/build-apk.sh`](../../packaging/android/build-apk.sh) `patch_argus_manifest` already rewrites the generated `.pixiewood/android/app/src/main/AndroidManifest.xml` with `sed` for `ACCESS_WIFI_STATE`, `NEARBY_WIFI_DEVICES`, the application class, and `launchMode`. A `<service>` element is one more `sed` line there.
-- The sibling OLLMchat project already ships this exact shape, so it is a port rather than new work:
-  - `android/PartialWakeLock.java` acquires a `PARTIAL_WAKE_LOCK`.
-  - `android/StreamingForegroundService.java` is a `dataSync` foreground service with a low importance channel.
-  - `android/StreamingForeground.java` starts and stops it through `startForegroundService`.
-  - `ollmapp/android/android-partial-wake-lock.c` calls both over JNI from Vala, attaching to the VM that GTK already created and reading the activity from `gdk_android_toplevel_get_activity`.
-  - `scripts/android/build-pixiewood-apk.sh` injects `WAKE_LOCK`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`, and the `<service>` element into the generated manifest.
-- The cost for Argus is the Java class pair, the C glue, a `sed` block in `patch_argus_manifest`, and a Vala call on window map and unmap. That is the same surface as OLLMchat's, and it is the only change that stops the freeze rather than surviving it.
-- Two caveats before it is attempted. A `dataSync` foreground service needs a `POST_NOTIFICATIONS` permission on API 33+ and shows a permanent notification, which is a visible product decision. And a partial wake lock holds the CPU awake, so it should cover only the mapped window, not the whole process lifetime.
-- This stays last because Phase 1 to Phase 3 make the drop survivable without it, and Phase 0 removes it on a device where the user has exempted the app.
-
+- ℹ️ A foreground service with a `PARTIAL_WAKE_LOCK` is the only change that stops Android freezing the process, so it is the only thing that stops the drop rather than surviving it.
+- ℹ️ OLLMchat ships a working version to port: `android/PartialWakeLock.java`, `android/StreamingForegroundService.java`, `android/StreamingForeground.java`, `ollmapp/android/android-partial-wake-lock.c`.
+- ℹ️ `patch_argus_manifest` in `packaging/android/build-apk.sh` already rewrites the generated manifest with `sed`, so the `<service>` element and permissions go there. The pixiewood schema is not a blocker.
+- 💩 Needs `POST_NOTIFICATIONS` on API 33+ and shows a permanent notification while the app is open.
 
 ### LLM
 
-- ℹ️ Device `SM_S9380`, Android process `org.roojs.argusrm_controller` 0.1.147 (`versionCode=1171`, Play install, not debuggable, so the app's own `cache/argusrm/controller.log` cannot be read without root).
-- ℹ️ The server the phone uses is `10.9.188.77` on ports 817 management, 818 download, 819 registration, reached over `tun3` at about 51 ms. This host is `10.9.188.16`. SSH to `.77` refuses the local keys and `argusrm` closes immediately, so the server side could not be inspected.
-- 💩 The report title says "drops connection" rather than "crashes" because the process never died. The user calls it a crash; both descriptions are recorded so the log is searchable either way.
-- 🚫 No `EXIT_SELF` was observed during a reproduction. `EXIT_SELF status=0` in the history is a clean shutdown path, not a fault. [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) calls `app.quit()` from the dialog-closed and no-server paths, which is the most likely source of those historical records.
-- 🚫 `ApplicationExitInfo #2` and `#4` say `AL_Kill : over 1 slots`. That is Android killing a stale background process during launches, not a crash under load.
-- ℹ️ The user backgrounded the app to another package during the idle watch, which is what coincided with the `11:11:06` drop and the long `SYN_SENT`. By `11:11:38` the process reported `isFrozen=false`, and the reconnect completed only once the app was foreground again. That pattern fits the window's one second timer not running while the app is in the background, not a frozen process that stayed frozen.
-- ℹ️ So the reconnect logic is coupled to the window being active. If the window is not ticking, nothing retries, and the half open connect is never completed or abandoned.
-- ℹ️ The phone reaches the server fine with `nc` while the app is in `SYN_SENT`, so the failure is in the app's reconnect, not in the path or the firewall.
-- ℹ️ A 1472 byte ping from the phone to the server failed once and then passed twenty consecutive times, so path MTU is not a steady fault. It is recorded so it is not chased again.
-- ℹ️ `conn.socket.timeout` on a `GSocketService` connection only affects blocking operations. If the server read loop is entirely async the timeout may never fire, which is why Phase 5 is a measurement, not a change.
-- 🚫 Superseded, do not re-raise: an earlier note here said the pixiewood manifest schema blocks a foreground service. It does not. `patch_argus_manifest` in [`packaging/android/build-apk.sh`](../../packaging/android/build-apk.sh) already rewrites the generated manifest with `sed`, so a `<service>` element is one more line there. See Phase 6.
-- ✅ Verified during this session: the Update / select all / Upgrade path itself works while the connection is up. Tasks opens on the new run and the log pane shows `Waiting for the agent.`
-- ℹ️ Product paths for the next pass: [`controller/android/Window.vala`](../../controller/android/Window.vala), [`controller/store/TaskTarget.vala`](../../controller/store/TaskTarget.vala), [`controller/dialog/Upgrade.vala`](../../controller/dialog/Upgrade.vala), [`server/Net/SslListen.vala`](../../server/Net/SslListen.vala), [`docs/rpc-commands.md`](../../docs/rpc-commands.md).
-- ✅ The frequent dropping is measured, not guessed, and it is a process freeze after the screen goes off while the app is foreground. Battery optimisation exemption for `org.roojs.argusrm_controller` is the setting that stops it. It is a device setting, not a product edit, and it is reversible with `adb shell cmd deviceidle whitelist +org.roojs.argusrm_controller`.
-- ℹ️ What the app can do about it without a packaging change is the wedge, not the freeze. `ToplevelActivity` keeps the process foreground, but Android still freezes a process it considers idle once the display is off, and `cgroup.freeze=1` proves it. A foreground service with a wake lock prevents that. That is Phase 6, and it is a port from OLLMchat's `StreamingForegroundService` plus `PartialWakeLock`, not a schema problem.
-- Phase 2 as written does not fix the observed wedge. Its connect cap lives in the same timer that is frozen, so it cannot fire during a freeze. That analysis now sits in **Phase 2** itself, which is deferred pending the library.
-- ℹ️ The reconnect code that was drafted for this report has been removed at the user's request. Nothing of it remains in `controller/android/Window.vala`, which matches `HEAD`. Reconnect waits on the library.
-- ℹ️ The queue question from the user is now separable. Drops happen when the screen is off, not during submit, so the lost `Task.submit` is the smaller half. The user's ordering holds: stop the drop, then hold the queue, then speed the reconnect.
-- 🚫 Do not re-test the MTU theory. `ping -s 1472` and `nc` both succeed while the app's socket is wedged, so the path is fine and the freeze is on the app's side.
+#### What the measurements showed
+
+- ℹ️ Screen on, app foreground, idle 90 s: `ESTABLISHED` on every sample. No drop.
+- ℹ️ Screen off, not exempt from battery optimisation: the socket leaves the table after 15–30 s and stays gone. The process stays alive.
+- ℹ️ Screen off, exempt: `ESTABLISHED` on every sample for 120 s, twice over.
+- ℹ️ The result flips when the exemption is removed. Two exempt runs kept the socket; three non-exempt runs lost it.
+- ℹ️ Two failure modes. The `SYN_SENT` wedge comes first while the process runs, and sometimes clears on the next retry. The freeze then clears the socket entirely.
+- ℹ️ Not Doze: `dumpsys deviceidle` reported `mState=INACTIVE`, never `IDLE`. Not network policy: `Device idle: false`, and the uid policy line read `effective=NONE`.
+- ℹ️ Routing identical for app and shell: `ip route get 10.9.188.77 uid 10668` and `uid 2000` both resolve to `dev tun0 table 1062 src 10.9.188.22`.
+- ℹ️ One socket in `SYN_SENT` survived over twenty minutes, still retransmitting, while `nc -w 5` to the same host and port returned `rc=0`.
+- ℹ️ Tab switching does not cause the drop. Every `rpc.disconnect()` caller is explicit, and `tabs.chosen` touches only the page stack and title. Tabs load on `map`, so switching surfaces a socket that is already wedged.
+- ℹ️ A 1472 byte ping failed once then passed twenty consecutive times, so path MTU is not a steady fault. Do not re-test it.
+- ℹ️ `ApplicationExitInfo #2` and `#4` say `AL_Kill : over 1 slots`, Android killing a stale background process during launches, not a crash under load.
+- ℹ️ Phone screen timeout is 600000 ms, so ten minutes. The screen sleeps on its own while the app is the resumed activity.
+
+#### Why the Dashboard fallback needs no change
+
+- ℹ️ `allow_reconnect` redials up to three times and keeps `connected` true while it does. When the redial gives up it calls `disconnect()`, which sets `connected` false.
+- ℹ️ The existing block already moves to the Dashboard when `connected` goes false, so it fires on a genuine give-up rather than a blip. No code change.
+- ℹ️ The five second retry timer stays as the fallback after a give-up.
+
+#### Why Phase 3 exists
+
+- ℹ️ Found by reading the code after a build that passed. `allow_resume` makes `TlsSession.connect` send `RPC-Daemon.resume` on the first connect too, because it rewrites the method whenever the flag is set. Argus's gate only accepted `hello`, so a controller with the flag on would have been refused and a pending row never approved.
+- ℹ️ Argus-specific. OLLMchat's `ollmfilesd/SslConnection.vala` never tests the method name; `grep -c 'request.method == "RPC-Daemon'` is `0` there and `2` here.
+- ℹ️ `allow_request` returning false skips dispatch and sends nothing, so the client sees a dead socket, not an error.
+- ℹ️ Argus's `stop()` also records `last_connected`, calls `connection_lost`, and broadcasts `event.agent` action `disconnected`, so a refused first connect looks like a normal server-side drop in the log.
+- ℹ️ Separate report with the reasoning: `docs/bugs/2026-12-13-ISSUE-resume-cannot-start-a-new-connection.md`.
+
+#### Redial-hang chain, in the library source
+
+- ℹ️ `socket_lost` never sets `connected = false`; only `disconnect()` does, and the redial branch does not call it.
+- ℹ️ The redial does `var ok = yield this.connect(this.redial_hello);` with no deadline.
+- ℹ️ `TlsSession.connect` uses `new GLib.SocketClient()` and `connect_to_host_async`; `grep "\.timeout" Client/*.vala` returns nothing.
+- ℹ️ So a hung connect leaves `connected` true, `redialing` true, `redial_tries` unincremented, and the three-attempt limit unreachable. The Dashboard block then never fires.
+- ℹ️ Library gap, raised in OLLMchat `docs/bugs/2026-12-13-ISSUE-reconnect-discards-wire-name-tables.md`. Not fixed here.
+
+#### Library recovery notes
+
+- ℹ️ `allow_resume` keeps the wire-name tables and sends `RPC-Daemon.resume` with a session UUID instead of `hello`. `allow_reconnect` redials up to three times and holds calls during the redial. Both default false. OLLMchat `CHANGELOG.md` 1.4.26, commit `e3f00f59`.
+- ℹ️ Redial gives up after three attempts and emits no signal, so a give-up still lands on the Dashboard and the five second timer.
+- ℹ️ `call_timeout_seconds = 5` applies to calls held across a redial; a slower redial times them out even though the library means to replay them.
+- ℹ️ The session UUID is the only secret. Parked tables are keyed by UUID in a process-wide map with a 1800 s window and no peer binding. Over mutual TLS the risk is small, not zero.
+- ℹ️ One resume per UUID: the parked entry is removed on use.
+- ℹ️ Needs OLLMchat v1.4.26 Pixie packages. `fetch-pixie-deps.sh` tracks the `<tag>-packages` release. Android must not compile `libocrpc` from source. The local dev package is now installed and the Vala builds against it.
+- ℹ️ Subclassing alone is not enough server-side: `write_reg_gtype` throws `Unregistered class type schema` for an unaliased type, so `register_alias("Daemon", ...)` is needed on top of the base registration.
+- ℹ️ The client decodes into the base type: `read_gtype` throws `Unrecognized type alias` and returns `alias_to_gtype.get(...)`, matching the `as OLLMrpc.Daemon` cast in `finish_hello`.
+
+#### Queuing is not addressed here
+
+- ℹ️ `allow_reconnect` already holds in-flight calls and replays them after a successful redial: `socket_lost` moves `pending` into `held`, and on success sets `sent = false`, re-adds them and calls `send_head`. A `Task.submit` outstanding at the drop is retried by the library.
+- ℹ️ So no signature change and no new argument are needed for the common case.
+- ⏳ Open risk: the replay can duplicate. `Task.submit` is not idempotent, and the library cannot tell whether the server executed it before the socket died. That needs an idempotency key, to be taken up after the duplicate is observed or ruled out.
+- 🔷 The "ideally it should not disconnect at all" half of the request is Phase 5.
+
+#### Server socket timeout, nothing proposed
+
+- ℹ️ `server/Net/SslListen.vala` sets `conn.socket.timeout = 15` on management connections. On a blocking operation that turns a stall into a closed socket.
+- ℹ️ Unproven that this closes these sessions. Do not change it until a server log shows it firing; it may be protecting the server from a dead client.
+- ℹ️ On a `GSocketService` connection the timeout only affects blocking operations, so an async read loop may never trigger it.
+
+#### Verification
+
+- ✔️ `controller/argusrm-controller` and `server/argusrm-server` both build and link against the installed ocrpc 1.4.26 with all four phases in.
+- ⏳ No end-to-end test. `registration-local-login` and `registration-certificate` both refuse to run without root, and they are the only tests that open a real TLS management socket.
+- ℹ️ Two warnings any attempt will hit: `register_alias` throws `GLib.Error` unhandled, matching 37 existing `OLLMrpc.Bin.register` call sites; and `public static new void rpc_register()` is required because it hides the base method.
+- ℹ️ Pre-existing, not caused by this: `monitoring-issues-rpc` aborts at `monitoring-issues.vala:339` on a clean tree too.
+
+#### Process notes
+
+- 🚫 Removing the Dashboard fallback is rejected. It stays.
+- 🚫 Battery-optimisation exemption and a *Battery: unrestricted* prompt are rejected. Per-device, does not ship.
+- 🚫 Do not re-test the MTU theory.
+- ℹ️ An earlier draft grew into a nine-item plan with a polled probe, a deadline, manual-retry guards and desktop changes, and was rejected for scope. Also rejected: a `Task.submit` idempotency key before the connection fix was in.
+- ℹ️ The library report was rewritten in OLLMchat; keepalive and checksum are withdrawn there.

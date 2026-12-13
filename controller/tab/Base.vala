@@ -186,6 +186,9 @@ namespace Argus.Controller.Tab
 		 * column of a repeated name takes that entry.
 		 * A column whose width is not positive stays shown and
 		 * does not consume width.
+		 * The named {@link expand_column} takes the spare width
+		 * when it is still shown. Otherwise the last visible text
+		 * column does.
 		 */
 		private void fit_columns()
 		{
@@ -237,18 +240,6 @@ namespace Argus.Controller.Tab
 				column.visible = true;
 				used += column.fixed_width;
 			}
-			this.pick_expand();
-		}
-
-		/**
-		 * Give spare width to one visible column.
-		 *
-		 * The named {@link expand_column} grows when it is on the
-		 * grid. When the width pass has hidden it, the last visible
-		 * text column grows instead.
-		 */
-		private void pick_expand()
-		{
 			Gtk.ColumnViewColumn? named = null;
 			Gtk.ColumnViewColumn? text = null;
 			Gtk.ColumnViewColumn? last = null;

@@ -1003,7 +1003,9 @@ namespace Argus.Controller.Dialog
 				"tcp://" + host + ":" + server.port.to_string()) {
 				live_handles = true,
 				call_timeout_seconds = 5,
-				force_localhost_tls = true
+				force_localhost_tls = true,
+				allow_resume = true,
+				allow_reconnect = true
 			};
 			rpc.debug = false;
 			rpc.configure_tls.connect((tls) => {

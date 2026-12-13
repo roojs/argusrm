@@ -124,14 +124,15 @@ namespace Argus.Server.Net
 			cert_q.selectWhere("WHERE fingerprint = $fingerprint", int_binds, text_binds, rows);
 			if (rows.size > 0) {
 				var row = rows.get(0);
+				var handshake = request.method == "RPC-Daemon.hello"
+					|| request.method == "RPC-Daemon.resume";
 				if (row.status == 1) {
-					this.replace_existing = request.method == "RPC-Daemon.hello";
+					this.replace_existing = handshake;
 					this.user = row;
 					this.replace_existing = false;
 					return true;
 				}
-				if (row.status == 0 && row.is_controller &&
-					request.method == "RPC-Daemon.hello") {
+				if (row.status == 0 && row.is_controller && handshake) {
 					row.status = 1;
 					row.last_connected = new GLib.DateTime.now_utc().to_unix();
 					cert_q.updateById(row);

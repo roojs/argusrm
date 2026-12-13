@@ -216,7 +216,8 @@ namespace Argus.Server.Net
 					}
 					var rpc = new SslConnection(conn, this.app) {
 						io = tls,
-						cert_fingerprint = fingerprint
+						cert_fingerprint = fingerprint,
+						allow_resume = true
 					};
 					rpc.set_data("argus-listen", this);
 					var rows = new Gee.ArrayList<Argus.Shared.Agent>();
