@@ -234,34 +234,7 @@ namespace Argus.Controller.Store
 					script_id = script.id,
 					scheduled = now
 				};
-				this.app.rpc.call.begin(new OLLMrpc.Request() {
-					method = "Task.submit",
-					args = OLLMrpc.args("oaib", task, ids, ids.length, false)
-				}, (submit_obj, submit_res) => {
-					OLLMrpc.Response submit_reply;
-					try {
-						submit_reply = this.app.rpc.call.end(submit_res);
-					} catch (GLib.Error e) {
-						this.failed("Could not queue task", e.message);
-						return;
-					}
-					if (submit_reply.error != null) {
-						this.failed("Could not queue task", submit_reply.error.message);
-						return;
-					}
-					if (submit_reply.retval.type() == GLib.Type.INVALID ||
-						!submit_reply.retval.type().is_a(typeof(Gee.ArrayList))) {
-						this.submitted(agent_ids.size, 0);
-						return;
-					}
-					var targets = (Gee.ArrayList<Argus.Shared.SQT.TaskTarget>)
-						submit_reply.retval.get_object();
-					if (targets.size != 1) {
-						this.submitted(targets.size, 0);
-						return;
-					}
-					this.submitted(1, targets.get(0).id);
-				});
+				this.submit.begin(task, ids);
 			});
 		}
 
@@ -294,34 +267,47 @@ namespace Argus.Controller.Store
 				script_id = 0,
 				scheduled = now
 			};
-			this.app.rpc.call.begin(new OLLMrpc.Request() {
-				method = "Task.submit",
-				args = OLLMrpc.args("oaib", task, ids, ids.length, false)
-			}, (submit_obj, submit_res) => {
-				OLLMrpc.Response submit_reply;
-				try {
-					submit_reply = this.app.rpc.call.end(submit_res);
-				} catch (GLib.Error e) {
-					this.failed("Could not queue task", e.message);
-					return;
+			this.submit.begin(task, ids);
+		}
+
+		/**
+		 * Queue a prepared task without watching its output.
+		 *
+		 * Existing button callers observe ''submitted'' and ''failed''.
+		 * A caller awaiting the request can use the result directly.
+		 *
+		 * @param task task to queue
+		 * @param ids nonempty array of target agent IDs
+		 * @return created targets, or an empty list if none were returned
+		 * @throws GLib.Error if the request fails
+		 */
+		public async Gee.ArrayList<Argus.Shared.SQT.TaskTarget> submit(
+			Argus.Shared.SQT.Task task,
+			int[] ids
+		) throws GLib.Error {
+			var count = ids.length;
+			var request = new OLLMrpc.Request();
+			request.method = "Task.submit";
+			request.args = OLLMrpc.args("oaib", task, ids, count, false);
+			OLLMrpc.Response reply;
+			try {
+				reply = yield this.app.rpc.call(request);
+				if (reply.error != null) {
+					throw new GLib.IOError.FAILED(reply.error.message);
 				}
-				if (submit_reply.error != null) {
-					this.failed("Could not queue task", submit_reply.error.message);
-					return;
-				}
-				if (submit_reply.retval.type() == GLib.Type.INVALID ||
-					!submit_reply.retval.type().is_a(typeof(Gee.ArrayList))) {
-					this.submitted(agent_ids.size, 0);
-					return;
-				}
-				var targets = (Gee.ArrayList<Argus.Shared.SQT.TaskTarget>)
-					submit_reply.retval.get_object();
-				if (targets.size != 1) {
-					this.submitted(targets.size, 0);
-					return;
-				}
-				this.submitted(1, targets.get(0).id);
-			});
+			} catch (GLib.Error e) {
+				this.failed("Could not queue task", e.message);
+				throw e;
+			}
+			if (reply.retval.type() == GLib.Type.INVALID ||
+				!reply.retval.type().is_a(typeof(Gee.ArrayList))) {
+				this.submitted(count, 0);
+				return new Gee.ArrayList<Argus.Shared.SQT.TaskTarget>();
+			}
+			var targets = (Gee.ArrayList<Argus.Shared.SQT.TaskTarget>) reply.retval.get_object();
+			var target_id = targets.size == 1 ? targets.get(0).id : 0;
+			this.submitted(targets.size, target_id);
+			return targets;
 		}
 
 		/**

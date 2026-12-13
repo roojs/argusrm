@@ -533,6 +533,21 @@ namespace Argus.Controller.Tab
 					this.focus_hold = false;
 					return true;
 				}
+				foreach (var target in this.store.items) {
+					if (target.id != this.focus_id) {
+						continue;
+					}
+					if (this.filter.match(target)) {
+						break;
+					}
+					search.text = "";
+					this.filter.search = "";
+					state_drop.selected = 1;
+					this.filter.date_from = 0;
+					this.filter.date_to = 0;
+					date_button.label = "Date: Any";
+					return true;
+				}
 				var total = selection.get_n_items();
 				for (uint i = 0; i < total; i++) {
 					var shown = selection.get_item(i) as Argus.Shared.SQT.TaskTarget;

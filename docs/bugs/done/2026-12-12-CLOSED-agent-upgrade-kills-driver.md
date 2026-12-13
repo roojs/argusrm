@@ -1,5 +1,5 @@
 # Upgrading the agent or the server must not restart it from the package
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 

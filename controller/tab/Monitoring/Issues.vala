@@ -22,6 +22,10 @@ namespace Argus.Controller.Tab.Monitoring
 		private Argus.Controller.Store.Monitoring.Issues store;
 		private Argus.Controller.Filters.MonitorIssues filter;
 		private Argus.Controller.Dialog.EditMonitor dialog;
+		private Argus.Controller.Window window;
+		private Argus.Controller.Store.TaskTarget tasks;
+		private Gtk.MenuButton resolve;
+		private uint resolve_epoch = 0;
 		private uint refresh_id = 0;
 
 		/**
@@ -35,6 +39,8 @@ namespace Argus.Controller.Tab.Monitoring
 			this.core_columns = { "display-status", "view-machine", "view-status-output" };
 			this.add_css_class("monitor-issues");
 			this.store = new Argus.Controller.Store.Monitoring.Issues(window.app);
+			this.window = window;
+			this.tasks = new Argus.Controller.Store.TaskTarget(window.app);
 			this.filter = new Argus.Controller.Filters.MonitorIssues();
 			this.dialog = new Argus.Controller.Dialog.EditMonitor(window.app);
 			this.dialog.saved.connect(() => {
@@ -187,11 +193,21 @@ namespace Argus.Controller.Tab.Monitoring
 					});
 			});
 			tab_row.append(edit);
-			// Placeholder. Resolve is not wired yet.
-			tab_row.append(new Gtk.Button.with_label("Resolve") {
+			this.resolve = new Gtk.MenuButton() {
+				label = "Resolve",
 				halign = Gtk.Align.END,
-				valign = Gtk.Align.CENTER
+				valign = Gtk.Align.CENTER,
+				visible = false
+			};
+			// Action target: menu epoch, script ID, agent ID, check, title.
+			var run = new GLib.SimpleAction("run", new GLib.VariantType("(uxiss)"));
+			run.activate.connect((target) => {
+				this.run_resolution.begin(target);
 			});
+			var actions = new GLib.SimpleActionGroup();
+			actions.add_action(run);
+			this.resolve.insert_action_group("resolve", actions);
+			tab_row.append(this.resolve);
 			var details = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
 				visible = false,
 				hexpand = true,
@@ -207,31 +223,14 @@ namespace Argus.Controller.Tab.Monitoring
 				shrink_end_child = true,
 				vexpand = true
 			};
-			selection.selection_changed.connect((position, n_items) => {
-				var picked = selection.get_selection();
-				if (picked.get_size() != 1) {
-					output.store.clear();
-					details.visible = false;
-					return;
-				}
-				if (!details.visible) {
-					details.visible = true;
-					paned.position = paned.get_height() / 2;
-				}
-				output.store.show((Argus.Shared.SQT.MonitorState) selection.get_item(picked.get_nth(0)));
+			selection.selection_changed.connect(() => {
+				this.show_issue.begin(selection, output, paned, details);
 			});
-			selection.items_changed.connect((position, removed, added) => {
-				var picked = selection.get_selection();
-				if (picked.get_size() != 1) {
-					output.store.clear();
-					details.visible = false;
-					return;
-				}
-				if (!details.visible) {
-					details.visible = true;
-					paned.position = paned.get_height() / 2;
-				}
-				output.store.show((Argus.Shared.SQT.MonitorState) selection.get_item(picked.get_nth(0)));
+			selection.items_changed.connect(() => {
+				this.show_issue.begin(selection, output, paned, details);
+			});
+			this.dialog.saved.connect(() => {
+				this.show_issue.begin(selection, output, paned, details);
 			});
 			this.content.append(paned);
 			this.store.failed.connect((message) => {
@@ -251,6 +250,140 @@ namespace Argus.Controller.Tab.Monitoring
 				GLib.Source.remove(this.refresh_id);
 				this.refresh_id = 0;
 			});
+		}
+
+		/**
+		 * Show the issue details and populate its Resolve menu.
+		 *
+		 * Machine offers take precedence over global offers. A newer
+		 * selection or edit invalidates this lookup and its actions.
+		 *
+		 * @param selection active issues selection
+		 * @param output current check output page
+		 * @param paned split between the grid and details
+		 * @param details lower details pane
+		 */
+		private async void show_issue(
+			Gtk.MultiSelection selection,
+			Output output,
+			Gtk.Paned paned,
+			Gtk.Box details
+		) {
+			var epoch = ++this.resolve_epoch;
+			this.resolve.visible = false;
+			this.resolve.set_menu_model(null);
+			var picked = selection.get_selection();
+			if (picked.get_size() != 1) {
+				output.store.clear();
+				details.visible = false;
+				return;
+			}
+			if (!details.visible) {
+				details.visible = true;
+				paned.position = paned.get_height() / 2;
+			}
+			var issue = (Argus.Shared.SQT.MonitorState) selection.get_item(picked.get_nth(0));
+			output.store.show(issue);
+
+			// Snapshot values because refreshes can update the issue in place.
+			var check_name = issue.view_check_name;
+			var check_id = (int) issue.check_id;
+			var agent_id = (int) issue.agent_id;
+			Gee.ArrayList<Argus.Shared.SQT.Script> scripts;
+			try {
+				scripts = yield this.offers(check_name, check_id);
+				if (epoch == this.resolve_epoch && scripts.size == 0 && check_id > 0) {
+					scripts = yield this.offers(check_name, 0);
+				}
+			} catch (GLib.Error e) {
+				if (epoch == this.resolve_epoch) {
+					this.toasts.add_toast(new Adw.Toast(@"Could not load resolutions: $(e.message)"));
+				}
+				return;
+			}
+			if (epoch != this.resolve_epoch || scripts.size == 0) {
+				return;
+			}
+
+			var menu = new GLib.Menu();
+			foreach (var script in scripts) {
+				var item = new GLib.MenuItem(script.view_file, null);
+				item.set_action_and_target_value("resolve.run",
+					new GLib.Variant("(uxiss)", epoch, script.id, agent_id, check_name, script.view_file));
+				menu.append_item(item);
+			}
+			this.resolve.menu_model = menu;
+			this.resolve.visible = true;
+		}
+
+		/**
+		 * Load the offered scripts for one resolution scope.
+		 *
+		 * @param check_name check name used for the global scope
+		 * @param check_id machine check ID, or zero for global offers
+		 * @return scripts marked as offered in that scope
+		 * @throws GLib.Error if the lookup fails
+		 */
+		private async Gee.ArrayList<Argus.Shared.SQT.Script> offers(string check_name, int check_id)
+			throws GLib.Error
+		{
+			var request = new OLLMrpc.Request();
+			request.method = "Script.resolutions";
+			request.args = OLLMrpc.args("si", check_name, check_id);
+			var response = yield this.window.app.rpc.call(request);
+			if (response.error != null) {
+				throw new GLib.IOError.FAILED(response.error.message);
+			}
+			var offered = new Gee.ArrayList<Argus.Shared.SQT.Script>();
+			if (response.retval.type() == GLib.Type.INVALID) {
+				return offered;
+			}
+			var scripts = (Gee.ArrayList<Argus.Shared.SQT.Script>) response.retval.get_object();
+			foreach (var script in scripts) {
+				if (script.resolution_is_selected) {
+					offered.add(script);
+				}
+			}
+			return offered;
+		}
+
+		/**
+		 * Queue the chosen resolution and open its run in Tasks.
+		 *
+		 * @param target the ''resolve.run'' action target tuple
+		 */
+		private async void run_resolution(GLib.Variant target)
+		{
+			uint epoch;
+			int64 script_id;
+			int agent_id;
+			string check_name, title;
+			target.get("(uxiss)", out epoch, out script_id, out agent_id, out check_name, out title);
+			if (epoch != this.resolve_epoch || !this.resolve.sensitive) {
+				return;
+			}
+
+			var task = new Argus.Shared.SQT.Task();
+			task.name = title;
+			task.is_script = true;
+			task.script_id = script_id;
+			task.post_exec_check = check_name;
+			this.resolve.sensitive = false;
+			var targets = new Gee.ArrayList<Argus.Shared.SQT.TaskTarget>();
+			try {
+				targets = yield this.tasks.submit(task, { agent_id });
+			} catch (GLib.Error e) {
+				this.toasts.add_toast(new Adw.Toast(@"Could not queue resolution: $(e.message)"));
+				return;
+			} finally {
+				this.resolve.sensitive = true;
+			}
+			if (targets.size != 1 || targets.get(0).id < 1) {
+				this.toasts.add_toast(new Adw.Toast("The server did not return a resolution target."));
+				return;
+			}
+			this.window.tabs.places.select_row(this.window.tabs.tasks_row);
+			this.window.tasks_page.focus_id = targets.get(0).id;
 		}
 	}
 }

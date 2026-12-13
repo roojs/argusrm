@@ -58,6 +58,7 @@ namespace Argus.Controller
 		 * Place rows. The first row is Dashboard.
 		 */
 		internal Gtk.ListBox places;
+		internal Gtk.ListBoxRow tasks_row { get; private set; }
 		private Gtk.ListBox? settings_list;
 		private Gtk.ListBoxRow? registration_row;
 		private Gtk.ListBoxRow? rdp_row;
@@ -109,6 +110,9 @@ namespace Argus.Controller
 				};
 				row.name = this.keys[i];
 				list.append(row);
+				if (row.name == "tasks") {
+					this.tasks_row = row;
+				}
 			}
 			var scroll = new Gtk.ScrolledWindow() {
 				child = list,

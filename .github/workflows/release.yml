@@ -127,11 +127,11 @@ jobs:
           name: argusrm-android-aab
           path: aab
 
-      - name: Publish internal release
+      - name: Publish Closed testing release
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: org.roojs.argusrm_controller
           releaseFiles: aab/*.aab
-          track: internal
+          track: alpha
           status: completed

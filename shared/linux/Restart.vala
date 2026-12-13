@@ -12,10 +12,10 @@ namespace Argus.Shared
 	/**
 	 * Replace this process after its package has been upgraded.
 	 *
-	 * {@link run} starts this executable with {@code --restart}
+	 * {@link run} starts this executable with ''--restart''
 	 * when the binary on disk is not the one running, and the
 	 * package locks are free. {@link systemctl} is that
-	 * {@code --restart} process. It forks, then restarts the
+	 * ''--restart'' process. It forks, then restarts the
 	 * unit for this executable.
 	 */
 	public class Restart : GLib.Object
@@ -25,7 +25,7 @@ namespace Argus.Shared
 		 *
 		 * The SysV init script is the short path. It runs when
 		 * systemd is not up. Otherwise the grandchild runs
-		 * {@code systemd-run} so the restart is outside the
+		 * ''systemd-run'' so the restart is outside the
 		 * service cgroup.
 		 *
 		 * @return 0 after the intermediate child exits
@@ -82,10 +82,11 @@ namespace Argus.Shared
 				ctl, "restart", unit
 			});
 			Posix._exit(1);
+			return 1; // Vala does not know that Posix._exit() never returns.
 		}
 
 		/**
-		 * Start ''executable'' with {@code --restart}.
+		 * Start ''executable'' with ''--restart''.
 		 *
 		 * Returns without spawning when this process is already
 		 * that binary, or a package lock is held.

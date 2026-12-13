@@ -452,6 +452,20 @@ if host_machine.system() == 'linux'
 		install: false,
 	)
 elif host_machine.system() == 'android'
+	executable(
+		'argus-android-demo-session-probe',
+		files('android-demo-session-probe.vala'),
+		dependencies: [
+			dependency('glib-2.0'),
+			dependency('gobject-2.0'),
+			dependency('gio-2.0'),
+			dependency('gee-0.8'),
+			ocrpc_dep,
+		],
+		vala_args: ocrpc_vala_args + ['--pkg', 'gee-0.8'],
+		build_by_default: false,
+		install: false,
+	)
 	android_probe_server = custom_target(
 		'debpackages-android-probe-server-vala',
 		input: files('../controller/android/Server.vala'),

@@ -1,5 +1,5 @@
 # Try the local NRPE daemon on this machine's network address as well as loopback
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
