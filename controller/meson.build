@@ -207,16 +207,14 @@ elif host_machine.system() == 'android'
 else
 	sources += files('linux/Server.vala')
 endif
+sources += files(
+	'Demo/Session.vala',
+	'Demo/Rows.vala',
+)
 if host_machine.system() == 'android'
-	sources += files(
-		'android/Demo/Setup.vala',
-		'android/Demo/Session.vala',
-	)
+	sources += files('android/Demo/Setup.vala')
 else
-	sources += files(
-		'Demo/Setup.vala',
-		'Demo/Session.vala',
-	)
+	sources += files('Demo/Setup.vala')
 endif
 if host_machine.system() != 'windows'
 	sources += files(

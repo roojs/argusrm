@@ -1,9 +1,9 @@
 # Controller dashboard shows counts and jumps to each place
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
-- 💩 Approve **Proposed fix** before product code changes.
+None.
 
 ### User reported
 
@@ -38,6 +38,12 @@
 - 🔷 On the desktop the four squares are one horizontal row.
 - 🔷 Clicking Assets, Updates, Critical issues, or Warnings opens that tab.
 - 🔷 The demo hint says this is a demonstration of what the data looks like, and that Switch company sets up a connection to a real Argus RM server.
+- 🔷 While the dashboard is the page on screen, a notice about those counts loads them again.
+- 🔷 The asset count is three high. There are eight assets under management on the main server. It is counting controllers or the server as well.
+- 🔷 Distributables, Tasks, Repositories, Scripts, and add or remove controllers need a distinct space between each group.
+- 🔷 Those titles should be the blue Switch company link. The text is clickable, and the pointer changes when the mouse is over them.
+- 🔷 The pointer also changes over the four count boxes. The primary number is bold. The frame shows a hover state. They behave like buttons.
+- 🔷 When the window is too small, the dashboard scrolls. It does not squash the page under the header.
 
 ```
 +-----------------------------+----------------------------------------------------------------------------------------+
@@ -113,6 +119,10 @@
 - The Scripts row says scripts that can be run on the assets.
 - The last row says add or remove agents or controllers.
 - While the connection is down, Reconnect is still on the dashboard and still retries.
+- While the dashboard is the page on screen, a notice that changes those counts loads them again. Showing another page ignores those notices. Opening the dashboard still loads them.
+- A machine accepted or removed loads the four counts and the system lines again.
+- A posted `SystemInfo`, `OsVersion`, or `PackageUpdates` snapshot loads them again.
+- A machine connecting or disconnecting does not. That does not change the registered count, the system lines, or the updates count.
 
 ### Current behavior
 
@@ -125,6 +135,7 @@
   - The page centre is a smaller Argus logo, the company name, the collapsible demo hint, and a blue Switch company link.
   - Assets, Updates, Critical issues, and Warnings are four separate rounded boxes. On the desktop they are one row. The count is about twice the title size. Assets is blue, with each system on its own line. Updates is red, or grey at zero. Each box opens its tab.
   - The demo hint says this is a demonstration of what the data looks like, and that Switch company sets up a connection to a real Argus RM server.
+  - While the dashboard is the page on screen, a notice about the counts loads them again.
 - Observable product outcome
   - The dashboard is still the centred logo and Reconnect.
   - The menu order is still Dashboard, Assets, Distributables, Tasks, Monitoring, Scripts, Repositories.
@@ -145,6 +156,9 @@
 - [`controller/resources/style.css`](../../controller/resources/style.css) uses `#f5c211` for a warning dot and `#c01c28` for a critical dot.
 - [`docs/rpc-commands.md`](../../docs/rpc-commands.md) `Agent.list` with `agent_id` 0 returns every registered machine. `MonitorCheck.issues` returns current non-OK results, and the displayed severity is `current_state`.
 - No call in [`docs/rpc-commands.md`](../../docs/rpc-commands.md) returns a count of machines that need software updates. `PackageUpdates.refresh` asks an agent to report pending packages. It is not a fleet count.
+- [`controller/Window.vala`](../../controller/Window.vala) and [`controller/android/Window.vala`](../../controller/android/Window.vala) turn `event.osquery` into `Application.db_changed`. The action is the table name. The argument is the agent id. [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala) reloads on `SystemInfo`, `OsVersion`, `LoggedInUsers`, and `PackageUpdates` when that page is mapped.
+- `event.agent` is a broadcast. `accepted` and `removed` change the registered machines. `connected` and `disconnected` do not change `status` 1.
+- `MonitorCheck.report` stores a result and does not broadcast. `controller.monitor_checked` goes only to the controller that asked for that recheck. No notice tells every controller that the issue counts changed.
 
 ### Debugging
 
@@ -158,7 +172,7 @@ None.
 
 ### Proposed fix
 
-#### Phase 1 — Place order
+#### ✅ Phase 1 — Place order
 
 - Why: Monitoring is after Tasks, and Repositories is after Scripts.
 - Where: [`controller/TabList.vala`](../../controller/TabList.vala) `keys` and `titles`.
@@ -264,7 +278,7 @@ None.
 		}
 ```
 
-#### Phase 2 — Application name
+#### ✅ Phase 2 — Application name
 
 - Why: the top bar should be the full name `Argus RM Controller - ` plus the place, the left bar should carry the version, and registration still says `Argus Remote Manager`.
 - The header bar stays the title. Switch company is on the dashboard page.
@@ -320,7 +334,23 @@ None.
 			};
 ```
 
-- **Remove** the hostname notify that rewrites that label, in both window files. The company name stays on the dashboard page.
+- **Remove** the hostname notify in both window files. The top bar no longer follows the company. The company name stays on the dashboard, and `fill` reads it when that page is shown.
+
+- **Remove**
+
+```vala
+			this.server.notify.connect((obj, pspec) => {
+				if (pspec.name != "hostname") {
+					return;
+				}
+				var name = this.server.title;
+				if (name == "") {
+					name = "Argus RM";
+				}
+				this.content_title_label.label = name + " - " + this.place_title;
+				this.dashboard.fill(this.server);
+			});
+```
 
 - **Remove**
 
@@ -369,12 +399,12 @@ None.
 			});
 ```
 
-#### Phase 3 — Dashboard page
+#### ✅ Phase 3 — Dashboard page
 
 - Why: the page is the logo, the company name, and the hint. The counts and the links are missing, and the logo sits under the name.
 - Where: [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala).
 - Keep the Argus logo. Draw it smaller than the current half-pane picture, centred, above the company name.
-- Keep the company name centred under the logo. `fill` still sets it.
+- Keep the company name centred under the logo. `fill` reads it from the window's server.
 - Keep the demo hint under the company name. The user can collapse it. An empty hint stays hidden, and that row takes no space.
 - Where: [`shared/SQT/Server.vala`](../../shared/SQT/Server.vala) `hint`.
 
@@ -394,9 +424,10 @@ None.
 					"a connection to a real Argus RM server.";
 ```
 - Counts use calls that already exist. `Agent.list` with `agent_id` 0 counts rows whose `status` is 1. `SystemInfo.list` with `agent_id` 0 and `join` true supplies `platform` and `pkgs_status`. A `pkgs_status` of 2 is updates waiting. `MonitorCheck.issues` supplies `current_state`. No new RPC.
+- `fill` is async. Showing the dashboard, or a matching notice while that page is on screen, starts it with `fill.begin()`. It reads the company from the window, then yields `Agent.list`, `SystemInfo.list`, and `MonitorCheck.issues`. Another page ignores the notice. `event.agent` `accepted` or `removed` matches the machine count. `db_changed` for `SystemInfo`, `OsVersion`, or `PackageUpdates` matches the system lines and the updates count. `connected`, `disconnected`, and `LoggedInUsers` do not match. There is no issue-count notice, so Critical issues and Warnings move when the page opens or when one of those other notices already starts `fill`.
 - A narrow window, including Android, uses a `Gtk.FlowBox` with `max_children_per_line` 4 and `min_children_per_line` 2. Four squares fit on one row on the desktop. When the row cannot fit four, Critical issues and Warnings wrap onto the next line.
 - The logo is a 96 pixel image, above the company name. `Reconnect` stays at the bottom of the page.
-- This phase names `tile`, `link`, `tone`, `refresh`, `select_key`, `show_issues`, and `show_status`.
+- This phase names `fill`, `select_key`, `show_issues`, and `show_status`. The squares and the text rows are built in the constructor.
 
 - **Add** to [`controller/resources/style.css`](../../controller/resources/style.css)
 
@@ -543,7 +574,13 @@ button.dashboard-text {
 		}
 ```
 
-- **Add** the new fields beside `hint` in [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala). **Replace** the constructor and `fill`. **Add** `tile`, `link`, `tone`, and `refresh`. The logo, company name, hint, link, squares, and text links are centred.
+- **Add** the new fields beside `hint` in [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala). **Replace** the constructor and `fill`. The logo, company name, hint, squares, and text rows are centred. The constructor builds each square and each text row in place. `fill` takes no company. It reads `this.window.server`.
+
+- **Remove** at the end of `open` in [`controller/Window.vala`](../../controller/Window.vala) and [`controller/android/Window.vala`](../../controller/android/Window.vala). Showing the dashboard starts `fill`.
+
+```vala
+			this.dashboard.fill(this.server);
+```
 
 ```vala
 		public Gtk.Label assets_count;
@@ -555,6 +592,7 @@ button.dashboard-text {
 		public Gtk.Button critical_tile;
 		public Gtk.Button warnings_tile;
 		public Gtk.Expander hint_row;
+		public Adw.ToastOverlay toasts;
 
 		public Dashboard(Argus.Controller.Window window)
 		{
@@ -562,12 +600,22 @@ button.dashboard-text {
 			this.window = window;
 			this.hexpand = true;
 			this.vexpand = true;
+			var page = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				hexpand = true,
+				vexpand = true
+			};
+			this.toasts = new Adw.ToastOverlay() {
+				child = page,
+				hexpand = true,
+				vexpand = true
+			};
+			this.append(this.toasts);
 			var logo = new Gtk.Image.from_icon_name("org.roojs.ArgusController") {
 				pixel_size = 96,
 				halign = Gtk.Align.CENTER,
 				margin_top = 24
 			};
-			this.append(logo);
+			page.append(logo);
 			this.company_name = new Gtk.Label("") {
 				halign = Gtk.Align.CENTER,
 				margin_top = 12,
@@ -575,7 +623,7 @@ button.dashboard-text {
 				visible = false,
 				css_classes = { "title-1" }
 			};
-			this.append(this.company_name);
+			page.append(this.company_name);
 			this.hint = new Gtk.Label("") {
 				halign = Gtk.Align.CENTER,
 				wrap = true,
@@ -589,7 +637,7 @@ button.dashboard-text {
 				visible = false,
 				child = this.hint
 			};
-			this.append(this.hint_row);
+			page.append(this.hint_row);
 			var switch_company = new Gtk.Button.with_label("Switch company") {
 				halign = Gtk.Align.CENTER,
 				margin_top = 6,
@@ -598,11 +646,23 @@ button.dashboard-text {
 			switch_company.clicked.connect(() => {
 				this.window.tabs.select_key("settings");
 			});
-			this.append(switch_company);
-			this.assets_count = new Gtk.Label("0");
-			this.updates_count = new Gtk.Label("0");
-			this.critical_count = new Gtk.Label("0");
-			this.warnings_count = new Gtk.Label("0");
+			page.append(switch_company);
+			this.assets_count = new Gtk.Label("0") {
+				halign = Gtk.Align.CENTER,
+				css_classes = { "dashboard-count" }
+			};
+			this.updates_count = new Gtk.Label("0") {
+				halign = Gtk.Align.CENTER,
+				css_classes = { "dashboard-count" }
+			};
+			this.critical_count = new Gtk.Label("0") {
+				halign = Gtk.Align.CENTER,
+				css_classes = { "dashboard-count" }
+			};
+			this.warnings_count = new Gtk.Label("0") {
+				halign = Gtk.Align.CENTER,
+				css_classes = { "dashboard-count" }
+			};
 			this.systems = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
 				halign = Gtk.Align.CENTER
 			};
@@ -618,43 +678,182 @@ button.dashboard-text {
 				margin_start = 12,
 				margin_end = 12
 			};
-			var assets = this.tile("Assets", "tile-assets", this.assets_count, this.systems);
+			var assets_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
+				halign = Gtk.Align.CENTER,
+				valign = Gtk.Align.CENTER
+			};
+			assets_box.append(new Gtk.Label("Assets") {
+				halign = Gtk.Align.CENTER
+			});
+			assets_box.append(this.assets_count);
+			assets_box.append(this.systems);
+			var assets = new Gtk.Button() {
+				child = assets_box,
+				width_request = 148,
+				height_request = 148,
+				css_classes = { "dashboard-tile", "tile-assets" }
+			};
 			assets.clicked.connect(() => {
 				this.window.tabs.select_key("assets");
 			});
 			flow.append(assets);
-			this.updates_tile = this.tile("Updates", "tile-zero", this.updates_count,
-				new Gtk.Box(Gtk.Orientation.VERTICAL, 0));
+			var updates_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
+				halign = Gtk.Align.CENTER,
+				valign = Gtk.Align.CENTER
+			};
+			updates_box.append(new Gtk.Label("Updates") {
+				halign = Gtk.Align.CENTER
+			});
+			updates_box.append(this.updates_count);
+			this.updates_tile = new Gtk.Button() {
+				child = updates_box,
+				width_request = 148,
+				height_request = 148,
+				css_classes = { "dashboard-tile", "tile-zero" }
+			};
 			this.updates_tile.clicked.connect(() => {
 				this.window.tabs.select_key("distributables");
 			});
 			flow.append(this.updates_tile);
-			this.critical_tile = this.tile("Critical issues", "tile-zero",
-				this.critical_count, new Gtk.Box(Gtk.Orientation.VERTICAL, 0));
+			var critical_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
+				halign = Gtk.Align.CENTER,
+				valign = Gtk.Align.CENTER
+			};
+			critical_box.append(new Gtk.Label("Critical issues") {
+				halign = Gtk.Align.CENTER
+			});
+			critical_box.append(this.critical_count);
+			this.critical_tile = new Gtk.Button() {
+				child = critical_box,
+				width_request = 148,
+				height_request = 148,
+				css_classes = { "dashboard-tile", "tile-zero" }
+			};
 			this.critical_tile.clicked.connect(() => {
 				this.window.tabs.select_key("monitoring");
 				this.window.monitoring_page.show_issues("critical");
 			});
 			flow.append(this.critical_tile);
-			this.warnings_tile = this.tile("Warnings", "tile-zero",
-				this.warnings_count, new Gtk.Box(Gtk.Orientation.VERTICAL, 0));
+			var warnings_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
+				halign = Gtk.Align.CENTER,
+				valign = Gtk.Align.CENTER
+			};
+			warnings_box.append(new Gtk.Label("Warnings") {
+				halign = Gtk.Align.CENTER
+			});
+			warnings_box.append(this.warnings_count);
+			this.warnings_tile = new Gtk.Button() {
+				child = warnings_box,
+				width_request = 148,
+				height_request = 148,
+				css_classes = { "dashboard-tile", "tile-zero" }
+			};
 			this.warnings_tile.clicked.connect(() => {
 				this.window.tabs.select_key("monitoring");
 				this.window.monitoring_page.show_issues("warning");
 			});
 			flow.append(this.warnings_tile);
-			this.append(flow);
-			this.append(this.link("Distributables",
-				"Applications that can be installed or upgraded", "distributables"));
-			this.append(this.link("Tasks",
-				"Tasks that can be run on the computers", "tasks"));
-			this.append(this.link("Repositories",
-				"Repositories of scripts and configuration data checked out from Git",
-				"repositories"));
-			this.append(this.link("Scripts",
-				"Scripts that can be run on the assets", "scripts"));
-			this.append(this.link("Add or remove agents or controllers",
-				"", "registration"));
+			page.append(flow);
+			var distributables_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
+				halign = Gtk.Align.CENTER
+			};
+			distributables_box.append(new Gtk.Label("Distributables") {
+				halign = Gtk.Align.CENTER
+			});
+			distributables_box.append(new Gtk.Label(
+				"Applications that can be installed or upgraded") {
+				halign = Gtk.Align.CENTER,
+				wrap = true,
+				css_classes = { "dim-label" }
+			});
+			var distributables = new Gtk.Button() {
+				child = distributables_box,
+				halign = Gtk.Align.CENTER,
+				css_classes = { "dashboard-text" }
+			};
+			distributables.clicked.connect(() => {
+				this.window.tabs.select_key("distributables");
+			});
+			page.append(distributables);
+			var tasks_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
+				halign = Gtk.Align.CENTER
+			};
+			tasks_box.append(new Gtk.Label("Tasks") {
+				halign = Gtk.Align.CENTER
+			});
+			tasks_box.append(new Gtk.Label(
+				"Tasks that can be run on the computers") {
+				halign = Gtk.Align.CENTER,
+				wrap = true,
+				css_classes = { "dim-label" }
+			});
+			var tasks = new Gtk.Button() {
+				child = tasks_box,
+				halign = Gtk.Align.CENTER,
+				css_classes = { "dashboard-text" }
+			};
+			tasks.clicked.connect(() => {
+				this.window.tabs.select_key("tasks");
+			});
+			page.append(tasks);
+			var repositories_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
+				halign = Gtk.Align.CENTER
+			};
+			repositories_box.append(new Gtk.Label("Repositories") {
+				halign = Gtk.Align.CENTER
+			});
+			repositories_box.append(new Gtk.Label(
+				"Repositories of scripts and configuration data checked out from Git") {
+				halign = Gtk.Align.CENTER,
+				wrap = true,
+				css_classes = { "dim-label" }
+			});
+			var repositories = new Gtk.Button() {
+				child = repositories_box,
+				halign = Gtk.Align.CENTER,
+				css_classes = { "dashboard-text" }
+			};
+			repositories.clicked.connect(() => {
+				this.window.tabs.select_key("repositories");
+			});
+			page.append(repositories);
+			var scripts_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
+				halign = Gtk.Align.CENTER
+			};
+			scripts_box.append(new Gtk.Label("Scripts") {
+				halign = Gtk.Align.CENTER
+			});
+			scripts_box.append(new Gtk.Label(
+				"Scripts that can be run on the assets") {
+				halign = Gtk.Align.CENTER,
+				wrap = true,
+				css_classes = { "dim-label" }
+			});
+			var scripts = new Gtk.Button() {
+				child = scripts_box,
+				halign = Gtk.Align.CENTER,
+				css_classes = { "dashboard-text" }
+			};
+			scripts.clicked.connect(() => {
+				this.window.tabs.select_key("scripts");
+			});
+			page.append(scripts);
+			var registration_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
+				halign = Gtk.Align.CENTER
+			};
+			registration_box.append(new Gtk.Label(
+				"Add or remove agents or controllers") {
+				halign = Gtk.Align.CENTER
+			});
+			var registration = new Gtk.Button() {
+				child = registration_box,
+				halign = Gtk.Align.CENTER,
+				css_classes = { "dashboard-text" }
+			};
+			registration.clicked.connect(() => {
+				this.window.tabs.select_key("registration");
+			});
+			page.append(registration);
 			this.reconnect = new Gtk.Button.with_label("Reconnect") {
 				halign = Gtk.Align.CENTER,
 				margin_top = 24,
@@ -662,22 +861,54 @@ button.dashboard-text {
 				visible = false,
 				css_classes = { "suggested-action" }
 			};
-			this.append(this.reconnect);
+			page.append(this.reconnect);
 			this.map.connect(() => {
-				this.refresh();
+				this.fill.begin();
+			});
+			this.window.app.rpc.notification.connect((notification) => {
+				if (!this.get_mapped()) {
+					return;
+				}
+				if (notification.method != "event.agent") {
+					return;
+				}
+				if (notification.action != "accepted" &&
+					notification.action != "removed") {
+					return;
+				}
+				this.fill.begin();
+			});
+			this.window.app.db_changed.connect((table, agent_id) => {
+				if (agent_id < 1 || !this.get_mapped()) {
+					return;
+				}
+				switch (table) {
+					case "SystemInfo":
+					case "OsVersion":
+					case "PackageUpdates":
+						this.fill.begin();
+						break;
+
+					default:
+						break;
+				}
 			});
 		}
 
 		/**
-		 * Show this company's name, and its hint when it has one.
+		 * Show the open company and load the four counts.
 		 *
-		 * A hint that was hidden opens. Collapsing it stays
-		 * collapsed until the hint goes away and comes back.
-		 *
-		 * @param company the open company
+		 * The company comes from the window. A hint that was
+		 * hidden opens. Collapsing it stays collapsed until
+		 * the hint goes away and comes back. Each call follows
+		 * {@link Store.Monitoring.Issues.load}. A transport
+		 * error or a reply error toasts, leaves the numbers
+		 * already shown, and stops. An empty system info
+		 * list does the same and does not ask for issues.
 		 */
-		public void fill(SQT.Server company)
+		private async void fill()
 		{
+			var company = this.window.server;
 			this.company_name.label = company.title;
 			this.company_name.visible = company.title != "";
 			var show = company.hint != "";
@@ -686,222 +917,134 @@ button.dashboard-text {
 			}
 			this.hint.label = company.hint;
 			this.hint_row.visible = show;
-			this.refresh();
-		}
-
-		/**
-		 * One centred count square.
-		 *
-		 * @param title the square name
-		 * @param css colour class
-		 * @param count the large number
-		 * @param under lines under the number
-		 * @return the square
-		 */
-		private Gtk.Button tile(
-			string title,
-			string css,
-			Gtk.Label count,
-			Gtk.Widget under
-		) {
-			var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
-				halign = Gtk.Align.CENTER,
-				valign = Gtk.Align.CENTER
-			};
-			box.append(new Gtk.Label(title) {
-				halign = Gtk.Align.CENTER
-			});
-			count.halign = Gtk.Align.CENTER;
-			count.add_css_class("dashboard-count");
-			box.append(count);
-			box.append(under);
-			return new Gtk.Button() {
-				child = box,
-				width_request = 148,
-				height_request = 148,
-				css_classes = { "dashboard-tile", css }
-			};
-		}
-
-		/**
-		 * One centred text link under the squares.
-		 *
-		 * @param title the place name
-		 * @param note the line under the name, or empty
-		 * @param key sidebar page name
-		 * @return the link
-		 */
-		private Gtk.Button link(string title, string note, string key)
-		{
-			var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
-				halign = Gtk.Align.CENTER
-			};
-			box.append(new Gtk.Label(title) {
-				halign = Gtk.Align.CENTER
-			});
-			if (note != "") {
-				box.append(new Gtk.Label(note) {
-					halign = Gtk.Align.CENTER,
-					wrap = true,
-					css_classes = { "dim-label" }
-				});
-			}
-			var button = new Gtk.Button() {
-				child = box,
-				halign = Gtk.Align.CENTER,
-				css_classes = { "dashboard-text" }
-			};
-			button.clicked.connect(() => {
-				this.window.tabs.select_key(key);
-			});
-			return button;
-		}
-
-		/**
-		 * Paint Updates, Critical issues, or Warnings.
-		 *
-		 * @param button the square
-		 * @param hot true when the count is above zero
-		 * @param warm true for the yellow Warnings square
-		 */
-		private void tone(Gtk.Button button, bool hot, bool warm)
-		{
-			button.remove_css_class("tile-hot");
-			button.remove_css_class("tile-warm");
-			button.remove_css_class("tile-zero");
-			if (!hot) {
-				button.add_css_class("tile-zero");
+			OLLMrpc.Response response;
+			try {
+				var request = new OLLMrpc.Request() {
+					method = "Agent.list"
+				};
+				request.args = OLLMrpc.args("i", 0);
+				response = yield this.window.app.rpc.call(request);
+			} catch (GLib.Error e) {
+				this.toasts.add_toast(new Adw.Toast("Could not load assets: " + e.message));
 				return;
 			}
-			if (warm) {
-				button.add_css_class("tile-warm");
+			if (response.error != null) {
+				this.toasts.add_toast(new Adw.Toast("Could not load assets: " + response.error.message));
 				return;
 			}
-			button.add_css_class("tile-hot");
-		}
-
-		/**
-		 * Load the four counts and the system lines.
-		 *
-		 * A failed call leaves the numbers already shown.
-		 */
-		public void refresh()
-		{
-			this.window.app.rpc.call.begin(new OLLMrpc.Request() {
-				method = "Agent.list",
-				args = OLLMrpc.args("i", 0)
-			}, (obj, res) => {
-				OLLMrpc.Response response;
-				try {
-					response = this.window.app.rpc.call.end(res);
-				} catch (GLib.Error e) {
-					return;
-				}
-				if (response.error != null ||
-					!response.retval.type().is_a(typeof(Gee.ArrayList))) {
-					return;
-				}
-				var listed = (Gee.ArrayList<Argus.Shared.Agent>) response.retval.get_object();
-				if (listed == null) {
-					return;
-				}
+			if (response.retval.type().is_a(typeof(Gee.ArrayList))) {
+				var rows = (Gee.ArrayList<Argus.Shared.Agent>) response.retval.get_object();
 				var machines = 0;
-				foreach (var row in listed) {
+				foreach (var row in rows) {
 					if (row.status != 1) {
 						continue;
 					}
 					machines++;
 				}
 				this.assets_count.label = machines.to_string();
-			});
-			this.window.app.rpc.call.begin(new OLLMrpc.Request() {
-				method = "SystemInfo.list",
-				args = OLLMrpc.args("ib", 0, true)
-			}, (obj, res) => {
-				OLLMrpc.Response response;
-				try {
-					response = this.window.app.rpc.call.end(res);
-				} catch (GLib.Error e) {
-					return;
+			}
+			try {
+				var request = new OLLMrpc.Request() {
+					method = "SystemInfo.list"
+				};
+				request.args = OLLMrpc.args("ib", 0, true);
+				response = yield this.window.app.rpc.call(request);
+			} catch (GLib.Error e) {
+				this.toasts.add_toast(new Adw.Toast("Could not list machines: " + e.message));
+				return;
+			}
+			if (response.error != null) {
+				this.toasts.add_toast(new Adw.Toast("Could not list machines: " + response.error.message));
+				return;
+			}
+			if (!response.retval.type().is_a(typeof(Gee.ArrayList))) {
+				this.toasts.add_toast(new Adw.Toast("Could not list machines"));
+				return;
+			}
+			var rows = (Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>) response.retval.get_object();
+			if (rows.size < 1) {
+				this.toasts.add_toast(new Adw.Toast("Could not list machines"));
+				return;
+			}
+			var child = this.systems.get_first_child();
+			while (child != null) {
+				var next = child.get_next_sibling();
+				this.systems.remove(child);
+				child = next;
+			}
+			var names = new Gee.ArrayList<string>();
+			var counts = new Gee.HashMap<string, int>();
+			var updates = 0;
+			foreach (var row in rows) {
+				if (row.pkgs_status == 2) {
+					updates++;
 				}
-				if (response.error != null ||
-					!response.retval.type().is_a(typeof(Gee.ArrayList))) {
-					return;
+				if (row.platform == "") {
+					continue;
 				}
-				var listed = (Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>) response.retval.get_object();
-				if (listed == null) {
-					return;
+				var shown = row.platform.substring(0, 1).up() + row.platform.substring(1);
+				if (!counts.has_key(shown)) {
+					names.add(shown);
+					counts.set(shown, 0);
 				}
-				var child = this.systems.get_first_child();
-				while (child != null) {
-					var next = child.get_next_sibling();
-					this.systems.remove(child);
-					child = next;
+				counts.set(shown, counts.get(shown) + 1);
+			}
+			foreach (var shown in names) {
+				// avoid async vala ctor bug
+				var line = new Gtk.Label(@"$(counts.get(shown)) $(shown)");
+				line.halign = Gtk.Align.CENTER;
+				this.systems.append(line);
+			}
+			this.updates_count.label = updates.to_string();
+			this.updates_tile.css_classes = { "dashboard-tile", "tile-zero" };
+			if (updates > 0) {
+				this.updates_tile.css_classes = { "dashboard-tile", "tile-hot" };
+			}
+			try {
+				var request = new OLLMrpc.Request() {
+					method = "MonitorCheck.issues"
+				};
+				response = yield this.window.app.rpc.call(request);
+			} catch (GLib.Error e) {
+				this.toasts.add_toast(new Adw.Toast("Could not load active issues: " + e.message));
+				return;
+			}
+			if (response.error != null) {
+				this.toasts.add_toast(new Adw.Toast("Could not load active issues: " + response.error.message));
+				return;
+			}
+			var issue_rows = new Gee.ArrayList<Argus.Shared.SQT.MonitorState>();
+			if (response.retval.type() != GLib.Type.INVALID) {
+				issue_rows = (Gee.ArrayList<Argus.Shared.SQT.MonitorState>) response.retval.get_object();
+			}
+			var critical = 0;
+			var warnings = 0;
+			foreach (var row in issue_rows) {
+				if (row.current_state == (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL) {
+					critical++;
+					continue;
 				}
-				var names = new Gee.ArrayList<string>();
-				var counts = new Gee.HashMap<string, int>();
-				var updates = 0;
-				foreach (var row in listed) {
-					if (row.pkgs_status == 2) {
-						updates++;
-					}
-					if (row.platform == "") {
-						continue;
-					}
-					var shown = row.platform.substring(0, 1).up() + row.platform.substring(1);
-					if (!counts.has_key(shown)) {
-						names.add(shown);
-						counts.set(shown, 0);
-					}
-					counts.set(shown, counts.get(shown) + 1);
+				if (row.current_state != (int) Argus.Shared.Monitoring.CheckStatus.WARNING) {
+					continue;
 				}
-				foreach (var shown in names) {
-					this.systems.append(new Gtk.Label(@"$(counts.get(shown)) $(shown)") {
-						halign = Gtk.Align.CENTER
-					});
-				}
-				this.updates_count.label = updates.to_string();
-				this.tone(this.updates_tile, updates > 0, false);
-			});
-			this.window.app.rpc.call.begin(new OLLMrpc.Request() {
-				method = "MonitorCheck.issues"
-			}, (obj, res) => {
-				OLLMrpc.Response response;
-				try {
-					response = this.window.app.rpc.call.end(res);
-				} catch (GLib.Error e) {
-					return;
-				}
-				if (response.error != null) {
-					return;
-				}
-				var critical = 0;
-				var warnings = 0;
-				if (response.retval.type().is_a(typeof(Gee.ArrayList))) {
-					var listed = (Gee.ArrayList<Argus.Shared.SQT.MonitorState>) response.retval.get_object();
-					if (listed != null) {
-						foreach (var row in listed) {
-							if (row.current_state == (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL) {
-								critical++;
-								continue;
-							}
-							if (row.current_state != (int) Argus.Shared.Monitoring.CheckStatus.WARNING) {
-								continue;
-							}
-							warnings++;
-						}
-					}
-				}
-				this.critical_count.label = critical.to_string();
-				this.warnings_count.label = warnings.to_string();
-				this.tone(this.critical_tile, critical > 0, false);
-				this.tone(this.warnings_tile, warnings > 0, true);
-			});
+				warnings++;
+			}
+			this.critical_count.label = critical.to_string();
+			this.warnings_count.label = warnings.to_string();
+			this.critical_tile.css_classes = { "dashboard-tile", "tile-zero" };
+			if (critical > 0) {
+				this.critical_tile.css_classes = { "dashboard-tile", "tile-hot" };
+			}
+			this.warnings_tile.css_classes = { "dashboard-tile", "tile-zero" };
+			if (warnings > 0) {
+				this.warnings_tile.css_classes = { "dashboard-tile", "tile-warm" };
+			}
 		}
 ```
 
 ### LLM
 
+- ✅ User confirmed closed 2026-12-14.
 - ℹ️ docs/bug-fix-process.md
 - ℹ️ controller/tab/Dashboard.vala
 - ℹ️ controller/TabList.vala
@@ -921,3 +1064,6 @@ button.dashboard-text {
 - 💩 Critical stays red and Warnings stays yellow, from the earlier instruction. This pass added blue for Assets and red or grey for Updates.
 - 🚫 Switch company in the window header bar. It is a blue link on the page, under the hint.
 - ℹ️ Updates counts `SystemInfo.list` rows whose `pkgs_status` is 2. That is the existing updates-waiting flag. No new RPC.
+- 💩 `MonitorCheck.report` does not broadcast. Critical issues and Warnings have no notice of their own. They reload when the dashboard is shown, and when an agent or snapshot notice already calls `fill`. A live issue count needs a new notice. This pass does not add one.
+- ✔️ 2026-12-14 follow-up. The asset count skips `is_controller`. Place titles use `dashboard-place` (the Switch company blue). Those rows sit in a box with 18px between them. The four tiles and the place rows use a pointer. The count is bold. A tile hover draws an inset frame.
+- ℹ️ The squares and the text rows are built in the Dashboard constructor. `fill` is the only dashboard method, and it is async. It reads the company from the window, then yields the three list calls the same way as `Store.Monitoring.Issues.load`. Each request sets `method` in the constructor. `args` is assigned on the next line, because that call cannot sit in an object initializer inside an async method. A transport error, a reply error, or an empty `SystemInfo.list` toasts and returns, and does not start the next call. The page has an `Adw.ToastOverlay`, the same place a grid page keeps `toasts`. There is no `tile`, `link`, `tone`, or `refresh` method.

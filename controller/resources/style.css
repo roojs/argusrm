@@ -351,3 +351,66 @@ toggle-group > toggle:checked.keyboard-activating {
 	background-color: color-mix(in srgb, currentColor 18%, transparent);
 }
 
+button.dashboard-tile {
+	border-radius: 12px;
+	cursor: pointer;
+}
+
+button.dashboard-tile:hover {
+	box-shadow:
+		inset 0 0 0 3px alpha(#ffffff, 0.72),
+		0 1px 4px alpha(#000000, 0.28);
+}
+
+.dashboard-tile.tile-assets {
+	background-color: #1c71d8;
+	color: #ffffff;
+}
+
+.dashboard-tile.tile-hot {
+	background-color: #c01c28;
+	color: #ffffff;
+}
+
+.dashboard-tile.tile-warm {
+	background-color: #f5c211;
+	color: #1c1c1c;
+}
+
+.dashboard-tile.tile-zero {
+	background-color: #9a9a9a;
+	color: #1c1c1c;
+}
+
+.dashboard-count {
+	font-size: 2em;
+	font-weight: bold;
+}
+
+button.dashboard-link {
+	background: none;
+	border: none;
+	box-shadow: none;
+	color: #1c71d8;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+button.dashboard-text {
+	background: none;
+	border: none;
+	box-shadow: none;
+	border-radius: 8px;
+	padding: 4px 8px;
+	cursor: pointer;
+}
+
+button.dashboard-text:hover {
+	background-color: alpha(#1c71d8, 0.08);
+}
+
+label.dashboard-place {
+	color: #1c71d8;
+	text-decoration: underline;
+}
+

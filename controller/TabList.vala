@@ -48,11 +48,11 @@ namespace Argus.Controller
 		public string[] keys = {
 			"dashboard",
 			"assets",
-			"distributables",
-			"tasks",
 			"monitoring",
-			"scripts",
-			"repositories"
+			"tasks",
+			"distributables",
+			"repositories",
+			"scripts"
 		};
 		/**
 		 * Place rows. The first row is Dashboard.
@@ -68,11 +68,11 @@ namespace Argus.Controller
 		public string[] titles = {
 			"Dashboard",
 			"Assets",
-			"Distributables",
-			"Tasks",
 			"Monitoring",
-			"Scripts",
-			"Repositories"
+			"Tasks",
+			"Distributables",
+			"Repositories",
+			"Scripts"
 		};
 		/**
 		 * The place the user picked.
@@ -298,6 +298,46 @@ namespace Argus.Controller
 			this.settings_list.select_row(this.registration_row);
 			this.chosen("registration",
 				"Agent / Controller registration");
+		}
+
+		/**
+		 * Select a sidebar place by its page name.
+		 *
+		 * Registration and Switch company live on the pinned
+		 * list. Every other name is a scrolling place.
+		 *
+		 * @param key page name, such as ''assets'' or ''settings''
+		 */
+		public void select_key(string key)
+		{
+			if (this.settings_list != null) {
+				for (var i = 0; ; i++) {
+					var row = this.settings_list.get_row_at_index(i);
+					if (row == null) {
+						break;
+					}
+					if (row.name != key) {
+						continue;
+					}
+					this.places.unselect_all();
+					this.settings_list.select_row(row);
+					return;
+				}
+			}
+			for (var i = 0; ; i++) {
+				var row = this.places.get_row_at_index(i);
+				if (row == null) {
+					return;
+				}
+				if (row.name != key) {
+					continue;
+				}
+				if (this.settings_list != null) {
+					this.settings_list.unselect_all();
+				}
+				this.places.select_row(row);
+				return;
+			}
 		}
 	}
 }

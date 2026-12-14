@@ -21,9 +21,10 @@
  * Offline sample company.
  *
  * {@link Setup} loads the sample database.
- * The open company carries the dashboard hint.
+ * {@link company} is the Companies row titled Demo Mode.
  * {@link Session} answers controller calls locally.
- * Android compiles its own copies of those two classes.
+ * Android compiles its own {@link Setup}. Session and {@link Rows}
+ * are the same on Linux, Windows, and Android.
  *
  * == Example ==
  *
@@ -34,5 +35,25 @@
  */
 namespace Argus.Controller.Demo
 {
+	/**
+	 * Saved-row name for the sample company.
+	 *
+	 * The Companies list shows {@link Argus.Shared.SQT.Server.hostname}.
+	 */
+	public const string COMPANY = "demo-mode";
+
+	/**
+	 * Sample company row. It is not written to the client database.
+	 *
+	 * @return a server whose title is Demo Mode
+	 */
+	public Argus.Controller.SQT.Server company()
+	{
+		return new Argus.Controller.SQT.Server() {
+			name = COMPANY,
+			hostname = "Demo Mode"
+		};
+	}
+
 	internal class NamespaceDoc {}
 }

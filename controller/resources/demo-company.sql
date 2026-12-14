@@ -82,7 +82,8 @@ INSERT INTO logged_in_users (
 	id, agent_id, type, user, tty, host, time, pid
 ) VALUES
 	(1, 1, 'user', 'alex', 'console', '', 1797234900, 1400),
-	(2, 2, 'user', 'sam', 'seat0', '', 1797231000, 2104);
+	(2, 2, 'user', 'sam', 'seat0', '', 1797231000, 2104),
+	(3, 3, 'user', 'stock', 'tty1', '', 1797085320, 880);
 
 INSERT INTO interface_addresses (
 	id, agent_id, interface, address, mask, type
@@ -176,3 +177,102 @@ INSERT INTO task_target (
 	(1, 1, 2, 1797187200, 1797187200, 1797187260, 0),
 	(2, 2, 1, 1797085320, 1797085320, 1797085380, 1),
 	(3, 3, 3, 1796115600, 1796115600, 1796115900, 0);
+
+INSERT INTO users (
+	id, agent_id, uid, gid, username, description, directory, shell,
+	added_dt, updated_dt
+) VALUES
+	(1, 1, 1000, 1000, 'alex', 'Till', 'C:\\Users\\alex', 'powershell',
+		1795162500, 1797234900),
+	(2, 2, 1000, 1000, 'sam', 'Office', '/home/sam', '/bin/bash',
+		1795162500, 1797234900),
+	(3, 3, 1000, 1000, 'stock', 'Stock room', '/home/stock', '/bin/bash',
+		1795162500, 1797085320);
+
+INSERT INTO groups (
+	id, agent_id, gid, groupname, added_dt, updated_dt
+) VALUES
+	(1, 1, 1000, 'users', 1795162500, 1797234900),
+	(2, 2, 1000, 'users', 1795162500, 1797234900),
+	(3, 2, 27, 'sudo', 1795162500, 1797234900),
+	(4, 3, 1000, 'users', 1795162500, 1797085320);
+
+INSERT INTO user_groups (
+	id, agent_id, uid, gid, added_dt, updated_dt
+) VALUES
+	(1, 1, 1000, 1000, 1795162500, 1797234900),
+	(2, 2, 1000, 1000, 1795162500, 1797234900),
+	(3, 2, 1000, 27, 1795162500, 1797234900),
+	(4, 3, 1000, 1000, 1795162500, 1797085320);
+
+INSERT INTO script_repository (
+	id, name, url, added_dt, updated_dt
+) VALUES
+	(1, 'North Pier', 'https://example.invalid/north-pier-scripts.git',
+		1795162500, 1797234900);
+
+INSERT INTO script (
+	id, script_repository_id, path, platform, app, action, description, body,
+	added_dt, updated_dt
+) VALUES
+	(1, 1, 'bin/check_disk.sh', 'linux', 'nrpe', 'check_disk',
+		'Report how full the disks are',
+		'echo DISK OK',
+		1795162500, 1797234900),
+	(2, 1, 'bin/reprint-price-list.sh', 'linux', 'shell', 'price-list',
+		'Reprint the shop price list',
+		'echo price-list',
+		1795162500, 1797187200),
+	(3, 0, 'bin/clear-till-cache.ps1', 'windows', 'powershell', 'till-cache',
+		'Clear the till application cache',
+		'Write-Output till-cache',
+		1795162500, 1797085320);
+
+INSERT INTO monitor_resolution (
+	id, check_id, check_name, script_id, is_automatic, added_dt, updated_dt
+) VALUES
+	(1, 0, 'check_disk', 1, 0, 1795162500, 1797234900);
+
+INSERT INTO distributable (
+	id, name, platform, added_dt, updated_dt
+) VALUES
+	(1, 'North Pier Till', 'windows', 1795162500, 1797234900),
+	(2, 'nginx', 'debian', 1797085320, 1797085320);
+
+INSERT INTO distributable_version (
+	id, distributable_id, version, filename, size, added_dt, updated_dt
+) VALUES
+	(1, 1, '3.4.1', 'NorthPierTill-3.4.1-Setup.exe', 12582912,
+		1795162500, 1797234900),
+	(2, 2, '1.24.0', 'nginx_1.24.0-1_amd64.deb', 900000,
+		1797085320, 1797085320);
+
+INSERT INTO apt_pkg (
+	id, name
+) VALUES
+	(1, 'bash'),
+	(2, 'coreutils'),
+	(3, 'openssh-client'),
+	(4, 'openssh-server'),
+	(5, 'firefox-esr'),
+	(6, 'libgtk-3-0'),
+	(7, 'nginx'),
+	(8, 'nginx-common'),
+	(9, 'libssl3'),
+	(10, 'openssl');
+
+INSERT INTO apt_pkg_depends (
+	apt_url_id, pkg_id, depends_pkg_id, constraint_text
+) VALUES
+	(1, 4, 3, ''),
+	(1, 5, 6, ''),
+	(1, 7, 8, ''),
+	(1, 7, 9, ''),
+	(1, 10, 9, '');
+
+INSERT INTO program_class (
+	ref, rating
+) VALUES
+	('programs' || char(10) || 'North Pier Till', 1),
+	('programs' || char(10) || 'LibreOffice', 2),
+	('programs' || char(10) || 'Microsoft Edge', 3);

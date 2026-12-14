@@ -21,6 +21,9 @@ namespace Argus.Controller.Tab.Monitoring
 	 */
 	public class Page : Gtk.Box
 	{
+		private Adw.ViewStack stack;
+		private Issues issues;
+
 		/**
 		 * Put the tab switcher above the page content.
 		 *
@@ -32,13 +35,14 @@ namespace Argus.Controller.Tab.Monitoring
 				orientation: Gtk.Orientation.VERTICAL,
 				spacing: 0
 			);
-			var pages = new Adw.ViewStack() { hexpand = true, vexpand = true };
-			pages.add_titled_with_icon(new Issues(window), "issues", "Active Issues",
+			this.issues = new Issues(window);
+			this.stack = new Adw.ViewStack() { hexpand = true, vexpand = true };
+			this.stack.add_titled_with_icon(this.issues, "issues", "Active Issues",
 				"dialog-warning-symbolic");
-			pages.add_titled_with_icon(new Services(window), "services", "Monitors",
+			this.stack.add_titled_with_icon(new Services(window), "services", "Monitors",
 				"argus-monitors-symbolic");
 			this.append(new Adw.ViewSwitcher() {
-				stack = pages,
+				stack = this.stack,
 				policy = Adw.ViewSwitcherPolicy.WIDE,
 				hexpand = true,
 				margin_start = 12,
@@ -46,7 +50,18 @@ namespace Argus.Controller.Tab.Monitoring
 				margin_top = 6,
 				margin_bottom = 4
 			});
-			this.append(pages);
+			this.append(this.stack);
+		}
+
+		/**
+		 * Open Active Issues with one status selected.
+		 *
+		 * @param name ''warning'' or ''critical''
+		 */
+		public void show_issues(string name)
+		{
+			this.stack.visible_child_name = "issues";
+			this.issues.show_status(name);
 		}
 	}
 }

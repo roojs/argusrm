@@ -27,6 +27,7 @@ namespace Argus.Controller.Tab.Monitoring
 		private Gtk.MenuButton resolve;
 		private uint resolve_epoch = 0;
 		private uint refresh_id = 0;
+		private Adw.ToggleGroup status_group;
 
 		/**
 		 * Build the Active Issues grid, the Output page, and History.
@@ -59,6 +60,7 @@ namespace Argus.Controller.Tab.Monitoring
 			var status = new Adw.ToggleGroup() {
 				orientation = Gtk.Orientation.HORIZONTAL
 			};
+			this.status_group = status;
 			status.add(new Adw.Toggle() {
 				name = "all",
 				tooltip = "All",
@@ -384,6 +386,16 @@ namespace Argus.Controller.Tab.Monitoring
 			}
 			this.window.tabs.places.select_row(this.window.tabs.tasks_row);
 			this.window.tasks_page.focus_id = targets.get(0).id;
+		}
+
+		/**
+		 * Select All, Warning, or Critical on Active Issues.
+		 *
+		 * @param name ''all'', ''warning'', or ''critical''
+		 */
+		public void show_status(string name)
+		{
+			this.status_group.active_name = name;
 		}
 	}
 }

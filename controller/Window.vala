@@ -21,14 +21,15 @@ namespace Argus.Controller
 	/**
 	 * Main controller window for one server.
 	 *
-	 * The sidebar title is ''Argus RM''. While the server connection
-	 * is down that title is ''Offline'' in red, the right-hand page
-	 * is the Dashboard, and {@link Tab.Dashboard.reconnect} opens
-	 * the connection again without waiting out the pause. A failed
-	 * open still retries every thirty seconds. While that attempt
-	 * runs the title is ''Reconnecting...''. The page on the right is
-	 * the saved server name, a dash, and the place in front. An
-	 * empty name uses the first saved address. {@link TabList}
+	 * The sidebar title is ''Argus RM Controller'' plus the version.
+	 * While the server connection is down that title is ''Offline''
+	 * in red, the right-hand page is the Dashboard, and
+	 * {@link Tab.Dashboard.reconnect} opens the connection again
+	 * without waiting out the pause. A failed open still retries
+	 * every thirty seconds. While that attempt runs the title is
+	 * ''Reconnecting...''. The page on the right is
+	 * ''Argus RM Controller'', a dash, and the place in front.
+	 * {@link TabList}
 	 * lists places. {@link Tab.Register.Agent} lists registered
 	 * machines and the pending queue.
 	 * {@link Tab.Assets} switches {@link Tab.Asset.SystemInfo} and
@@ -80,6 +81,11 @@ namespace Argus.Controller
 		 * Tasks page, so a queued install can select its run.
 		 */
 		public Tab.Tasks tasks_page;
+		/**
+		 * Monitoring page, so a dashboard square can open
+		 * Active Issues on one status.
+		 */
+		public Tab.Monitoring.Page monitoring_page;
 		public Tab.Register.Agent register_page;
 		/**
 		 * Office LAN mDNS relay when this controller opens registration.
@@ -133,10 +139,10 @@ namespace Argus.Controller
 			this.app = app;
 			this.server = server;
 			this.host = host;
-			this.title = "Argus RM " + Argus.VERSION;
+			this.title = "Argus RM Controller " + Argus.VERSION;
 			this.set_default_size(1152, 640);
 			var header = new Adw.HeaderBar();
-			this.title_label = new Gtk.Label("Argus RM " + Argus.VERSION) {
+			this.title_label = new Gtk.Label("Argus RM Controller " + Argus.VERSION) {
 				css_classes = { "title" }
 			};
 			header.title_widget = this.title_label;
@@ -210,26 +216,11 @@ namespace Argus.Controller
 			sidebar_bar.content = tabs;
 			this.content_header = new Adw.HeaderBar();
 			this.place_title = tabs.titles[0];
-			var host_name = server.title;
-			if (host_name == "") {
-				host_name = "Argus RM";
-			}
 			this.content_title_label = new Gtk.Label(
-				host_name + " - " + this.place_title) {
+				"Argus RM Controller - " + this.place_title) {
 				css_classes = { "title" }
 			};
 			this.content_header.title_widget = this.content_title_label;
-			this.server.notify.connect((obj, pspec) => {
-				if (pspec.name != "hostname") {
-					return;
-				}
-				var name = this.server.title;
-				if (name == "") {
-					name = "Argus RM";
-				}
-				this.content_title_label.label = name + " - " + this.place_title;
-				this.dashboard.fill(this.server);
-			});
 			this.content_bar = new Adw.ToolbarView() {
 				vexpand = true,
 				hexpand = true
@@ -283,7 +274,8 @@ namespace Argus.Controller
 					continue;
 				}
 				if (key == "monitoring") {
-					pages.add_named(new Tab.Monitoring.Page(this), key);
+					this.monitoring_page = new Tab.Monitoring.Page(this);
+					pages.add_named(this.monitoring_page, key);
 					continue;
 				}
 				pages.add_named(new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
@@ -300,17 +292,13 @@ namespace Argus.Controller
 			});
 			this.rdp = new Tab.Rdp(this);
 			pages.add_named(this.rdp, "rdp");
-			var sidebar_page = new Adw.NavigationPage(sidebar_bar, "Argus RM");
+			var sidebar_page = new Adw.NavigationPage(sidebar_bar, "Argus RM Controller");
 			var content_page = new Adw.NavigationPage(
 				this.content_bar, this.content_title_label.label);
 			tabs.chosen.connect((key, title) => {
 				pages.visible_child_name = key;
 				this.place_title = title;
-				var name = this.server.title;
-				if (name == "") {
-					name = "Argus RM";
-				}
-				this.content_title_label.label = name + " - " + title;
+				this.content_title_label.label = "Argus RM Controller - " + title;
 				content_page.title = this.content_title_label.label;
 			});
 			pages.visible_child_name = tabs.keys[0];
@@ -347,7 +335,6 @@ namespace Argus.Controller
 					notification.action,
 					notification.args.get(0).get_int());
 			});
-			this.dashboard.fill(this.server);
 		}
 
 		/**
@@ -383,7 +370,7 @@ namespace Argus.Controller
 				this.registration_relay.stop();
 			}
 			if (connected) {
-				this.title_label.label = "Argus RM " + Argus.VERSION;
+				this.title_label.label = "Argus RM Controller " + Argus.VERSION;
 				this.title_label.css_classes = { "title" };
 				if (this.told_offline) {
 					foreach (var agent_id in this.rdp.screens.keys) {

@@ -21,7 +21,8 @@ namespace Argus.Controller.Tab
 	/**
 	 * Settings page.
 	 *
-	 * The Companies group lists each saved company. The row
+	 * The Companies group lists each saved company, then
+	 * Demo Mode. The row
 	 * title is that server's host name. The subtitle is its
 	 * IP addresses, cut off with an ellipsis, and a hover
 	 * shows the full list. The company
@@ -139,6 +140,51 @@ namespace Argus.Controller.Tab
 				server.add_row(connect);
 				servers.add(server);
 			}
+			var demo_open = live_name == Argus.Controller.Demo.COMPANY;
+			var demo = new Adw.ExpanderRow() {
+				title = "Demo Mode",
+				subtitle = "Sample company on this computer"
+			};
+			if (demo_open) {
+				demo.add_prefix(new Gtk.Label("●") {
+					valign = Gtk.Align.CENTER,
+					css_classes = { "server-current" }
+				});
+				var leave = new Argus.Controller.Widget.HoldButton() {
+					icon_name = "system-log-out-symbolic",
+					label = "Disconnect",
+					hexpand = true
+				};
+				leave.tooltip_text = "Press and hold to disconnect";
+				leave.confirmed.connect(() => {
+					this.window.app.running_window = false;
+					if (this.window.app.rpc != null) {
+						this.window.app.rpc.disconnect();
+					}
+#if ANDROID
+					this.window.unload();
+					new Dialog.Bootstrap(this.window.app, "", this.window);
+#else
+					this.window.leaving = true;
+					this.window.close();
+					new Dialog.Bootstrap(this.window.app);
+#endif
+				});
+				demo.add_row(leave);
+			}
+			if (!demo_open) {
+				var open_demo = new Adw.ActionRow() {
+					title = "Connect",
+					activatable = true
+				};
+				open_demo.add_prefix(
+					new Gtk.Image.from_icon_name("network-transmit-symbolic"));
+				open_demo.activated.connect(() => {
+					this.window.app.setup.open_demo();
+				});
+				demo.add_row(open_demo);
+			}
+			servers.add(demo);
 			var add = new Adw.ActionRow() {
 				title = "Add a connection",
 				activatable = true

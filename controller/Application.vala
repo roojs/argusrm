@@ -78,7 +78,7 @@ namespace Argus.Controller
 		 */
 		public SQ.Database client_db { get; private set; }
 		/**
-		 * Sample company. The desktop object does not open one.
+		 * Sample company. Opened from the Companies list.
 		 */
 		public Demo.Setup setup { get; private set; }
 		/**

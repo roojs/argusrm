@@ -128,7 +128,7 @@ namespace Argus.Controller.Dialog
 				this.choose = true;
 				this.prefer = "";
 			}
-			this.title = "Argus Remote Manager " + Argus.VERSION;
+			this.title = "Argus RM Controller " + Argus.VERSION;
 			this.set_content_height(280);
 			this.set_content_width(480);
 
@@ -266,7 +266,10 @@ namespace Argus.Controller.Dialog
 				return;
 			}
 			if (this.servers.size < 1) {
-				this.connect_remote();
+				this.page("Not registered",
+					"Open the sample company, or look for a management server.",
+					{ "Demo Mode", "Add a connection" },
+					{ "demo", "remote" });
 				return;
 			}
 			this.show_connecting(this.connect_progress_label());
@@ -348,8 +351,8 @@ namespace Argus.Controller.Dialog
 		{
 			this.page("Could not connect",
 				"None of the saved management servers answered.",
-				{ "Deregister locally", "Retry", "Add new Management server" },
-				{ "local", "retry", "remote" });
+				{ "Demo Mode", "Deregister locally", "Retry", "Add new Management server" },
+				{ "demo", "local", "retry", "remote" });
 		}
 
 		/**
@@ -505,6 +508,10 @@ namespace Argus.Controller.Dialog
 				}
 				if (response == "remote") {
 					this.connect_remote();
+					return;
+				}
+				if (response == "demo") {
+					this.app.setup.open_demo(this);
 					return;
 				}
 				if (response == "local") {

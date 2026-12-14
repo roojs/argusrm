@@ -600,7 +600,7 @@ namespace Argus.Shared
 				return;
 			}
 			if (this.is_controller) {
-				this.title = "Argus Remote Manager " + Argus.VERSION;
+				this.title = "Argus RM Controller " + Argus.VERSION;
 				this.status_heading.label = this.listen_heading;
 				this.status_heading.remove_css_class("title-2");
 				this.status_heading.add_css_class("title-1");

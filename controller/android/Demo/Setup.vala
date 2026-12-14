@@ -73,29 +73,45 @@ namespace Argus.Controller.Demo
 		}
 
 		/**
-		 * Open the unsaved Demo company.
+		 * Open Demo Mode when no company is saved.
 		 *
 		 * @param bootstrap the startup dialog
 		 * @return true after the demo window is requested
 		 */
 		public bool open_unconfigured(Dialog.Bootstrap bootstrap)
 		{
-			var server = new SQT.Server() {
-				id = -1,
-				hostname = "Demo company"
-			};
-			var session = new Session();
+			this.open_demo(bootstrap);
+			return true;
+		}
+
+		/**
+		 * Open {@link company} on a local session.
+		 *
+		 * The Android window is reused. ''bootstrap'' is closed
+		 * after the window is showing the sample company.
+		 *
+		 * @param bootstrap startup dialog to close, or null
+		 */
+		public void open_demo(Dialog.Bootstrap? bootstrap = null)
+		{
+			this.prepare();
+			var server = company();
+			var session = new Session(this.database);
 			var hello = new OLLMrpc.Request() {
 				method = "RPC-Daemon.hello"
 			};
 			session.connect.begin(hello, null, (obj, res) => {
 				session.connect.end(res);
+				if (this.app.running_window && this.app.rpc != null) {
+					this.app.rpc.disconnect();
+				}
 				this.app.rpc = session;
 				this.app.running_window = true;
 				this.app.window.open(server, "");
-				bootstrap.request_close();
+				if (bootstrap != null) {
+					bootstrap.request_close();
+				}
 			});
-			return true;
 		}
 	}
 }

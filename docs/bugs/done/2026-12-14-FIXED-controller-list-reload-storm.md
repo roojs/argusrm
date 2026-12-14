@@ -1,6 +1,6 @@
 # Controller sends a full list call for every agent notice
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -453,6 +453,7 @@ None.
 
 ### LLM
 
+- ✅ User confirmed closed 2026-12-14.
 - ✔️ Phase 1 applied in `controller/store/Agent.vala` and `controller/store/TaskTarget.vala`.
 - ℹ️ Both stores. Coalescing only `Task.all_targets` still leaves one `Agent.list` per notice.
 - 🚫 A delay timer. The first load still starts immediately. The TLS client already sends one call at a time.
