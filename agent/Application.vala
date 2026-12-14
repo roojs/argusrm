@@ -475,15 +475,6 @@ namespace Argus.Agent
 			}
 			debug_on = opt_debug;
 			debug_critical_enabled = opt_debug_critical;
-			var running_exe = "unknown";
-			try {
-				running_exe = GLib.FileUtils.read_link("/proc/self/exe");
-			} catch (GLib.FileError e) {
-				GLib.warning("%s", e.message);
-			}
-			GLib.debug("started version %s pid %d uid %u running %s installed %s",
-				Argus.VERSION, (int) Posix.getpid(), (uint) Posix.geteuid(),
-				running_exe, Argus.AGENT_EXECUTABLE);
 			this.host = opt_host;
 			this.port = opt_port;
 			this.pin = opt_pin;

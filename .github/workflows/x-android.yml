@@ -10,6 +10,9 @@ on:
         type: boolean
         default: false
 
+env:
+  GRADLE_USER_HOME: /home/runner/.gradle
+
 jobs:
   android:
     runs-on: ubuntu-24.04
@@ -58,6 +61,18 @@ jobs:
           cp -a ../OLLMchat/android/local-build.local.env android/
           chmod +x scripts/android/*.sh packaging/android/*.sh
 
+      - name: Restore Gradle cache
+        id: restore-gradle
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ env.GRADLE_USER_HOME }}/caches
+            ${{ env.GRADLE_USER_HOME }}/wrapper
+          key: gradle-android-v1-stable-${{ hashFiles('argusrm/scripts/android/gtk-android-builder.revision') }}
+          restore-keys: |
+            gradle-android-v1-stable-
+            gradle-android-v1-
+
       - name: Stamp Android version from the changelog
         working-directory: argusrm
         run: bash packaging/android/stamp-play-version.sh
@@ -81,6 +96,25 @@ jobs:
           PIXIEWOOD_USE_PIXIE: "1"
           PIXIEWOOD_MANIFEST: ${{ github.workspace }}/argusrm/packaging/android/pixiewood-argus.xml
         run: bash packaging/android/build-apk.sh
+
+      - name: Detect Gradle cache
+        if: always()
+        id: post-build-cache
+        run: |
+          save_gradle=false
+          if [ -d "$GRADLE_USER_HOME/caches" ] && find "$GRADLE_USER_HOME/caches" -type f -print -quit | grep -q .; then
+            save_gradle=true
+          fi
+          echo "gradle=$save_gradle" >> "$GITHUB_OUTPUT"
+
+      - name: Save Gradle cache
+        if: always() && steps.post-build-cache.outputs.gradle == 'true' && steps.restore-gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ env.GRADLE_USER_HOME }}/caches
+            ${{ env.GRADLE_USER_HOME }}/wrapper
+          key: gradle-android-v1-stable-${{ hashFiles('argusrm/scripts/android/gtk-android-builder.revision') }}
 
       - name: Collect and verify APK
         working-directory: argusrm
