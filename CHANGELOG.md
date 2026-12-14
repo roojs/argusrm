@@ -12,7 +12,7 @@ package changelogs.
 
 ### Fixed
 
-- A server upgrade still answers hello with a version string to an agent, and to a controller older than 0.1.149. A controller at 0.1.149 or newer receives the daemon object. Resume is unchanged.
+- A server upgrade still answers hello with a version string to an agent, and to a controller older than 0.1.148. A controller at 0.1.148 or newer receives the daemon object. Resume is unchanged.
 - The controller reloads the machine list and the task list once after a burst of agent connect and disconnect notices, instead of once per notice.
 
 ## [0.1.148] - Unreleased

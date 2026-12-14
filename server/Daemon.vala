@@ -96,12 +96,12 @@ namespace Argus.Server
 				});
 			}
 			var retval = OLLMrpc.val("o", mine);
-			// 0.1.149 is the first hello that returns an object.
+			// 0.1.148 is the first hello that returns an object.
 			// compare at depth 3 includes the patch, so an older
 			// client still reads a version string. Agents do too:
 			// they call get_string, even on a newer build.
 			var first_object = new OLLMrpc.Daemon() {
-				version = "0.1.149"
+				version = "0.1.148"
 			};
 			if (client == "argus-agent" || first_object.compare(theirs, 3) > 0) {
 				retval = OLLMrpc.val("s", mine.version);

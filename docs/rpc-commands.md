@@ -164,7 +164,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - A client newer on the first two numbers is refused. The error says both full versions.
 - A client older on the first two numbers, or a client that omitted the version, is accepted. `msg` is the warning sentence. The server also logs that warning.
 - Reply `msg`: `ok` when the first two numbers match, otherwise the warning sentence.
-- Reply `retval` depends on the caller. `argus-agent`, and any other client at `0.1.148` or older, receives `s`, the server version. Those callers read it with `get_string`. A newer controller hello receives `o`, an `OLLMrpc.Daemon`. `RPC-Daemon.resume` always returns that object. The client refuses when the server's first two numbers are older than its own, with the same sentence. An older client still connects and logs the warning.
+- Reply `retval` depends on the caller. `argus-agent`, and any other client older than `0.1.148`, receives `s`, the server version. Those callers read it with `get_string`. A controller hello at `0.1.148` or newer receives `o`, an `OLLMrpc.Daemon`. `RPC-Daemon.resume` always returns that object. The client refuses when the server's first two numbers are older than its own, with the same sentence. An older client still connects and logs the warning.
 - An accepted hello on the app socket stores that client version on the `agent` row. A blank version is left unchanged. When the stored value changes, controllers are told with `event.agent` action `version`.
 - The method is `server/Daemon.vala`.
 

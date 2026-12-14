@@ -19,10 +19,10 @@ Each entry names:
 
 ### Changes
 
-#### `RPC-Daemon.hello` — 0.1.149
+#### `RPC-Daemon.hello` — 0.1.148
 
-`retval` changes from `s` to `o`. Before 0.1.149 the reply is the server version string. From 0.1.149 a controller hello receives an `OLLMrpc.Daemon` carrying that version.
+`retval` changes from `s` to `o`. Before 0.1.148 the reply is the server version string. From 0.1.148 a controller hello receives an `OLLMrpc.Daemon` carrying that version.
 
-Agents still read the reply with `get_string`, including a build newer than 0.1.149. A controller at 0.1.148 or older does the same. `server/Daemon.vala` `hello` returns `s` when the client name is `argus-agent`, and when `OLLMrpc.Daemon.compare` at depth 3 shows the client is older than 0.1.149. A controller at 0.1.149 or newer receives the object.
+Agents still read the reply with `get_string`, including a build at 0.1.148 or newer. A controller older than 0.1.148 does the same. `server/Daemon.vala` `hello` returns `s` when the client name is `argus-agent`, and when `OLLMrpc.Daemon.compare` at depth 3 shows the client is older than 0.1.148. A controller at 0.1.148 or newer receives the object.
 
 `RPC-Daemon.resume` is unchanged. It always returns the object.
