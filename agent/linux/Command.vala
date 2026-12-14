@@ -270,8 +270,10 @@ namespace Argus.Agent
 				}
 			}
 			if (busy) {
+				GLib.debug("upgrade restart deferred, a command is still running");
 				return;
 			}
+			GLib.debug("checking upgrade restart");
 			new Argus.Shared.Restart().run(Argus.AGENT_EXECUTABLE);
 		}
 

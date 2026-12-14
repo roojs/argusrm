@@ -1,0 +1,101 @@
+/*
+ * Copyright (C) 2026 Alan Knowles <alan@roojs.com>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA
+ * 02110-1301  USA
+ */
+
+namespace Argus.Controller.Demo
+{
+	/**
+	 * Sample company for an Android controller
+	 * with no saved server.
+	 */
+	public class Setup : GLib.Object
+	{
+		/**
+		 * Controller that owns this object.
+		 */
+		public Application app { get; private set; }
+		/**
+		 * Sample database, or null before {@link prepare}.
+		 */
+		public SQ.Database database { get; private set; }
+
+		/**
+		 * @param app the controller process
+		 */
+		public Setup(Application app)
+		{
+			this.app = app;
+		}
+
+		/**
+		 * Replace ''demo.sqlite'' and load the sample company.
+		 */
+		public void prepare()
+		{
+			var path = GLib.Path.build_filename(this.app.config_dir, "demo.sqlite");
+			if (GLib.FileUtils.test(path, GLib.FileTest.EXISTS)) {
+				GLib.FileUtils.unlink(path);
+			}
+			this.database = new SQ.Database(path, true);
+			Argus.Shared.Agent.init_db(this.database);
+			Argus.Shared.AgentPending.init_db(this.database);
+			Argus.Shared.OsReleases.init_db(this.database);
+			Argus.Shared.OSQuery.init_db(this.database);
+			Argus.Shared.SQT.init_db(this.database);
+			Argus.Shared.OSQuery.AptSources.init_db(this.database);
+			Argus.Shared.SQV.ProgramMatrix.init_db(this.database);
+			try {
+				var sql = (string) GLib.resources_lookup_data(
+					"/argusrm/demo-company.sql",
+					GLib.ResourceLookupFlags.NONE).get_data();
+				string errmsg;
+				if (Sqlite.OK != this.database.db.exec(sql, null, out errmsg)) {
+					GLib.warning("demo company: %s", this.database.db.errmsg());
+				}
+			} catch (GLib.Error e) {
+				GLib.warning("%s", e.message);
+			}
+		}
+
+		/**
+		 * Open the unsaved Demo company.
+		 *
+		 * @param bootstrap the startup dialog
+		 * @return true after the demo window is requested
+		 */
+		public bool open_unconfigured(Dialog.Bootstrap bootstrap)
+		{
+			var server = new SQT.Server() {
+				id = -1,
+				hostname = "Demo company"
+			};
+			var session = new Session();
+			var hello = new OLLMrpc.Request() {
+				method = "RPC-Daemon.hello"
+			};
+			session.connect.begin(hello, null, (obj, res) => {
+				session.connect.end(res);
+				this.app.rpc = session;
+				this.app.running_window = true;
+				this.app.window.open(server, "");
+				bootstrap.request_close();
+			});
+			return true;
+		}
+	}
+}

@@ -228,6 +228,7 @@ namespace Argus.Controller
 					name = "Argus RM";
 				}
 				this.content_title_label.label = name + " - " + this.place_title;
+				this.dashboard.fill(this.server);
 			});
 			this.content_bar = new Adw.ToolbarView() {
 				vexpand = true,
@@ -346,6 +347,7 @@ namespace Argus.Controller
 					notification.action,
 					notification.args.get(0).get_int());
 			});
+			this.dashboard.fill(this.server);
 		}
 
 		/**

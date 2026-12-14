@@ -8,6 +8,13 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.149] - Unreleased
+
+### Fixed
+
+- A server upgrade still answers hello with a version string to an agent, and to a controller older than 0.1.149. A controller at 0.1.149 or newer receives the daemon object. Resume is unchanged.
+- The controller reloads the machine list and the task list once after a burst of agent connect and disconnect notices, instead of once per notice.
+
 ## [0.1.148] - Unreleased
 
 ### Fixed

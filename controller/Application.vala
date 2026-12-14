@@ -78,6 +78,10 @@ namespace Argus.Controller
 		 */
 		public SQ.Database client_db { get; private set; }
 		/**
+		 * Sample company. The desktop object does not open one.
+		 */
+		public Demo.Setup setup { get; private set; }
+		/**
 		 * {@link GLib.Environment.get_user_config_dir}/argusrm.
 		 */
 		public string config_dir { get; private set; }
@@ -137,6 +141,7 @@ namespace Argus.Controller
 					this.client_db.backupDB();
 				}
 			}
+			this.setup = new Demo.Setup(this);
 			this.shutdown.connect(() => {
 				if (this.client_db != null) {
 					this.client_db.backup_real();

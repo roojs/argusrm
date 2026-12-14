@@ -24,7 +24,9 @@ namespace Argus.Controller.Store
 	 * A {@link GLib.ListModel} of {@link Argus.Shared.Agent}.
 	 * {@link items} is the backing list. Rows are not copied into
 	 * a {@link GLib.ListStore}. {@link load} talks to ''Agent.list''.
-	 * A newer {@link load} drops a reply that is still waiting.
+	 * A {@link load} while one is already in flight does not
+	 * send another request. One more {@link load} runs after
+	 * that reply when a load was skipped.
 	 * The call sets {@link busy} until its reply. The page that
 	 * made the call masks while {@link busy} is true, so the wait
 	 * is visible.
@@ -43,6 +45,10 @@ namespace Argus.Controller.Store
 			get; set; default = new Gee.ArrayList<Argus.Shared.Agent>();
 		}
 		private int epoch = 0;
+		/**
+		 * A {@link load} arrived while {@link busy} was true.
+		 */
+		private bool reload = false;
 
 		/**
 		 * Rows from the last list reply. This list is the model.
@@ -134,13 +140,18 @@ namespace Argus.Controller.Store
 		 * already in the grid. A changed version replaces that
 		 * object so the cell paints the new string. A new id is
 		 * appended, and an id that is gone is dropped. The grid
-		 * is not cleared. A newer call drops a reply that is
-		 * still waiting.
+		 * is not cleared. A call while {@link busy} is true
+		 * does not send another request. {@link finish_load}
+		 * sends one more after that reply when a load was skipped.
 		 * An empty list is omitted on the wire, so an unset return
 		 * is no rows.
 		 */
 		public void load()
 		{
+			if (this.busy) {
+				this.reload = true;
+				return;
+			}
 			this.busy = true;
 			this.empty = false;
 			this.epoch++;
@@ -156,12 +167,12 @@ namespace Argus.Controller.Store
 				try {
 					response = this.app.rpc.call.end(res);
 				} catch (GLib.Error e) {
-					this.busy = false;
+					this.finish_load();
 					this.failed("Could not list machines", e.message);
 					return;
 				}
 				if (response.error != null) {
-					this.busy = false;
+					this.finish_load();
 					this.failed("Could not list machines", response.error.message);
 					return;
 				}
@@ -171,7 +182,7 @@ namespace Argus.Controller.Store
 				} else if (response.retval.type() == GLib.Type.INVALID) {
 					listed = new Gee.ArrayList<Argus.Shared.Agent>();
 				} else {
-					this.busy = false;
+					this.finish_load();
 					this.failed("Could not list machines", "invalid reply");
 					return;
 				}
@@ -181,7 +192,7 @@ namespace Argus.Controller.Store
 				this.empty = listed.size == 0;
 				if (this.items_store.size == 0) {
 					this.items = listed;
-					this.busy = false;
+					this.finish_load();
 					return;
 				}
 				var by_id = new Gee.HashMap<string, Argus.Shared.Agent>();
@@ -215,8 +226,24 @@ namespace Argus.Controller.Store
 					this.items_store.remove_at(i);
 					this.items_changed((uint) i, 1, 0);
 				}
-				this.busy = false;
+				this.finish_load();
 			});
+		}
+
+		/**
+		 * End this list call.
+		 *
+		 * {@link busy} is cleared. When {@link reload} is set,
+		 * one more {@link load} starts.
+		 */
+		private void finish_load()
+		{
+			this.busy = false;
+			if (!this.reload) {
+				return;
+			}
+			this.reload = false;
+			this.load();
 		}
 
 		/**

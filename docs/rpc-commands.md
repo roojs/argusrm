@@ -2,7 +2,7 @@
 
 Reference for the calls the agent sends, and the library calls those depend on.
 
-A registered call, or a notification the server sends, belongs in this file. Add it in the same change that adds the call.
+A registered call, or a notification the server sends, belongs in this file. Add it in the same change that adds the call. A change that a shipped agent or controller still has to speak is also recorded in [rpc-upgrades.md](rpc-upgrades.md).
 
 A call name is `Class.method`. The letters in `OLLMrpc.args` are the argument types.
 
@@ -164,7 +164,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - A client newer on the first two numbers is refused. The error says both full versions.
 - A client older on the first two numbers, or a client that omitted the version, is accepted. `msg` is the warning sentence. The server also logs that warning.
 - Reply `msg`: `ok` when the first two numbers match, otherwise the warning sentence.
-- Reply `retval` `o`: an `OLLMrpc.Daemon` carrying the server version and, when the connection set `allow_resume`, the session UUID. The client refuses when the server's first two numbers are older than its own, with the same sentence. An older client still connects and logs the warning.
+- Reply `retval` depends on the caller. `argus-agent`, and any other client at `0.1.148` or older, receives `s`, the server version. Those callers read it with `get_string`. A newer controller hello receives `o`, an `OLLMrpc.Daemon`. `RPC-Daemon.resume` always returns that object. The client refuses when the server's first two numbers are older than its own, with the same sentence. An older client still connects and logs the warning.
 - An accepted hello on the app socket stores that client version on the `agent` row. A blank version is left unchanged. When the stored value changes, controllers are told with `event.agent` action `version`.
 - The method is `server/Daemon.vala`.
 

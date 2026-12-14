@@ -209,6 +209,7 @@ namespace Argus.Agent
 					foreach (var fd in fds) {
 						Posix.close(fd);
 					}
+					GLib.debug("checking upgrade restart");
 					var busy = false;
 					if (Argus.Agent.Command.running != null) {
 						foreach (var command in Argus.Agent.Command.running.values) {
@@ -218,7 +219,9 @@ namespace Argus.Agent
 							}
 						}
 					}
-					if (!busy) {
+					if (busy) {
+						GLib.debug("upgrade restart deferred, a command is still running");
+					} else {
 						new Argus.Shared.Restart().run(Argus.AGENT_EXECUTABLE);
 					}
 					this.later = 0;
@@ -312,6 +315,7 @@ namespace Argus.Agent
 					foreach (var held in fds) {
 						Posix.close(held);
 					}
+					GLib.debug("checking upgrade restart");
 					var busy = false;
 					if (Argus.Agent.Command.running != null) {
 						foreach (var command in Argus.Agent.Command.running.values) {
@@ -321,7 +325,9 @@ namespace Argus.Agent
 							}
 						}
 					}
-					if (!busy) {
+					if (busy) {
+						GLib.debug("upgrade restart deferred, a command is still running");
+					} else {
 						new Argus.Shared.Restart().run(Argus.AGENT_EXECUTABLE);
 					}
 					this.later = 0;

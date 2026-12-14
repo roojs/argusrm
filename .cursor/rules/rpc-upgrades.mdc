@@ -1,0 +1,20 @@
+---
+description: RPC changes stay compatible with agents that have not been upgraded, and are recorded in docs/rpc-upgrades.md.
+alwaysApply: true
+---
+
+# RPC upgrades
+
+`docs/rpc-upgrades.md` is the compatibility record. A change to a call or a notification that a shipped agent or controller still sends or reads is written there in the same change.
+
+An upgraded server still talks to older agents. They sync on the newest RPC both sides speak. The server keeps the older shape when that is all the agent speaks. Controllers are fewer and can move with the server. The agent and the server are the pair that must fall back.
+
+```vala
+// Wrong. Shipped agents read this reply as a string.
+retval = OLLMrpc.val("o", daemon);
+
+// Right. The string reply stays. A new call carries the object.
+retval = OLLMrpc.val("s", Argus.VERSION);
+```
+
+Do not put this rule into `docs/coding-standards-router.md`. That file is a symlink into OLLMchat.

@@ -475,6 +475,15 @@ namespace Argus.Agent
 			}
 			debug_on = opt_debug;
 			debug_critical_enabled = opt_debug_critical;
+			var running_exe = "unknown";
+			try {
+				running_exe = GLib.FileUtils.read_link("/proc/self/exe");
+			} catch (GLib.FileError e) {
+				GLib.warning("%s", e.message);
+			}
+			GLib.debug("started version %s pid %d uid %u running %s installed %s",
+				Argus.VERSION, (int) Posix.getpid(), (uint) Posix.geteuid(),
+				running_exe, Argus.AGENT_EXECUTABLE);
 			this.host = opt_host;
 			this.port = opt_port;
 			this.pin = opt_pin;
@@ -846,7 +855,7 @@ namespace Argus.Agent
 			if (debug_log_in_progress) {
 				return;
 			}
-			var timestamp = (new GLib.DateTime.now_local()).format("%H:%M:%S.%f");
+			var timestamp = (new GLib.DateTime.now_local()).format("%Y-%m-%d %H:%M:%S.%f");
 			var shown_domain = domain == null ? "" : domain;
 			var show = debug_on || (level & GLib.LogLevelFlags.LEVEL_CRITICAL) != 0;
 			if (show) {
@@ -866,7 +875,7 @@ namespace Argus.Agent
 				if (!GLib.FileUtils.test(log_dir, GLib.FileTest.IS_DIR)) {
 					GLib.DirUtils.create_with_parents(log_dir, 0755);
 				}
-				debug_log_file = GLib.FileStream.open(log_file_path, "w");
+				debug_log_file = GLib.FileStream.open(log_file_path, "a");
 				if (debug_log_file == null) {
 					GLib.stderr.printf("ERROR: FAILED TO OPEN DEBUG LOG FILE: Unable to open file stream\n");
 					debug_log_in_progress = false;

@@ -43,6 +43,10 @@ namespace Argus.Controller.Store
 			get; set; default = new Gee.ArrayList<Argus.Shared.SQT.TaskTarget>();
 		}
 		private int epoch = 0;
+		/**
+		 * A {@link load} arrived while {@link busy} was true.
+		 */
+		private bool reload = false;
 
 		/**
 		 * Rows from the last list reply. This list is the model.
@@ -139,9 +143,17 @@ namespace Argus.Controller.Store
 
 		/**
 		 * Fetch ''Task.all_targets'' and apply it to {@link items}.
+		 *
+		 * A call while {@link busy} is true does not send another
+		 * request. {@link finish_load} sends one more after that
+		 * reply when a load was skipped.
 		 */
 		public void load()
 		{
+			if (this.busy) {
+				this.reload = true;
+				return;
+			}
 			this.busy = true;
 			this.epoch++;
 			var epoch = this.epoch;
@@ -155,24 +167,40 @@ namespace Argus.Controller.Store
 				try {
 					response = this.app.rpc.call.end(res);
 				} catch (GLib.Error e) {
-					this.busy = false;
+					this.finish_load();
 					this.failed("Could not list tasks", e.message);
 					return;
 				}
 				if (response.error != null) {
-					this.busy = false;
+					this.finish_load();
 					this.failed("Could not list tasks", response.error.message);
 					return;
 				}
 				if (response.retval.type() == GLib.Type.INVALID ||
 					!response.retval.type().is_a(typeof(Gee.ArrayList))) {
 					this.items = new Gee.ArrayList<Argus.Shared.SQT.TaskTarget>();
-					this.busy = false;
+					this.finish_load();
 					return;
 				}
 				this.items = (Gee.ArrayList<Argus.Shared.SQT.TaskTarget>) response.retval.get_object();
-				this.busy = false;
+				this.finish_load();
 			});
+		}
+
+		/**
+		 * End this list call.
+		 *
+		 * {@link busy} is cleared. When {@link reload} is set,
+		 * one more {@link load} starts.
+		 */
+		private void finish_load()
+		{
+			this.busy = false;
+			if (!this.reload) {
+				return;
+			}
+			this.reload = false;
+			this.load();
 		}
 
 		/**

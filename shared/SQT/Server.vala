@@ -66,6 +66,22 @@ namespace Argus.Shared.SQT
 		 */
 		public string hostname { get; set; default = ""; }
 		/**
+		 * Line under the company name on the dashboard.
+		 *
+		 * Set when {@link id} is below zero, which is
+		 * the sample company. Empty for a stored company
+		 * and for one not saved yet.
+		 */
+		public string hint {
+			owned get {
+				if (this.id >= 0) {
+					return "";
+				}
+				return "Use Companies, below or on the menu, " +
+					"to connect to a real Argus RM server.";
+			}
+		}
+		/**
 		 * TLS port for the management app socket.
 		 */
 		public int port { get; set; default = 0; }

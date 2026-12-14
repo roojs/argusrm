@@ -46,6 +46,19 @@ namespace Argus.Controller.Tab
 		 * when the connection drops and starts the retry on click.
 		 */
 		public Gtk.Button reconnect;
+		/**
+		 * Company name shown above the icon.
+		 * {@link fill} sets the text.
+		 *
+		 * Gtk.Widget already owns the name field,
+		 * so this label is company_name.
+		 */
+		public Gtk.Label company_name;
+		/**
+		 * Sample-company line.
+		 * {@link fill} copies {@link SQT.Server.hint}.
+		 */
+		public Gtk.Label hint;
 
 		/**
 		 * Build the dashboard with the centred logo.
@@ -94,7 +107,38 @@ namespace Argus.Controller.Tab
 			grid.attach(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 				hexpand = true
 			}, 3, 0, 1, 1);
+			this.company_name = new Gtk.Label("") {
+				halign = Gtk.Align.CENTER,
+				margin_top = 24,
+				wrap = true,
+				visible = false,
+				css_classes = { "title-1" }
+			};
+			this.append(this.company_name);
+			this.hint = new Gtk.Label("") {
+				halign = Gtk.Align.CENTER,
+				margin_top = 6,
+				margin_start = 24,
+				margin_end = 24,
+				wrap = true,
+				visible = false
+			};
+			this.append(this.hint);
 			this.append(grid);
+		}
+
+		/**
+		 * Show this company's name, and its hint
+		 * when it has one.
+		 *
+		 * @param company the open company
+		 */
+		public void fill(SQT.Server company)
+		{
+			this.company_name.label = company.title;
+			this.company_name.visible = company.title != "";
+			this.hint.label = company.hint;
+			this.hint.visible = company.hint != "";
 		}
 	}
 }

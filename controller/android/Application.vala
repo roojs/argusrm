@@ -43,6 +43,10 @@ namespace Argus.Controller
 		 * Local ''server.sqlite'' for this process.
 		 */
 		public SQ.Database client_db { get; private set; }
+		/**
+		 * Sample company. The desktop object does not open one.
+		 */
+		public Demo.Setup setup { get; private set; }
 		public string config_dir { get; private set; }
 
 		/**
@@ -140,6 +144,7 @@ namespace Argus.Controller
 				}
 			});
 			this.activate.connect(() => {
+				this.setup = new Demo.Setup(this);
 				if (GLib.DirUtils.create_with_parents(this.config_dir, 0700) != 0) {
 					GLib.warning("Could not create the configuration directory");
 				} else {
@@ -150,6 +155,7 @@ namespace Argus.Controller
 					var path = GLib.Path.build_filename(this.config_dir, "server.sqlite");
 					this.client_db = new SQ.Database(path, true);
 					Argus.Shared.SQT.Server.init_db(this.client_db);
+					this.setup.prepare();
 				}
 				OLLMrpc.rpc_register();
 				OLLMrpc.Daemon.rpc_register();

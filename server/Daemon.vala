@@ -57,9 +57,8 @@ namespace Argus.Server
 		 * by {@link OLLMrpc.Daemon.compare} at depth 2. The last
 		 * number can differ. A missing version is an older client.
 		 * A newer client on those two numbers is refused. An older
-		 * client is warned and still accepted. The reply value is
-		 * this server's version. An accepted hello on the app
-		 * socket stores that version on the agent row.
+		 * client is warned and still accepted. An accepted hello
+		 * on the app socket stores that version on the agent row.
 		 *
 		 * @param request inbound RPC
 		 * @param protocol client protocol number
@@ -70,8 +69,9 @@ namespace Argus.Server
 		{
 			var theirs = (version == null || version == "") ? "0.0.0" : version;
 			GLib.debug("hello %s %d %s", client, protocol, theirs);
-			var mine = new OLLMrpc.Daemon();
-			mine.version = Argus.VERSION;
+			var mine = new OLLMrpc.Daemon() {
+				version = Argus.VERSION
+			};
 			var notice = "ok";
 			var order = mine.compare(theirs, 2);
 			if (order < 0) {
@@ -95,9 +95,20 @@ namespace Argus.Server
 					action = "version"
 				});
 			}
+			var retval = OLLMrpc.val("o", mine);
+			// 0.1.149 is the first hello that returns an object.
+			// compare at depth 3 includes the patch, so an older
+			// client still reads a version string. Agents do too:
+			// they call get_string, even on a newer build.
+			var first_object = new OLLMrpc.Daemon() {
+				version = "0.1.149"
+			};
+			if (client == "argus-agent" || first_object.compare(theirs, 3) > 0) {
+				retval = OLLMrpc.val("s", mine.version);
+			}
 			request.reply(new OLLMrpc.Response() {
 				msg = notice,
-				retval = OLLMrpc.val("o", mine)
+				retval = retval
 			});
 		}
 
@@ -122,8 +133,9 @@ namespace Argus.Server
 		) {
 			var theirs = version == "" ? "0.0.0" : version;
 			GLib.debug("resume %s %d %s", client, protocol, theirs);
-			var mine = new OLLMrpc.Daemon();
-			mine.version = Argus.VERSION;
+			var mine = new OLLMrpc.Daemon() {
+				version = Argus.VERSION
+			};
 			var notice = "ok";
 			var order = mine.compare(theirs, 2);
 			if (order < 0) {

@@ -208,7 +208,7 @@ namespace Argus.Controller.Dialog
 			this.on_screen = true;
 		}
 
-		private void request_close()
+		internal void request_close()
 		{
 			this.can_close = true;
 #if ANDROID
@@ -258,7 +258,14 @@ namespace Argus.Controller.Dialog
 				}
 			}
 			this.servers = with_pem;
-			if (this.servers.size < 1 || this.adding) {
+			if (this.adding) {
+				this.connect_remote();
+				return;
+			}
+			if (this.servers.size < 1 && this.app.setup.open_unconfigured(this)) {
+				return;
+			}
+			if (this.servers.size < 1) {
 				this.connect_remote();
 				return;
 			}
