@@ -3,7 +3,7 @@
 
 ### User decisions required
 
-None.
+- 💩 Approve the North Pier Books inserts under **Proposed fix → Phase 2** before `controller/resources/demo-company.sql` is added.
 
 ### User reported
 
@@ -11,6 +11,7 @@ None.
 - 🔷 Provide a dummy scenario where the RPC calls are handled locally against a test database, without running a second process.
 - 🔷 Evaluate what would have to change in the API or RPC library to call something locally instead of relaying it to a server.
 - 🔷 Try the Phase 1 synthetic probe under `tests/` only. Build and test it without changing the main app.
+- 🔷 Phase 2 is a SQL file under resources, imported into the in-memory demo database on load. Propose the inserts in this report first.
 
 ### Success scenario
 

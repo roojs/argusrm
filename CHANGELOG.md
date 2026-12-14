@@ -8,6 +8,13 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.148] - Unreleased
+
+### Fixed
+
+- Narrow lists keep the columns that must stay, and one visible column uses the spare width. A machine's Monitors list leads with Status, then the check name, Edit, and Enabled.
+- A dropped management connection reconnects without returning to the Dashboard. The Dashboard is shown when that reconnect gives up. The server keeps the session, so the controller can resume it.
+
 ## [0.1.147] - Unreleased
 
 ### Added

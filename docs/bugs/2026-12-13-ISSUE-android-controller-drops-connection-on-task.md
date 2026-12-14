@@ -455,7 +455,6 @@ Held at your request. No fences written.
 - ℹ️ Argus-specific. OLLMchat's `ollmfilesd/SslConnection.vala` never tests the method name; `grep -c 'request.method == "RPC-Daemon'` is `0` there and `2` here.
 - ℹ️ `allow_request` returning false skips dispatch and sends nothing, so the client sees a dead socket, not an error.
 - ℹ️ Argus's `stop()` also records `last_connected`, calls `connection_lost`, and broadcasts `event.agent` action `disconnected`, so a refused first connect looks like a normal server-side drop in the log.
-- ℹ️ Separate report with the reasoning: `docs/bugs/2026-12-13-ISSUE-resume-cannot-start-a-new-connection.md`.
 
 #### Redial-hang chain, in the library source
 

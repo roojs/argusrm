@@ -19,7 +19,7 @@
         <meta:color type="primary" scheme_preference="dark">#1c71d8</meta:color>
       </meta:branding>
       <meta:releases>
-        <meta:release version="0.1.147" date="2026-12-13"/>
+        <meta:release version="0.1.148" date="2026-12-14"/>
       </meta:releases>
     </meta:component>
   </metainfo>

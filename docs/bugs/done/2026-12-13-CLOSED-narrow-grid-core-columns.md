@@ -1,5 +1,5 @@
 # Narrow grids count extra columns before the minimum set
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -39,7 +39,7 @@
 
 ### Codebase observed behavior
 
-- [`controller/tab/Base.vala`](../../controller/tab/Base.vala) `fit_columns` walks `menu_columns` once.
+- [`controller/tab/Base.vala`](../../../controller/tab/Base.vala) `fit_columns` walks `menu_columns` once.
   - A turned-off menu action is hidden and skipped.
   - A minimum column is shown, and its `fixed_width` is added to `used`, at the moment the walk reaches it.
   - Any other turned-on column is shown when `used + fixed_width` is within the scrolled window width.
@@ -54,16 +54,16 @@
 				}
 ```
 
-- [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala) keeps `pkgs-status`, `os-status`, and `computer-name`.
-- [`controller/resources/columns/system_info.csv`](../../controller/resources/columns/system_info.csv) turned-on widths, in file order, are S/W 36, OS 36, Logged in users 120, Hostname 160, Computer name 150.
+- [`controller/tab/Asset/SystemInfo.vala`](../../../controller/tab/Asset/SystemInfo.vala) keeps `pkgs-status`, `os-status`, and `computer-name`.
+- [`controller/resources/columns/system_info.csv`](../../../controller/resources/columns/system_info.csv) turned-on widths, in file order, are S/W 36, OS 36, Logged in users 120, Hostname 160, Computer name 150.
   - Hostname is tested while `used` is 72.
   - Computer name is forced on after Hostname has been accepted.
-- [`controller/tab/Asset/DebPackages.vala`](../../controller/tab/Asset/DebPackages.vala) keeps `name`, `max-version`, and `remove`.
-- [`controller/resources/columns/deb_packages.csv`](../../controller/resources/columns/deb_packages.csv) turned-on widths put Leaf 70 and Arch 90 before Max version 140 and Remove 48.
-- [`controller/tab/Asset/Programs.vala`](../../controller/tab/Asset/Programs.vala) keeps `name`, `publisher`, and `uninstall-count`.
-- [`controller/resources/columns/programs.csv`](../../controller/resources/columns/programs.csv) puts Flag 48 and Type 48 before Publisher 160 and Name 200.
-- [`controller/tab/Asset/RpmPackages.vala`](../../controller/tab/Asset/RpmPackages.vala) keeps `name` and `max-version`.
-- [`controller/resources/columns/rpm_packages.csv`](../../controller/resources/columns/rpm_packages.csv) puts Arch 90 between Name 180 and Max version 160.
+- [`controller/tab/Asset/DebPackages.vala`](../../../controller/tab/Asset/DebPackages.vala) keeps `name`, `max-version`, and `remove`.
+- [`controller/resources/columns/deb_packages.csv`](../../../controller/resources/columns/deb_packages.csv) turned-on widths put Leaf 70 and Arch 90 before Max version 140 and Remove 48.
+- [`controller/tab/Asset/Programs.vala`](../../../controller/tab/Asset/Programs.vala) keeps `name`, `publisher`, and `uninstall-count`.
+- [`controller/resources/columns/programs.csv`](../../../controller/resources/columns/programs.csv) puts Flag 48 and Type 48 before Publisher 160 and Name 200.
+- [`controller/tab/Asset/RpmPackages.vala`](../../../controller/tab/Asset/RpmPackages.vala) keeps `name` and `max-version`.
+- [`controller/resources/columns/rpm_packages.csv`](../../../controller/resources/columns/rpm_packages.csv) puts Arch 90 between Name 180 and Max version 160.
 - The same walk serves every tab that sets `core_columns`.
 
 ### Debugging
@@ -83,7 +83,7 @@ None yet.
 - **Why:** The running total grows as the walk meets each column.
   - A minimum column later in the file is still shown.
   - The grid is then wider than the width that was measured.
-- **Where:** [`controller/tab/Base.vala`](../../controller/tab/Base.vala) `fit_columns`.
+- **Where:** [`controller/tab/Base.vala`](../../../controller/tab/Base.vala) `fit_columns`.
   - The doc comment above the method.
   - After `var used = 0`, before the visibility loop.
   - The minimum-column branch inside that loop.
@@ -154,7 +154,7 @@ None yet.
 - ℹ️ `ninja -C .pixiewood/bin-aarch64 controller/libargus-controller.so` regenerated with Meson 1.7.0 and stopped at `controller/meson.build:61` (`Android requires Meson >= 1.8.0`). `build.ninja` was still present.
 - ✔️ `packaging/android/build-apk.sh` used Meson 1.12.1, compiled `tab_Base.c`, and wrote `.pixiewood/android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` (versionName 0.1.147, versionCode 1171).
 - ✔️ `adb -s emulator-5554 install -r` succeeded. `am start` brought `org.roojs.argusrm_controller/org.gtk.android.ToplevelActivity` up. The phone `SM_S9380` was left alone.
-- 🚫 `size_allocate` does not run. [`gtk/gtkwidget.h`](../../.pixiewood/pixie/include/gtk-4.0/gtk/gtkwidget.h) calls that vfunc only when the widget has no layout manager. {@link Adw.Bin} has one, so `fit_columns` never ran. The debug strings were in the installed library and never appeared in `cache/argusrm/controller.log`.
+- 🚫 `size_allocate` does not run. [`gtk/gtkwidget.h`](../../../.pixiewood/pixie/include/gtk-4.0/gtk/gtkwidget.h) calls that vfunc only when the widget has no layout manager. {@link Adw.Bin} has one, so `fit_columns` never ran. The debug strings were in the installed library and never appeared in `cache/argusrm/controller.log`.
 - ✔️ The fit runs from `map`, once. On `emulator-5554` the scrolled width was 412. Machines kept S/W, OS, Logged in users, and Computer name, and hid Hostname. Debian kept Name, Max version, and Remove, and hid Leaf.
 - ℹ️ Hostname is not the column that grows. It is hidden below 502px. Computer name is the last visible text column, so it takes the spare width when CPU brand is hidden.
 - ℹ️ Machine monitors now lead with Status, then Check, Edit, and Enabled. Those four are the core columns. `document-edit-symbolic.svg` is in the APK icon set.
