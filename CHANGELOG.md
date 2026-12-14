@@ -8,6 +8,12 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.150] - Unreleased
+
+### Added
+
+- Demo Mode is a company on Linux, Windows, and Android. Connecting opens the North Pier Books sample on this computer. Machine, software, script, installer, monitor, and task pages read that sample, so browsing them does not need a management server.
+
 ## [0.1.149] - Unreleased
 
 ### Fixed
