@@ -49,6 +49,55 @@ namespace Argus.Controller
 		}
 		public string host { get; set; default = ""; }
 		/**
+		 * Screen measurement for {@link is_narrow}.
+		 *
+		 * -1 has not been tested. 0 is a wide screen.
+		 * 1 is a narrow screen.
+		 */
+		private int cached_is_narrow { get; set; default = -1; }
+		/**
+		 * True when this window's screen is narrow.
+		 *
+		 * The first read measures the widest monitor.
+		 * Under 600 application pixels is narrow, the
+		 * same cut {@link Dialog.EditMonitor} uses.
+		 * Later reads use {@link cached_is_narrow}.
+		 * A phone is narrow. A tablet stays wide.
+		 */
+		public bool is_narrow {
+			get {
+				if (this.cached_is_narrow >= 0) {
+					return this.cached_is_narrow == 1;
+				}
+				var display = Gdk.Display.get_default();
+				if (display == null) {
+					return false;
+				}
+				var monitors = display.get_monitors();
+				var widest = 0;
+				var count = monitors.get_n_items();
+				for (var i = (uint) 0; i < count; i++) {
+					var monitor = (Gdk.Monitor) monitors.get_item(i);
+					var scale = monitor.scale;
+					if (scale < 1) {
+						scale = 1;
+					}
+					var logical = (int) (monitor.geometry.width / scale);
+					if (logical > widest) {
+						widest = logical;
+					}
+				}
+				if (widest < 1) {
+					return false;
+				}
+				this.cached_is_narrow = 0;
+				if (widest < 600) {
+					this.cached_is_narrow = 1;
+				}
+				return this.cached_is_narrow == 1;
+			}
+		}
+		/**
 		 * Sidebar places for this window.
 		 */
 		public TabList tabs;
@@ -97,6 +146,13 @@ namespace Argus.Controller
 		private uint connection_check_id = 0;
 		private bool reconnecting = false;
 		private bool was_connected = true;
+		/**
+		 * Drops a late ''Offering.is_bulk_open'' reply.
+		 *
+		 * Opening or stopping bulk registration increments
+		 * this. A reply from an older ask is ignored.
+		 */
+		public int bulk_stamp { get; set; default = 0; }
 		private bool closed = false;
 		private int64 next_reconnect = 0;
 
@@ -109,6 +165,7 @@ namespace Argus.Controller
 		{
 			Object(application: app);
 			this.app = app;
+			this.app.window = this;
 			this.set_default_size(480, 720);
 			this.unload();
 			this.close_request.connect(() => {
@@ -368,6 +425,9 @@ namespace Argus.Controller
 				pages.visible_child_name = key;
 				this.place_title = title;
 				this.content_title_label.label = "Argus RM Controller - " + title;
+				if (key == "registration") {
+					this.check_bulk_open();
+				}
 				if (!ready) {
 					ready = true;
 					return;
@@ -386,6 +446,45 @@ namespace Argus.Controller
 				this.app.db_changed(
 					notification.action,
 					notification.args.get(0).get_int());
+			});
+			this.check_bulk_open();
+		}
+
+		/**
+		 * Ask ''Offering.is_bulk_open'' and store the answer here.
+		 *
+		 * {@link Tab.Register.Agent.bulk_on} follows that reply. A failed
+		 * call leaves the flag unchanged. A newer ask, or a local open or
+		 * stop, drops a late reply.
+		 */
+		private void check_bulk_open()
+		{
+			if (this.closed || !this.app.rpc.connected) {
+				return;
+			}
+			this.bulk_stamp++;
+			var asked = this.bulk_stamp;
+			this.app.rpc.call.begin(new OLLMrpc.Request() {
+				method = "Offering.is_bulk_open"
+			}, (obj, res) => {
+				if (this.closed || asked != this.bulk_stamp) {
+					return;
+				}
+				OLLMrpc.Response opened;
+				try {
+					opened = this.app.rpc.call.end(res);
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+					return;
+				}
+				if (this.closed || asked != this.bulk_stamp) {
+					return;
+				}
+				if (opened.error != null) {
+					GLib.warning("%s", opened.error.message);
+					return;
+				}
+				this.register_page.bulk_on = opened.retval.get_boolean();
 			});
 		}
 
@@ -427,6 +526,9 @@ namespace Argus.Controller
 				this.title_label.css_classes = { "title", "offline-title" };
 			}
 			if (connected || rpc == null || this.reconnecting) {
+				if (connected && !this.was_connected) {
+					this.check_bulk_open();
+				}
 				if (connected) {
 					this.was_connected = true;
 				}

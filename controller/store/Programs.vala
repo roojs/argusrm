@@ -132,9 +132,13 @@ namespace Argus.Controller.Store
 		 *
 		 * Zero asks for every agent. An ''agent_id'' greater
 		 * than zero asks for that one machine. Both replies are
-		 * added up by source and name. The call passes ''since''
-		 * zero, so a deleted row stays out. The first reply fills
-		 * the list. A later reply replaces it.
+		 * added up by source and name. Service rows that share
+		 * a service key become one row. The per-user suffix is
+		 * dropped from the name that is shown. The kept name
+		 * matches the controller language when both were
+		 * collected. The call passes ''since'' zero, so a
+		 * deleted row stays out. The first reply fills the
+		 * list. A later reply replaces it.
 		 *
 		 * @param agent_id agent id, or zero for every agent
 		 */
@@ -174,7 +178,63 @@ namespace Argus.Controller.Store
 				if (response.retval.type().is_a(typeof(Gee.ArrayList))) {
 					listed = (Gee.ArrayList<Argus.Shared.OSQuery.Programs>) response.retval.get_object();
 				}
-				this.items = listed;
+				var want_translated = false;
+				var languages = GLib.Intl.get_language_names();
+				if (languages.length > 0 && languages[0].has_prefix("zh")) {
+					want_translated = true;
+				}
+				var folded = new Gee.ArrayList<Argus.Shared.OSQuery.Programs>();
+				var at = new Gee.HashMap<string, int>();
+				foreach (var row in listed) {
+					if (row.source != "service") {
+						folded.add(row);
+						continue;
+					}
+					var service_key = row.identifying_number;
+					var comma = service_key.index_of(",");
+					if (comma > 0) {
+						service_key = service_key.substring(0, comma);
+					}
+					if (GLib.Regex.match_simple("_[0-9a-fA-F]{5,}$", service_key)) {
+						service_key = service_key.substring(0, service_key.last_index_of("_"));
+					}
+					var shown = row.name;
+					if (GLib.Regex.match_simple("_[0-9a-fA-F]{5,}$", shown)) {
+						shown = shown.substring(0, shown.last_index_of("_"));
+					}
+					if (service_key == "") {
+						service_key = shown;
+					}
+					if (!at.has_key(service_key)) {
+						at.set(service_key, folded.size);
+						folded.add(row);
+						continue;
+					}
+					var have = folded.get(at.get(service_key));
+					have.installed = have.installed + row.installed;
+					have.uninstall_count = have.uninstall_count + row.uninstall_count;
+					var have_name = have.name;
+					if (GLib.Regex.match_simple("_[0-9a-fA-F]{5,}$", have_name)) {
+						have_name = have_name.substring(0, have_name.last_index_of("_"));
+					}
+					var have_ascii = GLib.Regex.match_simple("^[\\x00-\\x7F]*$", have_name);
+					var shown_ascii = GLib.Regex.match_simple("^[\\x00-\\x7F]*$", shown);
+					var have_matches = have_name != "" && want_translated != have_ascii;
+					var shown_matches = shown != "" && want_translated != shown_ascii;
+					if (shown_matches && !have_matches) {
+						row.installed = have.installed;
+						row.uninstall_count = have.uninstall_count;
+						if (row.rating == 0) {
+							row.rating = have.rating;
+						}
+						folded.set(at.get(service_key), row);
+						continue;
+					}
+					if (have.rating == 0) {
+						have.rating = row.rating;
+					}
+				}
+				this.items = folded;
 				this.busy = false;
 			});
 		}

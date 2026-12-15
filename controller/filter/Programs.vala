@@ -105,6 +105,9 @@ namespace Argus.Controller.Filters
 			if (query == "") {
 				return true;
 			}
+			if (row.view_name.down().contains(query)) {
+				return true;
+			}
 			if (row.name.down().contains(query)) {
 				return true;
 			}

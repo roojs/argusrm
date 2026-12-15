@@ -1,5 +1,7 @@
 Column header | Database name [JSON] | Visible | Width | Format | Sort
 
+Tree,tree,ON,48,tree,off
+Kind,kind,ON,48,machine-kind,ON
 
 Pkgs,pkgs-updated,off,110,date,ON
 S/W,pkgs-status,ON,36,status,off

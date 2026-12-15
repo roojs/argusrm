@@ -22,7 +22,10 @@ namespace Argus.Controller.Tab
 	 * Dashboard page.
 	 *
 	 * Shows the logo, the company, the counts, and links to the
-	 * other places. A short window scrolls this page. The
+	 * other places. While bulk registration is open, a red
+	 * square sits first and names how many machines are waiting
+	 * to be approved. A narrow window wraps that extra square
+	 * onto a third row. A short window scrolls this page. The
 	 * header stays put. While the server connection is down,
 	 * {@link reconnect} sits at the bottom.
 	 * {@link Argus.Controller.Window} switches the right-hand page
@@ -61,6 +64,20 @@ namespace Argus.Controller.Tab
 		 * {@link fill} copies {@link SQT.Server.hint}.
 		 */
 		public Gtk.Label hint;
+		/**
+		 * First square while bulk registration is open.
+		 *
+		 * Hidden while that registration is stopped, so the
+		 * other squares stay on two rows on a narrow window.
+		 */
+		public Gtk.FlowBoxChild bulk_child;
+		/**
+		 * Machines waiting to be approved.
+		 *
+		 * The window copies the pending queue size here when
+		 * that queue changes and when bulk registration opens.
+		 */
+		public Gtk.Label bulk_count;
 		public Gtk.Label assets_count;
 		public Gtk.Label updates_count;
 		public Gtk.Label critical_count;
@@ -174,6 +191,38 @@ namespace Argus.Controller.Tab
 				margin_start = 12,
 				margin_end = 12
 			};
+			var bulk_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
+				halign = Gtk.Align.CENTER,
+				valign = Gtk.Align.CENTER
+			};
+			bulk_box.append(new Gtk.Label("Bulk registration active") {
+				halign = Gtk.Align.CENTER,
+				justify = Gtk.Justification.CENTER,
+				wrap = true,
+				max_width_chars = 14,
+				cursor = pointer
+			});
+			this.bulk_count = new Gtk.Label("0") {
+				halign = Gtk.Align.CENTER,
+				css_classes = { "dashboard-count" }
+			};
+			this.bulk_count.cursor = pointer;
+			bulk_box.append(this.bulk_count);
+			bulk_box.cursor = pointer;
+			var bulk = new Gtk.Button() {
+				child = bulk_box,
+				width_request = 148,
+				height_request = 148,
+				css_classes = { "dashboard-tile", "tile-hot" },
+				cursor = pointer
+			};
+			bulk.clicked.connect(() => {
+				this.window.tabs.select_key("registration");
+				this.window.register_page.focus_pending();
+			});
+			flow.append(bulk);
+			this.bulk_child = (!) flow.get_child_at_index(0);
+			this.bulk_child.visible = false;
 			var assets_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
 				halign = Gtk.Align.CENTER,
 				valign = Gtk.Align.CENTER

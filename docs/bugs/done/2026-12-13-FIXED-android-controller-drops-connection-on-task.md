@@ -1,10 +1,10 @@
 # The Android controller drops its server connection and falls back to the Dashboard
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
-- 💩 Should the controller run an Android foreground service to keep the socket open? It is the only change that stops the drop rather than surviving it, but it shows a permanent notification while the app is open. Held at your request; not blocking the work below.
+- Closed without a foreground service. The applied reconnect is the fix. A permanent notification stays out.
 
 ### User reported
 
@@ -417,9 +417,9 @@ None. No instrumentation was added.
 - The method is `server/Daemon.vala`.
 ```
 
-#### ⏳ Phase 5 — Android foreground service (held)
+#### Phase 5 — Android foreground service (left out)
 
-Held at your request. No fences written.
+Closed 2026-12-15 without this phase. No fences written.
 
 - ℹ️ A foreground service with a `PARTIAL_WAKE_LOCK` is the only change that stops Android freezing the process, so it is the only thing that stops the drop rather than surviving it.
 - ℹ️ OLLMchat ships a working version to port: `android/PartialWakeLock.java`, `android/StreamingForegroundService.java`, `android/StreamingForeground.java`, `ollmapp/android/android-partial-wake-lock.c`.
@@ -427,6 +427,8 @@ Held at your request. No fences written.
 - 💩 Needs `POST_NOTIFICATIONS` on API 33+ and shows a permanent notification while the app is open.
 
 ### LLM
+
+- ✅ 2026-12-15: User confirmed the reconnect work. The foreground service stays out.
 
 #### What the measurements showed
 
@@ -479,7 +481,7 @@ Held at your request. No fences written.
 
 - ℹ️ `allow_reconnect` already holds in-flight calls and replays them after a successful redial: `socket_lost` moves `pending` into `held`, and on success sets `sent = false`, re-adds them and calls `send_head`. A `Task.submit` outstanding at the drop is retried by the library.
 - ℹ️ So no signature change and no new argument are needed for the common case.
-- ⏳ Open risk: the replay can duplicate. `Task.submit` is not idempotent, and the library cannot tell whether the server executed it before the socket died. That needs an idempotency key, to be taken up after the duplicate is observed or ruled out.
+- ℹ️ Known risk left when the report closed: the replay can duplicate. `Task.submit` is not idempotent, and the library cannot tell whether the server executed it before the socket died.
 - 🔷 The "ideally it should not disconnect at all" half of the request is Phase 5.
 
 #### Server socket timeout, nothing proposed
@@ -491,7 +493,7 @@ Held at your request. No fences written.
 #### Verification
 
 - ✔️ `controller/argusrm-controller` and `server/argusrm-server` both build and link against the installed ocrpc 1.4.26 with all four phases in.
-- ⏳ No end-to-end test. `registration-local-login` and `registration-certificate` both refuse to run without root, and they are the only tests that open a real TLS management socket.
+- ℹ️ No end-to-end test when the report closed. `registration-local-login` and `registration-certificate` both refuse to run without root, and they are the only tests that open a real TLS management socket.
 - ℹ️ Two warnings any attempt will hit: `register_alias` throws `GLib.Error` unhandled, matching 37 existing `OLLMrpc.Bin.register` call sites; and `public static new void rpc_register()` is required because it hides the base method.
 - ℹ️ Pre-existing, not caused by this: `monitoring-issues-rpc` aborts at `monitoring-issues.vala:339` on a clean tree too.
 

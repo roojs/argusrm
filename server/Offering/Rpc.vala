@@ -90,6 +90,7 @@ namespace Argus.Server.Offering
 				"status", "",
 				"ping", "",
 				"has_argusrm_dns", "",
+				"is_bulk_open", "",
 				"accept", "ai",
 				"reject", "ai"
 			);
@@ -119,6 +120,26 @@ namespace Argus.Server.Offering
 			}
 			request.reply(new OLLMrpc.Response() {
 				retval = OLLMrpc.val("b", ready)
+			});
+		}
+
+		/**
+		 * Whether the bulk registration broadcast is up.
+		 *
+		 * True while the desk is open for many machines.
+		 * False during a PIN window, after bulk registration
+		 * is stopped, and while the desk is closed. The desk
+		 * does not change.
+		 *
+		 * @param request controller RPC
+		 */
+		public void is_bulk_open(OLLMrpc.Request request)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			request.reply(new OLLMrpc.Response() {
+				retval = OLLMrpc.val("b", this.network.pending && !this.network.polling)
 			});
 		}
 
@@ -266,7 +287,10 @@ namespace Argus.Server.Offering
 		 * ''pending'' false closes the PIN window.
 		 * ''pending'' true rejects every waiting machine,
 		 * withdraws the broadcast, and leaves the
-		 * registration socket up.
+		 * registration socket up. Two seconds later,
+		 * while bulk registration is still stopped,
+		 * every controller hears ''event.pair'' action
+		 * ''closed''.
 		 *
 		 * @param request controller RPC
 		 * @param pending true for bulk registration
@@ -300,6 +324,16 @@ namespace Argus.Server.Offering
 			net.update_bulk(DeskState.POLLING);
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
+			});
+			GLib.Timeout.add_seconds(2, () => {
+				if (net.pending && !net.polling) {
+					return false;
+				}
+				this.app.broadcast(new OLLMrpc.Notification() {
+					method = "event.pair",
+					action = "closed"
+				});
+				return false;
 			});
 		}
 

@@ -132,10 +132,13 @@ namespace Argus.Controller.Tab.Register
 
 		/**
 		 * Show the Pending subtab.
+		 *
+		 * An empty queue stays on Current unless bulk
+		 * registration is still open.
 		 */
 		public void focus_pending()
 		{
-			if (this.pending.queue.store.get_n_items() < 1) {
+			if (this.pending.queue.store.get_n_items() < 1 && !this.bulk_on) {
 				return;
 			}
 			this.pages.visible_child_name = "pending";

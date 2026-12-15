@@ -46,6 +46,9 @@ namespace Argus.Controller
 	 * Controller open {@link Dialog.Pairing}. Bulk registration
 	 * is for agents. It hides that button and shows Pending,
 	 * where bulk registration is stopped.
+	 * A controller asks ''Offering.is_bulk_open'' when the window
+	 * opens, when the connection returns, and when that page
+	 * is selected. The reply shows or hides the same controls.
 	 *
 	 * == Example ==
 	 *
@@ -64,6 +67,14 @@ namespace Argus.Controller
 			get; set; default = new Argus.Shared.Register();
 		}
 		public string host { get; set; default = ""; }
+		/**
+		 * True when this window's screen is narrow.
+		 *
+		 * The desktop window is never narrow, so the wide
+		 * column files are always used. The Android window
+		 * measures its screen.
+		 */
+		public bool is_narrow { get { return false; } }
 		/**
 		 * Sidebar places for this window.
 		 */
@@ -117,6 +128,13 @@ namespace Argus.Controller
 		private uint connection_check_id = 0;
 		private bool reconnecting = false;
 		private bool was_connected = true;
+		/**
+		 * Drops a late ''Offering.is_bulk_open'' reply.
+		 *
+		 * Opening or stopping bulk registration increments
+		 * this. A reply from an older ask is ignored.
+		 */
+		public int bulk_stamp { get; set; default = 0; }
 		private bool told_offline = false;
 		private bool told_wait = false;
 		private bool closed = false;
@@ -139,6 +157,7 @@ namespace Argus.Controller
 			this.app = app;
 			this.server = server;
 			this.host = host;
+			this.app.window = this;
 			this.title = "Argus RM Controller " + Argus.VERSION;
 			this.set_default_size(1152, 640);
 			var header = new Adw.HeaderBar();
@@ -290,6 +309,15 @@ namespace Argus.Controller
 				this.tabs.select_registration();
 				this.register_page.focus_pending();
 			});
+			this.register_page.notify["bulk-on"].connect(() => {
+				this.dashboard.bulk_child.visible = this.register_page.bulk_on;
+				this.dashboard.bulk_count.label =
+					this.register_page.pending.queue.store.get_n_items().to_string();
+			});
+			this.register_page.pending.queue.store.items_changed.connect(() => {
+				this.dashboard.bulk_count.label =
+					this.register_page.pending.queue.store.get_n_items().to_string();
+			});
 			this.rdp = new Tab.Rdp(this);
 			pages.add_named(this.rdp, "rdp");
 			var sidebar_page = new Adw.NavigationPage(sidebar_bar, "Argus RM Controller");
@@ -300,6 +328,9 @@ namespace Argus.Controller
 				this.place_title = title;
 				this.content_title_label.label = "Argus RM Controller - " + title;
 				content_page.title = this.content_title_label.label;
+				if (key == "registration") {
+					this.check_bulk_open();
+				}
 			});
 			pages.visible_child_name = tabs.keys[0];
 			var split = new Adw.NavigationSplitView() {
@@ -334,6 +365,45 @@ namespace Argus.Controller
 				this.app.db_changed(
 					notification.action,
 					notification.args.get(0).get_int());
+			});
+			this.check_bulk_open();
+		}
+
+		/**
+		 * Ask ''Offering.is_bulk_open'' and store the answer here.
+		 *
+		 * {@link Tab.Register.Agent.bulk_on} follows that reply. A failed
+		 * call leaves the flag unchanged. A newer ask, or a local open or
+		 * stop, drops a late reply.
+		 */
+		private void check_bulk_open()
+		{
+			if (this.closed || !this.app.rpc.connected) {
+				return;
+			}
+			this.bulk_stamp++;
+			var asked = this.bulk_stamp;
+			this.app.rpc.call.begin(new OLLMrpc.Request() {
+				method = "Offering.is_bulk_open"
+			}, (obj, res) => {
+				if (this.closed || asked != this.bulk_stamp) {
+					return;
+				}
+				OLLMrpc.Response opened;
+				try {
+					opened = this.app.rpc.call.end(res);
+				} catch (GLib.Error e) {
+					GLib.warning("%s", e.message);
+					return;
+				}
+				if (this.closed || asked != this.bulk_stamp) {
+					return;
+				}
+				if (opened.error != null) {
+					GLib.warning("%s", opened.error.message);
+					return;
+				}
+				this.register_page.bulk_on = opened.retval.get_boolean();
 			});
 		}
 
@@ -392,6 +462,9 @@ namespace Argus.Controller
 				}
 			}
 			if (connected || rpc == null || this.reconnecting) {
+				if (connected && !this.was_connected) {
+					this.check_bulk_open();
+				}
 				if (connected) {
 					this.was_connected = true;
 				}

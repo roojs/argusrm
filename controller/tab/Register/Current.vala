@@ -297,6 +297,7 @@ namespace Argus.Controller.Tab.Register
 				this.bulk_registration.sensitive = true;
 				this.agent_registration.sensitive = true;
 				this.controller_registration.sensitive = true;
+				this.window.bulk_stamp++;
 				this.window.register_page.bulk_on = true;
 				return;
 			}

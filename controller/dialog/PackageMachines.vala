@@ -23,18 +23,21 @@ namespace Argus.Controller.Dialog
 	 *
 	 * A double-click or a long press on a Software grid opens this.
 	 * The grid is {@link Argus.Controller.Store.PackageMachines}.
-	 * Search filters by machine name or logged-in user. A green
-	 * version is up to date. A red version has an update waiting.
-	 * Hold the trash icon to uninstall that machine: Debian opens
-	 * {@link AptDepends}, and Windows queues the uninstall command.
-	 * Update available and Upgrade all sit at the bottom left when
-	 * a red version is waiting. Each queues that script for every
-	 * machine in that state. Cancel closes the dialog.
+	 * The title is Installation status. The package name sits
+	 * under that title. Search filters by machine name or
+	 * logged-in user. A green version is up to date. A red
+	 * version has an update waiting. Hold the trash icon to
+	 * uninstall that machine: Debian opens {@link AptDepends},
+	 * and Windows queues the uninstall command. The close button
+	 * is the header. A narrow screen hides the logged-in users
+	 * column and halves the version column, so the list stays
+	 * inside the screen. A script cannot take the package
+	 * name, so this dialog does not queue an update or an upgrade.
 	 *
 	 * == Example ==
 	 *
 	 * {{{
-	 * var dialog = new Argus.Controller.Dialog.PackageMachines(app, "deb");
+	 * var dialog = new Argus.Controller.Dialog.PackageMachines(window, "deb");
 	 * dialog.open(window, "bash");
 	 * }}}
 	 */
@@ -50,8 +53,7 @@ namespace Argus.Controller.Dialog
 		private string package_name = "";
 		private Gtk.ColumnViewColumn machines_column;
 		private Gtk.SearchEntry search;
-		private Gtk.Button update;
-		private Gtk.Button upgrade;
+		private Gtk.Label package_label;
 		private Gtk.Label empty_label;
 		private Gtk.Stack body;
 		/**
@@ -60,17 +62,22 @@ namespace Argus.Controller.Dialog
 		public bool showing { get; private set; default = false; }
 
 		/**
-		 * @param app the controller process
+		 * @param window the controller window this dialog belongs to
 		 * @param kind ''deb'', ''rpm'', or ''programs''
 		 */
-		public PackageMachines(Argus.Controller.Application app, string kind)
+		public PackageMachines(Argus.Controller.Window window, string kind)
 		{
-			Object(title: "Machines", content_width: 880, content_height: 520);
-			this.app = app;
+			Object(
+				title: "Installation status",
+				content_width: 880,
+				content_height: 520,
+				can_close: true
+			);
+			this.app = window.app;
 			this.kind = kind;
-			this.store = new Argus.Controller.Store.PackageMachines(app);
-			this.tasks = new Argus.Controller.Store.TaskTarget(app);
-			this.depends = new Argus.Controller.Dialog.AptDepends(app);
+			this.store = new Argus.Controller.Store.PackageMachines(window.app);
+			this.tasks = new Argus.Controller.Store.TaskTarget(window.app);
+			this.depends = new Argus.Controller.Dialog.AptDepends(window.app);
 			this.filter = new Argus.Controller.Filters.PackageMachines();
 			var listed = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
@@ -128,19 +135,24 @@ namespace Argus.Controller.Dialog
 			});
 			var users_expr = new Gtk.PropertyExpression(
 				typeof(Argus.Shared.SQV.PackageMachine), null, "logged-in-users");
-			grid.append_column(new Gtk.ColumnViewColumn("Logged in users", users) {
+			var users_column = new Gtk.ColumnViewColumn("Logged in users", users) {
 				fixed_width = 160,
 				resizable = true,
 				sorter = new Gtk.StringSorter(users_expr) {
 					ignore_case = true
 				}
-			});
+			};
+			if (window.is_narrow) {
+				users_column.visible = false;
+			}
+			grid.append_column(users_column);
 			var versions = new Gtk.SignalListItemFactory();
 			versions.setup.connect((obj) => {
 				var item = (Gtk.ListItem) obj;
 				item.child = new Gtk.Label("") {
 					xalign = 0,
-					width_request = 180
+					hexpand = true,
+					ellipsize = Pango.EllipsizeMode.END
 				};
 			});
 			versions.bind.connect((obj) => {
@@ -160,8 +172,12 @@ namespace Argus.Controller.Dialog
 			});
 			var version_expr = new Gtk.PropertyExpression(
 				typeof(Argus.Shared.SQV.PackageMachine), null, "version");
+			var version_width = 180;
+			if (window.is_narrow) {
+				version_width = 90;
+			}
 			grid.append_column(new Gtk.ColumnViewColumn("Version", versions) {
-				fixed_width = 180,
+				fixed_width = version_width,
 				resizable = true,
 				sorter = new Gtk.StringSorter(version_expr) {
 					ignore_case = true
@@ -239,101 +255,52 @@ namespace Argus.Controller.Dialog
 				transition_type = Gtk.StackTransitionType.NONE
 			};
 			this.body.add_named(wait, "wait");
-			this.body.add_named(new Gtk.ScrolledWindow() {
+			var scroll = new Gtk.ScrolledWindow() {
 				child = grid,
 				hexpand = true,
 				vexpand = true,
-				min_content_height = 240
-			}, "list");
+				min_content_height = 240,
+				propagate_natural_width = false
+			};
+			if (window.is_narrow) {
+				scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
+			}
+			this.body.add_named(scroll, "list");
 			this.body.add_named(this.empty_label, "empty");
-			var cancel = new Gtk.Button.with_label("Cancel");
-			this.update = new Gtk.Button.with_label("Update available") {
-				halign = Gtk.Align.START,
-				visible = false
+			this.package_label = new Gtk.Label("") {
+				xalign = 0,
+				ellipsize = Pango.EllipsizeMode.END,
+				css_classes = { "title-2" }
 			};
-			this.upgrade = new Gtk.Button.with_label("Upgrade all") {
-				halign = Gtk.Align.START,
-				visible = false
-			};
-			var actions = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12);
-			actions.append(this.update);
-			actions.append(this.upgrade);
-			actions.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-				hexpand = true
-			});
-			actions.append(cancel);
 			var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 12) {
 				margin_top = 16,
 				margin_bottom = 16,
 				margin_start = 16,
 				margin_end = 16
 			};
+			box.append(this.package_label);
 			box.append(this.search);
 			box.append(this.body);
-			box.append(actions);
 			this.toasts = new Adw.ToastOverlay() {
 				child = box
 			};
 			this.child = this.toasts;
-			cancel.clicked.connect(() => {
-				this.close();
-			});
-			this.update.clicked.connect(() => {
-				var ids = new Gee.ArrayList<int32>();
-				foreach (var row in this.store.items) {
-					if (row.update_since < 1) {
-						continue;
-					}
-					ids.add((int32) row.agent_id);
-				}
-				if (this.kind == "deb") {
-					this.tasks.run_script("linux", "apt", "update", ids);
-					return;
-				}
-				if (this.kind == "rpm") {
-					this.tasks.run_script("linux", "dnf", "update", ids);
-				}
-			});
-			this.upgrade.clicked.connect(() => {
-				var ids = new Gee.ArrayList<int32>();
-				foreach (var row in this.store.items) {
-					if (row.update_since < 1) {
-						continue;
-					}
-					ids.add((int32) row.agent_id);
-				}
-				if (this.kind == "deb") {
-					this.tasks.run_script("linux", "apt", "upgrade", ids);
-					return;
-				}
-				if (this.kind == "rpm") {
-					this.tasks.run_script("linux", "dnf", "upgrade", ids);
-				}
-			});
 			this.search.search_changed.connect(() => {
 				this.filter.search = this.search.text;
 			});
 			this.store.notify["busy"].connect(() => {
 				if (this.store.busy) {
-					this.update.visible = false;
-					this.upgrade.visible = false;
 					this.body.visible_child_name = "wait";
 					return;
 				}
-				var any = false;
-				if (this.kind == "deb" || this.kind == "rpm") {
-					foreach (var row in this.store.items) {
-						if (row.update_since > 0) {
-							any = true;
-							break;
-						}
-					}
+				if (window.is_narrow) {
+					this.machines_column.title = "Machine";
 				}
-				this.update.visible = any;
-				this.upgrade.visible = any;
-				this.machines_column.title = "Installed on these machines";
-				if (this.store.get_n_items() == 1) {
-					this.machines_column.title = "Installed on this machine";
+				if (!window.is_narrow) {
+					this.machines_column.title = "Installed on these machines";
+					if (this.store.get_n_items() == 1) {
+						this.machines_column.title = "Installed on this machine";
+					}
 				}
 				if (this.store.empty) {
 					this.body.visible_child_name = "empty";
@@ -381,11 +348,10 @@ namespace Argus.Controller.Dialog
 				return;
 			}
 			this.package_name = name;
-			this.title = name;
+			this.title = "Installation status";
+			this.package_label.label = name;
 			this.search.text = "";
 			this.filter.search = "";
-			this.update.visible = false;
-			this.upgrade.visible = false;
 			this.showing = true;
 			this.present(parent);
 			this.store.load(name, this.kind);

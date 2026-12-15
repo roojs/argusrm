@@ -1,0 +1,5 @@
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+Flag,rating,ON,40,rating,ON
+Name,view-name,ON,160,text,ON
+Version,version,ON,80,text,ON

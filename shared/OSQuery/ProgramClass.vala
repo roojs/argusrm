@@ -105,7 +105,10 @@ namespace Argus.Shared.OSQuery
 			/**
 			 * Symbolic icon for this category.
 			 *
-			 * No category is an empty string, which clears the flag.
+			 * System, Unknown, and Bad are icons shipped with the
+			 * controller. Keep uses the select icon. The same names
+			 * are used on every platform. No category is an empty
+			 * string, which clears the flag.
 			 *
 			 * @return an icon name, or an empty string
 			 */
@@ -113,13 +116,13 @@ namespace Argus.Shared.OSQuery
 			{
 				switch (this) {
 					case SYSTEM:
-						return "applications-system-symbolic";
+						return "argus-program-system-symbolic";
 					case INSTALLED:
 						return "object-select-symbolic";
 					case UNKNOWN:
-						return "weather-clear-symbolic";
+						return "argus-program-unknown-symbolic";
 					case BAD:
-						return "face-devilish-symbolic";
+						return "argus-program-bad-symbolic";
 					default:
 						return "";
 				}

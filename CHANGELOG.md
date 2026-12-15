@@ -8,6 +8,32 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.152] - Unreleased
+
+### Added
+
+- The dashboard shows a red Bulk registration active square while bulk registration is open. The number is machines waiting to be approved. A narrow window wraps that square onto a third row. Stopping bulk registration hides it.
+- The Machines list is a tree. Expanding a host shows the LXC containers that run on it. A container whose host is not in the list stays on the top level. Kind is an icon: LXC and a virtual machine use the addon icon, and a computer has none.
+- The server keeps a dated copy of its database. Once a day it writes a year file, a month file, and a day file under backups. When the next month starts, the previous month's day folder is removed. There is no restore page.
+
+### Changed
+
+- The Windows Software spreadsheet writes X in a machine column when that program is installed and has no version. Services and startup items use that mark.
+- The Windows Software spreadsheet, the Software list, and the machine Windows list put one row per Windows service. The per-user suffix is dropped. The name follows the controller language: Chinese on a Chinese controller, English on any other. A language that was not collected stays as the name that was.
+- A narrow Software list and machine Windows list show the category flag. System, Unknown, and Bad use the same shipped icons on every platform. Keep uses the select icon.
+- The Windows Software spreadsheet file name starts with the company name. An empty company name uses the name the server was registered under.
+- The Windows Software spreadsheet has a Manufacturer column after Source. It lists the publishers stored for that program.
+
+### Fixed
+
+- A second controller asks whether bulk registration is open when its window opens, when the connection returns, and when it opens the registration page. The stop button and the dashboard square follow that answer.
+- Two seconds after bulk registration stops, the other controllers hide that stop button and the dashboard square. The controller that stopped it already cleared its own screen and ignores the notice.
+- The Update Upgrade dialog names each machine by its computer name. An empty computer name uses the hostname, then the local hostname, then the agent id.
+- A narrow screen shows A or C in a thin Kind column, and Connected is half its previous width. A wide screen keeps Agent and Controller. The hostname column narrows so the grid stays within the screen.
+- On a narrow screen, Active Issues uses a thinner status column and a slightly narrower machine column. Status output ellipsizes, and the grid stays within the screen width.
+- The package machines dialog is titled Installation status and closes from the header. It no longer offers Update available or Upgrade all, because a script cannot take the package name. A narrow screen hides logged-in users and uses a narrower version column.
+- The Machines filter bar button is Upgrade. It opens the same package dialog.
+
 ## [0.1.151] - Unreleased
 
 ### Added

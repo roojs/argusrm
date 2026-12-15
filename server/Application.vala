@@ -109,6 +109,11 @@ namespace Argus.Server
 		public Apt.CatalogRefresh catalog_refresh { get; private set; }
 
 		/**
+		 * Dated copies of the in-memory database.
+		 */
+		public BackupDB backup_db { get; private set; }
+
+		/**
 		 * Unix socket the controller uses for management RPC.
 		 */
 		public OLLMrpc.Transport.SocketListen listen { get; private set; }
@@ -229,6 +234,7 @@ namespace Argus.Server
 			this.scheduler.start();
 			this.os_update.start();
 			this.catalog_refresh.start();
+			this.backup_db.start();
 			GLib.debug("staying up");
 		}
 
@@ -356,6 +362,7 @@ namespace Argus.Server
 			this.scheduler = new SQT.Scheduler(this);
 			this.os_update = new OsUpdate(this);
 			this.catalog_refresh = new Apt.CatalogRefresh(this);
+			this.backup_db = new BackupDB(this);
 			this.listen = new OLLMrpc.Transport.SocketListen(
 				GLib.Path.build_filename(data_dir, "argus.sock")) {
 				live_handles = true

@@ -1,5 +1,5 @@
 # Android demo answers sample calls on the local database
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -750,6 +750,7 @@ Inside the Android `sources += files(` list, after `android/Demo/Session.vala`.
 
 ### LLM
 
+- ✅ 2026-12-15: User confirmed closed.
 - ℹ️ 2026-12-14: Split from 2026-12-13-CLOSED-android-offline-demo.md. That report is the boot path. This report is the calls.
 - ✔️ 2026-12-14: Phase 1 applied. `controller/Demo/Rows.vala` answers the sample calls. `Session` stores the demo database and switches on the method. `Setup` passes `this.database`.
 - ✔️ 2026-12-14: Phase 2 applied. Demo Mode is a Companies row and a startup choice on Linux and Windows. Session and Rows are shared. Android Setup still opens that company when nothing is saved.

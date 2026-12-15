@@ -67,6 +67,60 @@ namespace Argus.Controller.Store
 		public bool busy { get; private set; default = false; }
 
 		/**
+		 * Rows keyed by agent id.
+		 *
+		 * The key is ''(int) agent_id''. Filled when {@link load} sets {@link items}.
+		 */
+		public Gee.HashMap<int, Argus.Shared.OSQuery.SystemInfo> by_id {
+			get; private set;
+			default = new Gee.HashMap<int, Argus.Shared.OSQuery.SystemInfo>();
+		}
+
+		/**
+		 * Containers keyed by the parent agent id.
+		 *
+		 * The key is ''(int) parent_id''. The list is already the child rows.
+		 * Expand returns that list. Filled when {@link load} sets {@link items}.
+		 */
+		public Gee.HashMap<int, GLib.ListStore> children {
+			get; private set;
+			default = new Gee.HashMap<int, GLib.ListStore>();
+		}
+
+		/**
+		 * Top-level rows for the tree.
+		 *
+		 * A row whose parent is in {@link by_id} is left out.
+		 * Filled when {@link load} sets {@link items}.
+		 */
+		public GLib.ListStore roots {
+			get; private set;
+			default = new GLib.ListStore(typeof(Argus.Shared.OSQuery.SystemInfo));
+		}
+
+		/**
+		 * Where each id was appended.
+		 *
+		 * ''0'' is {@link roots}. Any other value is that
+		 * parent's list in {@link children}. A hidden row
+		 * keeps its old entry.
+		 */
+		private Gee.HashMap<int, int> place {
+			get; set;
+			default = new Gee.HashMap<int, int>();
+		}
+
+		/**
+		 * Hides a row whose ''deleted_dt'' is set.
+		 *
+		 * The tree watches this. {@link load} calls
+		 * {@link Gtk.Filter.changed} after the flags are written.
+		 */
+		public Gtk.CustomFilter live {
+			get; private set;
+		}
+
+		/**
 		 * The list call failed.
 		 *
 		 * @param heading short title for the notice
@@ -81,6 +135,10 @@ namespace Argus.Controller.Store
 		{
 			Object();
 			this.app = app;
+			this.live = new Gtk.CustomFilter((item) => {
+				var row = (Argus.Shared.OSQuery.SystemInfo) item;
+				return row.deleted_dt == 0;
+			});
 		}
 
 		/**
@@ -118,9 +176,14 @@ namespace Argus.Controller.Store
 		 *
 		 * The call asks for the joined ''os_version'' columns
 		 * and the distinct logged-in users.
-		 * The reply replaces the list. A newer call drops a reply
-		 * that is still waiting. An empty list is omitted on the
-		 * wire, so an unset return is no rows.
+		 * The reply replaces the flat list.
+		 * Containers are filed first, then new hosts, so a host's
+		 * arrow is known on the first insert.
+		 * An id the reply left out stays in its list with
+		 * ''deleted_dt'' set. The tree hides that row.
+		 * A newer call drops a reply that is still waiting.
+		 * An empty list is omitted on the wire, so an unset return
+		 * is no rows.
 		 */
 		public void load()
 		{
@@ -151,6 +214,67 @@ namespace Argus.Controller.Store
 				if (response.retval.type().is_a(typeof(Gee.ArrayList))) {
 					listed = (Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>) response.retval.get_object();
 				}
+				var seen = new Gee.HashMap<int, bool>();
+				var guests = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
+				var fresh = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
+				var now = (int) new GLib.DateTime.now_utc().to_unix();
+				foreach (var row in listed) {
+					if (row.agent_id == 0) {
+						continue;
+					}
+					var id = (int) row.agent_id;
+					seen.set(id, true);
+					if (row.parent_id != 0) {
+						guests.add(row);
+						continue;
+					}
+					if (!this.by_id.has_key(id) || this.place.get(id) != 0) {
+						if (this.by_id.has_key(id)) {
+							this.by_id.get(id).deleted_dt = now;
+						}
+						fresh.add(row);
+						continue;
+					}
+					this.by_id.get(id).copy_from(row, {});
+				}
+				foreach (var row in guests) {
+					var id = (int) row.agent_id;
+					var parent = (int) row.parent_id;
+					if (!seen.has_key(parent)) {
+						parent = 0;
+					}
+					if (this.by_id.has_key(id) && this.place.get(id) == parent) {
+						this.by_id.get(id).copy_from(row, {});
+						continue;
+					}
+					if (this.by_id.has_key(id)) {
+						this.by_id.get(id).deleted_dt = now;
+					}
+					this.by_id.set(id, row);
+					this.place.set(id, parent);
+					if (parent == 0) {
+						this.roots.append(row);
+						continue;
+					}
+					if (!this.children.has_key(parent)) {
+						this.children.set(parent,
+							new GLib.ListStore(typeof(Argus.Shared.OSQuery.SystemInfo)));
+					}
+					((GLib.ListStore) this.children.get(parent)).append(row);
+				}
+				foreach (var row in fresh) {
+					var id = (int) row.agent_id;
+					this.by_id.set(id, row);
+					this.place.set(id, 0);
+					this.roots.append(row);
+				}
+				foreach (var id in this.by_id.keys) {
+					if (seen.has_key(id)) {
+						continue;
+					}
+					this.by_id.get(id).deleted_dt = now;
+				}
+				this.live.changed(Gtk.FilterChange.DIFFERENT);
 				this.items = listed;
 				this.busy = false;
 			});

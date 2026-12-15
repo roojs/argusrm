@@ -2495,6 +2495,19 @@ WHERE
 		}
 
 		/**
+		 * ''Offering.is_bulk_open''.
+		 *
+		 * @return false. The sample company is not registering
+		 */
+		public OLLMrpc.Response offering_bulk()
+		{
+			return new OLLMrpc.Response() {
+				msg = "ok",
+				retval = OLLMrpc.val("b", false)
+			};
+		}
+
+		/**
 		 * ''Offering.open''.
 		 *
 		 * @return the bind failure the registration page already shows

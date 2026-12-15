@@ -739,6 +739,26 @@ namespace Argus.Shared.OSQuery
 		 */
 		public string source { get; set; default = ""; }
 		public string name { get; set; default = ""; }
+		/**
+		 * Name shown on the Software list and the machine list.
+		 *
+		 * A ''view_'' getter is not stored. A program uses
+		 * {@link name}. A service drops the per-user suffix, the
+		 * underscore and hex id Windows appends. The category
+		 * key stays {@link name}.
+		 */
+		public string view_name {
+			owned get {
+				if (this.source != "service") {
+					return this.name;
+				}
+				var shown = this.name;
+				if (GLib.Regex.match_simple("_[0-9a-fA-F]{5,}$", shown)) {
+					shown = shown.substring(0, shown.last_index_of("_"));
+				}
+				return shown;
+			}
+		}
 		public string version { get; set; default = ""; }
 		public string install_location { get; set; default = ""; }
 		public string install_source { get; set; default = ""; }

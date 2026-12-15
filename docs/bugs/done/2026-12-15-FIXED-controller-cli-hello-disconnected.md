@@ -1,6 +1,6 @@
 # The command-line controller disconnects during hello
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -124,6 +124,7 @@ None.
 
 ### LLM
 
+- ✅ 2026-12-15: User confirmed closed.
 - ℹ️ The paste is the whole CLI stderr. `--debug` would also show the warning from the socket close.
 - ℹ️ `Client: disconnected` is the client aborting the pending hello after the socket drops. It is not the version-mismatch text from [`server/Daemon.vala`](../../server/Daemon.vala).
 - ℹ️ At 09:05:50 this machine started `ssh -p 8022 alan-key@roojs.com`, and that host started `lxc-console -n argusrm` in the same second. The hello time is 09:05:58.

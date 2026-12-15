@@ -44,6 +44,9 @@ namespace Argus.Controller.Dialog
 		public int64 agent_id { get; set; default = 0; }
 		/**
 		 * Name shown in the grid.
+		 *
+		 * The computer name when that is set. Otherwise the network
+		 * hostname, then the local hostname, then the agent id.
 		 */
 		public string machine { get; set; default = ""; }
 		/**
@@ -471,6 +474,10 @@ namespace Argus.Controller.Dialog
 		/**
 		 * Show every Debian and RPM machine from ''machines''.
 		 *
+		 * The Machine column uses the computer name. An empty computer
+		 * name uses the hostname, then the local hostname, then the
+		 * agent id.
+		 *
 		 * @param parent controller window the dialog is attached to
 		 * @param machines rows already loaded on the Machines list
 		 */
@@ -507,9 +514,9 @@ namespace Argus.Controller.Dialog
 				target.kind = kind;
 				target.needs_upgrade = machine.pkgs_status == 0;
 				target.logged_in_users = machine.logged_in_users;
-				target.machine = machine.hostname.strip();
+				target.machine = machine.computer_name.strip();
 				if (target.machine == "") {
-					target.machine = machine.computer_name.strip();
+					target.machine = machine.hostname.strip();
 				}
 				if (target.machine == "") {
 					target.machine = machine.local_hostname.strip();

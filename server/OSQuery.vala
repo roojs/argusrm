@@ -70,6 +70,9 @@ namespace Argus.Server
 				action = name,
 				args = OLLMrpc.args("i", (int) connection.user.id)
 			});
+			if (name == "InterfaceAddresses") {
+				Argus.Shared.Agent.user(request).fix_parent();
+			}
 			if (name == "OsVersion") {
 				this.app.os_update.check.begin();
 			}

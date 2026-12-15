@@ -1,5 +1,5 @@
 # Android update loses the saved server configuration
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -112,6 +112,7 @@ Store the controller configuration in `no_backup/argusrm` from the first write. 
 
 ### LLM
 
+- ✅ 2026-12-15: User confirmed closed.
 - ✔️ 2026-12-15: Debug listing removed. Activate still logs `config_dir`.
 - ✔️ 2026-12-15: Second upgrade on `emulator-5554` refreshed `files/afpr` at 09:36 and left `no_backup/argusrm/keep-me.txt` from 09:35. Both `no_backup` and `no_backup/argusrm` are mode `0700`. Startup logged `config_dir=.../no_backup/argusrm`.
 - ✔️ 2026-12-15: Emulator upgrade reproduced the wipe. `adb install -r` of `app-arm64-v8a-debug.apk` 0.1.150 kept `server.sqlite` md5 `2889c0876f097da703cd7486e3ae1418` and `credentials/192.168.0.16.json` md5 `a4472c293f68d9074b30e8282ff33bed`. First launch logged an empty directory and `server rows=0`. `files/` then held a new `afpr` plus `geoid_map`, `images`, `share`, and `webkit`, all stamped 09:13.

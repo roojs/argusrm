@@ -141,7 +141,6 @@ namespace Argus.Controller.Tab
 			this.child = this.toasts;
 		}
 
-#if ANDROID
 		/**
 		 * Fit the grid the first time this page is mapped.
 		 *
@@ -172,7 +171,6 @@ namespace Argus.Controller.Tab
 				return false;
 			});
 		}
-#endif
 
 		/**
 		 * Show the core columns, then turned-on columns that fit.
@@ -188,14 +186,29 @@ namespace Argus.Controller.Tab
 		 * does not consume width.
 		 * The named {@link expand_column} takes the spare width
 		 * when it is still shown. Otherwise the last visible text
-		 * column does.
+		 * column does. When the shown widths are wider than the
+		 * space, that column is narrowed so the grid stays within it.
 		 */
 		private void fit_columns()
 		{
 			if (this.core_columns.length < 1) {
 				return;
 			}
+			foreach (var column in this.menu_columns) {
+				var width = column.get_data<int>("argus-column-width");
+				if (width > 0) {
+					column.fixed_width = width;
+				}
+			}
 			var space = this.grid.parent.get_width();
+			var here = this.get_width();
+			if (here > 0 && (space < 1 || here < space)) {
+				space = here;
+			}
+			var root = this.get_root() as Gtk.Widget;
+			if (root != null && root.get_width() > 0 && (space < 1 || root.get_width() < space)) {
+				space = root.get_width();
+			}
 			if (space < 1) {
 				return;
 			}
@@ -205,8 +218,7 @@ namespace Argus.Controller.Tab
 			}
 			var used = 0;
 			foreach (var column in this.menu_columns) {
-				if (!column.get_data<GLib.SimpleAction>(
-					"argus-column-action").state.get_boolean()) {
+				if (!column.get_data<GLib.SimpleAction>("argus-column-action").state.get_boolean()) {
 					continue;
 				}
 				if (!cores.unset(column.get_data<string>("argus-column-name"))) {
@@ -220,8 +232,7 @@ namespace Argus.Controller.Tab
 				cores.set(name, true);
 			}
 			foreach (var column in this.menu_columns) {
-				if (!column.get_data<GLib.SimpleAction>(
-					"argus-column-action").state.get_boolean()) {
+				if (!column.get_data<GLib.SimpleAction>("argus-column-action").state.get_boolean()) {
 					column.visible = false;
 					continue;
 				}
@@ -266,12 +277,29 @@ namespace Argus.Controller.Tab
 			foreach (var column in this.menu_columns) {
 				column.expand = grow != null && column == grow;
 			}
+			var sum = 0;
+			foreach (var column in this.menu_columns) {
+				if (!column.visible || column.fixed_width < 1) {
+					continue;
+				}
+				sum += column.fixed_width;
+			}
+			if (grow == null || grow.fixed_width < 1 || sum <= space) {
+				return;
+			}
+			var next = space - (sum - grow.fixed_width);
+			if (next < 1) {
+				next = 1;
+			}
+			grow.fixed_width = next;
 		}
 
 		/**
 		 * Add this table's columns and its header menu.
 		 *
 		 * The file is ''/argusrm/columns/'' plus {@link table}.
+		 * A narrow window loads ''<table>.narrow.csv'' when that
+		 * file is packed.
 		 *
 		 *  * The first row is headings. Blank lines are skipped.
 		 *  * Each row is the header, the JSON name, ''ON'' or ''off'',
@@ -329,6 +357,7 @@ namespace Argus.Controller.Tab
 				this.grid.append_column(column);
 				column.set_data("argus-column-name", col.name);
 				column.set_data("argus-column-format", col.format);
+				column.set_data<int>("argus-column-width", col.width);
 				this.menu_columns.add(column);
 				var action = new GLib.SimpleAction.stateful(
 					col.name, null, new GLib.Variant.boolean(col.visible));
@@ -340,8 +369,7 @@ namespace Argus.Controller.Tab
 							if (other == column) {
 								continue;
 							}
-							if (!other.get_data<GLib.SimpleAction>(
-								"argus-column-action").state.get_boolean()) {
+							if (!other.get_data<GLib.SimpleAction>("argus-column-action").state.get_boolean()) {
 								continue;
 							}
 							others++;
@@ -496,7 +524,12 @@ namespace Argus.Controller.Tab
 				vexpand = true,
 				show_row_separators = true
 			};
-			sorted.sorter = this.grid.sorter;
+			if (model is Gtk.TreeListModel) {
+				sorted.sorter = new Gtk.TreeListRowSorter(this.grid.sorter);
+			}
+			if (!(model is Gtk.TreeListModel)) {
+				sorted.sorter = this.grid.sorter;
+			}
 			this.spinner = new Adw.Spinner() {
 				halign = Gtk.Align.CENTER,
 				valign = Gtk.Align.CENTER,
@@ -509,7 +542,9 @@ namespace Argus.Controller.Tab
 				child = new Gtk.ScrolledWindow() {
 					child = this.grid,
 					hexpand = true,
-					vexpand = true
+					vexpand = true,
+					propagate_natural_width = false,
+					hscrollbar_policy = Gtk.PolicyType.AUTOMATIC
 				},
 				hexpand = true,
 				vexpand = true
@@ -518,6 +553,9 @@ namespace Argus.Controller.Tab
 			var source = model;
 			while (source is Gtk.FilterListModel) {
 				source = ((Gtk.FilterListModel) source).model;
+			}
+			if (((GLib.Object) source).get_class().find_property("busy") == null) {
+				return this.column_menu();
 			}
 			((GLib.Object) source).notify["busy"].connect(() => {
 				var busy_val = GLib.Value(GLib.Type.BOOLEAN);
@@ -568,12 +606,17 @@ namespace Argus.Controller.Tab
 				break;
 			}
 			var item_type = model.get_item_type();
+			Gtk.Expression? through = null;
+			if (model is Gtk.TreeListModel) {
+				item_type = ((Gtk.TreeListModel) model).model.get_item_type();
+				through = new Gtk.PropertyExpression(typeof(Gtk.TreeListRow), null, "item");
+			}
 			var klass = (GLib.ObjectClass) item_type.class_ref();
 			var prop = klass.find_property(sort_name);
 			if (prop == null) {
 				return null;
 			}
-			var expr = (Gtk.Expression) new Gtk.PropertyExpression(item_type, null, sort_name);
+			var expr = (Gtk.Expression) new Gtk.PropertyExpression(item_type, through, sort_name);
 			switch (prop.value_type) {
 				case GLib.Type.INT:
 				case GLib.Type.INT64:
@@ -596,7 +639,9 @@ namespace Argus.Controller.Tab
 		 *
 		 *  * ''text'', ''dim-text'', ''date'', ''elapsed'', and ''cidr'' are labels.
 		 *  * ''dim-text'' is muted body text.
-		 *  * ''controller-kind'' is ''display-kind'' text; ''argus-this-controller'' when this window owns the row.
+		 *  * ''controller-kind'' shows Agent or Controller. A narrow
+		 *    screen shows A or C. The tooltip is the full word.
+		 *    ''argus-this-controller'' when this window owns the row.
 		 *  * ''recent-created'' / ''recent-last-connected'' bind ''display-created'' / ''display-last''.
 		 *  * ''tick-registered'' / ''tick-connected'' are ticks with live ''status'' / ''connected'' bindings.
 		 *  * ''elapsed'' shows relative time since a unix timestamp, with
@@ -631,6 +676,11 @@ namespace Argus.Controller.Tab
 		 *  * ''monitor-status'' is the Active Issues status. It shows the
 		 *    {@link Argus.Shared.Monitoring.CheckStatus} dot, or a spinner
 		 *    while that value is CHECKING.
+		 *  * ''machine-kind'' is a 16px image of ''kind''.
+		 *    LXC and a virtual machine both use application-x-addon.
+		 *    A computer leaves it empty. The tooltip is the kind name.
+		 *  * ''tree'' is a {@link Gtk.TreeExpander} with no child.
+		 *    The arrow is hidden when the row has no containers.
 		 *  * ''tick'' is an image.
 		 *  * ''leaf'' is a leaf icon when the int property is not zero.
 		 *    The mouseover says the package is top level. A row whose
@@ -643,15 +693,13 @@ namespace Argus.Controller.Tab
 		 * @param format text, dim-text, controller-kind, recent-created,
 		 *   recent-last-connected, tick-registered, tick-connected, number, percent,
 		 *   bytes, mhz, date, elapsed, cidr, status, monitor-status, tick, leaf, bin, remove,
-		 *   archive, install, edit, play, edit-preview, check, rating, or kind
+		 *   archive, install, edit, play, edit-preview, check, rating,
+		 *   kind, machine-kind, or tree
 		 * @param header_column true for the row header
 		 * @return the factory that sets up each cell
 		 */
-		private Gtk.SignalListItemFactory column_factory(
-			string name,
-			string format,
-			bool header_column
-		) {
+		private Gtk.SignalListItemFactory column_factory(string name, string format, bool header_column)
+		{
 			var attrs = new Pango.AttrList();
 			attrs.insert(Pango.attr_weight_new(Pango.Weight.SEMIBOLD));
 			var factory = new Gtk.SignalListItemFactory();
@@ -702,6 +750,7 @@ namespace Argus.Controller.Tab
 					case "leaf":
 					case "rating":
 					case "kind":
+					case "machine-kind":
 						item.child = new Gtk.Image() {
 							halign = Gtk.Align.CENTER,
 							hexpand = true,
@@ -857,6 +906,13 @@ namespace Argus.Controller.Tab
 						};
 						break;
 
+					case "tree":
+						item.child = new Gtk.TreeExpander() {
+							indent_for_depth = true,
+							indent_for_icon = false
+						};
+						break;
+
 					default:
 						item.child = new Gtk.Label("") {
 							xalign = 0,
@@ -890,6 +946,24 @@ namespace Argus.Controller.Tab
 				var row = (GLib.Object) item.item;
 				if (item.child == null) {
 					return;
+				}
+				if (format == "tree") {
+					var expander = (Gtk.TreeExpander) item.child;
+					if (!(row is Gtk.TreeListRow)) {
+						expander.hide_expander = true;
+						return;
+					}
+					var list_row = (Gtk.TreeListRow) row;
+					expander.list_row = list_row;
+					expander.hide_expander = !list_row.expandable;
+					return;
+				}
+				if (row is Gtk.TreeListRow) {
+					var listed = ((Gtk.TreeListRow) row).item;
+					if (listed == null) {
+						return;
+					}
+					row = listed;
 				}
 				var prior = item.child.get_data<GLib.Binding>("argus-column-binding");
 				if (prior != null) {
@@ -950,6 +1024,10 @@ namespace Argus.Controller.Tab
 
 					case "archive":
 						lookup = "id";
+						break;
+
+					case "machine-kind":
+						lookup = "kind";
 						break;
 
 					case "kind":
@@ -1040,12 +1118,26 @@ namespace Argus.Controller.Tab
 
 					case "controller-kind":
 						var kind_label = (Gtk.Label) item.child;
-						kind_label.label = shown;
+						var window = this.get_root() as Argus.Controller.Window;
+						if (window == null || !window.is_narrow) {
+							kind_label.label = shown;
+						}
+						if (window != null && window.is_narrow) {
+							var letter = "";
+							if (shown == "Controller") {
+								letter = "C";
+							} else if (shown == "Agent") {
+								letter = "A";
+							} else if (shown.length > 0) {
+								letter = shown.substring(0, 1);
+							}
+							kind_label.label = letter;
+							kind_label.xalign = (float) 0.5;
+							kind_label.halign = Gtk.Align.CENTER;
+						}
 						kind_label.tooltip_text = shown != "" ? shown : null;
-						kind_label.remove_css_class(
-							"argus-this-controller");
-						var mine = this.grid.get_data<string>(
-							"argus-controller-fingerprint");
+						kind_label.remove_css_class("argus-this-controller");
+						var mine = this.grid.get_data<string>("argus-controller-fingerprint");
 						if (mine == null || mine == "") {
 							break;
 						}
@@ -1054,8 +1146,7 @@ namespace Argus.Controller.Tab
 						if (fp_val.get_string() != mine) {
 							break;
 						}
-						((Gtk.Label) item.child).add_css_class(
-							"argus-this-controller");
+						((Gtk.Label) item.child).add_css_class("argus-this-controller");
 						break;
 
 					case "recent-created":
@@ -1285,6 +1376,26 @@ namespace Argus.Controller.Tab
 									mark.show(item.child);
 									return false;
 								}));
+						break;
+
+					case "machine-kind":
+						var machine_image = (Gtk.Image) item.child;
+						machine_image.icon_name = null;
+						machine_image.visible = false;
+						machine_image.tooltip_text = null;
+						switch (shown) {
+							case "LXC":
+							case "virtual machine":
+								machine_image.icon_name = "application-x-addon";
+								machine_image.visible = true;
+								break;
+
+							default:
+								break;
+						}
+						if (shown != "") {
+							machine_image.tooltip_text = shown;
+						}
 						break;
 
 					case "kind":

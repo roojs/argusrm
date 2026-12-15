@@ -1,6 +1,6 @@
 # Office controller broadcasts registration when the server is off the LAN
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -793,8 +793,9 @@ beside `windows/Browse.vala` and `windows/TunnelScan.vala` (not the shared stub)
 
 ### LLM
 
+- ✅ 2026-12-15: User closed the report without a field test. Presumed working.
 - ℹ️ `docs/bug-fix-process.md`
-- ✔️ 2026-12-12: Phase 2 is in the tree (`rebroadcast_info`, open-reply tail, `RegistrationBroadcast`, start on the initiating controller, stop on close and disconnect). User asked to treat it as applied without a lab run. Lab verify is still open: office Windows controller off the server LAN, one rebroadcast, bulk and PIN.
+- ✔️ 2026-12-12: Phase 2 is in the tree (`rebroadcast_info`, open-reply tail, `RegistrationBroadcast`, start on the initiating controller, stop on close and disconnect). User asked to treat it as applied without a lab run. Closed 2026-12-15 without that office run.
 - ℹ️ Phase 2 fences added 2026-12-11 after user asked to review proposed code.
 - ℹ️ `2026-11-24-ISSUE-windows-controller-build.md` owns DPAPI storage and the Windows controller target.
 - ✔️ 2026-12-11: user confirmed a running Windows controller.

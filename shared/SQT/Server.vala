@@ -77,10 +77,8 @@ namespace Argus.Shared.SQT
 				if (this.id >= 0) {
 					return "";
 				}
-				return "This is a demonstration of " +
-					"what the data looks like. " +
-					"You can use Switch company to set up " +
-					"a connection to a real Argus RM server.";
+				return "This is a demonstration of what the data looks like. " +
+					"You can use Switch company to set up a connection to a real Argus RM server.";
 			}
 		}
 		/**

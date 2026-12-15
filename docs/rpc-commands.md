@@ -95,11 +95,20 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - A caller that is not a controller is `controller only`.
 - The method is `server/Offering/Rpc.vala`.
 
+### `Offering.is_bulk_open`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments: none.
+- Reply `retval` `b`: true while bulk registration is open (`pending` and not `polling`). False during a PIN window, after bulk registration is stopped, and while the desk is closed. The desk is unchanged.
+- A caller that is not a controller is `controller only`.
+- The method is `server/Offering/Rpc.vala`. The controller calls it from `controller/Window.vala` when the window opens, when the management connection returns, and when the registration page is selected.
+
 ### `Offering.close`
 
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
-- Arguments `b`: `pending` false closes the PIN window and disconnects the registration clients. `pending` true writes `Offering.reject` on every open registration connection, disconnects those clients, withdraws the broadcast, and leaves the registration socket up. Those pending rows are deleted two seconds later. Agent rows that were accepted and have never connected are deleted immediately, and the app firewall is rebuilt.
+- Arguments `b`: `pending` false closes the PIN window and disconnects the registration clients. `pending` true writes `Offering.reject` on every open registration connection, disconnects those clients, withdraws the broadcast, and leaves the registration socket up. Those pending rows are deleted two seconds later. The same two seconds later, while bulk registration is still stopped, every controller hears `event.pair` action `closed`. Agent rows that were accepted and have never connected are deleted immediately, and the app firewall is rebuilt.
 - A caller that is not a controller is `controller only`.
 - The method is `server/Offering/Rpc.vala`. The pairing dialog calls it when the header X closes the PIN window (`pending` false).
 
@@ -188,6 +197,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - `created` is the unix time the row was registered.
 - `last_connected` is the unix time of the latest app-socket session. `0` means it has never connected.
 - `version` is the release from the last app-socket hello. Empty until that machine sends one.
+- `parent_id` is the agent id of the machine this guest runs on. `0` means this row is not a guest, or the parent interface has not been stored yet. The server writes it when interface rows arrive. It is not sent by the agent.
 - `connected` is true while that machine's app socket is open. It is not a database column.
 - The method is `server/SQT/Agent.vala`. `Store.MachineGeneral` calls `Agent.list` with the selected machine id for the **General** tab **Connection** expander.
 - The command line prints `id` and `requester`.
@@ -369,9 +379,13 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - `pkgs_updated`, `pkgs_status`, and `pkgs_updates` come from `os_version` and `package_updates`. `pkgs_status` is `0` up to date, `2` updates waiting, or `-1` unchecked or unsupported.
 - `logged-in-users` is `GROUP_CONCAT(DISTINCT logged_in_users.user)` excluding `login`, `reboot`, and `runlevel` (case-insensitive). A host with no `os_version` row, or no session, stays in the list and those fields are empty.
 - `logged-in-users` is not a column of `system_info`. The list reads rows already stored. It does not ask the agent.
+- With `join` true, the row also carries `kind` and `host`. They are not columns of `system_info`.
+- `kind` is `LXC`, `virtual machine`, or empty. Empty is a computer. The Machines grid draws an icon for `LXC` and `virtual machine` and leaves a computer blank.
+- `host` is the computer name of the parent machine. It is empty when `parent_id` is 0. The Machines grid has no Host column.
+- `parent_id` is `agent.parent_id`. `0` means this row is not a guest, or the parent is not stored. It is not a column of `system_info`.
 - `major`, `minor`, and `patch` are text here, so a missing row stays blank. They are not columns of `system_info`.
 - A caller that is not a controller is `controller only`.
-- The method is `shared/OSQuery/SystemInfo.vala`. `Store.SystemInfo` calls `SystemInfo.list(0, true)` and `Store.MachineGeneral` calls `SystemInfo.list(agent_id, false)`. [5.8](plans/5.8-assets-page.md).
+- The method is `shared/OSQuery/SystemInfo.vala`. `Store.SystemInfo` calls `SystemInfo.list(0, true)` and `Store.MachineGeneral` calls `SystemInfo.list(agent_id, false)`. [5.8](plans/done/5.8-DONE-assets-page.md).
 
 ### `MachineSheet.sheet`
 
@@ -467,6 +481,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `retval` `o`: an array of `InterfaceAddresses` rows (`deleted_dt = 0`) for that `agent_id` when `agent_id` is in `agent`, ordered by `interface, address`. An `agent_id` less than one returns an empty array.
 - A caller that is not a controller is `controller only`.
 - The method is `shared/OSQuery/InterfaceAddresses.vala`. `Store.InterfaceAddresses` calls it.
+- Each row also carries `mac`, `gateway_mac`, and `lxc`. An older agent omits them and they stay empty. `mac` is `interface_details.mac`. `gateway_mac` is the container's Ethernet default-gateway ARP MAC. `lxc` is 1 when `/dev/.lxc-boot-id` exists.
 
 ### `DebPackages.list`
 
@@ -524,7 +539,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
 - Arguments: none.
-- Reply `retval` `o`: an array of `ProgramMatrix` rows. One row per `agent_id`, `source`, and `name`. `version` is the highest version on that machine. `machine` is `system_info.computer_name`, or the agent hostname, requester, or id. `logged_in_users` is the distinct live sessions, excluding `login`, `reboot`, and `runlevel`. `operating_system` is the joined `os_version` name and version. `publisher` is filled. `rating` comes from `program_class` (`0` when that pair has no category). The same rows `Programs.list` leaves out stay out. A service on a machine that also has a `programs` row of the same name stays out. A host whose `agent_id` is not in `agent` is left out. A Windows machine with no remaining package is one row with an empty `source` and `name`. Ordered by `source`, `name`, then `agent_id`, with those empty machine rows after the packages.
+- Reply `retval` `o`: an array of `ProgramMatrix` rows. One row per `agent_id`, `source`, and stored display name. `version` is the highest version on that machine. `machine` is `system_info.computer_name`, or the agent hostname, requester, or id. `logged_in_users` is the distinct live sessions, excluding `login`, `reboot`, and `runlevel`. `operating_system` is the joined `os_version` name and version. `publisher` is filled. `rating` comes from `program_class` (`0` when that pair has no category). The same rows `Programs.list` leaves out stay out. A service on a machine that also has a `programs` row of the same name stays out. `identifying_number` is the service key. A per-user key ends with an underscore and a hex id. The spreadsheet joins rows that share that key, drops the suffix, and shows the display name that matches the controller language. A Chinese controller shows the Chinese name. Any other controller shows the ASCII name. When that language was not collected, the spreadsheet shows the name it has. A host whose `agent_id` is not in `agent` is left out. A Windows machine with no remaining package is one row with an empty `source` and `name`. Ordered by `source`, `name`, then `agent_id`, with those empty machine rows after the packages.
 - A caller that is not a controller is `controller only`.
 - The method is `shared/SQV/ProgramMatrix.vala`. The Windows Software page uses it to write the version spreadsheet.
 
@@ -607,6 +622,7 @@ Broadcast. `Offering.enroll` sends it. No reply.
 - `done` means the pin was accepted. `rejected` means the pin was refused. `pending` means a flagged `0000` was queued.
 - An already stored fingerprint is not enrolled again. The enroll reply is `This machine is already registered.`
 - Action `stalled` means the accepted agent did not connect. Argument `s`: the fingerprint.
+- Action `closed` means bulk registration stopped. No arguments. `Offering.close` with `pending` true sends it two seconds later, and only while that desk is still stopped. The controller that stopped it has already cleared its own screen and ignores this notice.
 - The pairing dialog and `argusrm-controller --pin` listen for it. The agent page reloads on `done`.
 
 ### `event.agent`

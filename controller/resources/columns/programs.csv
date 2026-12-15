@@ -4,7 +4,7 @@ Flag,rating,ON,48,rating,ON
 Type,listing,ON,48,kind,ON
 Source,source,off,90,text,ON
 Publisher,publisher,ON,160,text,ON
-Name,name,ON,200,text,ON
+Name,view-name,ON,200,text,ON
 Scope,scope,off,70,text,ON
 Architecture,architecture,off,90,text,ON
 Min version,min-version,ON,120,text,ON

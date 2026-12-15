@@ -240,6 +240,9 @@ namespace Argus.Controller.Demo
 				case "Offering.has_argusrm_dns":
 					return rows.offering_dns();
 
+				case "Offering.is_bulk_open":
+					return rows.offering_bulk();
+
 				case "Offering.open":
 					return rows.offering_open();
 

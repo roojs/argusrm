@@ -309,6 +309,13 @@ namespace Argus.Server
 			note(!registration_tls_handshake(reg_port),
 				"registration TLS down before open");
 
+			var closed_desk = yield client.call(new OLLMrpc.Request() {
+				method = "Offering.is_bulk_open"
+			});
+			note(closed_desk.error == null &&
+				closed_desk.retval.get_boolean() == false,
+				"is_bulk_open is false while the desk is closed");
+
 			string pin = "";
 			try {
 				pin = yield open_pin(client, false);
@@ -318,6 +325,13 @@ namespace Argus.Server
 				return 1;
 			}
 			note(pin.length == 6, "Offering.open returns six-digit pin");
+
+			var pin_desk = yield client.call(new OLLMrpc.Request() {
+				method = "Offering.is_bulk_open"
+			});
+			note(pin_desk.error == null &&
+				pin_desk.retval.get_boolean() == false,
+				"is_bulk_open is false while the pin window is open");
 
 			var wrong = enroll_tls(reg_port, "000001", csr_pin,
 				"wrong-pin", false);
@@ -376,6 +390,12 @@ namespace Argus.Server
 				"has_argusrm_dns does not open bulk registration");
 			yield open_pin(client, true);
 			note(server.app.offering.polling == false, "bulk open not polling yet");
+			var bulk_desk = yield client.call(new OLLMrpc.Request() {
+				method = "Offering.is_bulk_open"
+			});
+			note(bulk_desk.error == null &&
+				bulk_desk.retval.get_boolean() == true,
+				"is_bulk_open is true while bulk registration is open");
 
 			var prov_a = enroll_tls(reg_port, "0000", csr_bulk_a,
 				"provisional-a", true);
@@ -460,11 +480,32 @@ namespace Argus.Server
 			note(empty_reject_error == "nothing selected",
 				"reject empty list");
 
+			var closed_notice = new Gee.ArrayList<string>();
+			client.notification.connect((notification) => {
+				if (notification.method != "event.pair" ||
+					notification.action != "closed") {
+					return;
+				}
+				closed_notice.add("closed");
+			});
 			yield client.call(new OLLMrpc.Request() {
 				method = "Offering.close",
 				args = OLLMrpc.args("b", true)
 			});
 			note(server.app.offering.polling, "bulk close enters polling");
+			note(closed_notice.size == 0, "closed notice waits two seconds");
+			var stopped = yield client.call(new OLLMrpc.Request() {
+				method = "Offering.is_bulk_open"
+			});
+			note(stopped.error == null &&
+				stopped.retval.get_boolean() == false,
+				"is_bulk_open is false after bulk close");
+			GLib.Timeout.add_seconds(3, () => {
+				run.callback();
+				return false;
+			});
+			yield;
+			note(closed_notice.size == 1, "event.pair closed after bulk stop");
 			pending = pending_rows(server.app.db);
 			note(pending.size == pending_before_reject - 1,
 				"bulk close keeps remaining pending rows");

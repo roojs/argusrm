@@ -29,8 +29,10 @@ namespace Argus.Controller.Tab.Asset
 	 * Desktop adds a save icon on the right. It writes a
 	 * spreadsheet of this list: one row per package, one
 	 * column per Windows machine, and the version in each
-	 * cell. The rows above the versions are the computer
-	 * name, the logged-in user, and the operating system.
+	 * cell. Source is followed by the manufacturer. A package
+	 * with no version, such as a service, shows X. The rows
+	 * above the versions are the computer name, the logged-in
+	 * user, and the operating system.
 	 * Android leaves that icon out.
 	 * A double-click, or a long press, opens
 	 * {@link Argus.Controller.Dialog.PackageMachines} for that name.
@@ -75,12 +77,15 @@ namespace Argus.Controller.Tab.Asset
 		 */
 		public Programs(Argus.Controller.Window window)
 		{
-			base("programs", "name");
-			this.core_columns = { "name", "publisher", "uninstall-count" };
+			base("programs", "view-name");
+			this.core_columns = { "view-name", "publisher", "uninstall-count" };
+			if (window.is_narrow) {
+				this.core_columns = { "rating", "view-name" };
+			}
 			this.window = window;
 			this.store = new Argus.Controller.Store.Programs(window.app);
 			this.filter = new Argus.Controller.Filters.Programs();
-			this.machines = new Argus.Controller.Dialog.PackageMachines(window.app, "programs");
+			this.machines = new Argus.Controller.Dialog.PackageMachines(window, "programs");
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
 			};
@@ -256,9 +261,12 @@ namespace Argus.Controller.Tab.Asset
 		 * Columns are the Windows machines. The first three
 		 * rows are the computer name, the logged-in user, and
 		 * the operating system. Each later cell is the version
-		 * on that machine, or blank. A click while a save is
-		 * already open is ignored. A list that is still loading
-		 * shows a toast.
+		 * on that machine. A package with no version shows X.
+		 * A click while a save is already open is ignored. A
+		 * list that is still loading shows a toast. The
+		 * suggested file name starts with the company name.
+		 * An empty company name uses the name the server
+		 * was registered under.
 		 *
 		 * @param save the save button, disabled until the write ends
 		 */
@@ -273,11 +281,36 @@ namespace Argus.Controller.Tab.Asset
 			}
 			this.exporting = true;
 			save.sensitive = false;
+			var raw = this.window.server.hostname.strip();
+			if (raw == "") {
+				raw = this.window.server.name.strip();
+			}
+			if (raw == "") {
+				raw = this.window.host.strip();
+			}
+			var company = "";
+			var pending_dash = false;
+			for (var i = 0; i < raw.length; i++) {
+				var ch = raw.get_char(i);
+				if (ch.isalnum() || ch == '.' || ch == '_') {
+					if (pending_dash && company != "") {
+						company += "-";
+					}
+					pending_dash = false;
+					company += ch.to_string();
+					continue;
+				}
+				pending_dash = true;
+			}
+			var stamp = new GLib.DateTime.now_local().format("%Y-%m-%d");
+			var file_name = "Argus-Windows-Software-" + stamp + ".xlsx";
+			if (company != "") {
+				file_name = company + "-" + file_name;
+			}
 			var chooser = new Gtk.FileDialog() {
 				title = "Save version spreadsheet",
 				modal = true,
-				initial_name = "Argus-Windows-Software-" +
-					new GLib.DateTime.now_local().format("%Y-%m-%d") + ".xlsx"
+				initial_name = file_name
 			};
 			var xlsx = new Gtk.FileFilter();
 			xlsx.set_filter_name("Excel workbook");
@@ -364,11 +397,13 @@ namespace Argus.Controller.Tab.Asset
 		/**
 		 * Write the version spreadsheet.
 		 *
-		 * Packages run down the sheet. Each Windows machine is a
+		 * Packages run down the sheet. Source, manufacturer, and
+		 * name are the left columns. Each Windows machine is a
 		 * column. The top rows are the computer name, the logged-in
 		 * user, and the operating system. A cell is the version on
-		 * that machine. The current search, version spread, and
-		 * system setting choose which packages are written.
+		 * that machine. A package with no version shows X. The
+		 * current search, version spread, and system setting
+		 * choose which packages are written.
 		 *
 		 * @param path file to create
 		 * @param rows installs and Windows machines from ''ProgramMatrix.matrix''
@@ -384,11 +419,18 @@ namespace Argus.Controller.Tab.Asset
 			var by_id = new Gee.HashMap<string, Argus.Shared.SQV.ProgramMatrix>();
 			var query = this.filter.search.strip().down();
 			var versions = new Gee.HashMap<string, string>();
+			var publishers = new Gee.HashMap<string, string>();
 			var min_ver = new Gee.HashMap<string, string>();
 			var max_ver = new Gee.HashMap<string, string>();
 			var matched = new Gee.HashSet<string>();
 			var seen = new Gee.HashSet<string>();
 			var packages = new Gee.ArrayList<string>();
+			var labels = new Gee.HashMap<string, string>();
+			var want_translated = false;
+			var languages = GLib.Intl.get_language_names();
+			if (languages.length > 0 && languages[0].has_prefix("zh")) {
+				want_translated = true;
+			}
 			foreach (var cell in rows) {
 				var id = cell.agent_id.to_string();
 				if (!by_id.has_key(id)) {
@@ -401,7 +443,49 @@ namespace Argus.Controller.Tab.Asset
 					cell.rating == Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM) {
 					continue;
 				}
+				var shown = cell.name;
+				if (GLib.Regex.match_simple("_[0-9a-fA-F]{5,}$", shown)) {
+					shown = shown.substring(0, shown.last_index_of("_"));
+				}
+				var service_key = cell.identifying_number;
+				var comma = service_key.index_of(",");
+				if (comma > 0) {
+					service_key = service_key.substring(0, comma);
+				}
+				if (GLib.Regex.match_simple("_[0-9a-fA-F]{5,}$", service_key)) {
+					service_key = service_key.substring(0, service_key.last_index_of("_"));
+				}
 				var key = cell.source + "\x01" + cell.name;
+				if (cell.source == "service" && service_key != "") {
+					key = cell.source + "\x01" + service_key;
+				}
+				if (cell.source == "service" && service_key == "") {
+					key = cell.source + "\x01" + shown;
+				}
+				if (cell.source == "service" && shown != "") {
+					if (!labels.has_key(key)) {
+						labels.set(key, shown);
+					}
+					var current = labels.get(key);
+					var current_ascii = GLib.Regex.match_simple("^[\\x00-\\x7F]*$", current);
+					var shown_ascii = GLib.Regex.match_simple("^[\\x00-\\x7F]*$", shown);
+					var current_matches = current != "" && want_translated != current_ascii;
+					var shown_matches = want_translated != shown_ascii;
+					if (!current_matches && shown_matches) {
+						labels.set(key, shown);
+					}
+				}
+				if (!publishers.has_key(key)) {
+					publishers.set(key, "");
+				}
+				if (cell.publisher != "" &&
+					!("," + publishers.get(key) + ",").contains("," + cell.publisher + ",")) {
+					var listed = publishers.get(key);
+					if (listed != "") {
+						listed = listed + ",";
+					}
+					publishers.set(key, listed + cell.publisher);
+				}
 				versions.set(key + "\x01" + id, cell.version);
 				if (!min_ver.has_key(key) || cell.version < min_ver.get(key)) {
 					min_ver.set(key, cell.version);
@@ -410,6 +494,7 @@ namespace Argus.Controller.Tab.Asset
 					max_ver.set(key, cell.version);
 				}
 				if (query == "" || cell.name.down().contains(query) ||
+					shown.down().contains(query) ||
 					cell.publisher.down().contains(query)) {
 					matched.add(key);
 				}
@@ -440,14 +525,15 @@ namespace Argus.Controller.Tab.Asset
 			page.write_string(1, 0, "Logged in user", header);
 			page.write_string(2, 0, "OS", header);
 			page.write_string(3, 0, "Source", header);
-			page.write_string(3, 1, "Name", header);
+			page.write_string(3, 1, "Manufacturer", header);
+			page.write_string(3, 2, "Name", header);
 			for (var i = 0; i < machines.size; i++) {
 				var info = machines.get(i);
 				var label = info.machine;
 				if (label == "") {
 					label = info.agent_id.to_string();
 				}
-				var col = (uint16) (i + 2);
+				var col = (uint16) (i + 3);
 				page.write_string(0, col, label, header);
 				page.write_string(1, col, info.logged_in_users, header);
 				page.write_string(2, col, info.operating_system, header);
@@ -461,27 +547,37 @@ namespace Argus.Controller.Tab.Asset
 					continue;
 				}
 				var at = key.index_of("\x01");
+				var title = key.substring(at + 1);
+				if (labels.has_key(key)) {
+					title = labels.get(key);
+				}
 				page.write_string((uint) line, 0, key.substring(0, at));
-				page.write_string((uint) line, 1, key.substring(at + 1));
+				page.write_string((uint) line, 1, publishers.get(key));
+				page.write_string((uint) line, 2, title);
 				for (var i = 0; i < machines.size; i++) {
 					var vkey = key + "\x01" + machines.get(i).agent_id.to_string();
 					if (!versions.has_key(vkey)) {
 						continue;
 					}
-					page.write_string((uint) line, (uint16) (i + 2), versions.get(vkey));
+					if (versions.get(vkey) == "") {
+						page.write_string((uint) line, (uint16) (i + 3), "X");
+						continue;
+					}
+					page.write_string((uint) line, (uint16) (i + 3), versions.get(vkey));
 				}
 				line++;
 			}
-			var last_col = (uint16) 1;
+			var last_col = (uint16) 2;
 			if (machines.size > 0) {
-				last_col = (uint16) (machines.size + 1);
+				last_col = (uint16) (machines.size + 2);
 			}
-			page.freeze_panes(4, 2);
+			page.freeze_panes(4, 3);
 			page.set_autofilter(3, 0, (uint) (line - 1), last_col);
 			page.set_column(0, 0, 16, null);
-			page.set_column(1, 1, 36, null);
+			page.set_column(1, 1, 28, null);
+			page.set_column(2, 2, 36, null);
 			if (machines.size > 0) {
-				page.set_column(2, last_col, 18, null);
+				page.set_column(3, last_col, 18, null);
 			}
 			count = line - 4;
 			return book.close();

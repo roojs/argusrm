@@ -181,7 +181,11 @@ namespace Argus.Agent.OSQuery
 					this.sync_table("users", "Users") +
 					this.sync_table("groups", "Groups") +
 					this.sync_table("user_groups", "UserGroups") +
+#if LINUX
+					new InterfaceAddresses().send(this.application) +
+#else
 					this.sync_table("interface_addresses", "InterfaceAddresses") +
+#endif
 					this.sync_table("os_version", "OsVersion") +
 					this.send_packages();
 #if LINUX

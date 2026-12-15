@@ -19,6 +19,18 @@ Each entry names:
 
 ### Changes
 
+#### `OSQuery.sync` `InterfaceAddresses` — 0.1.152
+
+The agent posts `mac`, `gateway_mac`, and `lxc` on each `interface_addresses` row. A missing property stays at its default, so an agent older than 0.1.152 still syncs. The new server leaves `gateway_mac` empty, and `fix_parent` does not store a parent from that snapshot. A virtual-machine kind still comes from DMI already stored.
+
+A server older than 0.1.152 does not know those properties. Bin decode throws `unknown bin property` and the interface snapshot fails. Hello still accepts the agent, because 0.1.152 and an older 0.1 server share the first two numbers. The agent reads the server version from that hello. When it is older than 0.1.152 at patch depth, the interface post stays `SELECT *` and the three columns are not on the wire.
+
+`SystemInfo.list` and `Agent.list` gain `kind`, `host`, and `parent_id` for the controller. Controllers move with the server. Agents do not call those lists.
+
+#### `ProgramMatrix.matrix` — 0.1.152
+
+Each row gains `identifying_number`. For a service it is the service control manager key. For anything else it is empty. `name` stays the stored display name. A controller at 0.1.152 joins service rows on that key and picks the label from the controller language. A controller older than 0.1.152 does not know the property and cannot decode the reply. That controller has to be upgraded with the server.
+
 #### `RPC-Daemon.hello` — 0.1.148
 
 `retval` changes from `s` to `o`. Before 0.1.148 the reply is the server version string. From 0.1.148 a controller hello receives an `OLLMrpc.Daemon` carrying that version.

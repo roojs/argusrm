@@ -1,0 +1,7 @@
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+Status,display-status,ON,22,monitor-status,off
+Machine,view-machine,ON,112,text,ON
+Check,view-check-label,ON,180,text,ON
+Duration,view-issue-since-ts,ON,94,elapsed,ON
+Status Output,view-status-output,ON,280,text,ON

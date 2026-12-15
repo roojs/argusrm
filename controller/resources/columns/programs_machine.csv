@@ -2,7 +2,7 @@ Column header | Database name [JSON] | Visible | Width | Format | Sort
 
 Flag,rating,ON,48,rating,ON
 Source,source,ON,90,text,ON
-Name,name,ON,220,text,ON
+Name,view-name,ON,220,text,ON
 Version,version,ON,120,text,ON
 Scope,scope,ON,70,text,ON
 Architecture,architecture,off,90,text,ON

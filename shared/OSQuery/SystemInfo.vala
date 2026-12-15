@@ -191,9 +191,36 @@ namespace Argus.Shared.OSQuery
 							AND logged_in_users.user != ''
 							AND LOWER(logged_in_users.user) NOT IN ('login', 'reboot', 'runlevel')
 							AND logged_in_users.deleted_dt = 0
-						), '') as logged_in_users
+						), '') as logged_in_users,
+						CASE
+							WHEN agent.parent_id != 0 THEN 'LXC'
+							WHEN LOWER(system_info.hardware_vendor) IN
+								('qemu', 'bochs', 'innotek', 'oracle', 'vmware', 'xen')
+							OR LOWER(system_info.hardware_model) IN
+								('qemu', 'bochs', 'innotek', 'oracle', 'vmware', 'xen',
+								'virtual machine')
+							THEN 'virtual machine'
+							ELSE ''
+						END as kind,
+						agent.parent_id as parent_id,
+						COALESCE((
+							SELECT
+								CASE
+									WHEN computer_name != '' THEN computer_name
+									ELSE hostname
+								END
+							FROM
+								system_info
+							WHERE
+								agent_id = agent.parent_id
+							LIMIT 1
+						), '') as host
 					FROM 
 						system_info
+					LEFT JOIN
+						agent
+					ON
+						agent.id = system_info.agent_id
 					LEFT JOIN 
 						os_version
 					ON 
@@ -426,6 +453,30 @@ namespace Argus.Shared.OSQuery
 		 * Not a column of ''system_info''.
 		 */
 		public string logged_in_users { get; set; default = ""; }
+		/**
+		 * LXC, virtual machine, or empty for a computer.
+		 *
+		 * Not stored on ''system_info''.
+		 * The Machines grid draws an icon. Empty draws nothing.
+		 */
+		public string kind { get; set; default = ""; }
+
+		/**
+		 * Agent id of the machine this guest runs on.
+		 *
+		 * Copied from ''agent.parent_id'' when ''join'' is true.
+		 * ''0'' when this row is not a guest, or the parent is not stored.
+		 * Not a column of ''system_info''.
+		 */
+		public int64 parent_id { get; set; default = 0; }
+
+		/**
+		 * Computer name of the machine this guest runs on.
+		 *
+		 * Read from ''agent.parent_id''. Empty when that parent is 0.
+		 * Not stored on ''system_info''. The Machines grid has no Host column.
+		 */
+		public string host { get; set; default = ""; }
 
 		/**
 		 * Package command for this operating system.

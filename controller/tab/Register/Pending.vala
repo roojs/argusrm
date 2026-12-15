@@ -108,6 +108,7 @@ namespace Argus.Controller.Tab.Register
 					this.window.registration_relay.stop();
 					this.queue.store.completion.clear();
 					this.queue.clear();
+					this.window.bulk_stamp++;
 					this.window.register_page.bulk_on = false;
 				});
 			});
@@ -119,6 +120,18 @@ namespace Argus.Controller.Tab.Register
 			this.append(this.stop_bulk);
 			this.append(this.toasts);
 			this.window.app.rpc.notification.connect((notification) => {
+				if (notification.method == "event.pair" &&
+					notification.action == "closed") {
+					if (!this.window.register_page.bulk_on) {
+						return;
+					}
+					this.window.registration_relay.stop();
+					this.window.bulk_stamp++;
+					this.queue.store.completion.clear();
+					this.queue.clear();
+					this.window.register_page.bulk_on = false;
+					return;
+				}
 				if (notification.method == "event.agent" &&
 					notification.action == "connected" &&
 					notification.args.size >= 1) {

@@ -51,10 +51,16 @@ namespace Argus.Shared.OSQuery
 					mask           TEXT NOT NULL DEFAULT '',
 					broadcast      TEXT NOT NULL DEFAULT '',
 					point_to_point TEXT NOT NULL DEFAULT '',
-					type           TEXT NOT NULL DEFAULT ''
+					type           TEXT NOT NULL DEFAULT '',
+					mac            TEXT NOT NULL DEFAULT '',
+					gateway_mac    TEXT NOT NULL DEFAULT '',
+					lxc            INTEGER NOT NULL DEFAULT 0
 				);
 				""");
 			Argus.Shared.init_db_audit(db, "interface_addresses");
+			db.exec("ALTER TABLE interface_addresses ADD COLUMN mac TEXT NOT NULL DEFAULT '';");
+			db.exec("ALTER TABLE interface_addresses ADD COLUMN gateway_mac TEXT NOT NULL DEFAULT '';");
+			db.exec("ALTER TABLE interface_addresses ADD COLUMN lxc INTEGER NOT NULL DEFAULT 0;");
 		}
 
 		/**
@@ -116,5 +122,23 @@ namespace Argus.Shared.OSQuery
 		public string broadcast { get; set; default = ""; }
 		public string point_to_point { get; set; default = ""; }
 		public string ctype { get; set; default = ""; }
+
+		/**
+		 * MAC of this interface, from ''interface_details''.
+		 */
+		public string mac { get; set; default = ""; }
+
+		/**
+		 * ARP MAC of the IPv4 default gateway on this interface.
+		 *
+		 * Set on a container, and only for an Ethernet interface.
+		 * Empty on a host and on any other interface.
+		 */
+		public string gateway_mac { get; set; default = ""; }
+
+		/**
+		 * 1 when ''/dev/.lxc-boot-id'' exists on the agent that posted this row.
+		 */
+		public int lxc { get; set; default = 0; }
 	}
 }

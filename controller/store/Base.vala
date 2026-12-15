@@ -33,6 +33,11 @@ namespace Argus.Controller.Store
 		/**
 		 * Read column definitions from ''/argusrm/columns/<table>.csv''.
 		 *
+		 * When {@link Argus.Controller.Window.is_narrow} is set and
+		 * ''/argusrm/columns/<table>.narrow.csv'' is packed, that
+		 * file is read instead. A missing narrow file keeps the
+		 * wide columns.
+		 *
 		 * When ''has_indent'' is true, column 0 holds the indent level
 		 * and the standard columns shift by one, with optional trailing
 		 * source table key.
@@ -44,9 +49,21 @@ namespace Argus.Controller.Store
 		public Gee.ArrayList<ColumnSchema> read_columns(string table, bool has_indent = false)
 		{
 			var rows = new Gee.ArrayList<ColumnSchema>();
-			var text = (string) GLib.resources_lookup_data(
-				"/argusrm/columns/" + table + ".csv",
-				GLib.ResourceLookupFlags.NONE).get_data();
+			var name = table;
+			var controller = GLib.Application.get_default() as Argus.Controller.Application;
+			if (controller != null && controller.window != null && controller.window.is_narrow) {
+				var narrow_path = "/argusrm/columns/" + table + ".narrow.csv";
+				try {
+					uint64 size;
+					uint32 flags;
+					GLib.resources_get_info(narrow_path, GLib.ResourceLookupFlags.NONE, out size, out flags);
+					name = table + ".narrow";
+				} catch (GLib.Error missing) {
+				}
+			}
+			var text = (string) GLib.resources_lookup_data("/argusrm/columns/" + name + ".csv",
+					GLib.ResourceLookupFlags.NONE).get_data();
+					
 			var headings = true;
 			var offset = has_indent ? 1 : 0;
 			foreach (var line in text.split("\n")) {

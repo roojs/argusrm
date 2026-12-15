@@ -57,6 +57,7 @@ sources = files(
 	'Registration.vala',
 	'OSQuery.vala',
 	'OsUpdate.vala',
+	'BackupDB.vala',
 	'Command.vala',
 	'SQT/namespace.vala',
 	'SQT/Script.vala',

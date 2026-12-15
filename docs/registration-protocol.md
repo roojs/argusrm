@@ -165,6 +165,8 @@ Sixty seconds later, while `pin` is still `armed_pin`, the server runs **7.6**. 
 
 The server opens registration for many machines. `open()` calls `Network.update_bulk`. It listens on port 819 (registration port) before it broadcasts. There is no PIN. A controller that enrolls while this is open is refused with `This registration is for agents only.`
 
+A controller that did not open this desk calls `Offering.is_bulk_open` on the management socket when its window opens, when that connection returns, and when it opens the registration page. A true reply shows the pending page, the stop button, and the dashboard square. That controller does not publish the office rebroadcast. When bulk registration stops, `event.pair` action `closed` arrives two seconds later. A controller that still shows the desk open clears it. The controller that stopped it ignores that notice.
+
 **3.1 Server allows enrollment without a PIN**
 
 No machines are removed. This registration has no PIN, and an agent may enroll. A request rejected during the previous bulk registration is forgotten.
@@ -668,7 +670,7 @@ Offering.reject
 
 **8.13 Server stops bulk and rejects waiting machines**
 
-Bulk registration stays open until this close. Stop bulk withdraws the broadcast and leaves the registration socket up. Every pending machine is notified `Offering.reject` on its open connection, **8.10**.
+Bulk registration stays open until this close. Stop bulk withdraws the broadcast and leaves the registration socket up. Every pending machine is notified `Offering.reject` on its open connection, **8.10**. Two seconds later, while bulk registration is still stopped, every controller hears `event.pair` action `closed`. The controller that stopped it has already cleared its screen and ignores that notice.
 
 ```
 Offering.close

@@ -21,7 +21,7 @@ namespace Argus.Agent
 	/**
 	 * Long-lived TLS session to the management server.
 	 *
-	 * ''docs/plans/2.6.1-management-client-link-spec.md''
+	 * ''docs/plans/done/2.6.1-DONE-management-client-link-spec.md''
 	 */
 	internal class Connection : GLib.Object
 	{
@@ -64,6 +64,14 @@ namespace Argus.Agent
 		internal int64 reconnect_until { get; private set; }
 
 		internal bool client_newer { get; private set; default = false; }
+
+		/**
+		 * Version from the accepted server hello.
+		 *
+		 * Empty until that hello succeeds.
+		 * An interface snapshot stays ''SELECT *'' when this is older than 0.1.152.
+		 */
+		internal string server_version { get; private set; default = ""; }
 
 		/**
 		 * Stop the reconnect loop (Gtk registration UI must not dial TLS).
@@ -312,6 +320,7 @@ namespace Argus.Agent
 			}
 			var generation = this.attempt_generation;
 			var newer = false;
+			var server_version = "";
 			new GLib.Thread<int>("mgmt-hello", () => {
 				bool accepted = false;
 				bool retry = true;
@@ -338,6 +347,7 @@ namespace Argus.Agent
 				} else if (response != null) {
 					var daemon = new OLLMrpc.Daemon();
 					daemon.version = response.retval.get_string();
+					server_version = daemon.version;
 					var order = daemon.compare(Argus.VERSION, 2);
 					if (order < 0) {
 						newer = true;
@@ -370,6 +380,7 @@ namespace Argus.Agent
 						return false;
 					}
 					if (accepted) {
+						this.server_version = server_version;
 						this.enter_connected(opened, true);
 						return false;
 					}

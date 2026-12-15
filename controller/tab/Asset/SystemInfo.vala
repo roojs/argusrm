@@ -23,12 +23,14 @@ namespace Argus.Controller.Tab.Asset
 	 *
 	 *  * The switcher titles this half Machines.
 	 *  * The filter row writes {@link Argus.Controller.Filters.SystemInfo}.
+	 *    A narrow window puts search on a second row and shortens
+	 *    the OS label. A wide window keeps both on the filter row.
 	 *  * {@link Argus.Controller.Tab.Base.column_menu} builds the columns.
 	 *  * A click selects a row. More than one row can be selected.
 	 *  * The store loads when this page is shown.
-	 *  * Update at the right of the filter bar opens
+	 *  * Upgrade at the right of the filter bar opens
 	 *    {@link Argus.Controller.Dialog.Upgrade}.
-	 *  * Save, beside Update, writes the machines on this list
+	 *  * Save, beside Upgrade, writes the machines on this list
 	 *    to a spreadsheet. The columns follow the General page.
 	 *    Android leaves that button out.
 	 *
@@ -46,6 +48,7 @@ namespace Argus.Controller.Tab.Asset
 		public Argus.Controller.Window window;
 		private Argus.Controller.Store.SystemInfo store;
 		private Argus.Controller.Filters.SystemInfo filter;
+		private Gtk.FilterListModel listed;
 		private bool filling = false;
 		/**
 		 * True while the save dialog or the spreadsheet write
@@ -77,10 +80,29 @@ namespace Argus.Controller.Tab.Asset
 				}
 			}
 			this.filter.visible_text = visible;
-			var rows = new Gtk.FilterListModel(this.store, this.filter) {
+			this.listed = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
 			};
-			var group = this.column_grid(rows, true);
+			var live_roots = new Gtk.FilterListModel(this.store.roots, this.store.live) {
+				incremental = true
+			};
+			var tree = new Gtk.TreeListModel(live_roots, false, false, (item) => {
+				var row = (Argus.Shared.OSQuery.SystemInfo) item;
+				var id = (int) row.agent_id;
+				if (!this.store.children.has_key(id)) {
+					return null;
+				}
+				return new Gtk.FilterListModel(this.store.children.get(id), this.store.live) {
+					incremental = true
+				};
+			});
+			var group = this.column_grid(tree, true);
+			this.store.notify["busy"].connect(() => {
+				var busy = this.store.busy;
+				var count = this.store.get_n_items();
+				this.spinner.visible = busy && count == 0;
+				this.refreshing = busy && count > 0;
+			});
 			group.action_state_changed.connect((action_name, state) => {
 				if (!text_columns.contains(action_name)) {
 					return;
@@ -164,8 +186,8 @@ namespace Argus.Controller.Tab.Asset
 				}
 				this.filling = false;
 			});
-			var upgrade_all = new Gtk.Button.with_label("Update") {
-				tooltip_text = "Update and upgrade",
+			var upgrade_all = new Gtk.Button.with_label("Upgrade") {
+				tooltip_text = "Upgrade packages",
 				halign = Gtk.Align.END
 			};
 			var upgrade_dialog = new Argus.Controller.Dialog.Upgrade(window.app);
@@ -176,34 +198,39 @@ namespace Argus.Controller.Tab.Asset
 				css_classes = { "machines-filter" },
 				hexpand = true
 			};
-#if ANDROID
-			bar.spacing = 6;
-			var search_toggle = new Gtk.ToggleButton() {
-				icon_name = "system-search-symbolic",
-				tooltip_text = "Search"
-			};
 			var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
 				css_classes = { "machines-filter" },
 				hexpand = true,
 				visible = false
 			};
-			search_bar.append(search);
-			search_toggle.toggled.connect(() => {
-				search_bar.visible = search_toggle.active;
-				if (search_toggle.active) {
-					search.grab_focus();
-				}
-			});
-			bar.append(search_toggle);
-			bar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-				hexpand = true
-			});
-			bar.append(new Gtk.Label("OS"));
+			if (this.window.is_narrow) {
+				bar.spacing = 6;
+				var search_toggle = new Gtk.ToggleButton() {
+					icon_name = "system-search-symbolic",
+					tooltip_text = "Search"
+				};
+				search_bar.append(search);
+				search_toggle.toggled.connect(() => {
+					search_bar.visible = search_toggle.active;
+					if (search_toggle.active) {
+						search.grab_focus();
+					}
+				});
+				bar.append(search_toggle);
+				bar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					hexpand = true
+				});
+				bar.append(new Gtk.Label("OS"));
+			}
+			if (!this.window.is_narrow) {
+				bar.append(search);
+				bar.append(new Gtk.Label("OS type"));
+			}
 			bar.append(os_drop);
 			bar.append(new Gtk.Label("Status"));
 			bar.append(status_drop);
 			bar.append(upgrade_all);
-#else
+#if !ANDROID
 			var save = new Gtk.Button() {
 				icon_name = "document-save-symbolic",
 				tooltip_text = "Save machine spreadsheet",
@@ -212,12 +239,6 @@ namespace Argus.Controller.Tab.Asset
 			save.clicked.connect(() => {
 				this.export(save);
 			});
-			bar.append(search);
-			bar.append(new Gtk.Label("OS type"));
-			bar.append(os_drop);
-			bar.append(new Gtk.Label("Status"));
-			bar.append(status_drop);
-			bar.append(upgrade_all);
 			bar.append(save);
 #endif
 			this.store.failed.connect((heading, message) => {
@@ -289,13 +310,16 @@ namespace Argus.Controller.Tab.Asset
 					paned.position = paned.get_height() / 2;
 #endif
 				}
-				detail.show_machine(
-					(Argus.Shared.OSQuery.SystemInfo) selection.get_item(selected.get_minimum()));
+				var picked = selection.get_item(selected.get_minimum());
+				if (picked is Gtk.TreeListRow) {
+					picked = ((Gtk.TreeListRow) picked).item;
+				}
+				detail.show_machine((Argus.Shared.OSQuery.SystemInfo) picked);
 			});
 			this.content.append(bar);
-#if ANDROID
-			this.content.append(search_bar);
-#endif
+			if (this.window.is_narrow) {
+				this.content.append(search_bar);
+			}
 			this.content.append(paned);
 		}
 
@@ -320,14 +344,14 @@ namespace Argus.Controller.Tab.Asset
 				this.toasts.add_toast(new Adw.Toast("The machine list is still loading"));
 				return;
 			}
-			if (this.grid.model.get_n_items() < 1) {
+			if (this.listed.get_n_items() < 1) {
 				this.toasts.add_toast(new Adw.Toast("No machines to save"));
 				return;
 			}
 			var shown = new Gee.ArrayList<string>();
-			for (var i = 0; i < this.grid.model.get_n_items(); i++) {
+			for (var i = 0; i < this.listed.get_n_items(); i++) {
 				shown.add(((Argus.Shared.OSQuery.SystemInfo)
-					this.grid.model.get_item(i)).agent_id.to_string());
+					this.listed.get_item(i)).agent_id.to_string());
 			}
 			this.exporting = true;
 			save.sensitive = false;

@@ -62,7 +62,7 @@ namespace Argus.Controller.Tab.Asset
 			this.window = window;
 			this.store = new Argus.Controller.Store.DebPackages(window.app);
 			this.filter = new Argus.Controller.Filters.DebPackages();
-			this.machines = new Argus.Controller.Dialog.PackageMachines(window.app, "deb");
+			this.machines = new Argus.Controller.Dialog.PackageMachines(window, "deb");
 			this.depends = new Argus.Controller.Dialog.AptDepends(window.app);
 			this.remove_confirmed.connect((obj) => {
 				var row = (Argus.Shared.OSQuery.DebPackages) obj;

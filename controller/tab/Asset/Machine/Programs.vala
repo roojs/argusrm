@@ -71,8 +71,11 @@ namespace Argus.Controller.Tab.Asset.Machine
 		 */
 		public Programs(Argus.Controller.Window window)
 		{
-			base("programs_machine", "name");
-			this.core_columns = { "name", "version" };
+			base("programs_machine", "view-name");
+			this.core_columns = { "view-name", "version" };
+			if (window.is_narrow) {
+				this.core_columns = { "rating", "view-name", "version" };
+			}
 			this.window = window;
 			this.store = new Argus.Controller.Store.Programs(window.app);
 			this.filter = new Argus.Controller.Filters.Programs();
@@ -239,7 +242,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 					var line = (uint) (i + 1);
 					var program = this.store.items.get(i);
 					sheet.write_string(line, 0, program.source);
-					sheet.write_string(line, 1, program.name);
+					sheet.write_string(line, 1, program.view_name);
 					sheet.write_string(line, 2, program.version);
 					sheet.write_string(line, 3, program.scope);
 					sheet.write_string(line, 4, program.architecture);

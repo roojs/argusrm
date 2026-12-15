@@ -63,6 +63,13 @@ namespace Argus.Shared
 		 * Empty until that machine connects with a version.
 		 */
 		public string version { get; set; default = ""; }
+		/**
+		 * Agent id of the machine this guest runs on.
+		 *
+		 * ''0'' when this row is not a guest, or the parent interface has not been stored yet.
+		 * The server writes it when interface rows arrive.
+		 */
+		public int64 parent_id { get; set; default = 0; }
 		public bool is_controller { get; set; default = false; }
 
 		/**
@@ -285,6 +292,95 @@ namespace Argus.Shared
 		}
 
 		/**
+		 * Store which agent runs which guest.
+		 *
+		 * A ''gateway_mac'' means this agent is a container. Otherwise it is a parent.
+		 * The child is the agent whose ''parent_id'' changes.
+		 */
+		public void fix_parent()
+		{
+			var faces = new Gee.ArrayList<Argus.Shared.OSQuery.InterfaceAddresses>();
+			var gateways = new SQ.Query<Argus.Shared.OSQuery.InterfaceAddresses>(
+				Agent.db, "interface_addresses");
+			var int_binds = new Gee.HashMap<string, int>();
+			int_binds.set("agent_id", (int) this.id);
+			gateways.selectWhere("""
+				WHERE
+					agent_id = $agent_id
+				AND
+					deleted_dt = 0
+				AND
+					gateway_mac != ''
+				""", int_binds, null, faces);
+			var matched = new Gee.ArrayList<Argus.Shared.OSQuery.InterfaceAddresses>();
+			if (faces.size > 0) {
+				var text_binds = new Gee.HashMap<string, string>();
+				text_binds.set("mac", faces.get(0).gateway_mac);
+				var parents = new SQ.Query<Argus.Shared.OSQuery.InterfaceAddresses>(
+					Agent.db, "interface_addresses");
+				parents.selectWhere("""
+					WHERE
+						mac = $mac
+					AND
+						deleted_dt = 0
+					AND
+						agent_id != $agent_id
+					AND
+						agent_id IN (SELECT id FROM agent)
+					LIMIT 1
+					""", int_binds, text_binds, matched);
+				if (matched.size < 1) {
+					return;
+				}
+				var parent_id = matched.get(0).agent_id;
+				if (this.parent_id == parent_id) {
+					return;
+				}
+				this.parent_id = parent_id;
+				Agent.query(Agent.db).updateById(this);
+				return;
+			}
+			// This updates the children of this agent.
+			var children = new SQ.Query<Argus.Shared.OSQuery.InterfaceAddresses>(
+				Agent.db, "interface_addresses");
+			children.selectWhere("""
+				WHERE
+					deleted_dt = 0
+				AND
+					gateway_mac != ''
+				AND
+					agent_id != $agent_id
+				AND
+					agent_id IN (SELECT id FROM agent)
+				AND
+					gateway_mac IN (
+						SELECT
+							mac
+						FROM
+							interface_addresses
+						WHERE
+							agent_id = $agent_id
+						AND
+							deleted_dt = 0
+						AND
+							mac != ''
+					)
+				""", int_binds, null, matched);
+			foreach (var row in matched) {
+				var agents = new Gee.ArrayList<Agent>();
+				var child_binds = new Gee.HashMap<string, int>();
+				child_binds.set("id", (int) row.agent_id);
+				Agent.query(Agent.db).selectWhere(
+					"WHERE id = $id", child_binds, null, agents);
+				if (agents.size != 1 || agents.get(0).parent_id == this.id) {
+					continue;
+				}
+				agents.get(0).parent_id = this.id;
+				Agent.query(Agent.db).updateById(agents.get(0));
+			}
+		}
+
+		/**
 		 * Create ''agent'', migrating the old ''client_cert'' table.
 		 *
 		 * @param db Argus database
@@ -306,7 +402,8 @@ namespace Argus.Shared
 					hostname      TEXT NOT NULL DEFAULT '',
 					is_controller INTEGER NOT NULL DEFAULT 0,
 					last_connected INT64 NOT NULL DEFAULT 0,
-					version       TEXT NOT NULL DEFAULT ''
+					version       TEXT NOT NULL DEFAULT '',
+					parent_id     INTEGER NOT NULL DEFAULT 0
 				);
 				""";
 			if (Sqlite.OK != db.db.exec(ddl, null, out errmsg)) {
@@ -318,6 +415,7 @@ namespace Argus.Shared
 			db.db.exec("ALTER TABLE agent ADD COLUMN hostname TEXT NOT NULL DEFAULT '';", null, out errmsg);
 			db.db.exec("ALTER TABLE agent ADD COLUMN last_connected INT64 NOT NULL DEFAULT 0;", null, out errmsg);
 			db.db.exec("ALTER TABLE agent ADD COLUMN version TEXT NOT NULL DEFAULT '';", null, out errmsg);
+			db.db.exec("ALTER TABLE agent ADD COLUMN parent_id INTEGER NOT NULL DEFAULT 0;", null, out errmsg);
 			var q = Agent.query(db);
 			var now = new GLib.DateTime.now_utc().to_unix();
 			var int_binds = new Gee.HashMap<string, int>();

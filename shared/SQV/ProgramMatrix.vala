@@ -89,8 +89,20 @@ namespace Argus.Shared.SQV
 		public string source { get; set; default = ""; }
 		/**
 		 * Package name. Empty on a machine that has no package row.
+		 *
+		 * A service keeps the display name stored for that row.
+		 * The spreadsheet joins rows that share a service key
+		 * and shows one label.
 		 */
 		public string name { get; set; default = ""; }
+		/**
+		 * Service key from the service control manager.
+		 *
+		 * Empty for a program. The spreadsheet uses it to put
+		 * one row per service. A per-user key ends with an
+		 * underscore and a hex id.
+		 */
+		public string identifying_number { get; set; default = ""; }
 		/**
 		 * Highest version of this package on this machine.
 		 */
@@ -127,9 +139,11 @@ namespace Argus.Shared.SQV
 		 * operating system use the same joins as the Machines list.
 		 * The rows ''Programs.list'' leaves out stay out. A service
 		 * on a machine that also has a ''programs'' row of the same
-		 * name stays out. A Windows
-		 * machine with no remaining package is one row with an empty
-		 * source and name. A caller that is not a controller is refused.
+		 * name stays out. {@link identifying_number} is the service
+		 * key. The spreadsheet joins those rows and chooses the
+		 * label. A Windows machine with no remaining package is one
+		 * row with an empty source and name. A caller that is not a
+		 * controller is refused.
 		 *
 		 * @param request inbound RPC from a controller
 		 */
@@ -169,6 +183,7 @@ namespace Argus.Shared.SQV
 					)) AS operating_system,
 					programs.source AS source,
 					programs.name AS name,
+					MAX(programs.identifying_number) AS identifying_number,
 					MAX(programs.version) AS version,
 					MAX(programs.publisher) AS publisher,
 					NULLIF(MAX(program_class.rating), 0) AS rating

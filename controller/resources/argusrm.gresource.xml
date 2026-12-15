@@ -14,14 +14,18 @@
     <file>columns/rpm_packages.csv</file>
     <file>columns/rpm_packages_machine.csv</file>
     <file>columns/programs.csv</file>
+    <file>columns/programs.narrow.csv</file>
     <file>columns/programs_machine.csv</file>
+    <file>columns/programs_machine.narrow.csv</file>
     <file>columns/task_targets.csv</file>
     <file>columns/agent.csv</file>
+    <file>columns/agent.narrow.csv</file>
     <file>columns/repository.csv</file>
     <file>columns/scripts.csv</file>
     <file>columns/distributables.csv</file>
     <file>columns/monitor_services.csv</file>
     <file>columns/monitor_issues.csv</file>
+    <file>columns/monitor_issues.narrow.csv</file>
     <file>columns/monitor_issue.csv</file>
     <file>columns/monitor_machine.csv</file>
     <file>columns/monitor_edit_assets.csv</file>
@@ -33,5 +37,8 @@
     <file alias="scalable/apps/windows-symbolic.svg">icons/windows-symbolic.svg</file>
     <file alias="scalable/apps/leaf-symbolic.svg">icons/leaf-symbolic.svg</file>
     <file alias="scalable/apps/argus-monitors-symbolic.svg">icons/argus-monitors-symbolic.svg</file>
+    <file alias="scalable/apps/argus-program-system-symbolic.svg">icons/argus-program-system-symbolic.svg</file>
+    <file alias="scalable/apps/argus-program-unknown-symbolic.svg">icons/argus-program-unknown-symbolic.svg</file>
+    <file alias="scalable/apps/argus-program-bad-symbolic.svg">icons/argus-program-bad-symbolic.svg</file>
   </gresource>
 </gresources>
