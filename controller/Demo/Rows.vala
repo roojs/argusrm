@@ -1668,6 +1668,23 @@ ORDER BY
 		}
 
 		/**
+		 * ''MachineSheet.sheet''.
+		 *
+		 * Ids 1 and 2 are connected, the same as ''Agent.list''.
+		 *
+		 * @return one wide row per sample machine
+		 */
+		public OLLMrpc.Response machine_sheet()
+		{
+			Argus.Shared.SQV.MachineSheet.init_db(this.database);
+			var rows = new Argus.Shared.SQV.MachineSheet().load();
+			foreach (var row in rows) {
+				row.connected = row.agent_id == 1 || row.agent_id == 2;
+			}
+			return this.ok(rows.size, rows);
+		}
+
+		/**
 		 * ''ProgramMatrix.matrix''.
 		 *
 		 * @return one row per Windows program on each Windows machine

@@ -28,6 +28,9 @@ namespace Argus.Controller.Tab.Asset
 	 *  * The store loads when this page is shown.
 	 *  * Update at the right of the filter bar opens
 	 *    {@link Argus.Controller.Dialog.Upgrade}.
+	 *  * Save, beside Update, writes the machines on this list
+	 *    to a spreadsheet. The columns follow the General page.
+	 *    Android leaves that button out.
 	 *
 	 * == Example ==
 	 *
@@ -44,6 +47,11 @@ namespace Argus.Controller.Tab.Asset
 		private Argus.Controller.Store.SystemInfo store;
 		private Argus.Controller.Filters.SystemInfo filter;
 		private bool filling = false;
+		/**
+		 * True while the save dialog or the spreadsheet write
+		 * is in progress.
+		 */
+		private bool exporting = false;
 
 		/**
 		 * Build the filter row and the grid.
@@ -196,12 +204,21 @@ namespace Argus.Controller.Tab.Asset
 			bar.append(status_drop);
 			bar.append(upgrade_all);
 #else
+			var save = new Gtk.Button() {
+				icon_name = "document-save-symbolic",
+				tooltip_text = "Save machine spreadsheet",
+				halign = Gtk.Align.END
+			};
+			save.clicked.connect(() => {
+				this.export(save);
+			});
 			bar.append(search);
 			bar.append(new Gtk.Label("OS type"));
 			bar.append(os_drop);
 			bar.append(new Gtk.Label("Status"));
 			bar.append(status_drop);
 			bar.append(upgrade_all);
+			bar.append(save);
 #endif
 			this.store.failed.connect((heading, message) => {
 				var notice = new Argus.Shared.Notice(heading, message);
@@ -281,5 +298,481 @@ namespace Argus.Controller.Tab.Asset
 #endif
 			this.content.append(paned);
 		}
+
+#if !ANDROID
+		/**
+		 * Ask where to save the machine spreadsheet, write it,
+		 * and open it in the registered spreadsheet application.
+		 *
+		 * Rows are the machines on this list, including the current
+		 * search, OS type, and status. Columns follow the General
+		 * page. A click while a save is already open is ignored.
+		 * A list that is still loading shows a toast.
+		 *
+		 * @param save the save button, disabled until the write ends
+		 */
+		private void export(Gtk.Button save)
+		{
+			if (this.exporting) {
+				return;
+			}
+			if (this.store.busy) {
+				this.toasts.add_toast(new Adw.Toast("The machine list is still loading"));
+				return;
+			}
+			if (this.grid.model.get_n_items() < 1) {
+				this.toasts.add_toast(new Adw.Toast("No machines to save"));
+				return;
+			}
+			var shown = new Gee.ArrayList<string>();
+			for (var i = 0; i < this.grid.model.get_n_items(); i++) {
+				shown.add(((Argus.Shared.OSQuery.SystemInfo)
+					this.grid.model.get_item(i)).agent_id.to_string());
+			}
+			this.exporting = true;
+			save.sensitive = false;
+			var chooser = new Gtk.FileDialog() {
+				title = "Save machine spreadsheet",
+				modal = true,
+				initial_name = "Argus-Machines-" +
+					new GLib.DateTime.now_local().format("%Y-%m-%d") + ".xlsx"
+			};
+			var xlsx = new Gtk.FileFilter();
+			xlsx.set_filter_name("Excel workbook");
+			xlsx.add_mime_type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+			xlsx.add_suffix("xlsx");
+			var filters = new GLib.ListStore(typeof(Gtk.FileFilter));
+			filters.append(xlsx);
+			chooser.filters = filters;
+			chooser.default_filter = xlsx;
+			chooser.save.begin(this.window, null, (obj, res) => {
+				var path = "";
+				try {
+					var chosen = chooser.save.end(res);
+					if (chosen == null) {
+						this.exporting = false;
+						save.sensitive = true;
+						return;
+					}
+					var chosen_path = chosen.get_path();
+					if (chosen_path == null || chosen_path == "") {
+						this.exporting = false;
+						save.sensitive = true;
+						return;
+					}
+					path = chosen_path;
+				} catch (GLib.Error e) {
+					this.exporting = false;
+					save.sensitive = true;
+					return;
+				}
+				this.window.app.rpc.call.begin(new OLLMrpc.Request() {
+					method = "MachineSheet.sheet"
+				}, (sheet_obj, sheet_res) => {
+					OLLMrpc.Response reply;
+					try {
+						reply = this.window.app.rpc.call.end(sheet_res);
+					} catch (GLib.Error e) {
+						this.exporting = false;
+						save.sensitive = true;
+						var notice = new Argus.Shared.Notice(
+							"Could not list machines", e.message);
+						notice.add_response("ok", "OK");
+						notice.present(this);
+						return;
+					}
+					if (reply.error != null) {
+						this.exporting = false;
+						save.sensitive = true;
+						var notice = new Argus.Shared.Notice(
+							"Could not list machines", reply.error.message);
+						notice.add_response("ok", "OK");
+						notice.present(this);
+						return;
+					}
+					var listed = new Gee.ArrayList<Argus.Shared.SQV.MachineSheet>();
+					if (reply.retval.type().is_a(typeof(Gee.ArrayList))) {
+						listed = (Gee.ArrayList<Argus.Shared.SQV.MachineSheet>) reply.retval.get_object();
+					}
+					var by_id = new Gee.HashMap<string, Argus.Shared.SQV.MachineSheet>();
+					foreach (var row in listed) {
+						by_id.set(row.agent_id.to_string(), row);
+					}
+					string[] headers = {
+						"Agent",
+						"Hostname",
+						"Local hostname",
+						"Computer name",
+						"UUID",
+						"Hardware vendor",
+						"Hardware model",
+						"Hardware version",
+						"Hardware serial",
+						"Board vendor",
+						"Board model",
+						"Board version",
+						"Board serial",
+						"Physical memory",
+						"CPU brand",
+						"CPU type",
+						"CPU subtype",
+						"CPU physical cores",
+						"CPU logical cores",
+						"CPU microcode",
+						"System added",
+						"System updated",
+						"Connected",
+						"Last connected",
+						"Logged in users",
+						"OS name",
+						"OS version",
+						"OS major",
+						"OS minor",
+						"OS patch",
+						"OS build",
+						"OS platform",
+						"Platform like",
+						"OS codename",
+						"Arch",
+						"Package updated",
+						"S/W status",
+						"Package updates",
+						"Reboot required",
+						"OS added",
+						"OS updated",
+						"OS status",
+						"Latest OS",
+						"Release name",
+						"Short ID",
+						"Distro",
+						"Release platform",
+						"Family",
+						"Release version",
+						"Release major",
+						"Release minor",
+						"Release codename",
+						"Released",
+						"End of life",
+						"LTS",
+						"Release updated",
+						"Up for",
+						"Uptime days",
+						"Uptime hours",
+						"Uptime minutes",
+						"Uptime seconds",
+						"Processors",
+						"CPU model",
+						"CPU cores",
+						"CPU logical",
+						"Current MHz",
+						"Max MHz",
+						"CPU manufacturer",
+						"CPU socket"
+					};
+					var book = new Lxw.Workbook(path);
+					unowned Lxw.Worksheet sheet = book.add_worksheet("Machines");
+					unowned Lxw.Format header = book.add_format();
+					header.set_bold();
+					unowned Lxw.Format when_fmt = book.add_format();
+					when_fmt.set_num_format("yyyy-mm-dd hh:mm");
+					var local_offset = new GLib.DateTime.now_local().get_utc_offset() /
+						GLib.TimeSpan.SECOND;
+					for (var h = 0; h < headers.length; h++) {
+						sheet.write_string(0, (uint16) h, headers[h], header);
+					}
+					var line = (uint) 1;
+					for (var i = 0; i < shown.size; i++) {
+						if (!by_id.has_key(shown.get(i))) {
+							continue;
+						}
+						var row = by_id.get(shown.get(i));
+						uint16 col = 0;
+						sheet.write_number(line, col, (double) row.agent_id);
+						col++;
+						sheet.write_string(line, col, row.hostname);
+						col++;
+						sheet.write_string(line, col, row.local_hostname);
+						col++;
+						sheet.write_string(line, col, row.computer_name);
+						col++;
+						sheet.write_string(line, col, row.uuid);
+						col++;
+						sheet.write_string(line, col, row.hardware_vendor);
+						col++;
+						sheet.write_string(line, col, row.hardware_model);
+						col++;
+						sheet.write_string(line, col, row.hardware_version);
+						col++;
+						sheet.write_string(line, col, row.hardware_serial);
+						col++;
+						sheet.write_string(line, col, row.board_vendor);
+						col++;
+						sheet.write_string(line, col, row.board_model);
+						col++;
+						sheet.write_string(line, col, row.board_version);
+						col++;
+						sheet.write_string(line, col, row.board_serial);
+						col++;
+						if (row.physical_memory > 0) {
+							sheet.write_string(line, col, GLib.format_size(
+								(uint64) row.physical_memory,
+								GLib.FormatSizeFlags.IEC_UNITS)
+								.replace("\xc2\xa0", " ")
+								.replace("TiB", "TB")
+								.replace("GiB", "GB")
+								.replace("MiB", "MB")
+								.replace("KiB", "KB")
+								.replace(".0 ", " "));
+						}
+						col++;
+						sheet.write_string(line, col, row.cpu_brand);
+						col++;
+						sheet.write_string(line, col, row.cpu_type);
+						col++;
+						sheet.write_string(line, col, row.cpu_subtype);
+						col++;
+						sheet.write_number(line, col, row.cpu_physical_cores);
+						col++;
+						sheet.write_number(line, col, row.cpu_logical_cores);
+						col++;
+						sheet.write_string(line, col, row.cpu_microcode);
+						col++;
+						if (row.system_added > 0) {
+							sheet.write_unixtime(line, col,
+								row.system_added + local_offset, when_fmt);
+						}
+						col++;
+						if (row.system_updated > 0) {
+							sheet.write_unixtime(line, col,
+								row.system_updated + local_offset, when_fmt);
+						}
+						col++;
+						var connected = "No";
+						if (row.connected) {
+							connected = "Yes";
+						}
+						sheet.write_string(line, col, connected);
+						col++;
+						if (row.last_connected > 0) {
+							sheet.write_unixtime(line, col,
+								row.last_connected + local_offset, when_fmt);
+						}
+						col++;
+						sheet.write_string(line, col, row.logged_in_users);
+						col++;
+						sheet.write_string(line, col, row.os_name);
+						col++;
+						sheet.write_string(line, col, row.os_version_string);
+						col++;
+						sheet.write_string(line, col, row.os_major);
+						col++;
+						sheet.write_string(line, col, row.os_minor);
+						col++;
+						sheet.write_string(line, col, row.os_patch);
+						col++;
+						sheet.write_string(line, col, row.os_build);
+						col++;
+						sheet.write_string(line, col, row.os_platform);
+						col++;
+						sheet.write_string(line, col, row.os_platform_like);
+						col++;
+						sheet.write_string(line, col, row.os_codename);
+						col++;
+						sheet.write_string(line, col, row.os_arch);
+						col++;
+						if (row.pkgs_updated > 0) {
+							sheet.write_unixtime(line, col,
+								row.pkgs_updated + local_offset, when_fmt);
+						}
+						col++;
+						var sw = "";
+						if (row.pkgs_status == 0) {
+							sw = "Package updates waiting";
+						}
+						if (row.pkgs_status == 1) {
+							sw = "Packages up to date";
+						}
+						sheet.write_string(line, col, sw);
+						col++;
+						sheet.write_number(line, col, row.pkgs_updates);
+						col++;
+						var reboot = "No";
+						if (row.reboot_required == 1) {
+							reboot = "Yes";
+						}
+						sheet.write_string(line, col, reboot);
+						col++;
+						if (row.version_added > 0) {
+							sheet.write_unixtime(line, col,
+								row.version_added + local_offset, when_fmt);
+						}
+						col++;
+						if (row.version_updated > 0) {
+							sheet.write_unixtime(line, col,
+								row.version_updated + local_offset, when_fmt);
+						}
+						col++;
+						var os = "";
+						if (row.os_status == 0) {
+							os = "End of life (" + row.release_eol + ")";
+						}
+						if (row.os_status == 2) {
+							os = "Update available (" + row.os_latest + ")";
+						}
+						if (row.os_status == 1 && row.release_eol == "") {
+							os = "Up to date";
+						}
+						if (row.os_status == 1 && row.release_eol != "") {
+							os = "Up to date (EOL " + row.release_eol + ")";
+						}
+						sheet.write_string(line, col, os);
+						col++;
+						sheet.write_string(line, col, row.os_latest);
+						col++;
+						sheet.write_string(line, col, row.release_name);
+						col++;
+						sheet.write_string(line, col, row.release_short_id);
+						col++;
+						sheet.write_string(line, col, row.release_distro);
+						col++;
+						sheet.write_string(line, col, row.release_platform);
+						col++;
+						sheet.write_string(line, col, row.release_family);
+						col++;
+						sheet.write_string(line, col, row.release_version);
+						col++;
+						sheet.write_string(line, col, row.release_major);
+						col++;
+						sheet.write_string(line, col, row.release_minor);
+						col++;
+						sheet.write_string(line, col, row.release_codename);
+						col++;
+						sheet.write_string(line, col, row.release_released);
+						col++;
+						sheet.write_string(line, col, row.release_eol);
+						col++;
+						var lts = "";
+						if (row.release_name != "" && row.release_lts != 1) {
+							lts = "No";
+						}
+						if (row.release_name != "" && row.release_lts == 1) {
+							lts = "Yes";
+						}
+						sheet.write_string(line, col, lts);
+						col++;
+						if (row.release_updated > 0) {
+							sheet.write_unixtime(line, col,
+								row.release_updated + local_offset, when_fmt);
+						}
+						col++;
+						var up = "";
+						if (row.uptime_total >= 1 && row.uptime_total < 60) {
+							up = row.uptime_total.to_string() + "s";
+						}
+						if (row.uptime_total >= 60 && row.uptime_total < 3600) {
+							up = (row.uptime_total / 60).to_string() + "m";
+						}
+						if (row.uptime_total >= 3600 && row.uptime_total < 86400) {
+							up = (row.uptime_total / 3600).to_string() + "h";
+							var rem_mins = (row.uptime_total % 3600) / 60;
+							if (rem_mins > 0) {
+								up += " " + rem_mins.to_string() + "m";
+							}
+						}
+						if (row.uptime_total >= 86400 && row.uptime_total < 365 * 86400) {
+							up = (row.uptime_total / 86400).to_string() + "d";
+							var rem_hours = (row.uptime_total % 86400) / 3600;
+							if (rem_hours > 0) {
+								up += " " + rem_hours.to_string() + "h";
+							}
+						}
+						if (row.uptime_total >= 365 * 86400) {
+							up = (row.uptime_total / (365 * 86400)).to_string() + "y";
+							var rem_days = (row.uptime_total % (365 * 86400)) / 86400;
+							if (rem_days > 0) {
+								up += " " + rem_days.to_string() + "d";
+							}
+						}
+						sheet.write_string(line, col, up);
+						col++;
+						if (row.uptime_total > 0) {
+							sheet.write_number(line, col, row.uptime_days);
+						}
+						col++;
+						if (row.uptime_total > 0) {
+							sheet.write_number(line, col, row.uptime_hours);
+						}
+						col++;
+						if (row.uptime_total > 0) {
+							sheet.write_number(line, col, row.uptime_minutes);
+						}
+						col++;
+						if (row.uptime_total > 0) {
+							sheet.write_number(line, col, row.uptime_seconds);
+						}
+						col++;
+						sheet.write_number(line, col, row.cpu_count);
+						col++;
+						sheet.write_string(line, col, row.cpu_model);
+						col++;
+						if (row.cpu_count > 0) {
+							sheet.write_number(line, col, row.cpu_cores);
+						}
+						col++;
+						if (row.cpu_count > 0) {
+							sheet.write_number(line, col, row.cpu_logical);
+						}
+						col++;
+						if (row.cpu_mhz > 0) {
+							sheet.write_number(line, col, row.cpu_mhz);
+						}
+						col++;
+						if (row.cpu_max_mhz > 0) {
+							sheet.write_number(line, col, row.cpu_max_mhz);
+						}
+						col++;
+						sheet.write_string(line, col, row.cpu_manufacturer);
+						col++;
+						sheet.write_string(line, col, row.cpu_socket);
+						line++;
+					}
+					var last_col = (uint16) (headers.length - 1);
+					var last_row = line - 1;
+					sheet.freeze_panes(1, 4);
+					sheet.set_autofilter(0, 0, last_row, last_col);
+					sheet.set_column(0, last_col, 16);
+					sheet.set_column(1, 4, 28);
+					sheet.set_column(13, 14, 24);
+					var closed = book.close();
+					this.exporting = false;
+					save.sensitive = true;
+					if (closed != Lxw.Error.NO_ERROR) {
+						var notice = new Argus.Shared.Notice(
+							"Could not save the spreadsheet", Lxw.strerror(closed));
+						notice.add_response("ok", "OK");
+						notice.present(this);
+						return;
+					}
+					var count = (int) last_row;
+					var count_label = "1 machine";
+					if (count != 1) {
+						count_label = count.to_string() + " machines";
+					}
+					this.toasts.add_toast(new Adw.Toast("Saved " + count_label));
+					var launcher = new Gtk.FileLauncher(GLib.File.new_for_path(path));
+					launcher.launch.begin(this.window, null, (launch_obj, launch_res) => {
+						try {
+							launcher.launch.end(launch_res);
+						} catch (GLib.Error e) {
+							var open_notice = new Argus.Shared.Notice(
+								"Could not open the spreadsheet", e.message);
+							open_notice.add_response("ok", "OK");
+							open_notice.present(this);
+						}
+					});
+				});
+			});
+		}
+#endif
 	}
 }

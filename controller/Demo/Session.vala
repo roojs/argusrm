@@ -182,6 +182,9 @@ namespace Argus.Controller.Demo
 				case "ProgramMatrix.matrix":
 					return rows.program_matrix();
 
+				case "MachineSheet.sheet":
+					return rows.machine_sheet();
+
 				case "ProgramClass.classify":
 					return rows.classify(request);
 

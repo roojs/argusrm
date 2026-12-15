@@ -129,11 +129,14 @@ namespace Argus.Controller
 				application_id: "org.roojs.ArgusController",
 				flags: GLib.ApplicationFlags.DEFAULT_FLAGS
 			);
-			/* Internal files/, not external XDG_CONFIG_HOME. Native mkdir
+			/* no_backup/ sits beside files/. The asset refresh deletes
+			 * files/ and Android backup skips no_backup/. Native mkdir
 			 * does not create directories on the external files tree. */
 			var internal_share = GLib.Environment.get_system_data_dirs()[0];
 			var internal_files = GLib.Path.get_dirname(internal_share);
-			this.config_dir = GLib.Path.build_filename(internal_files, "argusrm");
+			var package_data = GLib.Path.get_dirname(internal_files);
+			this.config_dir = GLib.Path.build_filename(
+				package_data, "no_backup", "argusrm");
 			GLib.Log.set_default_handler((dom, lvl, msg) => {
 				Application.debug_log(dom, lvl, msg);
 			});

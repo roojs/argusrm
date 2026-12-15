@@ -1,5 +1,5 @@
 # Android update loses the saved server configuration
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
@@ -12,89 +12,115 @@ None.
 - 🔷 0.1.148 was released through the usual Play track, and installation trashed the current configuration.
 - 🔷 The application id rename was a couple of versions ago. The install already on the phone was a Play version, so this update would not have changed the name. That conclusion is wrong.
 - 🔷 The emulator reproduces it. The database is still on the device, and startup is not reading the server list.
+- 🔷 The bug status does not show whether the emulator reproduced the wipe.
+- 🔷 The emulator now has one connection, to this machine. Build an Android package, upgrade that install, and see whether the database stays.
+- 🔷 Check whether the logging is enough to see what happens.
+- 🔷 `no_backup` is a strange name. Persistent is the relevant property. This data does not need a backup.
+- 🔷 The certificate files are sensitive. They must stay on the phone and not be left where something else can read them.
+- 🔷 Use Android's `no_backup` directory. It survives the file refresh and is left out of backup.
 
 ### Success scenario
 
-- An in-place Play update keeps the configured server address and existing registration. The app reconnects without asking the user to register again.
-- If moving from the old sideload to Google Play requires a separate install, users have a documented way to move to Play and know whether they need to register again.
+- An in-place update keeps the configured server address and existing registration. The app reconnects without asking the user to register again.
+- That still holds when the new package carries a different asset fingerprint and refreshes `files/`.
 
 ### Current behavior
 
-- What you said
+- Reproduction
+  - Reproduced on `emulator-5554` on 2026-12-15.
+  - The install was already configured with one server, `192.168.0.16`.
+  - Package update from 0.1.148 (`versionCode` 1172) to 0.1.150 (`versionCode` 1174) left `files/argusrm/server.sqlite` and `files/argusrm/credentials/192.168.0.16.json` in place. Checksums matched the pre-install copies. `firstInstallTime` stayed 2026-12-13 12:26:53.
+  - The new process then started on its own. Before it opened `server.sqlite`, that directory contained only `certs/`.
+  - After startup the database, the credentials directory, `keep-me.txt`, and `argusrm-ca.pem` were gone. `registration.pem` and `registration.cer` had been written again. Startup logged `server rows=0` and `saved servers kept=0`.
+  - The connection set up this morning on the emulator is gone. Register again after the fix, then upgrade once more, to confirm it survives.
+- Logging before this run
+  - Startup recorded `controller starting` and `config_dir` only. That could not show whether the database was present.
+- What you said earlier
   - 0.1.148 went out through Play and the existing configuration was gone after installation.
-- On the phone after that install
-  - The open window is version 0.1.148 and the registration page, headed **Not registered**.
-  - It is searching for a registration broadcast. It is not connecting to a saved server.
-- Install recorded by Android
-  - Package `org.roojs.argusrm_controller`, installer `com.android.vending`.
-  - `versionName` 0.1.148, `versionCode` 1172.
-  - First install 2026-12-12 10:39:48. Last update 2026-12-14 08:53:26.
-  - Play logged the install as a returning user. Package Manager logged `Retain data and using new`.
-  - Backup Manager logged no delayed restore for this package.
-  - `org.roojs.argus` is not installed.
-- Retained size
-  - Disk stats still show about 3.7 MB of app data and 0.5 MB of cache for `org.roojs.argusrm_controller`.
-  - The registration files on a configured debug install are about 16 KB, so this total does not show whether those files are inside the 3.7 MB.
+  - The open window was version 0.1.148 and the registration page, headed **Not registered**.
 
 ### Codebase observed behavior
 
-- [`packaging/android/pixiewood-argus.xml`](../../packaging/android/pixiewood-argus.xml) sets the application id to `org.roojs.argusrm_controller`. Commit `adc601c` changed it from `org.roojs.argus` at `v0.1.145`. `v0.1.148` does not change it again.
-- [`controller/android/Application.vala`](../../controller/android/Application.vala) stores `server.sqlite` under the internal `files/argusrm` directory. `v0.1.147` to `v0.1.148` does not change that path.
-- [`controller/android/Server.vala`](../../controller/android/Server.vala) stores the certificate material in `files/argusrm/credentials/<name>.json`. A missing file leaves the certificate fields empty and does not throw.
-- [`controller/store/Server.vala`](../../controller/store/Server.vala) loads those files for every non-deleted row.
-- [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) drops rows whose certificate fields are empty. No remaining row opens the registration page headed **Not registered**.
-- [`shared/SQT/Server.vala`](../../shared/SQT/Server.vala) `has_certificate` is true only when the private key, client certificate, and CA certificate are all non-empty.
+- [`controller/android/Application.vala`](../../controller/android/Application.vala) stores `server.sqlite` under `no_backup/argusrm`, the sibling of `files/` that backup skips.
+- [`packaging/android/build-apk.sh`](../../packaging/android/build-apk.sh) writes a new 128 random bytes to `assets/afpr` on every package so Android recopies `files/`.
+- [`.pixiewood/android/app/src/main/java/org/gtk/android/SystemFilesystem.java`](../../.pixiewood/android/app/src/main/java/org/gtk/android/SystemFilesystem.java) `doWriteResources` deletes every file under `getFilesDir()` when that fingerprint differs, then extracts assets again.
+
+```java
+File dir = context.getFilesDir();
+cleanDirectory(dir);
+copyFromAssets(context, "", dir);
+```
+
+- [`shared/android/ArgusApplication.java`](../../shared/android/ArgusApplication.java) calls `super.onCreate()` with no copy beforehand. The parent `onCreate` runs that refresh before the native controller starts.
+- [`controller/android/Server.vala`](../../controller/android/Server.vala) stores the certificate material in `files/argusrm/credentials/<name>.json`. A missing file leaves the certificate fields empty.
+- [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) drops rows whose certificate fields are empty. No remaining row opens the unconfigured page.
 
 ### Debugging
 
 #### Current debug output
 
-- Source: `adb logcat` on the phone, 2026-12-14 08:53, Play install of versionCode 1172.
+- Source: `run-as` `cache/argusrm/controller.log` on `emulator-5554`, first start of 0.1.150 after `adb install -r`, 2026-12-15 09:13.
 
 ```
-PackageManager: Update package org.roojs.argusrm_controller code path from /data/app/~~UEabupg-8sZP8nYQbSHjlw==/org.roojs.argusrm_controller-cQ_32jMwLeEktUjVYbQ6Ew== to /data/app/~~t_BSID3Wr_0rQ-0yRRfAAA==/org.roojs.argusrm_controller-c4t-ZGlRsZ3RdUA1EAY2-w==; Retain data and using new
-BackupManagerService: No delayed restore requests for the given dependency: org.roojs.argusrm_controller
-ActivityManager: Force stopping org.roojs.argusrm_controller appid=10668 user=0: killDueToPackageUpdate
+01:13:36.581126: G_LOG_LEVEL_MESSAGE : Application.vala:209: controller starting
+01:13:37.811806: G_LOG_LEVEL_DEBUG : Application.vala:148: config before-open name=certs size=-1
+01:13:37.812952: G_LOG_LEVEL_DEBUG : Application.vala:172: credential before-open missing
+01:13:38.640129: G_LOG_LEVEL_DEBUG : Application.vala:185: server rows=0
+01:13:38.640417: G_LOG_LEVEL_DEBUG : Application.vala:148: config after-open name=certs size=-1
+01:13:38.640494: G_LOG_LEVEL_DEBUG : Application.vala:172: credential after-open missing
+01:13:40.599080: G_LOG_LEVEL_DEBUG : Application.vala:243: controller activate config_dir=/data/user/0/org.roojs.argusrm_controller/files/argusrm version=0.1.150
+01:13:44.041473: G_LOG_LEVEL_DEBUG : Bootstrap.vala:254: saved servers loaded=0
+01:13:44.041944: G_LOG_LEVEL_DEBUG : Bootstrap.vala:264: saved servers kept=0
 ```
 
-- Takeaway: Android updated the same package and kept its data directory. It did not restore a backup over that directory.
-
-- Source: `adb shell dumpsys package` and `dumpsys diskstats` on the same phone, after the app had opened.
-
-```
-versionCode=1172
-versionName=0.1.148
-lastUpdateTime=2026-12-14 08:53:26
-installerPackageName=com.android.vending
-firstInstallTime=2026-12-12 10:39:48
-flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP KILL_AFTER_RESTORE ]
-signatures=PackageSignatures{version:3, signatures:[679022e4], past signatures:[1a5d2a82 flags: 17, 85a2eea0 flags: 17, 679022e4 flags: 17]}
-App Data Size for org.roojs.argusrm_controller: 3883008
-```
-
-- Takeaway: the Play app has been the same install since 12 Dec. The update was signed with a key-rotation lineage. App data was not reduced to an empty install. `run-as` failed because the Play build is not debuggable.
-
-- Source: `run-as` `cache/argusrm/controller.log` on `emulator-5554`, process started 2026-12-14 09:49.
-
-```
-01:49:01.092301: G_LOG_LEVEL_MESSAGE : Application.vala:140: controller starting
-01:49:05.822391: G_LOG_LEVEL_DEBUG : Application.vala:168: controller activate config_dir=/data/user/0/org.roojs.argusrm_controller/files/argusrm
-```
-
-- Takeaway: startup logged that directory and nothing about `server.sqlite` or the server list. After this start that directory has no `server.sqlite`.
+- Takeaway: the database was already gone before `SQ.Database` opened it. Startup did not delete the row. The directory had been emptied first.
 
 #### Debug code added (remove when complete)
 
-- None.
+- Removed. The directory listing, server-row, and credential-file lines are gone. The existing `config_dir` line on activate remains.
 
-### Proposed fix
+### ✔️ Proposed fix
 
-- No product code change yet. The application-id rename is not the cause of this morning's loss.
-- `org.roojs.argus` became `org.roojs.argusrm_controller` in `v0.1.145` on 12 Dec. This phone's Play package was already `org.roojs.argusrm_controller` from its first install at 10:39 that day. The 0.1.148 install updated that same package.
-- Package Manager kept the data directory. `v0.1.148` does not delete saved servers, move `files/argusrm`, or change the certificate check. The step that left **Not registered** on a retained directory is still unidentified.
+Store the controller configuration in `no_backup/argusrm` from the first write. There is no copy from `files/`. The one configured phone has already lost that directory, so a rescue copy would save nothing.
+
+`no_backup/` is Android's directory beside `files/`. The asset refresh deletes `files/` and backup skips `no_backup/`. [`controller/android/Server.vala`](../../controller/android/Server.vala) and [`shared/Register.vala`](../../shared/Register.vala) already write beside `config_dir`, so the database and the certificates stay together.
+
+#### [`controller/android/Application.vala`](../../controller/android/Application.vala)
+
+#### Remove
+
+```vala
+			/* Internal files/, not external XDG_CONFIG_HOME. Native mkdir
+			 * does not create directories on the external files tree. */
+			var internal_share = GLib.Environment.get_system_data_dirs()[0];
+			var internal_files = GLib.Path.get_dirname(internal_share);
+			this.config_dir = GLib.Path.build_filename(internal_files, "argusrm");
+```
+
+#### Replace with
+
+```vala
+			/* no_backup/ sits beside files/. The asset refresh deletes
+			 * files/ and Android backup skips no_backup/. Native mkdir
+			 * does not create directories on the external files tree. */
+			var internal_share = GLib.Environment.get_system_data_dirs()[0];
+			var internal_files = GLib.Path.get_dirname(internal_share);
+			var package_data = GLib.Path.get_dirname(internal_files);
+			this.config_dir = GLib.Path.build_filename(
+				package_data, "no_backup", "argusrm");
+```
 
 ### LLM
 
+- ✔️ 2026-12-15: Debug listing removed. Activate still logs `config_dir`.
+- ✔️ 2026-12-15: Second upgrade on `emulator-5554` refreshed `files/afpr` at 09:36 and left `no_backup/argusrm/keep-me.txt` from 09:35. Both `no_backup` and `no_backup/argusrm` are mode `0700`. Startup logged `config_dir=.../no_backup/argusrm`.
+- ✔️ 2026-12-15: Emulator upgrade reproduced the wipe. `adb install -r` of `app-arm64-v8a-debug.apk` 0.1.150 kept `server.sqlite` md5 `2889c0876f097da703cd7486e3ae1418` and `credentials/192.168.0.16.json` md5 `a4472c293f68d9074b30e8282ff33bed`. First launch logged an empty directory and `server rows=0`. `files/` then held a new `afpr` plus `geoid_map`, `images`, `share`, and `webkit`, all stamped 09:13.
+- ℹ️ `org.gtk.android.RuntimeApplication.onCreate` calls `SystemFilesystem.writeResources` before `startRuntime`. That class is generated from the Pixie gtk-android Java. This turn does not edit it.
+- 🚫 2026-12-15: No copy from `files/argusrm`. That copy was only a migration. One phone, and its saved files are already gone.
+- ℹ️ `no_backup` is Android `Context.getNoBackupFilesDir()`. Auto Backup skips it. The generated manifest sets `android:allowBackup="true"` and has no backup rules. `files/` is in the default backup set, which is where the credential JSON lives today. A sibling named `persistent/` is still under the app data directory, so backup can include it. Other apps cannot read either directory. Credential JSON is mode `0600`. `run-as` can read a debug install and cannot read the Play build.
+- ℹ️ Certificates for the saved server are `files/argusrm/credentials/<name>.json` (client certificate, private key, CA). `registration.pem` and `registration.cer` sit in the same directory. The sqlite file does not hold the PEM text. The 09:13 launch deleted the credentials directory with the database. Startup then wrote a new `registration.pem` and `registration.cer`.
+- 🚫 Leaving `afpr` stable would only skip the refresh until the next asset change. The saved server still has to leave `files/`.
+- 🚫 The 2026-12-14 relaunch of the same APK kept a planted database because `afpr` already matched, so `doWriteResources` did not run. That run did not contradict this one.
 - ℹ️ Phone `SM_S9380`, adb `adb-R5CY134DA0W-LrNhQc._adb-tls-connect._tcp`. Screen capture at 08:58 showed **Not registered** on 0.1.148. Log excerpt saved outside the repo at `/tmp/argus-update-logcat.txt`.
 - ℹ️ [How app updates work](https://developer.android.com/google/play/app-updates) (Android Developers): an update is accepted only when the application id matches and the signing certificate matches, or the new certificate has a valid proof-of-rotation. Otherwise the user must uninstall first, and uninstall erases the app's data. A normal update does not delete internal storage. Same conclusion on [Stack Overflow](https://stackoverflow.com/questions/51128655/does-updating-an-app-on-google-play-cause-the-current-versions-internal-storage).
 - ℹ️ `allowBackup` does not clear data on update. This package has `ALLOW_BACKUP`. The install log says there was no restore. That rules out a backup restore as the wipe for this update.

@@ -65,6 +65,7 @@ sources = files(
 	'SQV/namespace.vala',
 	'SQV/DistributeMachine.vala',
 	'SQV/PackageMachine.vala',
+	'SQV/MachineSheet.vala',
 	'SQV/AptDepends.vala',
 	'SQV/MonitorSummary.vala',
 	'SQT/Scheduler.vala',

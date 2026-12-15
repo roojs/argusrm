@@ -42,6 +42,27 @@ if host_machine.system() != 'android'
 endif
 
 if host_machine.system() == 'linux'
+	controller_cli_hello_test = executable(
+		'argus-controller-cli-hello',
+		files('controller-cli-hello.vala'),
+		paths_vala,
+		dependencies: [
+			dependency('glib-2.0'),
+			dependency('gobject-2.0'),
+			dependency('gio-2.0'),
+			dependency('gee-0.8'),
+			dependency('json-glib-1.0'),
+			dependency('libsoup-3.0'),
+			ocrpc_dep,
+		],
+		vala_args: ocrpc_vala_args + [
+			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'libsoup-3.0',
+		],
+		export_dynamic: true,
+		build_by_default: false,
+		install: false,
+	)
+	test('controller-cli-hello', controller_cli_hello_test, timeout: 15, is_parallel: false)
 	monitoring_audit_live = custom_target(
 		'monitoring-audit-vala',
 		input: files('../agent/Monitoring/Audit.vala'),

@@ -373,6 +373,19 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - A caller that is not a controller is `controller only`.
 - The method is `shared/OSQuery/SystemInfo.vala`. `Store.SystemInfo` calls `SystemInfo.list(0, true)` and `Store.MachineGeneral` calls `SystemInfo.list(agent_id, false)`. [5.8](plans/5.8-assets-page.md).
 
+### `MachineSheet.sheet`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments: none.
+- Reply `retval` `o`: an array of `MachineSheet` rows. One row per host that has sent `system_info` and whose `agent_id` is still in `agent`. The columns are the General page: `system_info`, the agent connection, `os_version`, the matching `os_releases` row, `uptime`, and the first `cpu_info` row ordered by `device_id`. `cpu_count` is how many processors that host has. Later processors stay on the General tab.
+- `connected` is true while that machine's app socket is open. It is not a column. `last_connected` is the unix time on `agent`.
+- `logged_in_users` is the same distinct sessions as `SystemInfo.list`.
+- `os_major`, `os_minor`, and `os_patch` are text, so a missing `os_version` stays blank. `release_major` and `release_minor` are text for the same reason.
+- `pkgs_status` is the General tab code: `1` up to date, `0` updates waiting, `-1` unchecked. `os_status` is the Machines list code: `1` up to date, `2` update available, `0` end of life, `-1` unchecked or unmatched. `os_latest` is the newest released version for that platform.
+- A caller that is not a controller is `controller only`. Older controllers do not call this.
+- The method is `shared/SQV/MachineSheet.vala`. The server handler is `server/SQV/MachineSheet.vala`, which sets `connected`. The Machines list uses it to write the spreadsheet. Demo mode reads the same query.
+
 ### `OsVersion.list`
 
 - Socket: the Unix socket, or a controller TLS connection.

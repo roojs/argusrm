@@ -8,6 +8,16 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.151] - Unreleased
+
+### Added
+
+- The Machines list saves a spreadsheet of the machines on that list. Each machine is a row. The columns follow the General page: hardware, connection, operating system, release, uptime, and the first processor.
+
+### Fixed
+
+- An Android update keeps the saved server and its certificates. They are stored in the app directory Android leaves out of backup, so refreshing installed files does not delete them.
+
 ## [0.1.150] - Unreleased
 
 ### Added
