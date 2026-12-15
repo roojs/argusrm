@@ -4,7 +4,8 @@
 
 ### User decisions required
 
-- 💩 Approve the pairing in **Proposed fix**. Kind comes from mounts and DMI. An LXC container's host is the registered computer with the same kernel boot id. A virtual machine's host is the registered computer whose qemu process carries that guest uuid. The gateway is not used. `lxc-ls` is not used.
+- 💩 Approve kind from mounts and DMI, and the qemu uuid join for a virtual machine. The gateway is not used. `lxc-ls` is not used. The shared kernel boot id is not the LXC join. On `sg4` the host and `wordpress-sg4` disagree.
+- 💩 LXC host. Leave it blank, or match the boot id the container reads to `/dev/.lxc-boot-id` inside that container, read from the host through the container's own root. The second choice needs a process in the container. `lxc-ls` stays out.
 - 💩 Say if any test asset is VirtualBox, VMware, or Hyper-V. The qemu uuid join does not cover those.
 
 ### User reported
@@ -17,7 +18,7 @@
 
 ### Success scenario
 
-- An LXC asset shows kind LXC and the computer name of the registered machine that shares its kernel boot id.
+- An LXC asset shows kind LXC and the computer name of the registered machine that runs that container.
 - A virtual machine asset shows kind virtual machine and the computer name of the registered machine whose qemu process has that guest uuid.
 - A computer shows kind Computer and a blank host.
 - The host stays blank when that machine has no agent.
@@ -33,6 +34,9 @@
   - This machine has no LXC containers and is not useful test data for that.
 - Observable outcome
   - The Machines grid has no kind column and no host column.
+  - On `sg4`, `/proc/sys/kernel/random/boot_id` is `7016294e-98a4-4995-95ac-0bcd3d51b283`.
+  - Inside LXC `wordpress-sg4`, the same file is `242416bf-209b-4336-8087-5f559d8ae62e`.
+  - The container kernel is `6.12.107+deb13-amd64`. The ids still differ.
 
 ### Codebase observed behavior
 
@@ -121,16 +125,12 @@ Host,host,ON,150,text,ON
 - An older agent that never sends the later fields still gets a kind from `mounts` and `system_info`. `host` stays blank until the matching field arrives.
 - Record that reply change in `docs/rpc-upgrades.md` and `docs/rpc-commands.md` in the same change.
 
-#### Phase 2 — LXC host from the kernel boot id
+#### Phase 2 — LXC host from a shared kernel boot id
 
-- osquery 5.24 has no boot id column. The agent reads `/proc/sys/kernel/random/boot_id` and posts that single value with the machine.
-- LXC shares the host kernel, so the container and the computer report the same id.
-- lxcfs replaces `/proc/uptime` inside the container. The stored `uptime` row is the wrong clock for this join. Do not use it.
-- The host is the other registered asset with that boot id whose kind is Computer.
-- Docker and Podman share the boot id as well. Before the computer is chosen, any asset whose `/run/systemd/container` is `docker` or `podman`, or whose pid 1 cgroup contains `docker` or `libpod`, is a container, not the computer.
-- `/run/systemd/container` and `/proc/1/cgroup` are short file reads. A guest cgroup namespace often shows `0::/` only, so the container name is not taken from inside.
-- More than one Computer with the same boot id leaves `host` blank.
-- No process list is required for this join.
+- Rejected. `sg4` and `wordpress-sg4` each read `/proc/sys/kernel/random/boot_id` and the values differ.
+- LXC writes a new id to `/dev/.lxc-boot-id` at start and bind-mounts that file over the proc path when autodev is on. The guest is not supposed to see the host id.
+- A later join can still use the guest's id. The host would read `/dev/.lxc-boot-id` from that container's root, then match the id the guest posts. That read is not this phase.
+- lxcfs `/proc/uptime` stays unused. It was never the join.
 
 #### Phase 3 — Virtual machine host from the qemu uuid
 
@@ -157,7 +157,9 @@ OR
 ### LLM
 
 - ℹ️ 2026-12-15: the user said this machine has no LXC containers. The earlier read of `/var/lib/lxc` as stopped guests was wrong. Those names are not test data.
-- ℹ️ Registered rows on the test server were not opened. Phase 2 has not been seen on a live container. The qemu uuid sample on this workstation is the virtual-machine half only.
+- ℹ️ 2026-12-15: `sg4` boot id `7016294e-98a4-4995-95ac-0bcd3d51b283`. LXC `wordpress-sg4` boot id `242416bf-209b-4336-8087-5f559d8ae62e`. Same proc path. Phase 2's shared id is dropped.
+- ℹ️ LXC `lxc_setup_boot_id` in `src/lxc/conf.c` creates `/dev/.lxc-boot-id` and bind-mounts it onto `/proc/sys/kernel/random/boot_id`. That has been the runtime since 2019 so `journalctl --boot` sees a container restart.
+- ℹ️ Registered rows on the test server were not opened. The qemu uuid sample on this workstation is the virtual-machine half only.
 - ℹ️ Namespace inodes are a second LXC join and are not proposed. Root osquery can see `process_namespaces.uts_namespace`. The guest's pid 1 inode equals some process on the host, and that process `cgroup_path` names the container. Unprivileged osquery returned blanks for pid 1. Boot id is one value per machine and does not need that table.
 - 🚫 Gateway pairing. This workstation's default route is `192.168.0.251`. Bridged guests use that same router. NAT guests often use `virbr0` or `lxcbr0`, which is a better hint, and still weaker than the uuid or the boot id.
 - 🚫 Storing qemu command lines, running `lxc-ls`, `pct`, `qm`, or `virsh`.
