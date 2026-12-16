@@ -60,10 +60,12 @@ namespace Argus.Controller.Store.Monitoring
 		}
 
 		/**
-		 * Replace the list for ''agent_id''.
+		 * Load the checks for ''agent_id''.
 		 *
 		 * A repeat for the agent already loading is ignored.
-		 * Switching agent drops the rows now showing.
+		 * Switching agent drops the rows now showing. The same
+		 * agent keeps each check that is still listed and updates
+		 * that row in place.
 		 *
 		 * @param agent_id selected agent
 		 */
@@ -106,12 +108,61 @@ namespace Argus.Controller.Store.Monitoring
 				if (response.retval.type() != GLib.Type.INVALID) {
 					snapshot = (Gee.ArrayList<Argus.Shared.SQT.MonitorState>) response.retval.get_object();
 				}
-				foreach (var row in snapshot) {
-					row.display_status = (Argus.Shared.Monitoring.CheckStatus) row.current_state;
+				foreach (var incoming in snapshot) {
+					incoming.display_status = (Argus.Shared.Monitoring.CheckStatus) incoming.current_state;
 				}
-				var removed = this.get_n_items();
-				this.rows = snapshot;
-				this.items_changed(0, removed, this.get_n_items());
+				if (this.rows.size == 0) {
+					this.rows = snapshot;
+					this.items_changed(0, 0, this.get_n_items());
+					this.busy = false;
+					return;
+				}
+				var by_id = new Gee.HashMap<int, Argus.Shared.SQT.MonitorState>();
+				foreach (var row in this.rows) {
+					by_id.set((int) row.check_id, row);
+				}
+				var seen = new Gee.HashSet<int>();
+				foreach (var incoming in snapshot) {
+					var id = (int) incoming.check_id;
+					if (!by_id.has_key(id)) {
+						continue;
+					}
+					seen.add(id);
+					var row = by_id.get(id);
+					var text_changed = row.view_check_name != incoming.view_check_name ||
+						row.view_service_description != incoming.view_service_description ||
+						row.plugin_output != incoming.plugin_output ||
+						row.issue_since_ts != incoming.issue_since_ts ||
+						row.last_state_change_ts != incoming.last_state_change_ts ||
+						row.last_hard_change_ts != incoming.last_hard_change_ts ||
+						row.received_ts != incoming.received_ts;
+					if (!text_changed) {
+						row.copy_from(incoming, new string[0]);
+						continue;
+					}
+					var index = this.rows.index_of(row);
+					this.rows.set(index, incoming);
+					this.items_changed((uint) index, 1, 1);
+				}
+				for (var i = this.rows.size - 1; i >= 0; i--) {
+					if (seen.contains((int) this.rows.get(i).check_id)) {
+						continue;
+					}
+					this.rows.remove_at(i);
+					this.items_changed((uint) i, 1, 0);
+				}
+				foreach (var incoming in snapshot) {
+					if (seen.contains((int) incoming.check_id)) {
+						continue;
+					}
+					var place = 0;
+					while (place < this.rows.size &&
+						this.rows.get(place).view_check_name.ascii_casecmp(incoming.view_check_name) < 0) {
+						place++;
+					}
+					this.rows.insert(place, incoming);
+					this.items_changed((uint) place, 0, 1);
+				}
 				this.busy = false;
 			});
 		}

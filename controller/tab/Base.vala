@@ -154,15 +154,21 @@ namespace Argus.Controller.Tab
 		}
 
 		/**
-		 * Fit the grid the first time this page is mapped.
+		 * On a narrow window, fit the grid the first time this page is mapped.
 		 *
 		 * {@link Adw.Bin} has a layout manager, so
 		 * {@link Gtk.Widget.size_allocate} is never called.
 		 * The scrolled width is known once the page is on screen.
+		 * A wide window keeps every turned-on column. The desktop
+		 * window is never narrow.
 		 */
 		public override void map()
 		{
 			base.map();
+			var window = this.get_root() as Argus.Controller.Window;
+			if (window == null || !window.is_narrow) {
+				return;
+			}
 			if (this.fitted || this.core_columns.length < 1) {
 				return;
 			}
@@ -187,6 +193,8 @@ namespace Argus.Controller.Tab
 		/**
 		 * Show the core columns, then turned-on columns that fit.
 		 *
+		 * A narrow window calls this. A wide window does not, so
+		 * that grid keeps every turned-on column.
 		 * Turned-on core widths are counted before that scan.
 		 *
 		 * The menu action keeps the user's choice. This only
@@ -398,7 +406,8 @@ namespace Argus.Controller.Tab
 						}
 					}
 					action.set_state(value);
-					if (this.core_columns.length > 0) {
+					var window = this.get_root() as Argus.Controller.Window;
+					if (window != null && window.is_narrow && this.core_columns.length > 0) {
 						this.fit_columns();
 						return;
 					}

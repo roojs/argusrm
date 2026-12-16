@@ -154,7 +154,11 @@ namespace Argus.Controller.Store.Monitoring
 		}
 
 		/**
-		 * Replace the issue list after a successful refresh.
+		 * Refresh the issue list.
+		 *
+		 * Matching issues stay on the same row. A check that is
+		 * still spinning stays until that spinner ends. A quiet
+		 * call skips the failure toast.
 		 *
 		 * @param quiet suppress a toast for a background refresh
 		 */
@@ -190,40 +194,11 @@ namespace Argus.Controller.Store.Monitoring
 			foreach (var row in this.rows) {
 				previous.set((int) row.check_id, row);
 			}
-			for (var i = 0; i < snapshot.size; i++) {
-				var incoming = snapshot.get(i);
-				var row = previous.get((int) incoming.check_id);
-				if (row == null) {
-					continue;
-				}
-				row.copy_from(incoming, { "display-status" });
-				snapshot.set(i, row);
-			}
 			// An OK result leaves the server list at once. Keep that row
 			// until the status spinner has been up for two seconds.
-			var listed = new Gee.HashSet<int>();
-			foreach (var incoming in snapshot) {
-				listed.add((int) incoming.check_id);
-			}
-			foreach (var row in previous.values) {
-				if (!this.pending.contains((int) row.check_id)) {
-					continue;
-				}
-				if (listed.contains((int) row.check_id)) {
-					continue;
-				}
-				snapshot.add(row);
-			}
-			var removed = this.get_n_items();
-			this.rows = snapshot;
-			foreach (var row in this.rows) {
-				var status = (Argus.Shared.Monitoring.CheckStatus) row.current_state;
-				if (this.pending.contains((int) row.check_id)) {
-					status = Argus.Shared.Monitoring.CheckStatus.CHECKING;
-				}
-				if (row.display_status != status) {
-					row.display_status = status;
-				}
+			var seen = new Gee.HashSet<int>();
+			foreach (var id in this.pending) {
+				seen.add(id);
 			}
 			if (this.pending.size == 0 && this.checking) {
 				if (this.deadline_id != 0) {
@@ -232,7 +207,73 @@ namespace Argus.Controller.Store.Monitoring
 				}
 				this.checking = false;
 			}
-			this.items_changed(0, removed, this.get_n_items());
+			if (previous.size == 0) {
+				foreach (var incoming in snapshot) {
+					incoming.display_status = (Argus.Shared.Monitoring.CheckStatus) incoming.current_state;
+				}
+				this.rows = snapshot;
+				this.items_changed(0, 0, this.get_n_items());
+				this.busy = false;
+				return;
+			}
+			foreach (var incoming in snapshot) {
+				var id = (int) incoming.check_id;
+				seen.add(id);
+				if (!previous.has_key(id)) {
+					continue;
+				}
+				var row = previous.get(id);
+				var text_changed = row.view_machine != incoming.view_machine ||
+					row.view_check_name != incoming.view_check_name ||
+					row.view_service_description != incoming.view_service_description ||
+					row.plugin_output != incoming.plugin_output ||
+					row.issue_since_ts != incoming.issue_since_ts ||
+					row.last_state_change_ts != incoming.last_state_change_ts ||
+					row.last_hard_change_ts != incoming.last_hard_change_ts ||
+					row.received_ts != incoming.received_ts;
+				var status = (Argus.Shared.Monitoring.CheckStatus) incoming.current_state;
+				if (this.pending.contains(id)) {
+					status = Argus.Shared.Monitoring.CheckStatus.CHECKING;
+				}
+				if (!text_changed) {
+					row.copy_from(incoming, { "display-status" });
+					if (row.display_status != status) {
+						row.display_status = status;
+					}
+					continue;
+				}
+				incoming.display_status = status;
+				var index = this.rows.index_of(row);
+				this.rows.set(index, incoming);
+				this.items_changed((uint) index, 1, 1);
+			}
+			for (var i = this.rows.size - 1; i >= 0; i--) {
+				if (seen.contains((int) this.rows.get(i).check_id)) {
+					continue;
+				}
+				this.rows.remove_at(i);
+				this.items_changed((uint) i, 1, 0);
+			}
+			foreach (var incoming in snapshot) {
+				if (previous.has_key((int) incoming.check_id)) {
+					continue;
+				}
+				incoming.display_status = (Argus.Shared.Monitoring.CheckStatus) incoming.current_state;
+				var place = 0;
+				while (place < this.rows.size) {
+					var machine = this.rows.get(place).view_machine.ascii_casecmp(incoming.view_machine);
+					if (machine > 0) {
+						break;
+					}
+					if (machine == 0 &&
+						this.rows.get(place).view_check_name.ascii_casecmp(incoming.view_check_name) > 0) {
+						break;
+					}
+					place++;
+				}
+				this.rows.insert(place, incoming);
+				this.items_changed((uint) place, 0, 1);
+			}
 			this.busy = false;
 		}
 
