@@ -27,6 +27,14 @@ namespace Argus.Controller.Tab.Monitoring
 		private Gtk.MenuButton resolve;
 		private uint resolve_epoch = 0;
 		private uint refresh_id = 0;
+		/**
+		 * Split between the issue list and the detail pane.
+		 *
+		 * A {@link Gtk.Box} on Android, with a separator
+		 * between the list and the details. A {@link Gtk.Paned}
+		 * on the desktop.
+		 */
+		private Gtk.Widget split;
 		private Adw.ToggleGroup status_group;
 
 		/**
@@ -157,7 +165,8 @@ namespace Argus.Controller.Tab.Monitoring
 			tab_row.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 				hexpand = true
 			});
-			var edit = new Gtk.Button.with_label("Edit") {
+			var edit = new Gtk.Button.from_icon_name("document-edit-symbolic") {
+				tooltip_text = "Edit",
 				halign = Gtk.Align.END,
 				valign = Gtk.Align.CENTER
 			};
@@ -217,6 +226,19 @@ namespace Argus.Controller.Tab.Monitoring
 			};
 			details.append(tab_row);
 			details.append(pages);
+#if ANDROID
+			var sep = new Gtk.Separator(Gtk.Orientation.HORIZONTAL) {
+				visible = false
+			};
+			var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				hexpand = true,
+				vexpand = true
+			};
+			box.append(this.overlay);
+			box.append(sep);
+			box.append(details);
+			this.split = box;
+#else
 			var paned = new Gtk.Paned(Gtk.Orientation.VERTICAL) {
 				start_child = this.overlay,
 				end_child = details,
@@ -225,16 +247,18 @@ namespace Argus.Controller.Tab.Monitoring
 				shrink_end_child = true,
 				vexpand = true
 			};
+			this.split = paned;
+#endif
 			selection.selection_changed.connect(() => {
-				this.show_issue.begin(selection, output, paned, details);
+				this.show_issue.begin(selection, output, details);
 			});
 			selection.items_changed.connect(() => {
-				this.show_issue.begin(selection, output, paned, details);
+				this.show_issue.begin(selection, output, details);
 			});
 			this.dialog.saved.connect(() => {
-				this.show_issue.begin(selection, output, paned, details);
+				this.show_issue.begin(selection, output, details);
 			});
-			this.content.append(paned);
+			this.content.append(this.split);
 			this.store.failed.connect((message) => {
 				this.toasts.add_toast(new Adw.Toast("Could not load active issues: " + message));
 			});
@@ -262,13 +286,11 @@ namespace Argus.Controller.Tab.Monitoring
 		 *
 		 * @param selection active issues selection
 		 * @param output current check output page
-		 * @param paned split between the grid and details
 		 * @param details lower details pane
 		 */
 		private async void show_issue(
 			Gtk.MultiSelection selection,
 			Output output,
-			Gtk.Paned paned,
 			Gtk.Box details
 		) {
 			var epoch = ++this.resolve_epoch;
@@ -278,11 +300,25 @@ namespace Argus.Controller.Tab.Monitoring
 			if (picked.get_size() != 1) {
 				output.store.clear();
 				details.visible = false;
+#if ANDROID
+				var hidden = (Gtk.Separator) ((Gtk.Box) this.split).get_first_child().get_next_sibling();
+				hidden.visible = false;
+				this.overlay.height_request = -1;
+				this.overlay.vexpand = true;
+#endif
 				return;
 			}
 			if (!details.visible) {
 				details.visible = true;
+#if ANDROID
+				var shown = (Gtk.Separator) ((Gtk.Box) this.split).get_first_child().get_next_sibling();
+				shown.visible = true;
+				this.overlay.vexpand = false;
+				this.overlay.height_request = 160;
+#else
+				var paned = (Gtk.Paned) this.split;
 				paned.position = paned.get_height() / 2;
+#endif
 			}
 			var issue = (Argus.Shared.SQT.MonitorState) selection.get_item(picked.get_nth(0));
 			output.store.show(issue);

@@ -46,6 +46,8 @@ namespace Argus.Agent.Windows
 		private int64 lan_checked = 0;
 		private bool lan_ok = false;
 		private string lan_warned = "";
+		private uint lan_timer = 0;
+		private int lan_tries = 0;
 
 		/**
 		 * Start listening for tray clients and supervising ''argus-tray.exe''.
@@ -143,15 +145,19 @@ namespace Argus.Agent.Windows
 					GLib.warning("%s", e.message);
 				}
 			}
-			if (!known) {
-				this.browse_poll_id = GLib.Timeout.add(500, this.browse_poll);
-				this.registration.phase = Argus.Shared.Register.Phase.BROWSING;
-				this.registration.status = Argus.Shared.Register.Status.LISTENING;
-				this.application.state_changed();
-			} else {
+			if (known) {
 				this.registration.status = Argus.Shared.Register.Status.REGISTERED;
 				this.application.state_changed();
+				return;
 			}
+			this.browse_poll_id = GLib.Timeout.add(500, this.browse_poll);
+			this.registration.phase = Argus.Shared.Register.Phase.BROWSING;
+			this.registration.status = Argus.Shared.Register.Status.LISTENING;
+			this.application.state_changed();
+			if (!this.lan_attempt()) {
+				return;
+			}
+			this.lan_timer = GLib.Timeout.add_seconds(60, this.lan_attempt);
 		}
 
 		/**
@@ -162,6 +168,10 @@ namespace Argus.Agent.Windows
 			if (this.browse_poll_id != 0) {
 				GLib.Source.remove(this.browse_poll_id);
 				this.browse_poll_id = 0;
+			}
+			if (this.lan_timer != 0) {
+				GLib.Source.remove(this.lan_timer);
+				this.lan_timer = 0;
 			}
 			if (this.tick_id != 0) {
 				GLib.Source.remove(this.tick_id);
@@ -356,6 +366,14 @@ namespace Argus.Agent.Windows
 			if (this.browse_poll_id == 0) {
 				this.browse_poll_id = GLib.Timeout.add(500, this.browse_poll);
 			}
+			if (this.lan_timer != 0) {
+				GLib.Source.remove(this.lan_timer);
+				this.lan_timer = 0;
+			}
+			this.lan_tries = 0;
+			if (this.lan_attempt()) {
+				this.lan_timer = GLib.Timeout.add_seconds(60, this.lan_attempt);
+			}
 			this.application.status_notice = "";
 			this.application.state_changed();
 			request.reply(new OLLMrpc.Response() { msg = "ok" });
@@ -452,6 +470,69 @@ namespace Argus.Agent.Windows
 				this.lan_warned = host;
 				GLib.warning("broadcast %s is not argusrm-server.lan", host);
 			}
+			return false;
+		}
+
+		/**
+		 * Look up ''argusrm-server.lan'' and enroll.
+		 *
+		 * Stops when this machine is registered.
+		 * No address means no timer. The timer stays
+		 * at one minute. After five tries, four calls
+		 * return before the lookup.
+		 *
+		 * @return false when registered or the name misses
+		 */
+		private bool lan_attempt()
+		{
+			if (this.registration.status == Argus.Shared.Register.Status.REGISTERED) {
+				this.lan_timer = 0;
+				return false;
+			}
+			this.lan_tries++;
+			if (this.lan_tries > 5 && this.lan_tries % 5 != 0) {
+				return true;
+			}
+			if (this.registration.status != Argus.Shared.Register.Status.LISTENING &&
+				this.registration.status != Argus.Shared.Register.Status.IDLE) {
+				return true;
+			}
+			var host = "";
+			try {
+				var resolved = GLib.Resolver.get_default().lookup_by_name(
+					"argusrm-server.lan");
+				if (resolved.length() > 0) {
+					host = resolved.nth_data(0).to_string();
+				}
+			} catch (GLib.Error e) {
+				this.lan_timer = 0;
+				return false;
+			}
+			if (host == "") {
+				this.lan_timer = 0;
+				return false;
+			}
+			this.registration.batch = true;
+			var code = this.registration.try_connection(
+				host, (uint16) Argus.REGISTER_PORT, "0000");
+			if (code != 0) {
+				return true;
+			}
+			var row = new Argus.Agent.SQT.Server() {
+				data_dir = this.application.data_dir,
+			};
+			if (!this.registration.save(row)) {
+				return true;
+			}
+			if (this.browse_poll_id != 0) {
+				GLib.Source.remove(this.browse_poll_id);
+				this.browse_poll_id = 0;
+			}
+			this.lan_timer = 0;
+			this.registration.phase = Argus.Shared.Register.Phase.SUCCEEDED;
+			this.registration.status = Argus.Shared.Register.Status.REGISTERED;
+			this.application.state_changed();
+			this.application.attach_connection();
 			return false;
 		}
 

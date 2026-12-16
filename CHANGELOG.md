@@ -8,6 +8,12 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.153] - Unreleased
+
+### Added
+
+- Windows resolves `argusrm-server.lan` on startup and enrolls with bulk registration when that address is open, without waiting for the broadcast.
+
 ## [0.1.152] - Unreleased
 
 ### Added

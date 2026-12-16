@@ -13,6 +13,8 @@ namespace Argus.Controller.Tab.Monitoring
 	 * Grid of checks, descriptions, availability, and global defaults.
 	 *
 	 * The edit icon opens {@link Argus.Controller.Dialog.EditMonitor}.
+	 * On a narrow screen, search is a button. The entry stays hidden
+	 * until that button is on, and focus happens then.
 	 */
 	public class Services : Argus.Controller.Tab.Base
 	{
@@ -71,9 +73,39 @@ namespace Argus.Controller.Tab.Monitoring
 				margin_start = 12,
 				margin_end = 12
 			};
-			toolbar.append(search);
+			var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				margin_bottom = 4,
+				margin_start = 12,
+				margin_end = 12,
+				hexpand = true,
+				visible = false
+			};
+			if (window.is_narrow) {
+				toolbar.spacing = 6;
+				var search_toggle = new Gtk.ToggleButton() {
+					icon_name = "system-search-symbolic",
+					tooltip_text = "Search"
+				};
+				search_bar.append(search);
+				search_toggle.toggled.connect(() => {
+					search_bar.visible = search_toggle.active;
+					if (search_toggle.active) {
+						search.grab_focus();
+					}
+				});
+				toolbar.append(search_toggle);
+				toolbar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					hexpand = true
+				});
+			}
+			if (!window.is_narrow) {
+				toolbar.append(search);
+			}
 			toolbar.append(status);
 			this.content.append(toolbar);
+			if (window.is_narrow) {
+				this.content.append(search_bar);
+			}
 
 			var settings = new Gtk.SignalListItemFactory();
 			settings.setup.connect((obj) => {

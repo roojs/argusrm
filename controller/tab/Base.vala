@@ -263,7 +263,8 @@ namespace Argus.Controller.Tab
 				if (column.get_data<string>("argus-column-name") == this.expand_column) {
 					named = column;
 				}
-				if (column.get_data<string>("argus-column-format") == "text") {
+				var column_format = column.get_data<string>("argus-column-format");
+				if (column_format == "text" || column_format == "tree-text") {
 					text = column;
 				}
 			}
@@ -681,6 +682,10 @@ namespace Argus.Controller.Tab
 		 *    A computer leaves it empty. The tooltip is the kind name.
 		 *  * ''tree'' is a {@link Gtk.TreeExpander} with no child.
 		 *    The arrow is hidden when the row has no containers.
+		 *  * ''tree-text'' is that expander with this column's text
+		 *    as its child. A ''kind'' on the row is written in front
+		 *    of the text. The arrow is hidden when the row has no
+		 *    containers.
 		 *  * ''tick'' is an image.
 		 *  * ''leaf'' is a leaf icon when the int property is not zero.
 		 *    The mouseover says the package is top level. A row whose
@@ -694,7 +699,7 @@ namespace Argus.Controller.Tab
 		 *   recent-last-connected, tick-registered, tick-connected, number, percent,
 		 *   bytes, mhz, date, elapsed, cidr, status, monitor-status, tick, leaf, bin, remove,
 		 *   archive, install, edit, play, edit-preview, check, rating,
-		 *   kind, machine-kind, or tree
+		 *   kind, machine-kind, tree, or tree-text
 		 * @param header_column true for the row header
 		 * @return the factory that sets up each cell
 		 */
@@ -913,6 +918,20 @@ namespace Argus.Controller.Tab
 						};
 						break;
 
+					case "tree-text":
+						var tree_label = new Gtk.Label("") {
+							xalign = 0,
+							hexpand = true,
+							ellipsize = Pango.EllipsizeMode.END,
+							attributes = header_column ? attrs : null
+						};
+						item.child = new Gtk.TreeExpander() {
+							indent_for_depth = true,
+							indent_for_icon = false,
+							child = tree_label
+						};
+						break;
+
 					default:
 						item.child = new Gtk.Label("") {
 							xalign = 0,
@@ -947,15 +966,42 @@ namespace Argus.Controller.Tab
 				if (item.child == null) {
 					return;
 				}
-				if (format == "tree") {
+				if (format == "tree" || format == "tree-text") {
 					var expander = (Gtk.TreeExpander) item.child;
 					if (!(row is Gtk.TreeListRow)) {
 						expander.hide_expander = true;
+					}
+					if (row is Gtk.TreeListRow) {
+						var list_row = (Gtk.TreeListRow) row;
+						expander.list_row = list_row;
+						expander.hide_expander = !list_row.expandable;
+						if (list_row.item == null) {
+							return;
+						}
+						row = list_row.item;
+					}
+					if (format == "tree") {
 						return;
 					}
-					var list_row = (Gtk.TreeListRow) row;
-					expander.list_row = list_row;
-					expander.hide_expander = !list_row.expandable;
+					var name_label = (Gtk.Label) expander.child;
+					var shown_name = "";
+					var name_prop = row.get_class().find_property(name);
+					if (name_prop != null && name_prop.value_type == GLib.Type.STRING) {
+						var name_value = GLib.Value(GLib.Type.STRING);
+						row.get_property(name, ref name_value);
+						shown_name = name_value.get_string() != null ? name_value.get_string() : "";
+					}
+					var kind_prop = row.get_class().find_property("kind");
+					if (kind_prop != null && kind_prop.value_type == GLib.Type.STRING) {
+						var kind_value = GLib.Value(GLib.Type.STRING);
+						row.get_property("kind", ref kind_value);
+						var kind_text = kind_value.get_string();
+						if (kind_text != null && kind_text != "") {
+							shown_name = kind_text + " " + shown_name;
+						}
+					}
+					name_label.label = shown_name;
+					name_label.tooltip_text = shown_name != "" ? shown_name : null;
 					return;
 				}
 				if (row is Gtk.TreeListRow) {

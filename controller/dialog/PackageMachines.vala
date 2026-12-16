@@ -25,7 +25,9 @@ namespace Argus.Controller.Dialog
 	 * The grid is {@link Argus.Controller.Store.PackageMachines}.
 	 * The title is Installation status. The package name sits
 	 * under that title. Search filters by machine name or
-	 * logged-in user. A green version is up to date. A red
+	 * logged-in user. On a narrow screen that entry stays hidden
+	 * until the search button is on, and focus happens then.
+	 * A green version is up to date. A red
 	 * version has an update waiting. Hold the trash icon to
 	 * uninstall that machine: Debian opens {@link AptDepends},
 	 * and Windows queues the uninstall command. The close button
@@ -279,7 +281,29 @@ namespace Argus.Controller.Dialog
 				margin_end = 16
 			};
 			box.append(this.package_label);
-			box.append(this.search);
+			if (window.is_narrow) {
+				var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+					hexpand = true,
+					visible = false
+				};
+				search_bar.append(this.search);
+				var search_toggle = new Gtk.ToggleButton() {
+					icon_name = "system-search-symbolic",
+					tooltip_text = "Search",
+					halign = Gtk.Align.START
+				};
+				search_toggle.toggled.connect(() => {
+					search_bar.visible = search_toggle.active;
+					if (search_toggle.active) {
+						this.search.grab_focus();
+					}
+				});
+				box.append(search_toggle);
+				box.append(search_bar);
+			}
+			if (!window.is_narrow) {
+				box.append(this.search);
+			}
 			box.append(this.body);
 			this.toasts = new Adw.ToastOverlay() {
 				child = box

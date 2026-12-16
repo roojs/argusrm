@@ -266,7 +266,8 @@ namespace Argus.Controller.Tab
 				cursor = pointer
 			};
 			this.updates_tile.clicked.connect(() => {
-				this.window.tabs.select_key("distributables");
+				this.window.tabs.select_key("assets");
+				this.window.assets_page.pages.visible_child_name = "software";
 			});
 			flow.append(this.updates_tile);
 			var critical_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
@@ -620,7 +621,8 @@ namespace Argus.Controller.Tab
 					critical++;
 					continue;
 				}
-				if (row.current_state != (int) Argus.Shared.Monitoring.CheckStatus.WARNING) {
+				if (row.current_state != (int) Argus.Shared.Monitoring.CheckStatus.WARNING &&
+					row.current_state != (int) Argus.Shared.Monitoring.CheckStatus.UNKNOWN) {
 					continue;
 				}
 				warnings++;

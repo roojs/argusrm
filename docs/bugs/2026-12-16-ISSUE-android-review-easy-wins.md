@@ -1,0 +1,548 @@
+# The Android review's small layout mistakes
+
+**Status:** ⏳
+
+### User reported
+
+- 🔷 Updates on the dashboard opens Distributables.
+- 🔷 It should open Assets, on Software.
+- 🔷 The machine list added a tree column and a kind column.
+- 🔷 Those two columns take too much space.
+- 🔷 The expander belongs on the computer name, the first column.
+- 🔷 There is no kind column.
+- 🔷 The computer name is prefixed with the kind.
+- 🔷 On Android the next column is the software and OS status.
+- 🔷 System info is fine.
+- 🔷 Users and groups were not part of this.
+- 🔷 Selecting an active issue shows the bottom pane.
+- 🔷 Dragging that bar resizes the pane.
+- 🔷 On Android the pane stays at its current default height.
+- 🔷 "NRPE did not accept a local address" is not a warning and not critical.
+- 🔷 It is still an issue, and the dashboard has to count it.
+- 🔷 The Edit button on that lower pane is a pencil icon, with no Edit label.
+- 🔷 Monitors should follow the mobile bar.
+- 🔷 Search is a button.
+- 🔷 The button opens the search and focuses it.
+- 🔷 Opening Monitors should not put the keyboard up.
+- 🔷 Check and description are one column.
+- 🔷 The defaults column, on the desktop as well, is only the frequency.
+- 🔷 The other default fields are not useful there.
+- 🔷 300 seconds and 86400 seconds should read as a short interval, such as 1D.
+- 🔷 That column is narrow.
+- 🔷 The monitor editor's top right is the usual close circle.
+- 🔷 That close is Cancel.
+- 🔷 A long press on it discards when there are unsaved edits.
+- 🔷 The Cancel button on the bottom goes away.
+- 🔷 The asset list inside that editor uses the same mobile search button, on its own row.
+- 🔷 A long press on a Debian package shows the name and "Search machines or users".
+- 🔷 That window needs the status circle.
+- 🔷 A package that has not been updated needs an Upgrade button on that window.
+- 🔷 A swipe on the text moves the dialog instead of scrolling the list.
+- 🔷 That list's columns are machine, an up arrow for upgrade, version, then remove.
+- 🔷 The upgrade arrow sits to the left of the version.
+- 🔷 On Windows software, the selected bottom button is white text on a white background.
+- 🔷 The selected button uses the category color.
+- 🔷 Keep is green.
+- 🔷 Bad is red.
+- 🔷 Unknown is dark grey.
+- 🔷 System is orange.
+- 🔷 Versions differ is no use on Windows, because the version is not shown.
+- 🔷 The current controller's kind, on the desktop and on Android, is a narrow green bar around the letter C.
+- 🔷 That mark should be a circle with the letter in the middle.
+- 🔷 On Agent / Controller registration the title is too long.
+- 🔷 That page says Argus RM, not Argus RM Controller.
+- 🔷 On Switch company, the company that is open should start expanded.
+- 🔷 Edit name sits inside that row, above deregister and connect or disconnect.
+- 🔷 Save sits there too.
+- 🔷 Saved company names seem to disappear after an update.
+- 🔷 The about page has the details and a website link.
+- 🔷 Add a Play Store link as well if the dialog can show two links.
+- 🔷 If it cannot, the website link becomes the Play Store link.
+- 🔷 The scripts page icon is broken, or that library has no scripts.
+- 🔷 Android cannot select several monitors to update them.
+- 🔷 A long touch would select a row and turn multi-select on.
+- 🔷 Further taps add or remove until none remain, which turns multi-select off.
+- 🔷 The update button would then apply to the selection.
+- 🔷 The lower pane hides while multi-select is on.
+- 🔷 Editing one machine's monitor should show that machine's colored circle, then the usual output summary, under the menu.
+- 🔷 A long press on Windows software should open the same kind of dialog, with details and with the machines it is installed on.
+- 🔷 That Windows dialog is its own piece of work, not one of these small fixes.
+
+### Success scenario
+
+- The Updates tile opens Assets on Software.
+- The machine grid has no Tree column and no Kind column.
+- The computer name cell has the expander, and the name is prefixed with the kind when there is one.
+- A narrow machine list shows that name, then the software status and the OS status.
+- Users and groups are unchanged.
+- On Android, the active-issue pane does not move when the divider is dragged.
+- An Unknown issue, including the NRPE local-address failure, increases the dashboard Warnings number and stays labelled Unknown.
+- The issue pane's edit control is a pencil.
+- On a narrow screen, Monitors, the monitor asset list, and the package-machines dialog keep search behind a button.
+- The keyboard appears only after that button is pressed.
+- The monitors grid has one check column, covering the name and the description.
+- Its defaults column shows only a short frequency, such as 5m or 1D, and the column is narrow.
+- The monitor editor closes from the header circle.
+- A long press on that circle discards unsaved edits.
+- There is no Cancel along the bottom.
+- The package-machines dialog shows a status circle by the package name.
+- Its columns are machine, upgrade arrow, version, and remove.
+- The arrow and an Upgrade button appear when an update is waiting.
+- A swipe on that list scrolls the list.
+- A selected Windows category button is green, red, dark grey, or orange, with readable text.
+- Windows software does not show Versions differ.
+- The current controller's kind is a circle with the letter centered, on the desktop and on Android.
+- Agent / Controller registration is titled Argus RM, then the page name.
+- The open company row starts expanded, with the name and Save above deregister or disconnect.
+- About keeps the website and adds a Play Store link.
+- The scripts empty page uses an icon that draws.
+
+### Current behavior
+
+- What you said
+  - Updates on the dashboard opens Distributables instead of Assets / Software.
+  - The machine list's tree column and kind column are too wide.
+  - The expander should be on the computer name, and the kind should prefix that name.
+  - On Android the following column should be the software and OS status.
+  - System info is fine, and users and groups were not part of the request.
+  - The active-issue pane can be dragged taller or shorter. On Android it should stay fixed.
+  - "NRPE did not accept a local address" is neither a warning nor critical, and the dashboard still has to count it.
+  - Edit on the issue pane should be a pencil.
+  - Monitors opens with the keyboard up. Search should be a button that focuses when pressed.
+  - Check and description should be one column.
+  - Defaults should be only the frequency, written as a short interval such as 1D, in a narrow column, including on the desktop.
+  - The monitor editor should cancel from the header close circle, long-press that circle to discard edits, and drop the bottom Cancel.
+  - The asset search inside that editor should use the mobile search button.
+  - A Debian package's machine list needs a status circle, an Upgrade button, an up-arrow column before version, and the columns machine, upgrade, version, remove.
+  - Swiping that text moves the dialog instead of scrolling.
+  - A selected Windows category button is white on white.
+  - Keep is green, Bad is red, Unknown is dark grey, and System is orange.
+  - Versions differ is not useful on Windows.
+  - The current controller kind is a narrow green bar around C, and should be a circle with the letter.
+  - The registration title should start with Argus RM.
+  - The open company should start expanded, with the name and Save inside that row.
+  - Saved names appear to be lost after an update.
+  - About should keep the site and add the Play Store when two links fit.
+  - The scripts icon is broken, or there are no scripts.
+- Observable outcome
+  - The larger Android behaviors were described and are not part of the success scenario.
+  - Those are multi-select on monitors, the output summary while editing one machine's monitor, and a Windows software dialog with details and installed-on.
+
+### Codebase observed behavior
+
+- [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala) sends the Updates tile to `distributables`.
+  - The same method sends the Distributables place to that key as well.
+  - [`controller/tab/Assets.vala`](../../controller/tab/Assets.vala) has a stack page named `software`.
+  - The window keeps `monitoring_page`. It does not keep the Assets page.
+
+```269:270:controller/tab/Dashboard.vala
+				this.window.tabs.select_key("distributables");
+			});
+```
+
+- [`controller/resources/columns/system_info.csv`](../../controller/resources/columns/system_info.csv) starts with a Tree column and a Kind column, each 48 wide.
+  - There is no `system_info.narrow.csv`.
+  - [`controller/store/Base.vala`](../../controller/store/Base.vala) loads `<table>.narrow.csv` when the window is narrow and that file is packed.
+  - S/W and OS are already status columns on the wide file.
+- [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) puts the grid and the details in a `Gtk.Paned`.
+  - The first time one issue is selected, `paned.position` becomes half the height.
+  - The edit control is `Gtk.Button.with_label("Edit")`.
+  - [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala) does not use a paned on Android.
+  - It uses a vertical box and sets the list height to 160.
+- [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala) `fill` counts `CRITICAL` and `WARNING` only.
+  - [`shared/Monitoring/CheckStatus.vala`](../../shared/Monitoring/CheckStatus.vala) has `UNKNOWN = 3`.
+  - `UNKNOWN` uses the same CSS class as `WARNING`.
+  - [`server/SQT/MonitorCheck.vala`](../../server/SQT/MonitorCheck.vala) includes every `current_state` above OK in the issues query, so Unknown is already in that list.
+  - [`agent/Monitoring/Client.vala`](../../agent/Monitoring/Client.vala) raises `NRPE did not accept a local address` when no local address is accepted.
+- [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) packs the search entry in the bar.
+  - The defaults cell reads `Every N s, timeout N s, retry N s, N attempts` and is 250 wide.
+  - [`controller/resources/columns/monitor_services.csv`](../../controller/resources/columns/monitor_services.csv) has separate Check and Description columns.
+  - [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala) already hides search behind `system-search-symbolic` on a narrow window and focuses it when that toggle turns on.
+- [`controller/tab/Monitoring/EditAssets.vala`](../../controller/tab/Monitoring/EditAssets.vala) packs `Search machines` in the bar.
+- [`controller/dialog/EditMonitor.vala`](../../controller/dialog/EditMonitor.vala) keeps Cancel and a hold-to-cancel on the bottom row.
+  - A close attempt while dirty toasts that a long press is required.
+  - The header already uses `window-close-symbolic` on the machine-back hold.
+- [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) is an `Adw.Dialog`.
+  - The title line is the package name.
+  - Search is always an entry, placeholder `Search machines or users`.
+  - Columns are the machine, logged-in users, version, then remove.
+  - A waiting update paints the version with `version-spread`.
+  - The class comment says this dialog does not queue an upgrade.
+  - The list sits in a `Gtk.ScrolledWindow`.
+- [`controller/resources/style.css`](../../controller/resources/style.css) paints every checked toggle with `@theme_selected_bg_color` and `@theme_selected_fg_color`.
+  - That rule comes after `.category-bar toggle:checked`, so the category footer gets the theme selection colors.
+  - [`shared/OSQuery/ProgramClass.vala`](../../shared/OSQuery/ProgramClass.vala) names the buttons System, Keep, Unknown, and Bad.
+  - Keep's flag color is `#2ec27e`. Bad's flag color is `#c01c28`.
+  - Unknown's flag color is the same red as Bad. System's flag color is `#9a9996`.
+- [`controller/tab/Asset/Programs.vala`](../../controller/tab/Asset/Programs.vala) has a `Versions differ` check.
+  - The Debian and RPM lists have the same check.
+- [`controller/resources/style.css`](../../controller/resources/style.css) `.argus-this-controller` is a green background and white text on the kind label.
+  - [`controller/tab/Base.vala`](../../controller/tab/Base.vala) writes the full kind on a wide window and the first letter on a narrow window.
+  - [`controller/resources/columns/agent.narrow.csv`](../../controller/resources/columns/agent.narrow.csv) gives Kind a width of 32.
+  - [`controller/Window.vala`](../../controller/Window.vala) is never narrow, so the desktop label is the word Controller inside that green background.
+- [`controller/android/Window.vala`](../../controller/android/Window.vala) sets the content title to `Argus RM Controller - ` plus the place.
+  - [`controller/TabList.vala`](../../controller/TabList.vala) uses `Agent / Controller registration` for that place.
+  - [`controller/Window.vala`](../../controller/Window.vala) uses the same prefix.
+- [`controller/tab/Settings.vala`](../../controller/tab/Settings.vala) draws a green dot on the open company and does not expand that row.
+  - Deregister and disconnect is a row inside it.
+  - The name entry and Save name are a later group, Connected company.
+  - Save writes `hostname` through `saved_row.save` on the client database.
+- [`controller/About.vala`](../../controller/About.vala) sets `website` to `https://github.com/roojs/argusrm`.
+  - `Adw.AboutDialog` can take another link through `add_link`.
+  - [`packaging/android/pixiewood-argus.xml`](../../packaging/android/pixiewood-argus.xml) uses the id `org.roojs.argusrm_controller`.
+- [`controller/tab/Scripts.vala`](../../controller/tab/Scripts.vala) shows an empty status page with `text-x-script-symbolic` when the library has no files under `bin/`.
+
+### Debugging
+
+#### Current debug output
+
+None yet.
+
+#### Debug code added (remove when complete)
+
+None.
+
+### Proposed fix
+
+#### ✔️ Phase 1 — Updates opens Software
+
+- The Updates tile selects Assets and the `software` stack page.
+- The Distributables place stays on Distributables.
+- The window holds the Assets page the same way it holds `monitoring_page`.
+
+##### `controller/tab/Dashboard.vala`
+
+The Updates click.
+
+#### Replace with
+
+```vala
+				this.window.tabs.select_key("assets");
+				this.window.assets_page.pages.visible_child_name = "software";
+```
+
+#### ✔️ Phase 2 — The computer name carries the tree and the kind
+
+- Remove the Tree and Kind columns from [`controller/resources/columns/system_info.csv`](../../controller/resources/columns/system_info.csv).
+- The computer-name cell is the expander.
+- When `kind` is not empty, the label is that kind, a space, then the computer name.
+- Add `system_info.narrow.csv` with the computer name, S/W, and OS.
+- Users, groups, and the machine System Info page stay as they are.
+
+#### ✔️ Phase 3 — The issue pane stays put on Android
+
+- The test is `#if ANDROID`, the same test Machines, Tasks, and Users already use for this split.
+- `is_narrow` is a different test. Under 600 application pixels is narrow. A phone is narrow. An Android tablet stays wide. The desktop window is never narrow.
+- `is_narrow` chooses column files and the search button. It does not choose the split.
+- A wide Android tablet still has the paned touch handle, so `is_narrow` would leave this bug on that screen.
+- On Android, [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) uses a vertical box, as the machine list already does.
+- A separator sits between the list and the details.
+- The list height stays 160 once one issue is selected.
+- Clearing the selection restores the list height.
+- Nothing assigns `paned.position` on Android.
+- The desktop keeps the paned.
+
+##### `controller/tab/Monitoring/Issues.vala`
+
+After `refresh_id`. One widget. The constructor builds a box or a paned in a temporary and stores that.
+
+#### Add
+
+```vala
+		/**
+		 * Split between the issue list and the detail pane.
+		 *
+		 * A {@link Gtk.Box} on Android, with a separator
+		 * between the list and the details. A {@link Gtk.Paned}
+		 * on the desktop.
+		 */
+		private Gtk.Widget split;
+```
+
+The details box and the split that follows it. Android uses a box. The desktop paned is unchanged.
+
+#### Remove
+
+```vala
+			var details = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				visible = false,
+				hexpand = true,
+				vexpand = true
+			};
+			details.append(tab_row);
+			details.append(pages);
+			var paned = new Gtk.Paned(Gtk.Orientation.VERTICAL) {
+				start_child = this.overlay,
+				end_child = details,
+				resize_start_child = true,
+				resize_end_child = true,
+				shrink_end_child = true,
+				vexpand = true
+			};
+			selection.selection_changed.connect(() => {
+				this.show_issue.begin(selection, output, paned, details);
+			});
+			selection.items_changed.connect(() => {
+				this.show_issue.begin(selection, output, paned, details);
+			});
+			this.dialog.saved.connect(() => {
+				this.show_issue.begin(selection, output, paned, details);
+			});
+			this.content.append(paned);
+```
+
+#### Replace with
+
+```vala
+			var details = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				visible = false,
+				hexpand = true,
+				vexpand = true
+			};
+			details.append(tab_row);
+			details.append(pages);
+#if ANDROID
+			var sep = new Gtk.Separator(Gtk.Orientation.HORIZONTAL) {
+				visible = false
+			};
+			var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				hexpand = true,
+				vexpand = true
+			};
+			box.append(this.overlay);
+			box.append(sep);
+			box.append(details);
+			this.split = box;
+#else
+			var paned = new Gtk.Paned(Gtk.Orientation.VERTICAL) {
+				start_child = this.overlay,
+				end_child = details,
+				resize_start_child = true,
+				resize_end_child = true,
+				shrink_end_child = true,
+				vexpand = true
+			};
+			this.split = paned;
+#endif
+			selection.selection_changed.connect(() => {
+				this.show_issue.begin(selection, output, details);
+			});
+			selection.items_changed.connect(() => {
+				this.show_issue.begin(selection, output, details);
+			});
+			this.dialog.saved.connect(() => {
+				this.show_issue.begin(selection, output, details);
+			});
+			this.content.append(this.split);
+```
+
+`show_issue` no longer takes the paned. Android sets the list height. The desktop still sets the paned position.
+
+#### Remove
+
+```vala
+		 * @param paned split between the grid and details
+		 * @param details lower details pane
+		 */
+		private async void show_issue(
+			Gtk.MultiSelection selection,
+			Output output,
+			Gtk.Paned paned,
+			Gtk.Box details
+		) {
+			var epoch = ++this.resolve_epoch;
+			this.resolve.visible = false;
+			this.resolve.set_menu_model(null);
+			var picked = selection.get_selection();
+			if (picked.get_size() != 1) {
+				output.store.clear();
+				details.visible = false;
+				return;
+			}
+			if (!details.visible) {
+				details.visible = true;
+				paned.position = paned.get_height() / 2;
+			}
+```
+
+#### Replace with
+
+```vala
+		 * @param details lower details pane
+		 */
+		private async void show_issue(
+			Gtk.MultiSelection selection,
+			Output output,
+			Gtk.Box details
+		) {
+			var epoch = ++this.resolve_epoch;
+			this.resolve.visible = false;
+			this.resolve.set_menu_model(null);
+			var picked = selection.get_selection();
+			if (picked.get_size() != 1) {
+				output.store.clear();
+				details.visible = false;
+#if ANDROID
+				var hidden = (Gtk.Separator) ((Gtk.Box) this.split).get_first_child().get_next_sibling();
+				hidden.visible = false;
+				this.overlay.height_request = -1;
+				this.overlay.vexpand = true;
+#endif
+				return;
+			}
+			if (!details.visible) {
+				details.visible = true;
+#if ANDROID
+				var shown = (Gtk.Separator) ((Gtk.Box) this.split).get_first_child().get_next_sibling();
+				shown.visible = true;
+				this.overlay.vexpand = false;
+				this.overlay.height_request = 160;
+#else
+				var paned = (Gtk.Paned) this.split;
+				paned.position = paned.get_height() / 2;
+#endif
+			}
+```
+
+#### ✔️ Phase 4 — Unknown issues count as warnings
+
+- `fill` also increments the warnings total when `current_state` is `UNKNOWN`.
+- The issue row stays labelled Unknown.
+- The Warnings tile is the one that changes color.
+
+#### ✔️ Phase 5 — Edit is a pencil
+
+- The issue-pane button uses `document-edit-symbolic`.
+- The tooltip is Edit.
+- The label goes away.
+- The monitors grid already uses that icon for its edit column.
+
+##### `controller/tab/Monitoring/Issues.vala`
+
+#### Replace with
+
+```vala
+			var edit = new Gtk.Button.from_icon_name("document-edit-symbolic") {
+				tooltip_text = "Edit",
+```
+
+#### ✔️ Phase 6 — Search is a button on a narrow screen
+
+- Monitors, the monitor asset list, and the package-machines dialog follow the machine list.
+- A narrow window shows `system-search-symbolic`.
+- The entry is on the next row and hidden until the button is on.
+- Focus happens in that toggle, not when the page or dialog opens.
+- A wide window keeps the entry in the bar.
+
+#### Phase 7 — Defaults are a short frequency
+
+- One Check column shows the check name and the description.
+- The Description column goes away.
+- The defaults cell is only the check interval.
+- 300 seconds is `5m`.
+- 3600 seconds is `1h`.
+- 86400 seconds is `1D`.
+- A value that is not a whole minute stays in seconds, as `90s`.
+- Timeout, retry, and attempts stay out of that cell.
+- The column width is about 48.
+
+#### Phase 8 — The header close cancels the monitor editor
+
+- The header circle is Cancel when the dialog is clean.
+- When there are unsaved edits, a short press keeps the existing toast, and a long press discards.
+- The bottom Cancel and the bottom hold Cancel go away.
+- Save stays on the bottom.
+
+#### Phase 9 — The package-machines dialog
+
+- The package name has the status circle beside it.
+- The circle is the red update color when any row has `update_since` set, and the green current color otherwise.
+- The columns are machine, upgrade, version, and remove.
+- The logged-in users column goes away.
+- The upgrade cell is an up arrow, and only when that row has an update waiting.
+- An Upgrade button sits with the title when any row is waiting.
+- The arrow and the button open the upgrade dialog the Machines page already uses, limited to those waiting machines.
+- A swipe on a row scrolls the list.
+- It does not drag the dialog.
+
+#### Phase 10 — Windows category buttons
+
+- A checked category button does not use `@theme_selected_bg_color`.
+- System is orange, Keep is `#2ec27e`, Unknown is dark grey, and Bad is `#c01c28`.
+- The label on the checked button stays white.
+- [`controller/tab/Asset/Programs.vala`](../../controller/tab/Asset/Programs.vala) does not show Versions differ.
+- The Debian and RPM lists keep that check.
+- The flag colors on the grid rows stay as they are.
+
+#### Phase 11 — The current controller is a circle
+
+- The current controller's kind cell is a circle with the letter centered.
+- The letter is C or A.
+- The circle uses the existing green `#2ec27e` and white text.
+- This is the same on the desktop and on Android.
+- Other rows keep the word on a wide window and the letter on a narrow window, with no green fill.
+
+#### Phase 12 — The registration title
+
+- While the place is Agent / Controller registration, the content title starts with `Argus RM`.
+- Other places stay `Argus RM Controller`.
+- Both window classes set that title.
+
+##### `controller/android/Window.vala`
+
+The registration branch of `tabs.chosen`.
+
+#### Replace with
+
+```vala
+				this.content_title_label.label = "Argus RM - " + title;
+```
+
+The other branch stays `Argus RM Controller - `.
+
+#### Phase 13 — The open company row holds the name
+
+- The open company expander starts expanded.
+- The name entry and Save are rows inside it, above Deregister and disconnect.
+- The Connected company group goes away.
+- Save still writes `hostname` the way it does now.
+
+#### Phase 14 — About links to the Play Store
+
+- The GitHub website stays.
+- `add_link` adds Play Store.
+- The address is `https://play.google.com/store/apps/details?id=org.roojs.argusrm_controller`.
+
+##### `controller/About.vala`
+
+After the dialog is built.
+
+#### Add
+
+```vala
+				about.add_link("Play Store",
+					"https://play.google.com/store/apps/details?id=org.roojs.argusrm_controller");
+```
+
+#### Phase 15 — The scripts empty icon
+
+- The empty status page uses `text-x-generic-symbolic`.
+- `text-x-script-symbolic` is not in the Android icon theme, so the page draws a broken image when `bin/` has no files.
+- An empty library is still an empty library.
+
+### LLM
+
+- 🚫 Do not copy a phase into the tree unless the user explicitly says to apply that proposal. Phase 3 was copied in without that. The field was then changed to `Gtk.Widget`, and the proposal fences were rewritten to match, which the user did not see happening. The widget version stays. Later phases stay proposals until they say apply.
+- ✔️ 2026-12-16: Phases 1 and 2 are applied. Updates opens Assets on Software. The machine name cell is the expander, prefixed with kind, and a narrow list is that name plus S/W and OS.
+- ✔️ 2026-12-16: Phase 3 is applied. Active Issues drops the paned on Android because the handle is buggy. `split` is a `Gtk.Widget`. The list stays 160 px. The desktop paned stays. A smaller drag handle in GTK is later work.
+- ℹ️ 2026-12-16 Android review. The user asked for a bug report of the easy wins. The larger items stay in User reported and are not phases.
+- ⏳ Later: long-press multi-select on monitors and active issues, hide the lower pane while it is on, and let Update use that selection.
+- ⏳ Later: editing one machine's monitor shows its colored circle and the output summary under the menu.
+- ⏳ Later: a long press on Windows software opens a dialog with details and the machines it is installed on. The user called that its own piece of work.
+- ℹ️ Company names. Save in [`controller/tab/Settings.vala`](../../controller/tab/Settings.vala) writes `hostname` on the client server row. Whether an Android update replaces that database was not checked. Phase 13 only moves the fields.
+- ℹ️ The machine tree and kind columns landed with `2026-12-15-FEATURE-asset-lxc-and-vm-host.md`. Phase 2 folds them into the computer name.
+- ✔️ 2026-12-16: Phase 4 is applied. `fill` counts `UNKNOWN` on the Warnings tile. The issue row stays labelled Unknown. No separate tile.
+- ✔️ 2026-12-16: Phase 5 is applied. The issue-pane Edit button is `document-edit-symbolic` with the tooltip Edit.
+- ✔️ 2026-12-16: Phase 6 is applied. Monitors, the monitor asset list, and the package-machines dialog use `is_narrow`. The search entry stays hidden until the button is on.
+- ℹ️ The Warnings tile still opens the warning filter, and that filter hides Unknown rows.
+- ℹ️ `Adw.AboutDialog.add_link` is the second link, so the website stays.

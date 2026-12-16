@@ -1,7 +1,6 @@
 Column header | Database name [JSON] | Visible | Width | Format | Sort
 
-Tree,tree,ON,48,tree,off
-Kind,kind,ON,48,machine-kind,ON
+Computer name,computer-name,ON,150,tree-text,ON
 
 Pkgs,pkgs-updated,off,110,date,ON
 S/W,pkgs-status,ON,36,status,off
@@ -12,7 +11,6 @@ OS,os-status,ON,36,status,off
 Logged in users,logged-in-users,ON,120,text,ON
 Hostname,hostname,ON,160,text,off
 Local hostname,local-hostname,off,150,text,ON
-Computer name,computer-name,ON,150,text,ON
 UUID,uuid,off,270,text,ON
 
 Hardware vendor,hardware-vendor,ON,130,text,ON

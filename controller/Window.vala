@@ -97,6 +97,10 @@ namespace Argus.Controller
 		 * Active Issues on one status.
 		 */
 		public Tab.Monitoring.Page monitoring_page;
+		/**
+		 * Assets page, so the Updates tile can open Software.
+		 */
+		public Tab.Assets assets_page;
 		public Tab.Register.Agent register_page;
 		/**
 		 * Office LAN mDNS relay when this controller opens registration.
@@ -284,7 +288,8 @@ namespace Argus.Controller
 					continue;
 				}
 				if (key == "assets") {
-					pages.add_named(new Tab.Assets(this), key);
+					this.assets_page = new Tab.Assets(this);
+					pages.add_named(this.assets_page, key);
 					continue;
 				}
 				if (key == "tasks") {

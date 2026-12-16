@@ -42,6 +42,13 @@ namespace Argus.Controller.Tab
 		public Argus.Controller.Window window;
 
 		/**
+		 * Machines and Software pages.
+		 *
+		 * The visible child is ''system-info'' or ''software''.
+		 */
+		public Adw.ViewStack pages;
+
+		/**
 		 * Build the switcher for {@link Asset.SystemInfo} and
 		 * {@link Asset.Software}.
 		 *
@@ -53,24 +60,24 @@ namespace Argus.Controller.Tab
 			this.window = window;
 			this.hexpand = true;
 			this.vexpand = true;
-			var pages = new Adw.ViewStack() {
+			this.pages = new Adw.ViewStack() {
 				hexpand = true,
 				vexpand = true
 			};
-			pages.add_titled_with_icon(
+			this.pages.add_titled_with_icon(
 				new Asset.SystemInfo(window),
 				"system-info",
 				"Machines",
 				"computer-symbolic"
 			);
-			pages.add_titled_with_icon(
+			this.pages.add_titled_with_icon(
 				new Asset.Software(window),
 				"software",
 				"Software",
 				"package-x-generic-symbolic"
 			);
 			this.append(new Adw.ViewSwitcher() {
-				stack = pages,
+				stack = this.pages,
 				policy = Adw.ViewSwitcherPolicy.WIDE,
 				hexpand = true,
 				margin_start = 12,
@@ -78,7 +85,7 @@ namespace Argus.Controller.Tab
 				margin_top = 6,
 				margin_bottom = 4
 			});
-			this.append(pages);
+			this.append(this.pages);
 		}
 	}
 }

@@ -13,7 +13,9 @@ namespace Argus.Controller.Tab.Monitoring
 	 * Assets page inside the Edit Monitor dialog.
 	 *
 	 * Uses {@link Store.Monitoring.EditAssets} to stage changes to
-	 * each machine's enabled choice.
+	 * each machine's enabled choice. On a narrow screen, search is
+	 * a button. The entry stays hidden until that button is on,
+	 * and focus happens then.
 	 *
 	 * == Example ==
 	 *
@@ -74,10 +76,38 @@ namespace Argus.Controller.Tab.Monitoring
 			var toolbar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
 				margin_bottom = 8
 			};
-			toolbar.append(search);
+			var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				margin_bottom = 8,
+				hexpand = true,
+				visible = false
+			};
+			if (app.window.is_narrow) {
+				toolbar.spacing = 6;
+				var search_toggle = new Gtk.ToggleButton() {
+					icon_name = "system-search-symbolic",
+					tooltip_text = "Search"
+				};
+				search_bar.append(search);
+				search_toggle.toggled.connect(() => {
+					search_bar.visible = search_toggle.active;
+					if (search_toggle.active) {
+						search.grab_focus();
+					}
+				});
+				toolbar.append(search_toggle);
+				toolbar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					hexpand = true
+				});
+			}
+			if (!app.window.is_narrow) {
+				toolbar.append(search);
+			}
 			toolbar.append(enable_all);
 			toolbar.append(disable_all);
 			this.content.append(toolbar);
+			if (app.window.is_narrow) {
+				this.content.append(search_bar);
+			}
 			this.content.append(this.overlay);
 
 			this.store.failed.connect((message) => {
