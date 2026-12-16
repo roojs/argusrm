@@ -434,7 +434,7 @@ The details box and the split that follows it. Android uses a box. The desktop p
 - Focus happens in that toggle, not when the page or dialog opens.
 - A wide window keeps the entry in the bar.
 
-#### Phase 7 — Defaults are a short frequency
+#### ✔️ Phase 7 — Defaults are a short frequency
 
 - One Check column shows the check name and the description.
 - The Description column goes away.
@@ -544,5 +544,6 @@ After the dialog is built.
 - ✔️ 2026-12-16: Phase 4 is applied. `fill` counts `UNKNOWN` on the Warnings tile. The issue row stays labelled Unknown. No separate tile.
 - ✔️ 2026-12-16: Phase 5 is applied. The issue-pane Edit button is `document-edit-symbolic` with the tooltip Edit.
 - ✔️ 2026-12-16: Phase 6 is applied. Monitors, the monitor asset list, and the package-machines dialog use `is_narrow`. The search entry stays hidden until the button is on.
+- ✔️ 2026-12-16: Phase 7 is applied. The monitors Check cell shows the name and the description. Defaults show 5m, 1h, 1D, or 90s, in a 48-wide column.
 - ℹ️ The Warnings tile still opens the warning filter, and that filter hides Unknown rows.
 - ℹ️ `Adw.AboutDialog.add_link` is the second link, so the website stays.

@@ -57,11 +57,23 @@ namespace Argus.Controller.Tab
 		 */
 		protected string[] core_columns = {};
 		/**
-		 * Columns from {@link column_menu}, in file order.
+		 * Column file rows, in file order.
 		 */
-		private Gee.ArrayList<Gtk.ColumnViewColumn> menu_columns {
-			get; set; default = new Gee.ArrayList<Gtk.ColumnViewColumn>();
+		private Gee.ArrayList<Argus.Controller.Store.ColumnSchema> columns {
+			get; set; default = new Gee.ArrayList<Argus.Controller.Store.ColumnSchema>();
 		}
+		/**
+		 * Grid columns keyed by {@link Gtk.ColumnViewColumn.id}.
+		 *
+		 * The id is the database name. A repeated id keeps the first column.
+		 */
+		protected Gee.HashMap<string, Gtk.ColumnViewColumn> columns_by_id {
+			get; set; default = new Gee.HashMap<string, Gtk.ColumnViewColumn>();
+		}
+		/**
+		 * Header menu actions, named with the column id.
+		 */
+		private GLib.SimpleActionGroup column_actions;
 		/**
 		 * True after the grid has fitted once.
 		 */
@@ -194,10 +206,9 @@ namespace Argus.Controller.Tab
 			if (this.core_columns.length < 1) {
 				return;
 			}
-			foreach (var column in this.menu_columns) {
-				var width = column.get_data<int>("argus-column-width");
-				if (width > 0) {
-					column.fixed_width = width;
+			foreach (var column in this.columns) {
+				if (column.width > 0) {
+					this.columns_by_id.get(column.name).fixed_width = column.width;
 				}
 			}
 			var space = this.grid.parent.get_width();
@@ -217,54 +228,57 @@ namespace Argus.Controller.Tab
 				cores.set(name, true);
 			}
 			var used = 0;
-			foreach (var column in this.menu_columns) {
-				if (!column.get_data<GLib.SimpleAction>("argus-column-action").state.get_boolean()) {
+			foreach (var column in this.columns) {
+				var action = (GLib.SimpleAction) this.column_actions.lookup_action(column.name);
+				if (!action.state.get_boolean()) {
 					continue;
 				}
-				if (!cores.unset(column.get_data<string>("argus-column-name"))) {
+				if (!cores.unset(column.name)) {
 					continue;
 				}
-				if (column.fixed_width > 0) {
-					used += column.fixed_width;
+				if (column.width > 0) {
+					used += column.width;
 				}
 			}
 			foreach (var name in this.core_columns) {
 				cores.set(name, true);
 			}
-			foreach (var column in this.menu_columns) {
-				if (!column.get_data<GLib.SimpleAction>("argus-column-action").state.get_boolean()) {
-					column.visible = false;
+			foreach (var column in this.columns) {
+				var action = (GLib.SimpleAction) this.column_actions.lookup_action(column.name);
+				var view = this.columns_by_id.get(column.name);
+				if (!action.state.get_boolean()) {
+					view.visible = false;
 					continue;
 				}
-				if (cores.unset(column.get_data<string>("argus-column-name"))) {
-					column.visible = true;
+				if (cores.unset(column.name)) {
+					view.visible = true;
 					continue;
 				}
-				if (column.fixed_width < 1) {
-					column.visible = true;
+				if (column.width < 1) {
+					view.visible = true;
 					continue;
 				}
-				if (used + column.fixed_width > space) {
-					column.visible = false;
+				if (used + column.width > space) {
+					view.visible = false;
 					continue;
 				}
-				column.visible = true;
-				used += column.fixed_width;
+				view.visible = true;
+				used += column.width;
 			}
-			Gtk.ColumnViewColumn? named = null;
-			Gtk.ColumnViewColumn? text = null;
-			Gtk.ColumnViewColumn? last = null;
-			foreach (var column in this.menu_columns) {
-				if (!column.visible) {
-					column.expand = false;
+			Argus.Controller.Store.ColumnSchema? named = null;
+			Argus.Controller.Store.ColumnSchema? text = null;
+			Argus.Controller.Store.ColumnSchema? last = null;
+			foreach (var column in this.columns) {
+				var view = this.columns_by_id.get(column.name);
+				if (!view.visible) {
+					view.expand = false;
 					continue;
 				}
 				last = column;
-				if (column.get_data<string>("argus-column-name") == this.expand_column) {
+				if (column.name == this.expand_column) {
 					named = column;
 				}
-				var column_format = column.get_data<string>("argus-column-format");
-				if (column_format == "text" || column_format == "tree-text") {
+				if (column.format == "text" || column.format == "tree-text") {
 					text = column;
 				}
 			}
@@ -275,24 +289,26 @@ namespace Argus.Controller.Tab
 			if (grow == null) {
 				grow = last;
 			}
-			foreach (var column in this.menu_columns) {
-				column.expand = grow != null && column == grow;
+			foreach (var column in this.columns) {
+				var view = this.columns_by_id.get(column.name);
+				view.expand = grow != null && column == grow;
 			}
 			var sum = 0;
-			foreach (var column in this.menu_columns) {
-				if (!column.visible || column.fixed_width < 1) {
+			foreach (var column in this.columns) {
+				var view = this.columns_by_id.get(column.name);
+				if (!view.visible || column.width < 1) {
 					continue;
 				}
-				sum += column.fixed_width;
+				sum += column.width;
 			}
-			if (grow == null || grow.fixed_width < 1 || sum <= space) {
+			if (grow == null || grow.width < 1 || sum <= space) {
 				return;
 			}
-			var next = space - (sum - grow.fixed_width);
+			var next = space - (sum - grow.width);
 			if (next < 1) {
 				next = 1;
 			}
-			grow.fixed_width = next;
+			this.columns_by_id.get(grow.name).fixed_width = next;
 		}
 
 		/**
@@ -320,7 +336,8 @@ namespace Argus.Controller.Tab
 		 */
 		public GLib.SimpleActionGroup column_menu()
 		{
-			this.menu_columns.clear();
+			this.columns = this.read_columns(this.table);
+			this.columns_by_id.clear();
 			var menu = new GLib.Menu();
 			var menu_popup = new Gtk.PopoverMenu.from_model(menu) {
 				has_arrow = false,
@@ -328,11 +345,11 @@ namespace Argus.Controller.Tab
 			};
 			menu_popup.add_css_class("column-menu");
 			menu_popup.set_parent(this.grid);
-			var group = new GLib.SimpleActionGroup();
+			this.column_actions = new GLib.SimpleActionGroup();
 			var first = true;
 			var editable = false;
-			this.insert_action_group(this.table, group);
-			foreach (var col in this.read_columns(this.table)) {
+			this.insert_action_group(this.table, this.column_actions);
+			foreach (var col in this.columns) {
 				if (col.format == "edit") {
 					editable = true;
 				}
@@ -346,31 +363,32 @@ namespace Argus.Controller.Tab
 				}
 				first = false;
 				var factory = this.column_factory(col.name, col.format, header_column);
+				var column_id = col.name;
 				var column = new Gtk.ColumnViewColumn(col.title, factory) {
+					id = column_id,
 					resizable = true,
 					visible = col.visible,
 					fixed_width = col.width,
-					expand = col.name == this.expand_column
+					expand = column_id == this.expand_column
 				};
 				if (col.sort) {
-					column.sorter = this.column_sorter(col.name, col.format);
+					column.sorter = this.column_sorter(column_id, col.format);
 				}
 				this.grid.append_column(column);
-				column.set_data("argus-column-name", col.name);
-				column.set_data("argus-column-format", col.format);
-				column.set_data<int>("argus-column-width", col.width);
-				this.menu_columns.add(column);
+				if (!this.columns_by_id.has_key(column_id)) {
+					this.columns_by_id.set(column_id, column);
+				}
 				var action = new GLib.SimpleAction.stateful(
-					col.name, null, new GLib.Variant.boolean(col.visible));
-				column.set_data("argus-column-action", action);
+					column_id, null, new GLib.Variant.boolean(col.visible));
 				action.change_state.connect((value) => {
 					if (!value.get_boolean()) {
 						var others = 0;
-						foreach (var other in this.menu_columns) {
-							if (other == column) {
+						foreach (var other in this.columns) {
+							if (other.name == column_id) {
 								continue;
 							}
-							if (!other.get_data<GLib.SimpleAction>("argus-column-action").state.get_boolean()) {
+							var other_action = (GLib.SimpleAction) this.column_actions.lookup_action(other.name);
+							if (!other_action.state.get_boolean()) {
 								continue;
 							}
 							others++;
@@ -386,7 +404,7 @@ namespace Argus.Controller.Tab
 					}
 					column.visible = value.get_boolean();
 				});
-				group.add_action(action);
+				this.column_actions.add_action(action);
 				var item = new GLib.MenuItem(null, null);
 				item.set_attribute("custom", "s", col.name);
 				menu.append_item(item);
@@ -443,7 +461,7 @@ namespace Argus.Controller.Tab
 			});
 			this.grid.add_controller(open);
 			if (!editable) {
-				return group;
+				return this.column_actions;
 			}
 
 			this.grid.activate.connect((position) => {
@@ -471,7 +489,7 @@ namespace Argus.Controller.Tab
 				this.grid.activate(item.position);
 			});
 			this.grid.add_controller(hold);
-			return group;
+			return this.column_actions;
 		}
 
 		/**
