@@ -23,18 +23,18 @@ namespace Argus.Controller.Dialog
 	 *
 	 * A double-click or a long press on a Software grid opens this.
 	 * The grid is {@link Argus.Controller.Store.PackageMachines}.
-	 * The title is Installation status. The package name sits
-	 * under that title. Search filters by machine name or
-	 * logged-in user. On a narrow screen that entry stays hidden
-	 * until the search button is on, and focus happens then.
-	 * A green version is up to date. A red
-	 * version has an update waiting. Hold the trash icon to
-	 * uninstall that machine: Debian opens {@link AptDepends},
-	 * and Windows queues the uninstall command. The close button
-	 * is the header. A narrow screen hides the logged-in users
-	 * column and halves the version column, so the list stays
-	 * inside the screen. A script cannot take the package
-	 * name, so this dialog does not queue an update or an upgrade.
+	 *
+	 * The header closes the dialog.
+	 *
+	 * The title is Installation status, then the package name.
+	 *
+	 * A narrow window shortens the columns. Its header has the search button.
+	 *
+	 * The desktop search sits beside Upgrade all.
+	 *
+	 * Uninstall opens {@link AptDepends} on Debian and queues a command on Windows.
+	 *
+	 * It queues an upgrade of this package name.
 	 *
 	 * == Example ==
 	 *
@@ -55,7 +55,10 @@ namespace Argus.Controller.Dialog
 		private string package_name = "";
 		private Gtk.ColumnViewColumn machines_column;
 		private Gtk.SearchEntry search;
-		private Gtk.Label package_label;
+		/**
+		 * Upgrade button, shown when a row has an update waiting.
+		 */
+		private Gtk.Button upgrade_button;
 		private Gtk.Label empty_label;
 		private Gtk.Stack body;
 		/**
@@ -148,11 +151,57 @@ namespace Argus.Controller.Dialog
 				users_column.visible = false;
 			}
 			grid.append_column(users_column);
+			var upgrades = new Gtk.SignalListItemFactory();
+			upgrades.setup.connect((obj) => {
+				var item = (Gtk.ListItem) obj;
+				var button = new Gtk.Button.from_icon_name("go-up-symbolic") {
+					halign = Gtk.Align.CENTER,
+					valign = Gtk.Align.CENTER,
+					visible = false,
+					tooltip_text = "Upgrade"
+				};
+				button.clicked.connect(() => {
+					if (item.item == null) {
+						return;
+					}
+					if (this.kind != "deb" && this.kind != "rpm") {
+						return;
+					}
+					var row = (Argus.Shared.SQV.PackageMachine) item.item;
+					if (row.update_since < 1) {
+						return;
+					}
+					var ids = new Gee.ArrayList<int32>();
+					ids.add((int32) row.agent_id);
+					if (this.app.server_response.compare("0.1.154", 3) < 0) {
+						this.toasts.add_toast(new Adw.Toast(
+							"The server is not new enough to upgrade one package"));
+						return;
+					}
+					var app = "apt";
+					if (this.kind == "rpm") {
+						app = "dnf";
+					}
+					this.tasks.run_script(
+						"linux", app, "upgrade", ids, { this.package_name });
+				});
+				item.child = button;
+			});
+			upgrades.bind.connect((obj) => {
+				var item = (Gtk.ListItem) obj;
+				var row = (Argus.Shared.SQV.PackageMachine) item.item;
+				var button = (Gtk.Button) item.child;
+				button.visible = row.update_since > 0;
+			});
+			grid.append_column(new Gtk.ColumnViewColumn("", upgrades) {
+				fixed_width = 48,
+				resizable = false
+			});
 			var versions = new Gtk.SignalListItemFactory();
 			versions.setup.connect((obj) => {
 				var item = (Gtk.ListItem) obj;
 				item.child = new Gtk.Label("") {
-					xalign = 0,
+					xalign = 1,
 					hexpand = true,
 					ellipsize = Pango.EllipsizeMode.END
 				};
@@ -269,28 +318,56 @@ namespace Argus.Controller.Dialog
 			}
 			this.body.add_named(scroll, "list");
 			this.body.add_named(this.empty_label, "empty");
-			this.package_label = new Gtk.Label("") {
-				xalign = 0,
-				ellipsize = Pango.EllipsizeMode.END,
-				css_classes = { "title-2" }
+			this.upgrade_button = new Gtk.Button.with_label("Upgrade all") {
+				halign = Gtk.Align.END,
+				valign = Gtk.Align.CENTER,
+				visible = false
 			};
-			var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 12) {
-				margin_top = 16,
-				margin_bottom = 16,
-				margin_start = 16,
-				margin_end = 16
+			this.upgrade_button.clicked.connect(() => {
+				if (this.kind != "deb" && this.kind != "rpm") {
+					return;
+				}
+				var ids = new Gee.ArrayList<int32>();
+				for (uint i = 0; i < this.store.get_n_items(); i++) {
+					var row = (Argus.Shared.SQV.PackageMachine) this.store.get_item(i);
+					if (row.update_since > 0) {
+						ids.add((int32) row.agent_id);
+					}
+				}
+				if (ids.size < 1) {
+					return;
+				}
+				if (this.app.server_response.compare("0.1.154", 3) < 0) {
+					this.toasts.add_toast(new Adw.Toast(
+						"The server is not new enough to upgrade one package"));
+					return;
+				}
+				var app = "apt";
+				if (this.kind == "rpm") {
+					app = "dnf";
+				}
+				this.tasks.run_script("linux", app, "upgrade", ids, { this.package_name });
+			});
+			var header = new Adw.HeaderBar() {
+				show_start_title_buttons = false,
+				show_end_title_buttons = true
 			};
-			box.append(this.package_label);
+			var page = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
+			page.append(header);
 			if (window.is_narrow) {
+				this.presentation_mode = Adw.DialogPresentationMode.FLOATING;
 				var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
 					hexpand = true,
-					visible = false
+					visible = false,
+					margin_start = 16,
+					margin_end = 16,
+					margin_top = 8,
+					margin_bottom = 8
 				};
 				search_bar.append(this.search);
 				var search_toggle = new Gtk.ToggleButton() {
 					icon_name = "system-search-symbolic",
-					tooltip_text = "Search",
-					halign = Gtk.Align.START
+					tooltip_text = "Search"
 				};
 				search_toggle.toggled.connect(() => {
 					search_bar.visible = search_toggle.active;
@@ -298,15 +375,23 @@ namespace Argus.Controller.Dialog
 						this.search.grab_focus();
 					}
 				});
-				box.append(search_toggle);
-				box.append(search_bar);
+				header.pack_start(search_toggle);
+				page.append(search_bar);
 			}
 			if (!window.is_narrow) {
-				box.append(this.search);
+				var tools = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+					margin_start = 16,
+					margin_end = 16,
+					margin_top = 8,
+					margin_bottom = 8
+				};
+				tools.append(this.search);
+				tools.append(this.upgrade_button);
+				page.append(tools);
 			}
-			box.append(this.body);
+			page.append(this.body);
 			this.toasts = new Adw.ToastOverlay() {
-				child = box
+				child = page
 			};
 			this.child = this.toasts;
 			this.search.search_changed.connect(() => {
@@ -316,6 +401,17 @@ namespace Argus.Controller.Dialog
 				if (this.store.busy) {
 					this.body.visible_child_name = "wait";
 					return;
+				}
+				var waiting = false;
+				for (uint i = 0; i < this.store.get_n_items(); i++) {
+					var row = (Argus.Shared.SQV.PackageMachine) this.store.get_item(i);
+					if (row.update_since > 0) {
+						waiting = true;
+						break;
+					}
+				}
+				if (!window.is_narrow) {
+					this.upgrade_button.visible = waiting;
 				}
 				if (window.is_narrow) {
 					this.machines_column.title = "Machine";
@@ -372,8 +468,7 @@ namespace Argus.Controller.Dialog
 				return;
 			}
 			this.package_name = name;
-			this.title = "Installation status";
-			this.package_label.label = name;
+			this.title = "Installation status - " + name;
 			this.search.text = "";
 			this.filter.search = "";
 			this.showing = true;

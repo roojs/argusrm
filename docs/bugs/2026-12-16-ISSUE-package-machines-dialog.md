@@ -1,10 +1,10 @@
 # The package machines dialog has no close button
 
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
-- 💩 Do not apply this until 2026-12-16-ISSUE-script-package-name.md is fixed. The arrow and the Upgrade button pass that package name to the upgrade script.
+None.
 
 ### User reported
 
@@ -430,4 +430,6 @@ After a load, the circle and the Upgrade button follow the rows.
 - ℹ️ [`controller/dialog/Upgrade.vala`](../../controller/dialog/Upgrade.vala)
 - ℹ️ [`controller/Window.vala`](../../controller/Window.vala)
 - ℹ️ [`controller/android/Window.vala`](../../controller/android/Window.vala)
-- 🚫 Do not apply this proposal until the user says to apply it.
+- ✔️ 2026-12-16: Applied. The header close, the narrow layout, and the upgrade clicks are in `controller/dialog/PackageMachines.vala`.
+- ✔️ 2026-12-16: A narrow window shortens the columns and puts search behind a header button. The desktop search stays visible, on the same line as Upgrade. The status circle is not in the title. Android does not show the Upgrade button.
+- 🚫 Do not treat this as Android-only. The test is `window.is_narrow`. Column width is the narrow part.

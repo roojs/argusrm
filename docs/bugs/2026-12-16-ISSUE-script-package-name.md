@@ -807,8 +807,7 @@ At the top of `### Changes`.
 - 🚫 2026-12-16: Do not build the Windows command line with a string builder. Append each quoted argument to the command.
 - 💩 0.1.154 is the next patch after meson `0.1.153`. The compare string and the rpc-upgrades heading use it. Change both if the bump is different. A 0.1.153 agent does not know `args`.
 - ℹ️ [`server/resources/scripts/linux.json`](../../server/resources/scripts/linux.json)
-- ✔️ 2026-12-16: Applied. The PackageMachines clicks stay in this proposal. Apply them with 2026-12-16-ISSUE-package-machines-dialog.md, not against today's `PackageMachines.vala`.
-- ℹ️ 2026-12-16-ISSUE-package-machines-dialog.md creates the Upgrade button and the up arrow. The clicks that pass the package name are in this proposal. Apply those clicks with that dialog, not against today's `PackageMachines.vala`.
+- ✔️ 2026-12-16: Applied. The PackageMachines clicks were applied with 2026-12-16-ISSUE-package-machines-dialog.md.
 - 🚫 2026-12-16: Do not hide the `args` write behind a flag. Compare the peer version in `bin_write_prop`.
 - 🚫 2026-12-16: Do not modify `OLLMchat/libocrpc`. `connect.end()` does not return the server version.
 - 🚫 2026-12-16: Do not call hello from the button. Read it when the connection opens and keep it as `Application.server_response`.

@@ -21,11 +21,10 @@ namespace Argus.Controller.Widget
 	/**
 	 * Dialog header bar whose close can require a hold.
 	 *
-	 * Extends {@link Gtk.HeaderBar}. {@link Adw.HeaderBar} is
-	 * final, so it cannot be extended. Title buttons stay off.
-	 * The constructor packs the close button and wires the
-	 * hold. {@link hold} makes a short press emit
-	 * {@link short_click} and a finished hold emit
+	 * {@link Gtk.HeaderBar} is final, so this parents one.
+	 * Title buttons stay off. The constructor packs the close
+	 * button and wires the hold. {@link hold} makes a short
+	 * press emit {@link short_click} and a finished hold emit
 	 * {@link confirmed}. Otherwise that button closes the
 	 * dialog as usual.
 	 *
@@ -45,8 +44,9 @@ namespace Argus.Controller.Widget
 	 * toolbar.add_top_bar(header);
 	 * }}}
 	 */
-	public class HeaderBar : Gtk.HeaderBar
+	public class HeaderBar : Gtk.Widget
 	{
+		private Gtk.HeaderBar bar;
 		private Gtk.Button close;
 		private Adw.TimedAnimation animation;
 
@@ -63,6 +63,18 @@ namespace Argus.Controller.Widget
 		 * Tooltip on the close button.
 		 */
 		public string tip { get; set; default = "Close"; }
+
+		/**
+		 * Title shown in the center of the bar.
+		 */
+		public Gtk.Widget title_widget {
+			get {
+				return this.bar.title_widget;
+			}
+			set {
+				this.bar.title_widget = value;
+			}
+		}
 
 		private bool holding = false;
 		private bool finished = false;
@@ -83,15 +95,23 @@ namespace Argus.Controller.Widget
 		 */
 		public HeaderBar()
 		{
-			Object();
-			this.show_title_buttons = false;
+			Object(
+				hexpand: true,
+				layout_manager: new Gtk.BinLayout()
+			);
+			this.bar = new Gtk.HeaderBar() {
+				show_title_buttons = false,
+				hexpand = true,
+				vexpand = true
+			};
+			this.bar.set_parent(this);
 			this.close = new Gtk.Button.from_icon_name("window-close-symbolic") {
 				action_name = "window.close",
 				can_focus = false,
 				css_classes = { "close" }
 			};
 			this.bind_property("tip", this.close, "tooltip-text", GLib.BindingFlags.SYNC_CREATE);
-			this.pack_end(this.close);
+			this.bar.pack_end(this.close);
 			var countdown = new Adw.CallbackAnimationTarget((value) => {
 				return;
 			});
@@ -205,6 +225,20 @@ namespace Argus.Controller.Widget
 				this.short_click();
 			}
 			return true;
+		}
+
+		/**
+		 * Drop the header bar before this widget is destroyed.
+		 */
+		public override void dispose()
+		{
+			if (this.bar == null) {
+				base.dispose();
+				return;
+			}
+			this.bar.unparent();
+			this.bar = null;
+			base.dispose();
 		}
 	}
 }
