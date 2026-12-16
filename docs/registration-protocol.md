@@ -19,6 +19,7 @@ The interface is in [windows-registration.md](windows-registration.md) and [cont
 | **3.2** | Server starts listening on port 819 (registration port) | |
 | **3.3** | Server broadcasts bulk registration | |
 | **3.4** | Server arms bulk registration | |
+| **3.5** | Controller sets auto accept | |
 | **4.1** | Agent or controller creates its registration certificate | |
 | **5.1** | No registration, so it starts looking | |
 | **5.2** | User requests registration | |
@@ -44,6 +45,7 @@ The interface is in [windows-registration.md](windows-registration.md) and [cont
 | **8.11** | Server accepts the waiting machines | |
 | **8.12** | Server drops the rejected machines | |
 | **8.13** | Server stops bulk and rejects waiting machines | |
+| **8.14** | Server accepts a new enroll itself | |
 | **9.1** | Controller asks to register on this server | |
 | **9.2** | Server issues a certificate on this machine | |
 | **9.3** | Server refuses a machine already registered | |
@@ -165,7 +167,7 @@ Sixty seconds later, while `pin` is still `armed_pin`, the server runs **7.6**. 
 
 The server opens registration for many machines. `open()` calls `Network.update_bulk`. It listens on port 819 (registration port) before it broadcasts. There is no PIN. A controller that enrolls while this is open is refused with `This registration is for agents only.`
 
-A controller that did not open this desk calls `Offering.is_bulk_open` on the management socket when its window opens, when that connection returns, and when it opens the registration page. A true reply shows the pending page, the stop button, and the dashboard square. That controller does not publish the office rebroadcast. When bulk registration stops, `event.pair` action `closed` arrives two seconds later. A controller that still shows the desk open clears it. The controller that stopped it ignores that notice.
+A controller that did not open this desk calls `Offering.is_bulk_open` on the management socket when its window opens, when that connection returns, and when it opens the registration page. A true reply shows the pending page, the stop button, and the dashboard square, then calls `Offering.is_auto_accept`. A true flag ticks Auto accept and the square says bulk registration is open with auto accept on. That controller does not publish the office rebroadcast. When bulk registration stops, `event.pair` action `closed` arrives two seconds later. A controller that still shows the desk open clears it. The controller that stopped it ignores that notice. `Offering.auto_accept` broadcasts `event.pair` action `auto` at once, with the new bool. Every controller applies it, including the one that set the flag. Closing a controller does not clear the flag.
 
 **3.1 Server allows enrollment without a PIN**
 
@@ -185,6 +187,7 @@ update_bulk(DeskState.OPEN)
 ```
 pending = true
 polling = false
+auto_accept = false
 pin = ""
 accepting = true
 open_lines = {}
@@ -231,6 +234,24 @@ update_bulk(DeskState.ARM)
 ```
 msg = ok
 ```
+
+**3.5 Controller sets auto accept**
+
+The tick calls `Offering.auto_accept` with true or false. The server stores `auto_accept` on the open bulk desk. Bulk registration not open is `bulk registration is not open`. Rows already waiting are not accepted.
+
+```
+Offering.auto_accept
+enabled = true or false
+```
+
+```
+retval = that bool
+event.pair
+action = auto
+args = that bool
+```
+
+`Offering.is_auto_accept` replies with the same bool and does not change the desk. Opening bulk registration and stopping it set `auto_accept` false. **3.4** does not.
 
 ## 4. Agent or controller starts up
 
@@ -682,8 +703,25 @@ Offering.reject
 DeskState = POLLING
 polling = true
 pending = false
+auto_accept = false
 accepting = false
 pair_publish.stop()
+```
+
+**8.14 Server accepts a new enroll itself**
+
+This is **8.2** while `auto_accept` is true. The agent still gets `msg` `pending`. Controllers do not hear `event.pair` action `pending`. They hear `completing`, with the same arguments. The server then promotes that one row the way **8.11** does, and writes `Offering.accept` on the open registration connection. A repeat of a certificate already queued is still **8.3**. It is not accepted again.
+
+```
+event.pair
+action = completing
+args = pending id, peer address, machine name, fingerprint, again
+Offering.accept
+```
+
+```
+event.agent
+action = accepted
 ```
 
 ## 9. Controller registers on this server (via local socket)

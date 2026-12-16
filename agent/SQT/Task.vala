@@ -39,13 +39,22 @@ namespace Argus.Agent.SQT
 		 */
 		public void run(OLLMrpc.Transport.TlsClient connection)
 		{
+			var script_args = new string[] {};
+			if (this.args != "") {
+				try {
+					script_args = GLib.Variant.parse(
+						new GLib.VariantType("as"), this.args).get_strv();
+				} catch (GLib.Error e) {
+					script_args = {};
+				}
+			}
 			if (this.download_path == "") {
 				new Argus.Agent.Command() {
 					identifier = this.identifier,
 					command = this.command,
 					environment = this.environment,
 					cwd = this.cwd
-				}.run(connection);
+				}.run(connection, script_args);
 				return;
 			}
 			var download = new Argus.Agent.Download();
@@ -84,7 +93,7 @@ namespace Argus.Agent.SQT
 				command = "\"" + download.path + "\" " + this.command,
 				environment = this.environment,
 				cwd = this.cwd
-			}.run(connection);
+			}.run(connection, script_args);
 		}
 	}
 }

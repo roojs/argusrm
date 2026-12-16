@@ -12,8 +12,11 @@ namespace Argus.Controller.Tab.Monitoring
 	/**
 	 * Grid of checks, availability, and global defaults.
 	 *
-	 * The check cell shows the name and the description.
-	 * Defaults show only the interval, as 5m, 1h, or 1D.
+	 * The check cell shows the name. A narrow screen adds the
+	 * description on a second line.
+	 * Defaults show only the interval, as 5m, 1h, or 1D, right
+	 * aligned. An unconfigured check shows a dash.
+	 * Enabled is blank when the count is zero.
 	 * The edit icon opens {@link Argus.Controller.Dialog.EditMonitor}.
 	 * On a narrow screen, search is a button. The entry stays hidden
 	 * until that button is on, and focus happens then.
@@ -75,15 +78,16 @@ namespace Argus.Controller.Tab.Monitoring
 				margin_start = 12,
 				margin_end = 12
 			};
-			var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
-				margin_bottom = 4,
-				margin_start = 12,
-				margin_end = 12,
-				hexpand = true,
-				visible = false
-			};
+			Gtk.Box search_bar = null;
 			if (window.is_narrow) {
 				toolbar.spacing = 6;
+				search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+					margin_bottom = 4,
+					margin_start = 12,
+					margin_end = 12,
+					hexpand = true,
+					visible = false
+				};
 				var search_toggle = new Gtk.ToggleButton() {
 					icon_name = "system-search-symbolic",
 					tooltip_text = "Search"
@@ -99,13 +103,12 @@ namespace Argus.Controller.Tab.Monitoring
 				toolbar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 					hexpand = true
 				});
-			}
-			if (!window.is_narrow) {
+			} else {
 				toolbar.append(search);
 			}
 			toolbar.append(status);
 			this.content.append(toolbar);
-			if (window.is_narrow) {
+			if (search_bar != null) {
 				this.content.append(search_bar);
 			}
 
@@ -114,15 +117,20 @@ namespace Argus.Controller.Tab.Monitoring
 				var item = (Gtk.ListItem) obj;
 				var attrs = new Pango.AttrList();
 				attrs.insert(Pango.attr_weight_new(Pango.Weight.SEMIBOLD));
-				var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
-					hexpand = true
-				};
-				box.append(new Gtk.Label("") {
+				var name = new Gtk.Label("") {
 					xalign = 0,
 					hexpand = true,
 					ellipsize = Pango.EllipsizeMode.END,
 					attributes = attrs
-				});
+				};
+				if (!window.is_narrow) {
+					item.child = name;
+					return;
+				}
+				var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+					hexpand = true
+				};
+				box.append(name);
 				box.append(new Gtk.Label("") {
 					xalign = 0,
 					hexpand = true,
@@ -135,23 +143,54 @@ namespace Argus.Controller.Tab.Monitoring
 			checks.bind.connect((obj) => {
 				var item = (Gtk.ListItem) obj;
 				var row = (Argus.Shared.SQV.MonitorSummary) item.item;
-				var box = (Gtk.Box) item.child;
-				var name = (Gtk.Label) box.get_first_child();
+				var text = row.service_description.strip();
+				if (!window.is_narrow) {
+					var wide = (Gtk.Label) item.child;
+					wide.label = row.check_name;
+					wide.tooltip_text = text != "" ? text : null;
+					if (text == "" && row.check_name != "") {
+						wide.tooltip_text = row.check_name;
+					}
+					return;
+				}
+				var name = (Gtk.Label) ((Gtk.Box) item.child).get_first_child();
 				var description = (Gtk.Label) name.get_next_sibling();
 				name.label = row.check_name;
 				name.tooltip_text = row.check_name != "" ? row.check_name : null;
-				var text = row.service_description.strip();
 				description.label = text;
 				description.visible = text != "";
 				description.tooltip_text = text != "" ? text : null;
 			});
 			this.columns_by_id.get("check-name").factory = checks;
 
+			var enabled = new Gtk.SignalListItemFactory();
+			enabled.setup.connect((obj) => {
+				var item = (Gtk.ListItem) obj;
+				item.child = new Gtk.Label("") {
+					xalign = 1,
+					hexpand = true,
+					ellipsize = Pango.EllipsizeMode.END
+				};
+			});
+			enabled.bind.connect((obj) => {
+				var item = (Gtk.ListItem) obj;
+				var row = (Argus.Shared.SQV.MonitorSummary) item.item;
+				var label = (Gtk.Label) item.child;
+				label.label = "";
+				label.tooltip_text = null;
+				if (row.enabled_count > 0) {
+					label.label = row.enabled_count.to_string();
+					label.tooltip_text = label.label;
+				}
+			});
+			this.columns_by_id.get("enabled-count").factory = enabled;
+
 			var settings = new Gtk.SignalListItemFactory();
 			settings.setup.connect((obj) => {
 				var item = (Gtk.ListItem) obj;
 				item.child = new Gtk.Label("") {
-					xalign = 0,
+					xalign = 1,
+					hexpand = true,
 					ellipsize = Pango.EllipsizeMode.END
 				};
 				item.child.set_data("argus-grid-row", item);
@@ -161,8 +200,8 @@ namespace Argus.Controller.Tab.Monitoring
 				var row = (Argus.Shared.SQV.MonitorSummary) item.item;
 				var label = (Gtk.Label) item.child;
 				if (row.settings.id == 0) {
-					label.label = "Not configured";
-					label.tooltip_text = label.label;
+					label.label = "-";
+					label.tooltip_text = "Not configured";
 					return;
 				}
 				label.label = "Disabled";
@@ -185,7 +224,7 @@ namespace Argus.Controller.Tab.Monitoring
 			// The resource places Edit last.
 			this.grid.insert_column(this.grid.columns.get_n_items() - 1,
 				new Gtk.ColumnViewColumn("Defaults", settings) {
-					fixed_width = 48, resizable = true,
+					fixed_width = 80, resizable = true,
 					sorter = new Gtk.NumericSorter(
 						new Gtk.PropertyExpression(typeof(Argus.Shared.SQT.MonitorService),
 							new Gtk.PropertyExpression(typeof(Argus.Shared.SQV.MonitorSummary), null, "settings"),

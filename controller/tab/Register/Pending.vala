@@ -24,8 +24,10 @@ namespace Argus.Controller.Tab.Register
 	 * {@link Argus.Controller.Tab.Pairing} and
 	 * {@link Argus.Controller.Store.Pairing} back the list.
 	 * Accept and Reject call ''Offering.accept'' and
-	 * ''Offering.reject''. Stop bulk registration is shown
-	 * here while provisional registration is open.
+	 * ''Offering.reject''. They sit on the top row with
+	 * Stop bulk registration and the Auto accept tick.
+	 * Stop and the tick show while provisional registration
+	 * is open.
 	 *
 	 * == Example ==
 	 *
@@ -46,6 +48,21 @@ namespace Argus.Controller.Tab.Register
 		 * Shown on this tab only while bulk registration is open.
 		 */
 		public Gtk.Button stop_bulk;
+		/**
+		 * Auto accept for this open bulk registration.
+		 *
+		 * Shown beside {@link stop_bulk}. The server
+		 * stores the value. Hidden while bulk registration
+		 * is stopped.
+		 */
+		public Gtk.CheckButton auto_accept;
+		/**
+		 * True while the tick is being set from the server.
+		 *
+		 * The toggled handler returns without calling
+		 * ''Offering.auto_accept''.
+		 */
+		public bool painting_auto = false;
 		private Adw.ToastOverlay toasts;
 
 		/**
@@ -64,11 +81,6 @@ namespace Argus.Controller.Tab.Register
 			var accept = new Gtk.Button.with_label("Accept") {
 				css_classes = { "suggested-action" }
 			};
-			this.queue.append(new Gtk.CenterBox() {
-				hexpand = true,
-				start_widget = reject,
-				end_widget = accept
-			});
 			reject.clicked.connect(() => {
 				this.decide(false);
 			});
@@ -78,11 +90,26 @@ namespace Argus.Controller.Tab.Register
 			this.stop_bulk = new Gtk.Button.with_label("Stop bulk registration") {
 				visible = false,
 				halign = Gtk.Align.START,
+				css_classes = { "destructive-action" }
+			};
+			this.auto_accept = new Gtk.CheckButton.with_label("Auto accept") {
+				visible = false
+			};
+			var decide_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+				halign = Gtk.Align.END,
+				hexpand = true
+			};
+			decide_row.append(reject);
+			decide_row.append(accept);
+			var bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 				margin_top = 12,
 				margin_start = 12,
 				margin_end = 12,
-				css_classes = { "destructive-action" }
+				margin_bottom = 12
 			};
+			bar.append(this.stop_bulk);
+			bar.append(this.auto_accept);
+			bar.append(decide_row);
 			this.stop_bulk.clicked.connect(() => {
 				var rpc = this.window.app.rpc;
 				if (rpc == null || !rpc.connected) {
@@ -117,7 +144,13 @@ namespace Argus.Controller.Tab.Register
 				vexpand = true,
 				child = this.queue
 			};
-			this.append(this.stop_bulk);
+			this.auto_accept.toggled.connect(() => {
+				if (this.painting_auto) {
+					return;
+				}
+				this.on_auto_accept.begin(this.auto_accept.active);
+			});
+			this.append(bar);
 			this.append(this.toasts);
 			this.window.app.rpc.notification.connect((notification) => {
 				if (notification.method == "event.pair" &&
@@ -170,7 +203,15 @@ namespace Argus.Controller.Tab.Register
 					}
 					return;
 				}
-				if (notification.action != "pending") {
+				if (notification.action == "auto") {
+					if (notification.args.size < 1) {
+						return;
+					}
+					this.show_auto(notification.args.get(0).get_boolean());
+					return;
+				}
+				if (notification.action != "pending" &&
+					notification.action != "completing") {
 					return;
 				}
 				if (notification.args.size < 2) {
@@ -181,6 +222,10 @@ namespace Argus.Controller.Tab.Register
 				var name = "";
 				if (notification.args.size > 2) {
 					name = notification.args.get(2).get_string();
+				}
+				if (notification.action == "completing") {
+					this.queue.store.completion.set((int) id,
+						"pending agent completion");
 				}
 				this.queue.add_machine(id, ip, name);
 				if (notification.args.size > 3 && this.queue.store.items.size > 0) {
@@ -258,6 +303,65 @@ namespace Argus.Controller.Tab.Register
 					this.queue.store.items.get(last).again = again;
 				}
 			});
+		}
+
+		/**
+		 * Ask the server to set auto accept.
+		 *
+		 * Yields ''Offering.auto_accept''. A failure toasts
+		 * and puts the tick back. The reply is copied onto
+		 * the tick and the dashboard caption.
+		 *
+		 * @param want true to accept enrolls that arrive after this
+		 */
+		private async void on_auto_accept(bool want)
+		{
+			var rpc = this.window.app.rpc;
+			if (rpc == null || !rpc.connected) {
+				this.toasts.add_toast(new Adw.Toast(
+					"The server connection is not open."));
+				this.show_auto(!want);
+				return;
+			}
+			var ask = new OLLMrpc.Request();
+			ask.method = "Offering.auto_accept";
+			ask.args = OLLMrpc.args("b", want);
+			OLLMrpc.Response response;
+			try {
+				response = yield rpc.call(ask);
+			} catch (GLib.Error e) {
+				this.toasts.add_toast(new Adw.Toast(e.message));
+				this.show_auto(!want);
+				return;
+			}
+			if (response.error != null) {
+				this.toasts.add_toast(new Adw.Toast(response.error.message));
+				this.show_auto(!want);
+				return;
+			}
+			this.show_auto(response.retval.get_boolean());
+		}
+
+		/**
+		 * Copy auto accept onto the tick and the dashboard.
+		 *
+		 * Does not call the server. {@link on_auto_accept},
+		 * ''event.pair'' action ''auto'', and
+		 * ''Offering.is_auto_accept'' use this.
+		 *
+		 * @param on true when the server flag is on
+		 */
+		public void show_auto(bool on)
+		{
+			this.painting_auto = true;
+			this.auto_accept.active = on;
+			this.painting_auto = false;
+			this.window.dashboard.bulk_label.label =
+				"Bulk registration active";
+			if (on) {
+				this.window.dashboard.bulk_label.label =
+					"Bulk registration open (auto accept on)";
+			}
 		}
 	}
 }

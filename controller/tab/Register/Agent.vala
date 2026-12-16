@@ -117,7 +117,9 @@ namespace Argus.Controller.Tab.Register
 				this.current.agent_registration.sensitive = !this.bulk_on;
 				this.current.controller_registration.sensitive = !this.bulk_on;
 				this.pending.stop_bulk.visible = this.bulk_on;
+				this.pending.auto_accept.visible = this.bulk_on;
 				if (!this.bulk_on) {
+					this.pending.show_auto(false);
 					var count = this.pending.queue.store.get_n_items();
 					this.pending_stack_page.visible = count > 0;
 					if (count < 1 && this.pages.visible_child_name == "pending") {

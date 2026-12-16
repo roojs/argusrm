@@ -200,6 +200,11 @@ namespace Argus.Agent
 		private string cpu_sent = "";
 
 		/**
+		 * Arguments after {@link command}. Not sent on the wire.
+		 */
+		private string[] passed = {};
+
+		/**
 		 * Spawn this command and send its output.
 		 *
 		 * Stdout bytes are ''Command.stdout''. Stderr bytes are
@@ -207,8 +212,9 @@ namespace Argus.Agent
 		 *
 		 * @param connection server connection already open
 		 */
-		public void run(OLLMrpc.Transport.TlsClient connection)
+		public void run(OLLMrpc.Transport.TlsClient connection, string[] args = {})
 		{
+			this.passed = args;
 			new GLib.Thread<int>("command", () => {
 				this.spawn(connection);
 				return 0;
@@ -234,6 +240,10 @@ namespace Argus.Agent
 		{
 			var began = GLib.get_real_time() / 1000000;
 			GLib.debug("command %d %s", this.identifier, this.command);
+			var command_line = this.command;
+			foreach (var arg in this.passed) {
+				command_line += " \"" + arg.replace("\"", "\\\"") + "\"";
+			}
 			string[] argv;
 			GLib.Pid child;
 			int stdin_fd;
@@ -242,7 +252,7 @@ namespace Argus.Agent
 			try {
 				GLib.Shell.parse_argv(this.command, out argv);
 				GLib.debug("command %d program %s", this.identifier, argv[0]);
-				this.start_in_session(argv, out child, out stdin_fd, out stdout_fd, out stderr_fd);
+				this.start_in_session(argv, command_line, out child, out stdin_fd, out stdout_fd, out stderr_fd);
 			} catch (GLib.Error e) {
 				GLib.warning("%s", e.message);
 				Command.send_lock.lock();
@@ -268,7 +278,7 @@ namespace Argus.Agent
 			}
 			Command.running.set(this.identifier, this);
 			Command.send_lock.unlock();
-			var shown = this.command;
+			var shown = command_line;
 			if (shown != "" && !shown.has_suffix("\n")) {
 				shown += "\n";
 			}
@@ -622,7 +632,7 @@ namespace Argus.Agent
 		 * @param stdout_fd read end for the child's stdout
 		 * @param stderr_fd read end for the child's stderr
 		 */
-		private void start_in_session(string[] argv, out GLib.Pid child, out int stdin_fd, out int stdout_fd, out int stderr_fd) throws GLib.Error
+		private void start_in_session(string[] argv, string command_line, out GLib.Pid child, out int stdin_fd, out int stdout_fd, out int stderr_fd) throws GLib.Error
 		{
 			child = (GLib.Pid) 0;
 			stdin_fd = -1;
@@ -714,7 +724,7 @@ namespace Argus.Agent
 			var info = Win32.ProcessInfo();
 			var app = this.program_name(argv[0]);
 			var line = new GLib.Array<uint16>();
-			this.append_wide(line, this.command.to_utf16());
+			this.append_wide(line, command_line.to_utf16());
 			uint16 zero = 0;
 			line.append_val(zero);
 			uint16[]? env = null;

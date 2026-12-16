@@ -1071,6 +1071,24 @@ namespace Argus.Controller.Dialog
 				}
 				/* The agent page connects notifications while the window is built. */
 				app.rpc = rpc;
+				/* connect() does not return the hello reply. */
+				rpc.call.begin(new OLLMrpc.Request() {
+					method = "RPC-Daemon.hello",
+					args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
+				}, (obj, res) => {
+					try {
+						var response = rpc.call.end(res);
+						if (response.error != null) {
+							return;
+						}
+						if (!response.retval.holds(typeof(OLLMrpc.Daemon))) {
+							return;
+						}
+						app.server_response = (OLLMrpc.Daemon) response.retval.get_object();
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+					}
+				});
 #if ANDROID
 				app.running_window = true;
 				app.window.open(server, host);

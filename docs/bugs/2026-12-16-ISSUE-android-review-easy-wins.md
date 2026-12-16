@@ -2,6 +2,10 @@
 
 **Status:** ⏳
 
+### User decisions required
+
+- 💩 Phase 7.2 waits for a warm-open repro on the emulator at home. The phone has the distribution build.
+
 ### User reported
 
 - 🔷 Updates on the dashboard opens Distributables.
@@ -28,7 +32,15 @@
 - 🔷 The defaults column, on the desktop as well, is only the frequency.
 - 🔷 The other default fields are not useful there.
 - 🔷 300 seconds and 86400 seconds should read as a short interval, such as 1D.
-- 🔷 That column is narrow.
+- 🔷 That column is a little wider than a single letter, and the value is right aligned.
+- 🔷 An unconfigured check shows a dash. "Not configured" reads oddly.
+- 🔷 Enabled shows nothing when the count is zero.
+- 🔷 The check name and description stack on Android only. The desktop check is one line.
+- 🔷 A cold open of the Android controller shows the left menu.
+- 🔷 Switching company does the same.
+- 🔷 The menu starts collapsed. The menu button still opens it.
+- 🔷 Minimizing the app and opening it again shows the keyboard.
+- 🔷 Nothing on that page is focused. This warm open has not been reproduced as a reliable step.
 - 🔷 The monitor editor's top right is the usual close circle.
 - 🔷 That close is Cancel.
 - 🔷 A long press on it discards when there are unsaved edits.
@@ -67,6 +79,19 @@
 - 🔷 Editing one machine's monitor should show that machine's colored circle, then the usual output summary, under the menu.
 - 🔷 A long press on Windows software should open the same kind of dialog, with details and with the machines it is installed on.
 - 🔷 That Windows dialog is its own piece of work, not one of these small fixes.
+- 🔷 Seven point two waits until the emulator at home.
+- 🔷 The phone has the distribution build, so that may not be a debug target.
+- 🔷 Number eight is a separate bug, with the proposed code in it.
+- 🔷 The circular grey cross is the standard close icon, and that is the icon to manipulate.
+- 🔷 Phase 9 is the narrow package-machines dialog. The desktop stays as it is.
+- 🔷 The logged-in users column does not go away. On the narrow list it was never there.
+- 🔷 That is the narrow window, not Android.
+- 🔷 That dialog is missing an X to close it.
+- 🔷 The top bar is a search button on the left, the package name, and the X on the right.
+- 🔷 The search button exposes the search bar.
+- 🔷 A swipe scrolls the list. It does not move the dialog up and down.
+- 🔷 The wide dialog, on the desktop, needs that close button too.
+- 🔷 There is no other way to close it. Without the X the dialog is a dead end.
 
 ### Success scenario
 
@@ -80,15 +105,12 @@
 - The issue pane's edit control is a pencil.
 - On a narrow screen, Monitors, the monitor asset list, and the package-machines dialog keep search behind a button.
 - The keyboard appears only after that button is pressed.
-- The monitors grid has one check column, covering the name and the description.
-- Its defaults column shows only a short frequency, such as 5m or 1D, and the column is narrow.
-- The monitor editor closes from the header circle.
-- A long press on that circle discards unsaved edits.
-- There is no Cancel along the bottom.
-- The package-machines dialog shows a status circle by the package name.
-- Its columns are machine, upgrade arrow, version, and remove.
-- The arrow and an Upgrade button appear when an update is waiting.
-- A swipe on that list scrolls the list.
+- The monitors grid has one check column. A narrow screen stacks the description under the name. The desktop check is one line.
+- Its defaults column shows only a short frequency, such as 5m or 1D, right aligned.
+- An unconfigured check shows a dash.
+- Enabled is blank when the count is zero.
+- A cold open and a company switch leave the Android left menu collapsed.
+- A warm open does not show the keyboard when no entry is focused.
 - A selected Windows category button is green, red, dark grey, or orange, with readable text.
 - Windows software does not show Versions differ.
 - The current controller's kind is a circle with the letter centered, on the desktop and on Android.
@@ -115,6 +137,14 @@
   - The asset search inside that editor should use the mobile search button.
   - A Debian package's machine list needs a status circle, an Upgrade button, an up-arrow column before version, and the columns machine, upgrade, version, remove.
   - Swiping that text moves the dialog instead of scrolling.
+  - Phase 9 is the narrow dialog. The desktop stays as it is.
+  - The logged-in users column was never on the narrow list. That is the narrow window, not Android.
+  - The dialog is missing an X.
+  - The top bar is a search button, the package name, and the X.
+  - The search button exposes the search bar.
+  - A swipe scrolls the list and does not move the dialog.
+  - The wide dialog on the desktop needs the close button too.
+  - There is no other way to close it, so without the X the dialog is a dead end.
   - A selected Windows category button is white on white.
   - Keep is green, Bad is red, Unknown is dark grey, and System is orange.
   - Versions differ is not useful on Windows.
@@ -163,12 +193,21 @@
   - A close attempt while dirty toasts that a long press is required.
   - The header already uses `window-close-symbolic` on the machine-back hold.
 - [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) is an `Adw.Dialog`.
-  - The title line is the package name.
-  - Search is always an entry, placeholder `Search machines or users`.
+  - The title property is Installation status. The child is a toast overlay. There is no `Adw.HeaderBar`, so the dialog has no close button.
+  - Presentation mode stays the default. On a small window that is a bottom sheet, and a bottom sheet moves when it is dragged.
+  - The package name is a `title-2` label in the content.
+  - When `is_narrow`, the search toggle sits under that label. The entry stays hidden until the toggle is on.
+  - A wide window keeps the entry in the content.
   - Columns are the machine, logged-in users, version, then remove.
+  - Logged-in users is already hidden when the window is narrow. The desktop window is never narrow.
   - A waiting update paints the version with `version-spread`.
-  - The class comment says this dialog does not queue an upgrade.
   - The list sits in a `Gtk.ScrolledWindow`.
+
+```147:149:controller/dialog/PackageMachines.vala
+			if (window.is_narrow) {
+				users_column.visible = false;
+			}
+```
 - [`controller/resources/style.css`](../../controller/resources/style.css) paints every checked toggle with `@theme_selected_bg_color` and `@theme_selected_fg_color`.
   - That rule comes after `.category-bar toggle:checked`, so the category footer gets the theme selection colors.
   - [`shared/OSQuery/ProgramClass.vala`](../../shared/OSQuery/ProgramClass.vala) names the buttons System, Keep, Unknown, and Bad.
@@ -436,34 +475,43 @@ The details box and the split that follows it. Android uses a box. The desktop p
 
 #### ✔️ Phase 7 — Defaults are a short frequency
 
-- One Check column shows the check name and the description.
+- One Check column shows the check name. A narrow screen adds the description on a second line. The desktop stays one line.
 - The Description column goes away.
-- The defaults cell is only the check interval.
+- The defaults cell is only the check interval, right aligned.
 - 300 seconds is `5m`.
 - 3600 seconds is `1h`.
 - 86400 seconds is `1D`.
 - A value that is not a whole minute stays in seconds, as `90s`.
 - Timeout, retry, and attempts stay out of that cell.
-- The column width is about 48.
+- An unconfigured check shows `-`.
+- Enabled is blank when the count is zero.
+- The column width is about 80.
 
-#### Phase 8 — The header close cancels the monitor editor
+#### ✔️ Phase 7.1 — The Android menu starts collapsed
 
-- The header circle is Cancel when the dialog is clean.
-- When there are unsaved edits, a short press keeps the existing toast, and a long press discards.
-- The bottom Cancel and the bottom hold Cancel go away.
-- Save stays on the bottom.
+- [`controller/android/Window.vala`](../../controller/android/Window.vala) `open` builds the drawer with `show_sidebar` false.
+- A cold open and a company switch both call `open`, so both start collapsed.
+- The menu button still opens the drawer.
+- Choosing a place still hides it.
 
-#### Phase 9 — The package-machines dialog
+#### Phase 7.2 — A warm open shows the keyboard
 
-- The package name has the status circle beside it.
-- The circle is the red update color when any row has `update_since` set, and the green current color otherwise.
-- The columns are machine, upgrade, version, and remove.
-- The logged-in users column goes away.
-- The upgrade cell is an up arrow, and only when that row has an update waiting.
-- An Upgrade button sits with the title when any row is waiting.
-- The arrow and the button open the upgrade dialog the Machines page already uses, limited to those waiting machines.
-- A swipe on a row scrolls the list.
-- It does not drag the dialog.
+- Minimizing the Android app and opening it again can show the keyboard.
+- No entry on the page is focused.
+- The step that makes this happen is not known yet.
+- This waits until it can be reproduced on the emulator at home.
+- The phone has the distribution build, so that install is not the debug target.
+- Do not guess a focus call until it can be reproduced.
+
+#### Phase 8 — Moved
+
+- The header close is 2026-12-16-CLOSED-monitor-editor-header-close.md.
+- It is not a phase of this report.
+
+#### Phase 9 — Moved
+
+- The package-machines dialog is 2026-12-16-ISSUE-package-machines-dialog.md.
+- It is not a phase of this report.
 
 #### Phase 10 — Windows category buttons
 
@@ -547,3 +595,6 @@ After the dialog is built.
 - ✔️ 2026-12-16: Phase 7 is applied. The monitors Check cell shows the name and the description. Defaults show 5m, 1h, 1D, or 90s, in a 48-wide column.
 - ℹ️ The Warnings tile still opens the warning filter, and that filter hides Unknown rows.
 - ℹ️ `Adw.AboutDialog.add_link` is the second link, so the website stays.
+- ℹ️ 2026-12-16: Phase 7.2 waits for a warm-open repro on the emulator at home. The phone has the distribution build.
+- ℹ️ 2026-12-16: The header close moved to 2026-12-16-CLOSED-monitor-editor-header-close.md. The standard control is the window-controls close image, the circular grey cross.
+- ℹ️ 2026-12-16: Phase 9 moved to 2026-12-16-ISSUE-package-machines-dialog.md.

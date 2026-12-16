@@ -20,9 +20,11 @@ namespace Argus.Controller.Dialog
 	 * is built once. Each open loads a check and shows the machine
 	 * page when that open has a machine name. A global open keeps
 	 * the Assets edit icons. One of those opens that machine in
-	 * this dialog. Close there returns to Assets. Resolutions is
-	 * the shared script list, and a machine open adds that
-	 * machine's own list under its name. One script can be automatic.
+	 * this dialog. Close there returns to Assets. The header
+	 * close cancels the dialog. A long press discards unsaved
+	 * edits. Resolutions is the shared script list, and a
+	 * machine open adds that machine's own list under its
+	 * name. One script can be automatic.
 	 *
 	 * == Example ==
 	 *
@@ -59,9 +61,8 @@ namespace Argus.Controller.Dialog
 		private Gtk.ListBoxRow machine_row;
 		private Adw.WindowTitle content_title;
 		private Gtk.Label error;
-		private Gtk.Button cancel;
-		private Argus.Controller.Widget.HoldButton hold;
 		private Adw.ToastOverlay toasts;
+		private Argus.Controller.Widget.HeaderBar content_header;
 		internal bool narrow { get; set; default = false; }
 		private bool showing = false;
 		private bool loading = false;
@@ -97,17 +98,6 @@ namespace Argus.Controller.Dialog
 		 * Hold Close for a dirty machine form.
 		 */
 		internal bool show_machine_hold { get; set; default = false; }
-
-		/**
-		 * Plain Cancel, shown when the dialog is clean and not on a
-		 * machine picked from Assets.
-		 */
-		internal bool show_cancel { get; set; default = true; }
-
-		/**
-		 * Hold Cancel, shown when that same dialog has unsaved edits.
-		 */
-		internal bool show_discard { get; set; default = false; }
 
 		/**
 		 * Save and Close, shown for a machine picked from Assets.
@@ -384,11 +374,10 @@ namespace Argus.Controller.Dialog
 				vexpand = true,
 				hexpand = true
 			};
-			content_bar.add_top_bar(new Adw.HeaderBar() {
-				title_widget = content_title,
-				show_start_title_buttons = false,
-				show_end_title_buttons = false
-			});
+			this.content_header = new Argus.Controller.Widget.HeaderBar();
+			this.content_header.title_widget = content_title;
+			this.content_header.tip = "Cancel";
+			content_bar.add_top_bar(this.content_header);
 			content_bar.content = body;
 			var menu_button = new Gtk.ToggleButton() {
 				icon_name = "open-menu-symbolic",
@@ -578,12 +567,6 @@ namespace Argus.Controller.Dialog
 			this.error = new Gtk.Label("") { xalign = 0, visible = false, wrap = true };
 			this.error.add_css_class("error");
 			body.append(this.error);
-			this.cancel = new Gtk.Button.with_label("Cancel");
-			this.hold = new Argus.Controller.Widget.HoldButton() {
-				label = "Cancel",
-				icon_name = "process-stop-symbolic",
-				visible = false
-			};
 			this.bottom_back = new Gtk.Button.with_label("Close") {
 				visible = false
 			};
@@ -607,8 +590,6 @@ namespace Argus.Controller.Dialog
 			buttons.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 				hexpand = true
 			});
-			buttons.append(this.cancel);
-			buttons.append(this.hold);
 			buttons.append(this.save_button);
 			buttons.append(this.save_close);
 			body.append(buttons);
@@ -616,8 +597,6 @@ namespace Argus.Controller.Dialog
 			this.bind_property("show-machine-close", this.bottom_back, "visible", GLib.BindingFlags.SYNC_CREATE);
 			this.bind_property("show-machine-hold", this.machine_back_hold, "visible", GLib.BindingFlags.SYNC_CREATE);
 			this.bind_property("show-machine-hold", this.bottom_back_hold, "visible", GLib.BindingFlags.SYNC_CREATE);
-			this.bind_property("show-cancel", this.cancel, "visible", GLib.BindingFlags.SYNC_CREATE);
-			this.bind_property("show-discard", this.hold, "visible", GLib.BindingFlags.SYNC_CREATE);
 			this.bind_property("show-save-close", this.save_close, "visible", GLib.BindingFlags.SYNC_CREATE);
 			this.notify["show-save-close"].connect(() => {
 				if (this.show_save_close) {
@@ -634,16 +613,16 @@ namespace Argus.Controller.Dialog
 			this.closed.connect(() => {
 				this.showing = false;
 			});
-			this.cancel.clicked.connect(() => {
-				this.close();
-			});
-			this.hold.short_click.connect(() => {
+			this.content_header.short_click.connect(() => {
 				if (!this.toasts.sensitive) {
 					return;
 				}
 				this.toasts.add_toast(new Adw.Toast("All changes will be lost. Press and hold to cancel."));
 			});
-			this.hold.confirmed.connect(() => {
+			this.content_header.confirmed.connect(() => {
+				if (!this.toasts.sensitive) {
+					return;
+				}
 				this.force_close();
 			});
 			this.close_attempt.connect(() => {
@@ -830,10 +809,9 @@ namespace Argus.Controller.Dialog
 			var machine_pending = this.machine_form_dirty || machine_rows_dirty;
 			this.show_machine_close = this.machine_picked && !machine_pending;
 			this.show_machine_hold = this.machine_picked && machine_pending;
-			this.show_cancel = !this.machine_picked && !this.form_dirty;
-			this.show_discard = !this.machine_picked && this.form_dirty;
 			this.show_save_close = this.machine_picked;
 			this.can_close = !this.form_dirty;
+			this.content_header.hold = this.form_dirty;
 		}
 
 		/**

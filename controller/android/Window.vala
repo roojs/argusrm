@@ -21,11 +21,12 @@ namespace Argus.Controller
 	/**
 	 * Android main controller window for one server.
 	 *
-	 * Uses a collapsed {@link Adw.OverlaySplitView} whose left menu
-	 * starts open so the user picks a section first. Selecting any
-	 * place switches the content stack and hides the drawer. A
-	 * top-left menu button in {@link content_header} re-opens the
-	 * slide-out menu from any screen. While the server connection
+	 * Uses a collapsed {@link Adw.OverlaySplitView}. The left menu
+	 * starts hidden, including after a company switch rebuilds
+	 * this window. Selecting a place switches the content stack
+	 * and hides the drawer. A top-left menu button in
+	 * {@link content_header} opens the slide-out menu from any
+	 * screen. While the server connection
 	 * is down the content page is the Dashboard and
 	 * {@link Tab.Dashboard.reconnect} retries immediately. The
 	 * title is ''Offline'', or ''Reconnecting...'' during that try.
@@ -417,7 +418,7 @@ namespace Argus.Controller
 				sidebar = sidebar_bar,
 				content = this.content_bar,
 				collapsed = true,
-				show_sidebar = true,
+				show_sidebar = false,
 				min_sidebar_width = 240,
 				max_sidebar_width = 300,
 				hexpand = true,
@@ -559,12 +560,34 @@ namespace Argus.Controller
 				if (this.closed) {
 					return;
 				}
+				var opened = false;
 				try {
-					rpc.connect.end(res);
+					opened = rpc.connect.end(res);
 				} catch (GLib.Error e) {
-					GLib.warning("management reconnect failed %s %s", rpc.socket_path, 
+					GLib.warning("management reconnect failed %s %s", rpc.socket_path,
 						rpc.connect_error != "" ? rpc.connect_error : e.message);
 				}
+				if (!opened) {
+					return;
+				}
+				/* connect() does not return the hello reply. */
+				rpc.call.begin(new OLLMrpc.Request() {
+					method = "RPC-Daemon.hello",
+					args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
+				}, (obj, res) => {
+					try {
+						var response = rpc.call.end(res);
+						if (response.error != null) {
+							return;
+						}
+						if (!response.retval.holds(typeof(OLLMrpc.Daemon))) {
+							return;
+						}
+						this.app.server_response = (OLLMrpc.Daemon) response.retval.get_object();
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+					}
+				});
 			});
 			return true;
 		}

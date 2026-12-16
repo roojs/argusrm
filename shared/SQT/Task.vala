@@ -54,6 +54,12 @@ namespace Argus.Shared.SQT
 		 */
 		public string command { get; set; default = ""; }
 		/**
+		 * Script arguments, stored as a variant string array.
+		 *
+		 * Empty means the script has no arguments.
+		 */
+		public string args { get; set; default = ""; }
+		/**
 		 * Library {@link Script.id}, or ''0'' for an inline command.
 		 */
 		public int64 script_id { get; set; default = 0; }
@@ -177,6 +183,28 @@ namespace Argus.Shared.SQT
 		}
 
 		/**
+		 * Daemon of the peer that will read this object.
+		 *
+		 * Not stored, and not a property.
+		 */
+		public OLLMrpc.Daemon peer = new OLLMrpc.Daemon();
+
+		/**
+		 * Leave {@link args} off the wire when the peer is older than 0.1.154.
+		 *
+		 * An older peer rejects a property it does not know.
+		 */
+		public override void bin_write_prop(
+			OLLMrpc.Bin.Stream ctx,
+			GLib.ParamSpec prop
+		) throws GLib.Error {
+			if (prop.name == "args" && this.peer.compare("0.1.154", 3) < 0) {
+				return;
+			}
+			this.bin_default_write_prop(ctx, prop);
+		}
+
+		/**
 		 * Create ''task''.
 		 *
 		 * @param db Argus database
@@ -242,6 +270,9 @@ namespace Argus.Shared.SQT
 				null, out errmsg);
 			db.db.exec(
 				"ALTER TABLE task ADD COLUMN post_exec_check TEXT NOT NULL DEFAULT '';",
+				null, out errmsg);
+			db.db.exec(
+				"ALTER TABLE task ADD COLUMN args TEXT NOT NULL DEFAULT '';",
 				null, out errmsg);
 		}
 	}

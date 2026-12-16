@@ -384,7 +384,7 @@ A host may include a port, as `192.0.2.10:1234`. Without a port, the registratio
 
 ## 6. Bulk registration on the controller
 
-**Bulk registration** on the controller is the broadcast the Windows tray joins by itself. The machine does not type a PIN. It waits on this list until someone presses **Accept** or **Reject**.
+**Bulk registration** on the controller is the broadcast the Windows tray joins by itself. The machine does not type a PIN. It waits on this list until someone presses **Accept** or **Reject**, unless **Auto accept** is ticked. The server then accepts a new enroll itself.
 
 On **Agent / Controller registration**, the current list has three buttons on the right.
 
@@ -414,25 +414,31 @@ On **Agent / Controller registration**, the current list has three buttons on th
 │                                                          │
 │  Pending                                                 │
 │                                                          │
-│  [ Stop bulk registration ]                              │
+│  [ Stop bulk registration ]  [ ] Auto accept             │
+│                          [ Reject ]  [ Accept ]          │
 │                                                          │
 │  ┌──────────────────────────────┐  [ Select all ]       │
 │  │ Search                       │                        │
 │  └──────────────────────────────┘                        │
 │                                                          │
 │              No machines                                 │
-│                                                          │
-│  [ Reject ]                              [ Accept ]      │
 └──────────────────────────────────────────────────────────┘
 ```
 
-A machine that enrolls in this mode appears as a row: its address, and its name when it sent one. The row starts unticked. **Select all** ticks every row the search is showing, and the button becomes **Select none** once they are all ticked. A row that arrives after that stays unticked.
+**Auto accept** starts unticked. Ticking it calls `Offering.auto_accept`. The server stores that flag and tells every controller with `event.pair` action `auto`. A controller that opens, reconnects, or selects this page also asks `Offering.is_auto_accept`, at the same moments it asks whether bulk registration is open. Closing the controller leaves the flag on. **Stop bulk registration** clears it. The next open starts unticked.
+
+While the tick is on, the dashboard square says **Bulk registration open (auto accept on)**. While it is off, the square stays **Bulk registration active**.
+
+A machine that enrolls while the tick is off appears as a row: its address, and its name when it sent one. The row starts unticked. **Select all** ticks every row the search is showing, and the button becomes **Select none** once they are all ticked. A row that arrives after that stays unticked. Rows already waiting when the tick is turned on stay until **Accept** or **Reject**.
+
+A machine that enrolls while the tick is on does not wait for **Accept**. The server accepts it. The row shows **pending agent completion** and cannot be ticked.
 
 **6.3**
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│  [ Stop bulk registration ]                              │
+│  [ Stop bulk registration ]  [ ] Auto accept             │
+│                          [ Reject ]  [ Accept ]          │
 │                                                          │
 │  ┌──────────────────────────────┐  [ Select all ]       │
 │  │ Search                       │                        │
@@ -440,8 +446,6 @@ A machine that enrolls in this mode appears as a row: its address, and its name 
 │                                                          │
 │   [ ]   192.0.2.50    DESKTOP-1                          │
 │   [x]   192.0.2.51    DESKTOP-2                          │
-│                                                          │
-│  [ Reject ]                              [ Accept ]      │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -451,12 +455,13 @@ A machine that enrolls in this mode appears as a row: its address, and its name 
 
 ```
 ┌──────────────────────────────────────────────────────────┐
+│  [ Stop bulk registration ]  [x] Auto accept             │
+│                          [ Reject ]  [ Accept ]          │
+│                                                          │
 │  pending agent      192.0.2.51    DESKTOP-2              │
 │  completion                                              │
 │                                                          │
 │   [ ]               192.0.2.50    DESKTOP-1              │
-│                                                          │
-│  [ Reject ]                              [ Accept ]      │
 └──────────────────────────────────────────────────────────┘
 ```
 

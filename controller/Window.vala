@@ -82,8 +82,11 @@ namespace Argus.Controller
 		private Gtk.Stack pages;
 		/**
 		 * Dashboard page, including the reconnect button.
+		 *
+		 * Public so the Pending page can set the bulk
+		 * registration caption.
 		 */
-		private Tab.Dashboard dashboard;
+		public Tab.Dashboard dashboard;
 		/**
 		 * Remote desktop page for this window.
 		 */
@@ -318,6 +321,7 @@ namespace Argus.Controller
 				this.dashboard.bulk_child.visible = this.register_page.bulk_on;
 				this.dashboard.bulk_count.label =
 					this.register_page.pending.queue.store.get_n_items().to_string();
+				this.dashboard.bulk_label.label = "Bulk registration active";
 			});
 			this.register_page.pending.queue.store.items_changed.connect(() => {
 				this.dashboard.bulk_count.label =
@@ -377,9 +381,10 @@ namespace Argus.Controller
 		/**
 		 * Ask ''Offering.is_bulk_open'' and store the answer here.
 		 *
-		 * {@link Tab.Register.Agent.bulk_on} follows that reply. A failed
-		 * call leaves the flag unchanged. A newer ask, or a local open or
-		 * stop, drops a late reply.
+		 * {@link Tab.Register.Agent.bulk_on} follows that reply. A true
+		 * reply then asks ''Offering.is_auto_accept'' and copies that
+		 * onto the tick. A failed call leaves the flag unchanged. A
+		 * newer ask, or a local open or stop, drops a late reply.
 		 */
 		private void check_bulk_open()
 		{
@@ -408,7 +413,34 @@ namespace Argus.Controller
 					GLib.warning("%s", opened.error.message);
 					return;
 				}
-				this.register_page.bulk_on = opened.retval.get_boolean();
+				var open_desk = opened.retval.get_boolean();
+				this.register_page.bulk_on = open_desk;
+				if (!open_desk) {
+					return;
+				}
+				this.app.rpc.call.begin(new OLLMrpc.Request() {
+					method = "Offering.is_auto_accept"
+				}, (obj2, res2) => {
+					if (this.closed || asked != this.bulk_stamp) {
+						return;
+					}
+					OLLMrpc.Response flag;
+					try {
+						flag = this.app.rpc.call.end(res2);
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+						return;
+					}
+					if (this.closed || asked != this.bulk_stamp) {
+						return;
+					}
+					if (flag.error != null) {
+						GLib.warning("%s", flag.error.message);
+						return;
+					}
+					this.register_page.pending.show_auto(
+						flag.retval.get_boolean());
+				});
 			});
 		}
 
@@ -502,11 +534,33 @@ namespace Argus.Controller
 				if (this.closed) {
 					return;
 				}
+				var opened = false;
 				try {
-					rpc.connect.end(res);
+					opened = rpc.connect.end(res);
 				} catch (GLib.Error e) {
 					GLib.debug("%s", e.message);
 				}
+				if (!opened) {
+					return;
+				}
+				/* connect() does not return the hello reply. */
+				rpc.call.begin(new OLLMrpc.Request() {
+					method = "RPC-Daemon.hello",
+					args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
+				}, (obj, res) => {
+					try {
+						var response = rpc.call.end(res);
+						if (response.error != null) {
+							return;
+						}
+						if (!response.retval.holds(typeof(OLLMrpc.Daemon))) {
+							return;
+						}
+						this.app.server_response = (OLLMrpc.Daemon) response.retval.get_object();
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+					}
+				});
 			});
 			return true;
 		}

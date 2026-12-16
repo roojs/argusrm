@@ -303,6 +303,8 @@ namespace Argus.Server
 			var csr_pin = make_csr(tls_dir, "pin");
 			var csr_bulk_a = make_csr(tls_dir, "bulk-a");
 			var csr_bulk_b = make_csr(tls_dir, "bulk-b");
+			var csr_bulk_c = make_csr(tls_dir, "bulk-c");
+			var csr_bulk_d = make_csr(tls_dir, "bulk-d");
 			note(csr_pin.length > 0 &&
 				csr_pin.index_of("REQUEST") >= 0, "pin CSR");
 
@@ -315,6 +317,19 @@ namespace Argus.Server
 			note(closed_desk.error == null &&
 				closed_desk.retval.get_boolean() == false,
 				"is_bulk_open is false while the desk is closed");
+			var auto_closed = yield client.call(new OLLMrpc.Request() {
+				method = "Offering.is_auto_accept"
+			});
+			note(auto_closed.error == null &&
+				auto_closed.retval.get_boolean() == false,
+				"is_auto_accept is false while the desk is closed");
+			var auto_refused = yield client.call(new OLLMrpc.Request() {
+				method = "Offering.auto_accept",
+				args = OLLMrpc.args("b", true)
+			});
+			note(auto_refused.error != null &&
+				auto_refused.error.message == "bulk registration is not open",
+				"auto_accept refused while the desk is closed");
 
 			string pin = "";
 			try {
@@ -548,6 +563,90 @@ namespace Argus.Server
 			note(ctrl_bulk != null && ctrl_bulk.error != null &&
 				ctrl_bulk.error.message == "This registration is for agents only.",
 				"controller rejected during bulk open");
+
+			var auto_notice = new Gee.ArrayList<string>();
+			client.notification.connect((notification) => {
+				if (notification.method != "event.pair" ||
+					notification.action != "auto") {
+					return;
+				}
+				if (notification.args.size < 1) {
+					return;
+				}
+				var flag = "0";
+				if (notification.args.get(0).get_boolean()) {
+					flag = "1";
+				}
+				auto_notice.add(flag);
+			});
+			var still_off = yield client.call(new OLLMrpc.Request() {
+				method = "Offering.is_auto_accept"
+			});
+			note(still_off.error == null &&
+				still_off.retval.get_boolean() == false,
+				"is_auto_accept is false when bulk opens");
+			var manual = enroll_tls(reg_port, "0000", csr_bulk_c,
+				"manual-agent", true, false, "debian", "", "manual-desk");
+			note(manual != null && manual.error == null &&
+				manual.msg == "pending",
+				"auto accept off still replies pending");
+			var manual_pending = pending_rows(server.app.db);
+			var found_manual = false;
+			foreach (var row in manual_pending) {
+				if (row.hostname != "manual-desk") {
+					continue;
+				}
+				found_manual = true;
+			}
+			note(found_manual, "auto accept off leaves a pending row");
+			var turned_on = yield client.call(new OLLMrpc.Request() {
+				method = "Offering.auto_accept",
+				args = OLLMrpc.args("b", true)
+			});
+			note(turned_on.error == null &&
+				turned_on.retval.get_boolean() == true,
+				"auto_accept turns the flag on");
+			note(server.app.offering.auto_accept,
+				"server keeps auto_accept");
+			note(auto_notice.size == 1 && auto_notice.get(0) == "1",
+				"event.pair auto reports on");
+			note(manual_pending.size == pending_rows(server.app.db).size,
+				"turning the flag on leaves waiting rows");
+			agents.clear();
+			Argus.Shared.Agent.query(server.app.db).select("", agents);
+			var before_auto = agents.size;
+			var automatic = enroll_tls(reg_port, "0000", csr_bulk_d,
+				"auto-agent", true, false, "debian", "", "auto-desk");
+			note(automatic != null && automatic.error == null &&
+				automatic.msg == "pending",
+				"auto accept on still replies pending");
+			var found_auto_pending = false;
+			foreach (var row in pending_rows(server.app.db)) {
+				if (row.hostname != "auto-desk") {
+					continue;
+				}
+				found_auto_pending = true;
+			}
+			note(!found_auto_pending, "auto accept on does not leave a pending row");
+			agents.clear();
+			Argus.Shared.Agent.query(server.app.db).select("", agents);
+			var found_auto = false;
+			foreach (var row in agents) {
+				if (row.hostname == "auto-desk" && row.status == 1) {
+					found_auto = true;
+				}
+			}
+			note(found_auto && agents.size == before_auto + 1,
+				"auto accept promotes without Offering.accept");
+			var turned_off = yield client.call(new OLLMrpc.Request() {
+				method = "Offering.auto_accept",
+				args = OLLMrpc.args("b", false)
+			});
+			note(turned_off.error == null &&
+				turned_off.retval.get_boolean() == false,
+				"auto_accept turns the flag off");
+			note(auto_notice.size == 2 && auto_notice.get(1) == "0",
+				"event.pair auto reports off");
 
 			var ctrl_pin = yield open_pin(client, false);
 			var ctrl_batch = enroll_tls(reg_port, "0000", csr_pin,

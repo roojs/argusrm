@@ -212,6 +212,7 @@ valadoc_sources += files(
   '../controller/dialog/Upgrade.vala',
   '../controller/dialog/AptDepends.vala',
   '../controller/widget/HoldButton.vala',
+  '../controller/widget/HeaderBar.vala',
   '../controller/widget/CategoryBar.vala',
   '../controller/store/ColumnSchema.vala',
   '../controller/store/Base.vala',

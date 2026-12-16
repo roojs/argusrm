@@ -122,10 +122,16 @@ namespace Argus.Agent
 		 *
 		 * @param connection server connection already open
 		 */
-		public void run(OLLMrpc.Transport.TlsClient connection)
+		public void run(OLLMrpc.Transport.TlsClient connection, string[] args = {})
 		{
 			this.connection = connection;
-			string[] argv = { "sh", "-c", this.command };
+			var argv = new string[3 + args.length];
+			argv[0] = "sh";
+			argv[1] = "-c";
+			argv[2] = this.command;
+			for (var i = 0; i < args.length; i++) {
+				argv[3 + i] = args[i];
+			}
 			var launcher = new GLib.SubprocessLauncher(
 				GLib.SubprocessFlags.STDIN_PIPE |
 				GLib.SubprocessFlags.STDOUT_PIPE |

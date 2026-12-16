@@ -91,6 +91,8 @@ namespace Argus.Server.Offering
 				"ping", "",
 				"has_argusrm_dns", "",
 				"is_bulk_open", "",
+				"auto_accept", "b",
+				"is_auto_accept", "",
 				"accept", "ai",
 				"reject", "ai"
 			);
@@ -140,6 +142,57 @@ namespace Argus.Server.Offering
 			}
 			request.reply(new OLLMrpc.Response() {
 				retval = OLLMrpc.val("b", this.network.pending && !this.network.polling)
+			});
+		}
+
+		/**
+		 * Turn auto accept on or off for this bulk registration.
+		 *
+		 * The flag stays on the server. Every controller hears
+		 * ''event.pair'' action ''auto'' with the new value.
+		 * Machines already waiting are not accepted here.
+		 *
+		 * @param request controller RPC
+		 * @param enabled true to accept enrolls that arrive after this
+		 */
+		public void auto_accept(OLLMrpc.Request request, bool enabled)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			if (!this.network.pending || this.network.polling) {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_REQUEST(
+						"bulk registration is not open")
+				});
+				return;
+			}
+			this.network.auto_accept = enabled;
+			request.reply(new OLLMrpc.Response() {
+				retval = OLLMrpc.val("b", this.network.auto_accept)
+			});
+			this.app.broadcast(new OLLMrpc.Notification() {
+				method = "event.pair",
+				action = "auto",
+				args = OLLMrpc.args("b", enabled)
+			});
+		}
+
+		/**
+		 * Report whether auto accept is on.
+		 *
+		 * The desk does not change. A controller asks this
+		 * beside ''Offering.is_bulk_open''.
+		 *
+		 * @param request controller RPC
+		 */
+		public void is_auto_accept(OLLMrpc.Request request)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			request.reply(new OLLMrpc.Response() {
+				retval = OLLMrpc.val("b", this.network.auto_accept)
 			});
 		}
 
@@ -606,6 +659,16 @@ namespace Argus.Server.Offering
 				this.waiting.set((int) pending_row.id, request.connection);
 				this.enroll_success(
 					request, signed, family, pending_row, null);
+				if (!net.auto_accept) {
+					return;
+				}
+				var live = this.waiting.get((int) pending_row.id);
+				this.accept_single(pending_row);
+				if (live != null && live.running) {
+					live.write(new OLLMrpc.Notification() {
+						method = "Offering.accept"
+					});
+				}
 				return;
 			}
 			foreach (var old in replaced) {
@@ -749,7 +812,7 @@ namespace Argus.Server.Offering
 				}
 				this.app.broadcast(new OLLMrpc.Notification() {
 					method = "event.pair",
-					action = "pending",
+					action = this.network.auto_accept ? "completing" : "pending",
 					args = OLLMrpc.args("isssb", (int) pending_row.id,
 						pending_row.ip, name, pending_row.fingerprint, again)
 				});

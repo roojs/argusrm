@@ -211,12 +211,14 @@ namespace Argus.Controller.Store
 		 * @param app target tool
 		 * @param action target action
 		 * @param agent_ids selected ''agent.id'' values
+		 * @param args script arguments, empty when the script has none
 		 */
 		public void run_script(
 			string platform,
 			string app,
 			string action,
-			Gee.ArrayList<int32> agent_ids
+			Gee.ArrayList<int32> agent_ids,
+			string[] args = {}
 		) {
 			if (agent_ids.size < 1) {
 				return;
@@ -256,11 +258,16 @@ namespace Argus.Controller.Store
 					ids[n] = id;
 					n++;
 				}
+				var stored = "";
+				if (args.length > 0) {
+					stored = new GLib.Variant.strv(args).print(false);
+				}
 				var task = new Argus.Shared.SQT.Task() {
 					name = app + " " + action,
 					is_script = true,
 					script_id = script.id,
-					scheduled = now
+					scheduled = now,
+					args = stored
 				};
 				this.submit.begin(task, ids);
 			});
@@ -314,6 +321,7 @@ namespace Argus.Controller.Store
 			int[] ids
 		) throws GLib.Error {
 			var count = ids.length;
+			task.peer = this.app.server_response;
 			var request = new OLLMrpc.Request();
 			request.method = "Task.submit";
 			request.args = OLLMrpc.args("oaib", task, ids, count, false);

@@ -104,6 +104,26 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - A caller that is not a controller is `controller only`.
 - The method is `server/Offering/Rpc.vala`. The controller calls it from `controller/Window.vala` when the window opens, when the management connection returns, and when the registration page is selected.
 
+### `Offering.auto_accept`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments `b`: true turns auto accept on, false turns it off.
+- Only while bulk registration is open (`pending` and not `polling`). Otherwise `bulk registration is not open`. The desk stays open. Rows already waiting are not accepted.
+- Reply `retval` `b`: the flag after the call.
+- Then every controller hears `event.pair` action `auto` with that same bool. There is no delay. The controller that set the flag applies the notice too.
+- A caller that is not a controller is `controller only`.
+- The method is `server/Offering/Rpc.vala`.
+
+### `Offering.is_auto_accept`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments: none.
+- Reply `retval` `b`: true while auto accept is on. The desk is unchanged.
+- A caller that is not a controller is `controller only`.
+- The method is `server/Offering/Rpc.vala`.
+
 ### `Offering.close`
 
 - Socket: the Unix socket, or a controller TLS connection.
@@ -623,6 +643,8 @@ Broadcast. `Offering.enroll` sends it. No reply.
 - An already stored fingerprint is not enrolled again. The enroll reply is `This machine is already registered.`
 - Action `stalled` means the accepted agent did not connect. Argument `s`: the fingerprint.
 - Action `closed` means bulk registration stopped. No arguments. `Offering.close` with `pending` true sends it two seconds later, and only while that desk is still stopped. The controller that stopped it has already cleared its own screen and ignores this notice.
+- Action `auto`: `Offering.auto_accept` changed the flag. Argument `b`: the flag now. No delay.
+- Action `completing`: a new enroll while auto accept is on. Same `isssb` arguments as `pending`. The server has accepted that row. It does not also send `pending` for that enroll.
 - The pairing dialog and `argusrm-controller --pin` listen for it. The agent page reloads on `done`.
 
 ### `event.agent`
@@ -661,7 +683,7 @@ Client notification on the machine `Agent.remove` is deleting. No reply.
 Client notification. `server/SQT/Task.run` sends it. No reply.
 
 - Arguments `o`: one `Argus.Task`.
-- The task carries `command`, `dist_version_id`, and the dispatch fields `download_path` `s`, `identifier` `i`, `environment` `as`, and `cwd` `s`. Those four fields are not SQLite columns.
+- The task carries `command`, `args`, `dist_version_id`, and the dispatch fields `download_path` `s`, `identifier` `i`, `environment` `as`, and `cwd` `s`. `args` is a variant string array. It is sent when the agent hello version is 0.1.154 or newer. The other four fields are not SQLite columns.
 
 ### `agent.run`
 
@@ -1042,6 +1064,8 @@ Controller calls, except `Task.agent_boot`. A caller that is not a controller is
 - Reply `o`: the created targets.
 - `dist_version_id` `0` means the task has no installer file. A non-zero value must be a live `distributable_version.id`. That id is not stored on `task_target`. An unknown version is `unknown distributable version`.
 - `post_exec_check` is a monitor `check_name`. Empty means the task does not recheck a monitor. When a target finishes, the server looks up that machine's live `monitor_check` for the name and sends [`agent.monitor_check`](#agentmonitor_check).
+- `args` is a variant string array stored on the task. Empty means the script has no arguments. The agent passes them after the script. An update or upgrade script reads the first as the package name.
+- When `args` is set and a target agent's hello version is older than 0.1.154, that target ends failed. Its stderr file is `agent is out of date`. The task is still stored, and the other targets run.
 
 ### `Task.duplicate`
 

@@ -414,3 +414,33 @@ label.dashboard-place {
 	text-decoration: underline;
 }
 
+headerbar button.close {
+	min-width: 24px;
+	padding: 5px;
+	box-shadow: none;
+	background: none;
+}
+
+headerbar button.close > image {
+	background-color: color-mix(in srgb, currentColor 10%, transparent);
+	border-radius: 100%;
+	padding: 2px;
+}
+
+headerbar button.close:hover > image {
+	background-color: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+headerbar button.close:active > image {
+	background-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+headerbar button.close.holding {
+	color: #ffffff;
+}
+
+headerbar button.close.holding > image {
+	background-color: #c01c28;
+	transition: background-color 2s linear;
+}
+

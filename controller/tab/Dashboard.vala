@@ -78,6 +78,14 @@ namespace Argus.Controller.Tab
 		 * that queue changes and when bulk registration opens.
 		 */
 		public Gtk.Label bulk_count;
+		/**
+		 * Caption on the bulk registration square.
+		 *
+		 * ''Bulk registration active'' while the desk is
+		 * open and auto accept is off. ''Bulk registration
+		 * open (auto accept on)'' while the flag is on.
+		 */
+		public Gtk.Label bulk_label;
 		public Gtk.Label assets_count;
 		public Gtk.Label updates_count;
 		public Gtk.Label critical_count;
@@ -195,13 +203,14 @@ namespace Argus.Controller.Tab
 				halign = Gtk.Align.CENTER,
 				valign = Gtk.Align.CENTER
 			};
-			bulk_box.append(new Gtk.Label("Bulk registration active") {
+			this.bulk_label = new Gtk.Label("Bulk registration active") {
 				halign = Gtk.Align.CENTER,
 				justify = Gtk.Justification.CENTER,
 				wrap = true,
 				max_width_chars = 14,
 				cursor = pointer
-			});
+			};
+			bulk_box.append(this.bulk_label);
 			this.bulk_count = new Gtk.Label("0") {
 				halign = Gtk.Align.CENTER,
 				css_classes = { "dashboard-count" }

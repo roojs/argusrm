@@ -8,6 +8,12 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.154] - Unreleased
+
+### Added
+
+- A script task can take arguments. An apt or dnf upgrade uses the first argument as one package name. An older agent is not sent a task that has arguments.
+
 ## [0.1.153] - Unreleased
 
 ### Added

@@ -1071,10 +1071,56 @@ namespace Argus.Server.SQT
 					this.fail_target(target, 1, line_error);
 					continue;
 				}
+				var agents = new Gee.ArrayList<Argus.Shared.Agent>();
+				var agent_binds = new Gee.HashMap<string, int>();
+				agent_binds.set("id", (int) target.agent_id);
+				Argus.Shared.Agent.query(this.app.db).selectWhere(
+					"WHERE id = $id", agent_binds, null, agents);
+				if (agents.size < 1) {
+					OLLMrpc.Transport.Connection? missing = null;
+					if (target.is_watched) {
+						missing = Argus.Server.Command.watcher((int) target.id);
+					}
+					if (missing != null && missing.running) {
+						this.fail_target(target, 127, "unknown agent");
+						continue;
+					}
+					target.scheduled = now + 60;
+					Argus.Shared.SQT.TaskTarget.query(this.app.db).updateById(target);
+					rescheduled = true;
+					continue;
+				}
+				var heard = new OLLMrpc.Daemon() {
+					version = agents.get(0).version
+				};
+				if (heard.compare("0.1.154", 3) < 0 && task_row.args != "") {
+					var log_now = new GLib.DateTime.now_local();
+					var dir = GLib.Path.build_filename(Argus.LOG_DIR, "commands",
+						log_now.format("%Y"), log_now.format("%m"), log_now.format("%d"));
+
+					if (GLib.DirUtils.create_with_parents(dir, 0755) != 0) {
+						this.fail_target(target, 127, "could not store output");
+						continue;
+					}
+					var identifier = commands.allocate_identifier();
+					target.identifier = identifier;
+					target.log_dir = dir;
+					target.started = now;
+					var name = target.agent_id.to_string() + "-" + identifier.to_string() + ".stderr";
+					var path = GLib.Path.build_filename(dir, name);
+					var stream = GLib.FileStream.open(path, "a");
+					if (stream != null) {
+						stream.puts("agent is out of date\n");
+						stream.flush();
+					}
+					this.fail_target(target, 1, "agent is out of date");
+					continue;
+				}
 				var wire = new Argus.Shared.SQT.Task() {
 					command = line
 				};
 				wire.copy_from(task_row, { "command" });
+				wire.peer = heard;
 				if (dist_path != "") {
 					wire.download_path = dist_path;
 				}

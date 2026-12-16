@@ -19,6 +19,16 @@ Each entry names:
 
 ### Changes
 
+#### `agent.task.run` `args` — 0.1.154
+
+`Argus.Task` gains `args` `s`, a variant string array. An agent at 0.1.154 or newer is sent `args`, including when it is empty. An older agent is not sent the property, and still runs a task that has no arguments. A task that has arguments does not run on that older agent: that target ends failed and its stderr file is `agent is out of date`. The other targets on the task still run. Controllers move with the server. An older controller omits the property, and the column stays empty. A controller keeps the server response from a hello it sends when the connection opens, and does not send a one-package upgrade when that version is older than 0.1.154.
+
+#### `Offering.auto_accept` / `Offering.is_auto_accept` — 0.1.153
+
+Two new controller calls. `Offering.open` and `Offering.is_bulk_open` keep their arguments and replies. An older controller never calls the new methods.
+
+`event.pair` gains action `auto` (`b`, the flag) and action `completing` (the same `isssb` arguments as `pending`). An older controller ignores an action it does not handle. A new enroll while auto accept is off still uses action `pending`.
+
 #### `OSQuery.sync` `InterfaceAddresses` — 0.1.152
 
 The agent posts `mac`, `gateway_mac`, and `lxc` on each `interface_addresses` row. A missing property stays at its default, so an agent older than 0.1.152 still syncs. The new server leaves `gateway_mac` empty, and `fix_parent` does not store a parent from that snapshot. A virtual-machine kind still comes from DMI already stored.

@@ -65,6 +65,15 @@ namespace Argus.Server.Offering
 
 		public bool polling { get; set; default = false; }
 
+		/**
+		 * The server accepts a new bulk enroll by itself.
+		 *
+		 * ''Offering.auto_accept'' sets it. Opening or
+		 * stopping bulk registration clears it. A dropped
+		 * controller leaves the value alone.
+		 */
+		public bool auto_accept { get; set; default = false; }
+
 		public string pin {
 			get {
 				return this.listen.pin;
@@ -323,6 +332,7 @@ namespace Argus.Server.Offering
 				case DeskState.OPEN:
 					this.pending = true;
 					this.polling = false;
+					this.auto_accept = false;
 					this.accepting = false;
 					this.pin = "";
 					this.accepting = true;
@@ -348,6 +358,7 @@ namespace Argus.Server.Offering
 					this.accepting = false;
 					this.pending = false;
 					this.polling = true;
+					this.auto_accept = false;
 					this.pair_publish.stop();
 					this.app.firewall_send.begin("Firewall.enable_registration", OLLMrpc.args(""));
 					return true;
@@ -357,6 +368,7 @@ namespace Argus.Server.Offering
 					this.accepting = false;
 					this.pending = false;
 					this.polling = false;
+					this.auto_accept = false;
 					this.armed_pin = "";
 					this.open_lines = {};
 					this.pair_publish.stop();
