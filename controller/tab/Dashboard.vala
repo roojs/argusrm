@@ -81,9 +81,8 @@ namespace Argus.Controller.Tab
 		/**
 		 * Caption on the bulk registration square.
 		 *
-		 * ''Bulk registration active'' while the desk is
-		 * open and auto accept is off. ''Bulk registration
-		 * open (auto accept on)'' while the flag is on.
+		 * ''Bulk registration active'' while the desk is open and auto accept is off.
+		 * ''Bulk registration open (auto accept on)'' while the flag is on.
 		 */
 		public Gtk.Label bulk_label;
 		public Gtk.Label assets_count;

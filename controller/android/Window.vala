@@ -105,8 +105,11 @@ namespace Argus.Controller
 		private Gtk.Stack pages;
 		/**
 		 * Dashboard page, including the reconnect button.
+		 *
+		 * Public so the Pending page can set the bulk
+		 * registration caption.
 		 */
-		private Tab.Dashboard dashboard;
+		public Tab.Dashboard dashboard;
 		/**
 		 * Remote desktop page for this window.
 		 */

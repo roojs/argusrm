@@ -197,6 +197,7 @@ valadoc_sources += files(
   # controller sources
   '../controller/namespace.vala',
   '../controller/Demo/namespace.vala',
+  '../controller/Demo/Rows.vala',
   '../controller/Demo/Setup.vala',
   '../controller/Demo/Session.vala',
   '../controller/About.vala',
