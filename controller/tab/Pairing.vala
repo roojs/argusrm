@@ -57,10 +57,13 @@ namespace Argus.Controller.Tab
 		 * Empty list with the search bar.
 		 *
 		 * @param window the controller window this page belongs to
+		 * @param embed_tools false when {@link Argus.Controller.Tab.Register.Pending}
+		 *   places search and Select all on a wide window
 		 */
-		public Pairing(Argus.Controller.Window window)
+		public Pairing(Argus.Controller.Window window, bool embed_tools = true)
 		{
-			Object(orientation: Gtk.Orientation.VERTICAL, spacing: 12);
+			Object(orientation: Gtk.Orientation.VERTICAL,
+				spacing: embed_tools ? 12 : 0);
 			this.window = window;
 			this.store = new Argus.Controller.Store.Pairing();
 			this.filter = new Argus.Controller.Filters.Pairing();
@@ -199,18 +202,27 @@ namespace Argus.Controller.Tab
 			this.tools = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 				hexpand = true
 			};
-			if (this.window.is_narrow) {
-				this.select_all.hexpand = true;
-			} else {
+			if (!this.window.is_narrow) {
 				this.tools.append(this.search);
 			}
+			if (this.window.is_narrow) {
+				this.select_all.hexpand = true;
+			}
 			this.tools.append(this.select_all);
-			this.append(this.tools);
+			if (embed_tools) {
+				this.append(this.tools);
+			}
 			this.append(this.body);
-			this.margin_top = 16;
-			this.margin_bottom = 16;
-			this.margin_start = 16;
-			this.margin_end = 16;
+			if (embed_tools) {
+				this.margin_top = 16;
+				this.margin_bottom = 16;
+				this.margin_start = 16;
+				this.margin_end = 16;
+			}
+			if (!embed_tools) {
+				this.margin_start = 12;
+				this.margin_end = 12;
+			}
 			this.search.search_changed.connect(() => {
 				this.filter.search = this.search.text;
 			});

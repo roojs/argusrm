@@ -1,6 +1,6 @@
 Column header | Database name [JSON] | Visible | Width | Format | Sort
 
-Computer name,computer-name,ON,150,tree-text,ON
+Computer name,computer-name,ON,150,tree-machine,ON
 
 Pkgs,pkgs-updated,off,110,date,ON
 S/W,pkgs-status,ON,36,status,off

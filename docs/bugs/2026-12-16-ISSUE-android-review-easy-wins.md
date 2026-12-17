@@ -92,6 +92,8 @@
 - 🔷 A swipe scrolls the list. It does not move the dialog up and down.
 - 🔷 The wide dialog, on the desktop, needs that close button too.
 - 🔷 There is no other way to close it. Without the X the dialog is a dead end.
+- 🔷 Container expanders should show jigsaw and **web**, not the text **LXC web**.
+- 🔷 Machine names in monitoring should match the LXC **parent · jigsaw · container** style from Assets.
 
 ### Success scenario
 
@@ -118,6 +120,8 @@
 - The open company row starts expanded, with the name and Save above deregister or disconnect.
 - About keeps the website and adds a Play Store link.
 - The scripts empty page uses an icon that draws.
+- LXC containers under a host show the jigsaw and the container name, not a kind prefix.
+- Active Issues, Monitors assets, and issue detail use the same machine label as Assets (`parent · container` for an LXC guest).
 
 ### Current behavior
 
@@ -230,6 +234,8 @@
   - `Adw.AboutDialog` can take another link through `add_link`.
   - [`packaging/android/pixiewood-argus.xml`](../../packaging/android/pixiewood-argus.xml) uses the id `org.roojs.argusrm_controller`.
 - [`controller/tab/Scripts.vala`](../../controller/tab/Scripts.vala) shows an empty status page with `text-x-script-symbolic` when the library has no files under `bin/`.
+- [`controller/tab/Base.vala`](../../controller/tab/Base.vala) `tree-text` prefixes every non-empty `kind`, so LXC children read **LXC web** instead of jigsaw plus **web**.
+- [`server/SQT/MonitorCheck.vala`](../../server/SQT/MonitorCheck.vala) sets `view_machine` from hostname or requester only. [`server/SQV/MonitorSummary.vala`](../../server/SQV/MonitorSummary.vala) `assets` uses the same fallback. [`server/SQV/PackageMachine.vala`](../../server/SQV/PackageMachine.vala) already prefers `system_info.computer_name` and is the pattern to extend for LXC.
 
 ### Debugging
 
@@ -260,13 +266,839 @@ The Updates click.
 				this.window.assets_page.pages.visible_child_name = "software";
 ```
 
-#### ✔️ Phase 2 — The computer name carries the tree and the kind
+#### Phase 2 — The computer name carries the tree and the kind
 
-- Remove the Tree and Kind columns from [`controller/resources/columns/system_info.csv`](../../controller/resources/columns/system_info.csv).
-- The computer-name cell is the expander.
-- When `kind` is not empty, the label is that kind, a space, then the computer name.
-- Add `system_info.narrow.csv` with the computer name, S/W, and OS.
-- Users, groups, and the machine System Info page stay as they are.
+- ✔️ Remove the Tree and Kind columns from [`controller/resources/columns/system_info.csv`](../../controller/resources/columns/system_info.csv).
+- ✔️ The computer-name cell is the expander (`tree-text` on [`controller/resources/columns/system_info.csv`](../../controller/resources/columns/system_info.csv) and [`controller/resources/columns/system_info.narrow.csv`](../../controller/resources/columns/system_info.narrow.csv)).
+- ✔️ When `kind` is `LXC` or `virtual machine`, the cell shows `application-x-addon` and `computer_name` only. The icon tooltip is the kind string. A computer has no kind icon and no prefix on the name.
+- ✔️ Add `system_info.narrow.csv` with the computer name, S/W, and OS.
+- ✔️ Users, groups, and the machine System Info page stay as they are.
+- ⏳ 🔷 Monitoring machine text matches Assets via `view_name` / `view_machine` on the row (Phase 2.2 below, not applied). **🚫 Phase 2.2 changes controller↔server RPC** — read the red callout there before apply.
+
+##### ✔️ Phase 2.1 — `tree-machine` on the Machines grid only
+
+Do not change generic `tree-text` for other tables. Machines-only format via [`2026-12-17-CLOSED-column-renderer-registration.md`](done/2026-12-17-CLOSED-column-renderer-registration.md) (✔️).
+
+[`controller/resources/columns/system_info.csv`](../../controller/resources/columns/system_info.csv) and [`controller/resources/columns/system_info.narrow.csv`](../../controller/resources/columns/system_info.narrow.csv).
+
+#### Replace
+
+```text
+Computer name,computer-name,ON,150,tree-text,ON
+```
+
+#### With
+
+```text
+Computer name,computer-name,ON,150,tree-machine,ON
+```
+
+(Use width **160** in the narrow file.)
+
+##### Phase 2.2 — Monitoring machine label (facts on the wire, format in the controller)
+
+- ⏳ Not applied in the tree.
+- 🔷 Join live `system_info` with `deleted_dt = 0`. No `MAX(id)`. No `|| ' · ' ||` in SQL.
+- 🔷 New controllers derive `view_name` / `view_machine` on the row, like `view_check_label`.
+- 🚫 No static helper class. No store `fill` after RPC.
+- 🚫 Do not drop legacy `view-machine` / `machine` on the wire without the version gate below.
+- 💩 Orphan `system_info` when an `agent` row is removed: set `deleted_dt` on snapshot tables — follow-up, not part of this phase.
+
+> **🚫 RPC WIRE CHANGE — read before apply**
+>
+> Phase 2.2 changes the **controller ↔ server** bin shape for monitoring rows. **Agents are not affected.**
+>
+> | Call / notification | What changes |
+> | ------------------- | ------------ |
+> | `MonitorCheck.issues` | Factual `view_*` fields for **new** controllers; **legacy** `view-machine` only for older controllers |
+> | `MonitorCheck.list` | Same |
+> | `MonitorSummary.assets` | Factual `view_*` for **new** controllers; **legacy** `machine` only for older controllers |
+> | `controller.monitor_checked` | Same row shape as the recheck that produced it |
+>
+> If a **new server** sends bin properties an **old controller** does not know, decode fails (`unknown bin property`) and the session drops — same class as an older controller against a new `SystemInfo` field ([`docs/rpc-upgrades.md`](../../docs/rpc-upgrades.md)).
+>
+> **Same change must include:** factual SQL (below, one shape for all callers), `peer` + `bin_write_prop` on shared row types (same pattern as [`shared/SQT/Task.vala`](../../shared/SQT/Task.vala) `args`), bump [`meson.build`](../../meson.build) / [`CHANGELOG.md`](../../CHANGELOG.md) (💩 **0.1.156** placeholder until release), and a **Changes** entry in [`docs/rpc-upgrades.md`](../../docs/rpc-upgrades.md).
+>
+> 🚫 **No row flags.** 🚫 **No `machine_facts_wire` helper** — the controller hello always carries `Argus.VERSION`; branch on `row.peer.compare("0.1.156", 3)` in `bin_write_prop` only.
+
+**Why `bin_write_prop`?** The `view_check_name == ""` guard still drops joined `view_*` on **agent** `report` bodies. For **controller** replies the server hydrates SQL; `peer.compare` picks wire shape like `Task.args`. Shipped legacy is **`view-machine` / `view_machine`** (hostname fallback) and **`machine`** on `MonitorAsset` — never a separate `view_machine_wire` property. Controllers **≥ 0.1.156** get the five facts; older controllers still get those same legacy property names.
+
+Set `row.peer` / `asset.peer` from `Argus.Shared.Agent.user(request).version` only immediately before those controller replies and notifications, not on the agent `report` ack.
+
+#### Backward compatibility (version **0.1.156** 💩 — set to the release that ships this)
+
+- **Threshold:** controller hello `version` (`Argus.VERSION`), compared at patch depth **3** with `peer.compare("0.1.156", 3)`.
+- **New server, old controller:** set `row.peer` before reply; `bin_write_prop` omits the five new fact names; sends shipped `view-machine` / `machine` strings from SQL as today.
+- **New server, new controller:** `bin_write_prop` omits `view-machine` / `machine`; sends facts; `view_machine` getter formats the grid like Assets.
+- **Old server, new controller:** only shipped legacy strings on the wire; facts empty; `view_machine` shows the decoded legacy string.
+- **Agents:** unchanged.
+
+Modern wire facts: `view_computer_name`, `view_parent_id`, `view_host`, `view_hostname`, `view_requester` (and `agent_id` on `MonitorAsset`).
+
+| Controller version | `MonitorState` on the wire | `MonitorAsset` on the wire | UI column binds |
+| -------------------- | --------------------------- | --------------------------- | ---------------- |
+| **&lt; 0.1.156** | `view-machine` (shipped hostname string) | `machine` (shipped) | `view_machine` as decoded |
+| **≥ 0.1.156** | five `view_*` facts (not `view-machine`) | `agent-id` + five facts (not `machine`) | `view_machine` getter formats like Assets grid |
+| Agent `report` | no joined `view_*` (unchanged) | — | — |
+
+ℹ️ `peer.compare` is an **instance** method on [`OLLMrpc.Daemon`](../../server/Daemon.vala): `this.compare(other_version_string, depth)` — same as [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) (`live.greeted.compare("0.1.154", 3)`). (`0.1.156` is the 💩 placeholder; bump in the same change.)
+
+##### `server/SQT/MonitorCheck.vala` — set `peer` before the row leaves the server
+
+Before `request.reply` in `issues()` and `list()`, and on the `MonitorState` passed to `controller.monitor_checked` in `report()` (both branches). Same pattern as [`server/SQT/Task.vala`](../../server/SQT/Task.vala) setting `wire.peer` before send.
+
+#### Add
+
+```vala
+			var heard = new OLLMrpc.Daemon() {
+				version = Argus.Shared.Agent.user(request).version
+			};
+			foreach (var row in rows) {
+				row.peer = heard;
+			}
+```
+
+(Use the single `row` in `report()` instead of `foreach`.)
+
+##### `server/SQV/MonitorSummary.vala`
+
+`assets()` uses the same SQL as below (shipped `machine` column kept for controllers before **0.1.156**). Set `asset.peer` from the caller before rows return.
+
+##### `shared/SQT/MonitorState.vala`
+
+`peer` and factual fields (no serialize flags).
+
+#### Add
+
+```vala
+		/**
+		 * Daemon of the peer that will read this object.
+		 *
+		 * Set from the controller hello version before a list
+		 * reply or notification. Not stored. Same idea as
+		 * {@link SQT.Task.peer} for ''args''.
+		 */
+		public OLLMrpc.Daemon peer = new OLLMrpc.Daemon();
+```
+
+#### Add (after `view_service_description`, keep shipped `view_machine` column)
+
+```vala
+		/**
+		 * Machine facts from ''system_info''. On the wire from **0.1.156**;
+		 * see {@link bin_write_prop}.
+		 */
+		public string view_computer_name { get; set; default = ""; }
+		public int64 view_parent_id { get; set; default = 0; }
+		public string view_host { get; set; default = ""; }
+		public string view_hostname { get; set; default = ""; }
+		public string view_requester { get; set; default = ""; }
+
+		/**
+		 * Display name only. Derived in the controller; never serialized.
+		 */
+		public string view_name {
+			owned get {
+				var name = this.view_computer_name;
+				if (name == "") {
+					name = this.view_hostname;
+				}
+				if (name == "") {
+					name = this.view_requester;
+				}
+				if (name == "") {
+					name = this.agent_id.to_string();
+				}
+				return name;
+			}
+		}
+```
+
+#### Replace `view_machine` (shipped wire name unchanged: `view-machine`)
+
+```vala
+		public string view_machine { get; set; default = ""; }
+```
+
+#### With
+
+```vala
+		/**
+		 * Shipped hostname fallback string from SQL (`view-machine` before
+		 * **0.1.156**). Not a wire name — storage for the setter only.
+		 */
+		private string view_machine_legacy { get; set; default = ""; }
+
+		/**
+		 * Machine column. **0.1.156+** formats from factual fields; older
+		 * controllers use {@link view_machine_legacy} as today.
+		 */
+		public string view_machine {
+			get {
+				if (this.view_computer_name != "" || this.view_parent_id != 0 ||
+					this.view_hostname != "" || this.view_requester != "") {
+					if (this.view_parent_id != 0 && this.view_host != "") {
+						return this.view_host + " · " + this.view_name;
+					}
+					return this.view_name;
+				}
+				return this.view_machine_legacy;
+			}
+			set {
+				this.view_machine_legacy = value;
+			}
+		}
+```
+
+(💩 Keep **0.1.156** in comments in sync with the release bump. `bin_write_prop` must emit {@link view_machine_legacy} for `view-machine` when `peer` is before **0.1.156**, not the getter, if both legacy and facts are loaded.)
+
+`bin_write_prop`.
+
+#### Replace
+
+```vala
+		public override void bin_write_prop(OLLMrpc.Bin.Stream ctx, GLib.ParamSpec prop) throws GLib.Error
+		{
+			if ((prop.flags & GLib.ParamFlags.WRITABLE) == 0 || prop.name == "display-status") {
+				return;
+			}
+			if ((prop.name.has_prefix("view") || prop.name == "issue-since-ts") &&
+				this.view_check_name == "") {
+				return;
+			}
+			this.bin_default_write_prop(ctx, prop);
+		}
+```
+
+#### With
+
+```vala
+		public override void bin_write_prop(OLLMrpc.Bin.Stream ctx, GLib.ParamSpec prop) throws GLib.Error
+		{
+			if ((prop.flags & GLib.ParamFlags.WRITABLE) == 0 || prop.name == "display-status" ||
+				prop.name == "view-name") {
+				return;
+			}
+			// Agent ''report'' rows: joined list fields never leave the server.
+			if ((prop.name.has_prefix("view") || prop.name == "issue-since-ts") &&
+				this.view_check_name == "") {
+				return;
+			}
+			// Controller **0.1.156+**: facts on the wire; {@link view_machine} is local only.
+			if (prop.name == "view-machine" && this.peer.compare("0.1.156", 3) >= 0) {
+				return;
+			}
+			// Controller **before 0.1.156**: legacy ''view-machine'' only; omit new fact names.
+			if (this.peer.compare("0.1.156", 3) < 0) {
+				switch (prop.name) {
+					case "view-computer-name":
+					case "view-parent-id":
+					case "view-host":
+					case "view-hostname":
+					case "view-requester":
+						return;
+					default:
+						break;
+				}
+			}
+			this.bin_default_write_prop(ctx, prop);
+		}
+```
+
+ℹ️ Run the `view_check_name == ""` guard **first** so agent reports never hit `peer.compare`. Version gating below it applies only when joined `view_*` are actually written (controller `issues` / `list` / `monitor_checked`). `MonitorAsset` has no such guard — factual vs legacy `machine` uses `peer` only (see below).
+
+##### `shared/SQV/MonitorAsset.vala`
+
+Keep legacy `machine` on the wire for old controllers.
+
+#### Add
+
+```vala
+		public OLLMrpc.Daemon peer = new OLLMrpc.Daemon();
+```
+
+#### Add
+
+```vala
+		public int64 agent_id { get; set; default = 0; }
+		// Machine facts for Edit Monitor → Assets (controllers 0.1.156+). See bin_write_prop.
+		public string view_computer_name { get; set; default = ""; }
+		public int64 view_parent_id { get; set; default = 0; }
+		public string view_host { get; set; default = ""; }
+		public string view_hostname { get; set; default = ""; }
+		public string view_requester { get; set; default = ""; }
+
+		/** Display name only; not serialized. */
+		public string view_name {
+			owned get {
+				var name = this.view_computer_name;
+				if (name == "") {
+					name = this.view_hostname;
+				}
+				if (name == "") {
+					name = this.view_requester;
+				}
+				if (name == "") {
+					name = this.agent_id.to_string();
+				}
+				return name;
+			}
+		}
+
+		/**
+		 * Assets grid label. **0.1.156+** uses facts; **before 0.1.156** uses
+		 * legacy {@link machine} from SQL.
+		 */
+		public string view_machine {
+			owned get {
+				if (this.view_computer_name != "" || this.view_parent_id != 0 ||
+					this.view_hostname != "" || this.view_requester != "") {
+					if (this.view_parent_id != 0 && this.view_host != "") {
+						return this.view_host + " · " + this.view_name;
+					}
+					return this.view_name;
+				}
+				return this.machine;
+			}
+		}
+```
+
+(`machine { get; set; }` is the legacy wire field for controllers **before 0.1.156**.)
+
+`bin_write_prop`.
+
+#### Replace
+
+```vala
+		public override void bin_write_prop(OLLMrpc.Bin.Stream ctx, GLib.ParamSpec prop) throws GLib.Error
+		{
+			if (prop.name == "use-default" || prop.name == "edit-visible") {
+				return;
+			}
+			this.bin_default_write_prop(ctx, prop);
+		}
+```
+
+#### With
+
+```vala
+		public override void bin_write_prop(OLLMrpc.Bin.Stream ctx, GLib.ParamSpec prop) throws GLib.Error
+		{
+			if (prop.name == "use-default" || prop.name == "edit-visible" ||
+				prop.name == "view-name" || prop.name == "view-machine") {
+				return;
+			}
+			// Controller **0.1.156+**: {@link view_machine} is local; send facts, not ''machine''.
+			if (prop.name == "machine" && this.peer.compare("0.1.156", 3) >= 0) {
+				return;
+			}
+			// Controller **before 0.1.156**: legacy ''machine'' only.
+			if (this.peer.compare("0.1.156", 3) < 0) {
+				switch (prop.name) {
+					case "agent-id":
+					case "view-computer-name":
+					case "view-parent-id":
+					case "view-host":
+					case "view-hostname":
+					case "view-requester":
+						return;
+					default:
+						break;
+				}
+			}
+			this.bin_default_write_prop(ctx, prop);
+		}
+```
+
+##### `server/SQT/MonitorCheck.vala` — `issues()`
+
+Keep shipped `view_machine` in `SELECT`; add factual columns and joins.
+
+#### Add (after the existing `AS view_machine` line)
+
+```vala
+					COALESCE(system_info.computer_name, '') AS view_computer_name,
+					agent.parent_id AS view_parent_id,
+					CASE
+						WHEN parent_agent.id IS NULL THEN ''
+						WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+						WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+						WHEN parent_agent.requester != '' THEN parent_agent.requester
+						ELSE CAST(parent_agent.id AS TEXT)
+					END AS view_host,
+					agent.hostname AS view_hostname,
+					agent.requester AS view_requester,
+```
+
+After `agent ON agent.id = monitor_state.agent_id`.
+
+#### Add
+
+```vala
+				LEFT JOIN
+					system_info ON system_info.agent_id = agent.id AND
+						system_info.deleted_dt = 0
+				LEFT JOIN
+					agent AS parent_agent ON parent_agent.id = agent.parent_id
+				LEFT JOIN
+					system_info AS parent_system_info ON
+						parent_system_info.agent_id = parent_agent.id AND
+						parent_system_info.deleted_dt = 0
+```
+
+#### Remove
+
+```vala
+				ORDER BY
+					view_machine COLLATE NOCASE, monitor_service.check_name
+```
+
+#### Replace with
+
+```vala
+				ORDER BY
+					view_hostname COLLATE NOCASE,
+					view_computer_name COLLATE NOCASE,
+					monitor_service.check_name
+```
+
+##### `server/SQT/MonitorCheck.vala` — `list()`
+
+Keep shipped `view_machine` in `SELECT`; add factual columns and joins (same as `issues()`).
+
+#### Add (after the existing `AS view_machine` line)
+
+```vala
+					COALESCE(system_info.computer_name, '') AS view_computer_name,
+					agent.parent_id AS view_parent_id,
+					CASE
+						WHEN parent_agent.id IS NULL THEN ''
+						WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+						WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+						WHEN parent_agent.requester != '' THEN parent_agent.requester
+						ELSE CAST(parent_agent.id AS TEXT)
+					END AS view_host,
+					agent.hostname AS view_hostname,
+					agent.requester AS view_requester,
+```
+
+After `agent ON agent.id = monitor_check.agent_id`.
+
+#### Add
+
+```vala
+				LEFT JOIN
+					system_info ON system_info.agent_id = agent.id AND
+						system_info.deleted_dt = 0
+				LEFT JOIN
+					agent AS parent_agent ON parent_agent.id = agent.parent_id
+				LEFT JOIN
+					system_info AS parent_system_info ON
+						parent_system_info.agent_id = parent_agent.id AND
+						parent_system_info.deleted_dt = 0
+```
+
+##### `server/SQT/MonitorCheck.vala` — `report()` pending row
+
+Keep today's hostname assignment (shipped `view-machine` for controllers before **0.1.156**). **Add** factual fields for newer controllers. Set `row.peer` before `controller.monitor_checked` (see **set `peer`** above).
+
+#### Add (after the existing `row.view_machine = …` block)
+
+```vala
+				var facts = new Gee.ArrayList<Argus.Shared.SQT.MonitorState>();
+				Argus.Shared.SQT.MonitorState.query(this.app.db).selectQuery(@"
+					SELECT
+						COALESCE(system_info.computer_name, '') AS view_computer_name,
+						agent.parent_id AS view_parent_id,
+						CASE
+							WHEN parent_agent.id IS NULL THEN ''
+							WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+							WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+							WHEN parent_agent.requester != '' THEN parent_agent.requester
+							ELSE CAST(parent_agent.id AS TEXT)
+						END AS view_host,
+						agent.hostname AS view_hostname,
+						agent.requester AS view_requester
+					FROM
+						agent
+					LEFT JOIN
+						system_info ON system_info.agent_id = agent.id AND
+							system_info.deleted_dt = 0
+					LEFT JOIN
+						agent AS parent_agent ON parent_agent.id = agent.parent_id
+					LEFT JOIN
+						system_info AS parent_system_info ON
+							parent_system_info.agent_id = parent_agent.id AND
+							parent_system_info.deleted_dt = 0
+					WHERE
+						agent.id = $(agent.id)
+					", facts);
+				if (facts.size > 0) {
+					var src = facts.get(0);
+					row.view_computer_name = src.view_computer_name;
+					row.view_parent_id = src.view_parent_id;
+					row.view_host = src.view_host;
+					row.view_hostname = src.view_hostname;
+					row.view_requester = src.view_requester;
+				}
+```
+
+##### `server/SQV/MonitorSummary.vala` — `assets()`
+
+Keep shipped `machine` in `SELECT`; add factual columns and joins.
+
+#### Add (after the existing `AS machine` line in `selectPrepare`)
+
+```vala
+					monitor_check.agent_id AS agent_id,
+					COALESCE(system_info.computer_name, '') AS view_computer_name,
+					agent.parent_id AS view_parent_id,
+					CASE
+						WHEN parent_agent.id IS NULL THEN ''
+						WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+						WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+						WHEN parent_agent.requester != '' THEN parent_agent.requester
+						ELSE CAST(parent_agent.id AS TEXT)
+					END AS view_host,
+					agent.hostname AS view_hostname,
+					agent.requester AS view_requester,
+```
+
+After `agent ON agent.id = monitor_check.agent_id`.
+
+#### Add
+
+```vala
+				LEFT JOIN
+					system_info ON system_info.agent_id = agent.id AND
+						system_info.deleted_dt = 0
+				LEFT JOIN
+					agent AS parent_agent ON parent_agent.id = agent.parent_id
+				LEFT JOIN
+					system_info AS parent_system_info ON
+						parent_system_info.agent_id = parent_agent.id AND
+						parent_system_info.deleted_dt = 0
+```
+
+#### Remove
+
+```vala
+				ORDER BY
+					machine COLLATE NOCASE, check_id
+```
+
+#### Replace with
+
+```vala
+				ORDER BY
+					view_hostname COLLATE NOCASE,
+					view_computer_name COLLATE NOCASE,
+					check_id
+```
+
+##### `controller/resources/columns/monitor_edit_assets.csv`
+
+#### Replace
+
+```text
+Machine,machine,ON,220,text,ON
+```
+
+#### With
+
+```text
+Machine,view-machine,ON,220,text,ON
+```
+
+##### `controller/tab/Monitoring/EditAssets.vala`
+
+Sort key passed to `Base`.
+
+#### Remove
+
+```vala
+			base("monitor_edit_assets", "machine");
+```
+
+#### Replace with
+
+```vala
+			base("monitor_edit_assets", "view-machine");
+```
+
+##### `controller/filter/EditAssets.vala`
+
+#### Remove
+
+```vala
+			return row.machine.down().contains(query);
+```
+
+#### Replace with
+
+```vala
+			return row.view_machine.down().contains(query);
+```
+
+##### `controller/dialog/EditMonitor.vala`
+
+#### Remove
+
+```vala
+			this.machine_name = asset.machine;
+```
+
+#### Replace with
+
+```vala
+			this.machine_name = asset.view_machine;
+```
+
+##### `docs/rpc-commands.md` — `MonitorCheck.issues` and `MonitorCheck.list`
+
+Under the `view_machine` bullet today.
+
+#### Remove
+
+```text
+  - `view_check_name` is the check name. `view_machine` is the Assets Machine column: hostname, otherwise requester, otherwise the agent id.
+```
+
+#### Replace with
+
+```text
+  - `view_check_name` is the check name. Controllers at **0.1.156** or newer receive factual machine fields (`view_computer_name`, `view_parent_id`, `view_host`, `view_hostname`, `view_requester`) and derive `view_name` and `view_machine` on the row. Older controllers still receive `view_machine` as a single string (hostname, otherwise requester, otherwise the agent id).
+```
+
+#### Remove
+
+```text
+  - The rows include the issue start, last report time, and plugin output. The list also fills in `view_machine`, `view_check_name`, and `view_service_description` from the related tables. Timestamps are Unix seconds.
+```
+
+#### Replace with
+
+```text
+  - The rows include the issue start, last report time, and plugin output. The list fills `view_check_name` and `view_service_description` from the related tables, and machine labels per the version rules above. Timestamps are Unix seconds.
+```
+
+##### `meson.build` and `CHANGELOG.md`
+
+Bump the release version in the same change (💩 **0.1.156** placeholder). That number must match `peer.compare` thresholds and [`docs/rpc-upgrades.md`](../../docs/rpc-upgrades.md).
+
+##### `docs/rpc-commands.md` — `MonitorSummary.assets`
+
+#### Remove
+
+```text
+- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorAsset` rows, empty when no machine offers the check. Each row has `check_id`, `machine`, `enabled`, and the override columns.
+```
+
+#### Replace with
+
+```text
+- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorAsset` rows, empty when no machine offers the check. Controllers at **0.1.156** or newer receive `check_id`, `agent_id`, factual `view_*` machine fields, `enabled`, and the override columns; `view_name` and `view_machine` are derived on the row. Older controllers still receive `check_id`, `machine` (hostname fallback), `enabled`, and the override columns.
+```
+
+##### `docs/rpc-upgrades.md`
+
+#### Add
+
+```text
+#### `MonitorCheck.issues` / `MonitorCheck.list` / `MonitorSummary.assets` machine fields — 0.1.156
+
+`MonitorState` gains factual machine properties: `view_computer_name`, `view_parent_id`, `view_host`, `view_hostname`, `view_requester`. `MonitorAsset` gains `agent_id` and the same factual fields.
+
+`MonitorState` and `MonitorAsset` gain `peer` (not on the wire). Before a list reply or `controller.monitor_checked`, the server sets `peer.version` from the controller hello. `bin_write_prop` uses `peer.compare("0.1.156", 3)` to omit properties the peer does not know — same pattern as `Task.args`.
+
+A controller at **0.1.156** or newer receives the factual machine properties. Legacy `view-machine` / `machine` strings are omitted on that path; the row type derives `view_name` and `view_machine` for the UI.
+
+A controller older than **0.1.156** still receives only the legacy strings. `bin_write_prop` omits the five new factual machine properties so decode does not fail.
+
+A new controller on an older server still decodes the legacy strings. Factual fields stay empty and `view_machine` uses the legacy value.
+
+`controller.monitor_checked` uses the same rules for the `MonitorState` payload.
+
+Agents do not call these lists.
+```
+
+##### `controller/Demo/Rows.vala` — `issues()`
+
+Same factual `SELECT` columns and `LEFT JOIN` block as [`server/SQT/MonitorCheck.vala`](../../server/SQT/MonitorCheck.vala) `issues()` above. Demo `FROM` / `WHERE` stay as they are today.
+
+#### Remove
+
+```vala
+	agent.hostname AS view_machine,
+```
+
+#### Replace with
+
+```vala
+	COALESCE(system_info.computer_name, '') AS view_computer_name,
+	agent.parent_id AS view_parent_id,
+	CASE
+		WHEN parent_agent.id IS NULL THEN ''
+		WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+		WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+		WHEN parent_agent.requester != '' THEN parent_agent.requester
+		ELSE CAST(parent_agent.id AS TEXT)
+	END AS view_host,
+	agent.hostname AS view_hostname,
+	agent.requester AS view_requester,
+```
+
+After `agent ON agent.id = monitor_state.agent_id`, add the same three `LEFT JOIN` lines as in `issues()` on the server.
+
+#### Remove
+
+```vala
+ORDER BY
+	agent.hostname,
+	monitor_service.check_name
+```
+
+#### Replace with
+
+```vala
+ORDER BY
+	agent.hostname,
+	system_info.computer_name,
+	monitor_service.check_name
+```
+
+##### `controller/Demo/Rows.vala` — `checks()`
+
+Same factual columns and joins as server `list()`.
+
+#### Remove
+
+```vala
+	agent.hostname AS view_machine,
+```
+
+#### Replace with
+
+```vala
+	COALESCE(system_info.computer_name, '') AS view_computer_name,
+	agent.parent_id AS view_parent_id,
+	CASE
+		WHEN parent_agent.id IS NULL THEN ''
+		WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+		WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+		WHEN parent_agent.requester != '' THEN parent_agent.requester
+		ELSE CAST(parent_agent.id AS TEXT)
+	END AS view_host,
+	agent.hostname AS view_hostname,
+	agent.requester AS view_requester,
+```
+
+After `agent ON agent.id = monitor_check.agent_id`, add the same three `LEFT JOIN` lines as server `list()`.
+
+##### `controller/Demo/Rows.vala` — `monitor_assets()`
+
+`selectQuery` in `monitor_assets()`. Factual columns and joins match server `assets()`; keep the demo `enabled` `CASE` and `WHERE` unchanged.
+
+#### Remove
+
+```vala
+SELECT
+	monitor_check.id AS check_id,
+	system_info.computer_name AS machine,
+	CASE
+		WHEN monitor_check.id IN (
+			SELECT
+				monitor_service.check_id
+			FROM
+				monitor_service
+			WHERE
+				monitor_service.enabled = -1
+			AND
+				monitor_service.deleted_dt = 0
+		) THEN -1
+		ELSE 0
+	END AS enabled
+
+FROM
+	monitor_check
+
+JOIN
+	system_info
+ON
+	system_info.agent_id = monitor_check.agent_id
+
+WHERE
+	monitor_check.check_name = '$(name)'
+AND
+	monitor_check.deleted_dt = 0
+
+ORDER BY
+	system_info.computer_name
+```
+
+#### Replace with
+
+```vala
+SELECT
+	monitor_check.id AS check_id,
+	monitor_check.agent_id AS agent_id,
+	COALESCE(system_info.computer_name, '') AS view_computer_name,
+	agent.parent_id AS view_parent_id,
+	CASE
+		WHEN parent_agent.id IS NULL THEN ''
+		WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+		WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+		WHEN parent_agent.requester != '' THEN parent_agent.requester
+		ELSE CAST(parent_agent.id AS TEXT)
+	END AS view_host,
+	agent.hostname AS view_hostname,
+	agent.requester AS view_requester,
+	CASE
+		WHEN monitor_check.id IN (
+			SELECT
+				monitor_service.check_id
+			FROM
+				monitor_service
+			WHERE
+				monitor_service.enabled = -1
+			AND
+				monitor_service.deleted_dt = 0
+		) THEN -1
+		ELSE 0
+	END AS enabled
+
+FROM
+	monitor_check
+
+JOIN
+	agent ON agent.id = monitor_check.agent_id
+
+LEFT JOIN
+	system_info ON system_info.agent_id = agent.id AND
+		system_info.deleted_dt = 0
+
+LEFT JOIN
+	agent AS parent_agent ON parent_agent.id = agent.parent_id
+
+LEFT JOIN
+	system_info AS parent_system_info ON
+		parent_system_info.agent_id = parent_agent.id AND
+		parent_system_info.deleted_dt = 0
+
+WHERE
+	monitor_check.check_name = '$(name)'
+AND
+	monitor_check.deleted_dt = 0
+
+ORDER BY
+	view_hostname COLLATE NOCASE,
+	view_computer_name COLLATE NOCASE,
+	check_id
+```
+
+##### `server/tests/monitoring-issues.vala`
+
+Expectations that compare `view_machine` to `"office"` may need matching `view_hostname` / `view_computer_name` on the fixture after SQL stops selecting `view_machine`.
 
 #### ✔️ Phase 3 — The issue pane stays put on Android
 
@@ -575,13 +1407,16 @@ After the dialog is built.
 #### Phase 15 — The scripts empty icon
 
 - The empty status page uses `text-x-generic-symbolic`.
-- `text-x-script-symbolic` is not in the Android icon theme, so the page draws a broken image when `bin/` has no files.
+- `text-x-script-symbolic` is not in the Android icon theme, so the page draws a broken image when `bin/` has no files`.
 - An empty library is still an empty library.
+
+
 
 ### LLM
 
 - 🚫 Do not copy a phase into the tree unless the user explicitly says to apply that proposal. Phase 3 was copied in without that. The field was then changed to `Gtk.Widget`, and the proposal fences were rewritten to match, which the user did not see happening. The widget version stays. Later phases stay proposals until they say apply.
-- ✔️ 2026-12-16: Phases 1 and 2 are applied. Updates opens Assets on Software. The machine name cell is the expander, prefixed with kind, and a narrow list is that name plus S/W and OS.
+- ✔️ 2026-12-16: Phases 1 and 2 are applied. Updates opens Assets on Software. The machine name cell is the expander with jigsaw for LXC or virtual machine and `computer_name` only. The narrow list is that name plus S/W and OS.
+- ✔️ 2026-12-17: User confirmed kind is icon-only on Machines (no `LXC` / `virtual machine` text prefix). `TreeMachine` updated.
 - ✔️ 2026-12-16: Phase 3 is applied. Active Issues drops the paned on Android because the handle is buggy. `split` is a `Gtk.Widget`. The list stays 160 px. The desktop paned stays. A smaller drag handle in GTK is later work.
 - ℹ️ 2026-12-16 Android review. The user asked for a bug report of the easy wins. The larger items stay in User reported and are not phases.
 - ⏳ Later: long-press multi-select on monitors and active issues, hide the lower pane while it is on, and let Update use that selection.
@@ -589,6 +1424,8 @@ After the dialog is built.
 - ⏳ Later: a long press on Windows software opens a dialog with details and the machines it is installed on. The user called that its own piece of work.
 - ℹ️ Company names. Save in [`controller/tab/Settings.vala`](../../controller/tab/Settings.vala) writes `hostname` on the client server row. Whether an Android update replaces that database was not checked. Phase 13 only moves the fields.
 - ℹ️ The machine tree and kind columns landed with `2026-12-15-FEATURE-asset-lxc-and-vm-host.md`. Phase 2 folds them into the computer name.
+- 🚫 2026-12-17: Phase 2.1–2.2 were applied without an explicit apply request (SQL helper on `SystemInfo`, generic `tree-text` box). Reverted. Proposals live under Phase 2 until you say to apply.
+- ℹ️ Phase 2.1 **tree-machine**: [`2026-12-17-CLOSED-column-renderer-registration.md`](done/2026-12-17-CLOSED-column-renderer-registration.md) (✔️). Do not add LXC logic to generic `tree-text` in `Base`.
 - ✔️ 2026-12-16: Phase 4 is applied. `fill` counts `UNKNOWN` on the Warnings tile. The issue row stays labelled Unknown. No separate tile.
 - ✔️ 2026-12-16: Phase 5 is applied. The issue-pane Edit button is `document-edit-symbolic` with the tooltip Edit.
 - ✔️ 2026-12-16: Phase 6 is applied. Monitors, the monitor asset list, and the package-machines dialog use `is_narrow`. The search entry stays hidden until the button is on.

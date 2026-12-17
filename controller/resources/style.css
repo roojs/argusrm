@@ -19,6 +19,32 @@ columnview > listview > row:nth-child(even):not(:selected) {
 	border-radius: 6px;
 }
 
+.registration-switcher {
+	background-color: color-mix(in srgb, currentColor 8%, var(--window-bg-color));
+	border-radius: 6px;
+	padding: 2px;
+}
+
+.registration-switcher .registration-tab button,
+.registration-switcher .bulk-start {
+	border-radius: 4px;
+	box-shadow: none;
+}
+
+.registration-switcher .registration-tab button:checked {
+	background-color: @theme_selected_bg_color;
+	background-image: none;
+	color: @theme_selected_fg_color;
+}
+
+.registration-switcher .bulk-start {
+	background-image: none;
+}
+
+.registration-footer {
+	padding: 12px 0;
+}
+
 .bulk-segment {
 	border-radius: 6px;
 	overflow: hidden;

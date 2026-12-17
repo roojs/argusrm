@@ -331,6 +331,23 @@ namespace Argus.Shared.OSQuery
 		 */
 		public string computer_name { get; set; default = ""; }
 		/**
+		 * Computer name for the Machines grid.
+		 *
+		 * A ''view_'' getter is not stored. Uses ''computer_name'',
+		 * then ''hostname'', then ''local_hostname''.
+		 */
+		public string view_computer_name {
+			owned get {
+				if (this.computer_name != "") {
+					return this.computer_name;
+				}
+				if (this.hostname != "") {
+					return this.hostname;
+				}
+				return this.local_hostname;
+			}
+		}
+		/**
 		 * Local hostname.
 		 */
 		public string local_hostname { get; set; default = ""; }

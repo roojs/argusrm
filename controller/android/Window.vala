@@ -371,6 +371,7 @@ namespace Argus.Controller
 				}, key);
 			}
 			this.register_page = new Tab.Register.Agent(this);
+			this.dashboard.watch_bulk(this.register_page);
 			pages.add_named(this.register_page, "registration");
 			pages.add_named(new Tab.Settings(this), "settings");
 			this.register_page.pending_opened.connect(() => {
@@ -398,6 +399,7 @@ namespace Argus.Controller
 				this.place_title = title;
 				this.content_title_label.label = "Argus RM Controller - " + title;
 				if (key == "registration") {
+					this.register_page.focus_current();
 					this.check_bulk_open.begin();
 				}
 				if (!ready) {

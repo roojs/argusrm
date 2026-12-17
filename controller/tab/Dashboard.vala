@@ -230,7 +230,6 @@ namespace Argus.Controller.Tab
 				this.window.register_page.focus_pending();
 			});
 			flow.append(this.bulk_tile);
-			GLib.Idle.add(this.watch_bulk);
 			this.bulk_child = (!) flow.get_child_at_index(0);
 			this.bulk_child.visible = false;
 			var assets_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
@@ -502,17 +501,13 @@ namespace Argus.Controller.Tab
 		/**
 		 * Connect the bulk square to the registration page.
 		 *
-		 * This page is built first. The idle runs after
-		 * that page exists.
-		 *
-		 * @return false so the idle runs once
+		 * @param page agent / controller registration page on this window
 		 */
-		private bool watch_bulk()
+		public void watch_bulk(Argus.Controller.Tab.Register.Agent page)
 		{
-			this.window.register_page.notify["bulk-on"].connect(() => {
-				this.bulk_child.visible = this.window.register_page.bulk_on;
-				var waiting =
-					this.window.register_page.pending.queue.store.get_n_items();
+			page.notify["bulk-on"].connect(() => {
+				this.bulk_child.visible = page.bulk_on;
+				var waiting = page.pending.queue.store.get_n_items();
 				this.bulk_count.label = waiting.to_string();
 				this.bulk_label.label = "Bulk registration active";
 				this.bulk_tile.css_classes = { "dashboard-tile", "tile-warm" };
@@ -520,16 +515,14 @@ namespace Argus.Controller.Tab
 					this.bulk_tile.css_classes = { "dashboard-tile", "tile-hot" };
 				}
 			});
-			this.window.register_page.pending.queue.store.items_changed.connect(() => {
-				var waiting =
-					this.window.register_page.pending.queue.store.get_n_items();
+			page.pending.queue.store.items_changed.connect(() => {
+				var waiting = page.pending.queue.store.get_n_items();
 				this.bulk_count.label = waiting.to_string();
 				this.bulk_tile.css_classes = { "dashboard-tile", "tile-warm" };
 				if (waiting > 0) {
 					this.bulk_tile.css_classes = { "dashboard-tile", "tile-hot" };
 				}
 			});
-			return false;
 		}
 
 		/**

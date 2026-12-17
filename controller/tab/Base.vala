@@ -71,6 +71,16 @@ namespace Argus.Controller.Tab
 			get; set; default = new Gee.HashMap<string, Gtk.ColumnViewColumn>();
 		}
 		/**
+		 * Registered {@link Tab.ColumnRenderer.ColumnRenderer} rows.
+		 *
+		 * {@link column_factory} returns only each renderer's
+		 * {@link Tab.ColumnRenderer.ColumnRenderer.factory}. These
+		 * references keep renderers alive while the grid is shown.
+		 */
+		private Gee.ArrayList<Tab.ColumnRenderer.ColumnRenderer> column_renderers {
+			get; set; default = new Gee.ArrayList<Tab.ColumnRenderer.ColumnRenderer>();
+		}
+		/**
 		 * Header menu actions, named with the column id.
 		 */
 		private GLib.SimpleActionGroup column_actions;
@@ -346,6 +356,7 @@ namespace Argus.Controller.Tab
 		{
 			this.columns = this.read_columns(this.table);
 			this.columns_by_id.clear();
+			this.column_renderers.clear();
 			var menu = new GLib.Menu();
 			var menu_popup = new Gtk.PopoverMenu.from_model(menu) {
 				has_arrow = false,
@@ -370,7 +381,7 @@ namespace Argus.Controller.Tab
 					}
 				}
 				first = false;
-				var factory = this.column_factory(col.name, col.format, header_column);
+				var factory = this.column_factory(col, header_column);
 				var column_id = col.name;
 				var column = new Gtk.ColumnViewColumn(col.title, factory) {
 					id = column_id,
@@ -721,61 +732,33 @@ namespace Argus.Controller.Tab
 		 *
 		 * A column whose database name is on the row fills its cell. Other columns stay empty.
 		 *
-		 * @param name JSON name. A hyphen is an underscore.
-		 * @param format text, dim-text, controller-kind, recent-created,
-		 *   recent-last-connected, tick-registered, tick-connected, number, percent,
-		 *   bytes, mhz, date, elapsed, cidr, status, monitor-status, tick, leaf, bin, remove,
-		 *   archive, install, edit, play, edit-preview, check, rating,
-		 *   kind, machine-kind, tree, or tree-text
+		 * @param column column definition from the CSV
 		 * @param header_column true for the row header
 		 * @return the factory that sets up each cell
 		 */
-		private Gtk.SignalListItemFactory column_factory(string name, string format, bool header_column)
-		{
+		private Gtk.SignalListItemFactory column_factory(
+			Store.ColumnSchema column,
+			bool header_column
+		) {
+			if (Tab.ColumnRenderer.ColumnRenderer.types.has_key(column.format)) {
+				var renderer_type =
+					Tab.ColumnRenderer.ColumnRenderer.types.get(column.format);
+				var renderer = (Tab.ColumnRenderer.ColumnRenderer) GLib.Object.new(
+					renderer_type,
+					page: this,
+					column: column,
+					header_column: header_column);
+				this.column_renderers.add(renderer);
+				return renderer.factory;
+			}
+			var name = column.name;
+			var format = column.format;
 			var attrs = new Pango.AttrList();
 			attrs.insert(Pango.attr_weight_new(Pango.Weight.SEMIBOLD));
 			var factory = new Gtk.SignalListItemFactory();
 			factory.setup.connect((obj) => {
 				var item = (Gtk.ListItem) obj;
 				switch (format) {
-					case "status":
-						var dot = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-							css_classes = { "status-dot" },
-							halign = Gtk.Align.CENTER,
-							valign = Gtk.Align.CENTER,
-							hexpand = true,
-							visible = false
-						};
-						var cell = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-							hexpand = true,
-							vexpand = true
-						};
-						cell.append(dot);
-						item.child = cell;
-						break;
-
-					case "monitor-status":
-						var monitor_dot = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-							css_classes = { "status-dot" },
-							halign = Gtk.Align.CENTER,
-							valign = Gtk.Align.CENTER,
-							hexpand = true,
-							visible = false
-						};
-						var monitor_cell = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-							hexpand = true,
-							vexpand = true
-						};
-						monitor_cell.append(monitor_dot);
-						monitor_cell.append(new Adw.Spinner() {
-							halign = Gtk.Align.CENTER,
-							valign = Gtk.Align.CENTER,
-							hexpand = true,
-							visible = false
-						});
-						item.child = monitor_cell;
-						break;
-
 					case "tick":
 					case "tick-registered":
 					case "tick-connected":
@@ -1107,10 +1090,6 @@ namespace Argus.Controller.Tab
 						lookup = "source";
 						break;
 
-					case "monitor-status":
-						this.bind_monitor_status((Gtk.Box) item.child, row, name);
-						return;
-
 					case "check":
 					case "edit-preview":
 						if (row.get_class().find_property(name) == null) {
@@ -1150,45 +1129,6 @@ namespace Argus.Controller.Tab
 						break;
 				}
 				switch (format) {
-					case "status":
-						var flag = -1;
-						if (prop.value_type == GLib.Type.INT) {
-							flag = value.get_int();
-						}
-						var cell = (Gtk.Box) item.child;
-						var dot = (Gtk.Box) cell.get_first_child();
-						dot.remove_css_class("status-ok");
-						dot.remove_css_class("status-warn");
-						dot.remove_css_class("status-bad");
-						dot.visible = flag == 0 || flag == 1 || flag == 2;
-						switch (flag) {
-							case 1:
-								dot.add_css_class("status-ok");
-								break;
-
-							case 2:
-								dot.add_css_class("status-warn");
-								break;
-
-							case 0:
-								dot.add_css_class("status-bad");
-								break;
-
-							default:
-								break;
-						}
-						cell.tooltip_text = null;
-						var tip_prop = row.get_class().find_property("tooltip-" + name);
-						if (tip_prop != null && tip_prop.value_type == GLib.Type.STRING) {
-							var tip_val = GLib.Value(GLib.Type.STRING);
-							row.get_property("tooltip-" + name, ref tip_val);
-							var tip = tip_val.get_string();
-							if (tip != null && tip != "") {
-								cell.tooltip_text = tip;
-							}
-						}
-						break;
-
 					case "controller-kind":
 						var kind_label = (Gtk.Label) item.child;
 						var window = this.get_root() as Argus.Controller.Window;
@@ -1580,50 +1520,6 @@ namespace Argus.Controller.Tab
 				}
 			});
 			return factory;
-		}
-
-		/**
-		 * Keep an Active Issues status cell in sync with its check.
-		 *
-		 * @param cell status cell containing the dot and spinner
-		 * @param row item displayed in the cell
-		 * @param name {@link Argus.Shared.Monitoring.CheckStatus} property
-		 */
-		private void bind_monitor_status(Gtk.Box cell, GLib.Object row, string name)
-		{
-			if (row.get_class().find_property(name) == null) {
-				return;
-			}
-			var dot = (Gtk.Box) cell.get_first_child();
-			var tooltip = "tooltip-" + name;
-			cell.set_data("argus-column-binding", row.bind_property(
-				name, cell.get_last_child(), "visible", GLib.BindingFlags.SYNC_CREATE,
-				(link, from_value, ref to_value) => {
-					var flag = (Argus.Shared.Monitoring.CheckStatus) from_value.get_enum();
-					var css_class = flag.css_class();
-					dot.visible = css_class != "";
-					dot.css_classes = dot.visible ?
-						new string[] { "status-dot", css_class } : new string[] { "status-dot" };
-					var checking = flag == Argus.Shared.Monitoring.CheckStatus.CHECKING;
-					to_value.set_boolean(checking);
-					cell.tooltip_text = null;
-					if (checking) {
-						cell.tooltip_text = flag.label();
-						return true;
-					}
-					var prop = row.get_class().find_property(tooltip);
-					if (prop == null || prop.value_type != GLib.Type.STRING) {
-						return true;
-					}
-					var tip = GLib.Value(GLib.Type.STRING);
-					row.get_property(tooltip, ref tip);
-					var text = tip.get_string();
-					if (text == null || text == "") {
-						return true;
-					}
-					cell.tooltip_text = text;
-					return true;
-				}));
 		}
 
 		/**

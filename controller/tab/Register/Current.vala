@@ -25,9 +25,9 @@ namespace Argus.Controller.Tab.Register
 	 * {@link Argus.Controller.Store.Agent}.
 	 * Agent and Controller open the six-digit window.
 	 * Start bulk registration sits on the page switcher.
-	 * A narrow window puts search behind a button on the
-	 * button row. That button shows the search line and
-	 * focuses it.
+	 * A wide window keeps search on the button row. A narrow
+	 * window puts search behind a button on that row. That
+	 * button shows the search line and focuses it.
 	 * The remove column uses click and hold. Other machines
 	 * remove at once. This controller asks first.
 	 *
@@ -105,33 +105,28 @@ namespace Argus.Controller.Tab.Register
 			this.bulk_registration.clicked.connect(() => {
 				this.on_bulk_registration_clicked.begin();
 			});
-			Gtk.SearchEntry search = null;
-			if (window.is_narrow) {
-				search = new Gtk.SearchEntry() {
-					placeholder_text = "Search",
-					hexpand = true
-				};
-				var filter = new Gtk.CustomFilter((item) => {
-					var text = search.text.down().strip();
-					if (text == "") {
-						return true;
-					}
-					var row = (Argus.Shared.Agent) item;
-					if (row.display_name.down().contains(text)) {
-						return true;
-					}
-					if (row.ip.down().contains(text)) {
-						return true;
-					}
-					return row.username.down().contains(text);
-				});
-				search.search_changed.connect(() => {
-					filter.changed(Gtk.FilterChange.DIFFERENT);
-				});
-				this.column_grid(new Gtk.FilterListModel(this.store, filter), true);
-			} else {
-				this.column_grid(this.store, true);
-			}
+			var search = new Gtk.SearchEntry() {
+				placeholder_text = "Search",
+				hexpand = true
+			};
+			var filter = new Gtk.CustomFilter((item) => {
+				var text = search.text.down().strip();
+				if (text == "") {
+					return true;
+				}
+				var row = (Argus.Shared.Agent) item;
+				if (row.display_name.down().contains(text)) {
+					return true;
+				}
+				if (row.ip.down().contains(text)) {
+					return true;
+				}
+				return row.username.down().contains(text);
+			});
+			search.search_changed.connect(() => {
+				filter.changed(Gtk.FilterChange.DIFFERENT);
+			});
+			this.column_grid(new Gtk.FilterListModel(this.store, filter), true);
 			if (window.server.pem_client_certificate != "") {
 				try {
 					var cert = new GLib.TlsCertificate.from_pem(
@@ -202,12 +197,7 @@ namespace Argus.Controller.Tab.Register
 				margin_end = 12
 			};
 			toolbar.append(removing_label);
-			toolbar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-				hexpand = true
-			});
-			toolbar.append(this.agent_registration);
-			toolbar.append(this.controller_registration);
-			if (search != null) {
+			if (window.is_narrow) {
 				toolbar.spacing = 6;
 				var search_toggle = new Gtk.ToggleButton() {
 					icon_name = "system-search-symbolic",
@@ -227,11 +217,21 @@ namespace Argus.Controller.Tab.Register
 						search.grab_focus();
 					}
 				});
-				toolbar.prepend(search_toggle);
+				toolbar.append(search_toggle);
+				toolbar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					hexpand = true
+				});
+				toolbar.append(this.agent_registration);
+				toolbar.append(this.controller_registration);
 				this.content.append(toolbar);
 				this.content.append(search_bar);
-			}
-			if (search == null) {
+			} else {
+				toolbar.append(search);
+				toolbar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					hexpand = true
+				});
+				toolbar.append(this.agent_registration);
+				toolbar.append(this.controller_registration);
 				this.content.append(toolbar);
 			}
 			this.content.append(this.body);
@@ -342,6 +342,7 @@ namespace Argus.Controller.Tab.Register
 				this.controller_registration.sensitive = true;
 				this.window.bulk_stamp++;
 				this.window.register_page.bulk_on = true;
+				this.window.register_page.focus_pending();
 				return;
 			}
 			this.bulk_registration.sensitive = true;

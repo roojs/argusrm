@@ -71,7 +71,8 @@ namespace Argus.Controller.Tab.Asset
 			var text_columns = new Gee.ArrayList<string>();
 			var visible = new Gee.ArrayList<string>();
 			foreach (var col in this.read_columns(this.table)) {
-				if (col.format != "text" && col.format != "tree-text") {
+				if (col.format != "text" && col.format != "tree-text" &&
+					col.format != "tree-machine") {
 					continue;
 				}
 				text_columns.add(col.name);

@@ -189,6 +189,10 @@ sources = files(
 	'tab/Asset/RpmPackages.vala',
 	'tab/Asset/Programs.vala',
 	'tab/Base.vala',
+	'tab/column_renderer/ColumnRenderer.vala',
+	'tab/column_renderer/TreeMachine.vala',
+	'tab/column_renderer/Status.vala',
+	'tab/column_renderer/MonitorStatus.vala',
 	'tab/Dashboard.vala',
 	'tab/Repository.vala',
 	'tab/Distributables.vala',
@@ -343,6 +347,24 @@ if host_machine.system() == 'linux'
 		install: false,
 	)
 	test('controller-command', command_test, timeout: 10, is_parallel: false)
+	system_info_tree_test = executable(
+		'argus-controller-system-info-tree',
+		files('tests/system-info-tree.vala'),
+		dependencies: [
+			dependency('glib-2.0'),
+			dependency('gio-2.0'),
+			dependency('gee-0.8'),
+			meson.get_compiler('c').find_library('ocrpc'),
+			shared_dep,
+		],
+		c_args: ocsqlite_c_args,
+		vala_args: ocrpc_vala_args + ocsqlite_vala_args + [
+			'--pkg', 'gee-0.8', '--pkg', 'ocsqlite',
+		],
+		build_by_default: false,
+		install: false,
+	)
+	test('controller-system-info-tree', system_info_tree_test, timeout: 10)
 	# Command-line controller for the server package. No GTK.
 	# Left out of valadoc because the type name is already documented.
 	executable(

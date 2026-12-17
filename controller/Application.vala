@@ -175,6 +175,7 @@ namespace Argus.Controller
 			Argus.Shared.SQT.rpc_register();
 			Argus.Shared.SQV.rpc_register();
 			Argus.Controller.Command.rpc_register();
+			Tab.ColumnRenderer.ColumnRenderer.register();
 			deregister_name = "";
 			opt_local_reregister = false;
 			opt_server_socket = "";

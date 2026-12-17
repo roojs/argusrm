@@ -214,6 +214,12 @@ namespace Argus.Controller.Store
 				if (response.retval.type().is_a(typeof(Gee.ArrayList))) {
 					listed = (Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>) response.retval.get_object();
 				}
+				var live = this.app.rpc as Argus.Controller.Session;
+				if (live != null && live.greeted.compare("0.1.152", 3) < 0) {
+					this.delete_me_when_no_server_older_than_0_1_152.begin(
+						listed, epoch);
+					return;
+				}
 				var seen = new Gee.HashMap<int, bool>();
 				var guests = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
 				var fresh = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
@@ -278,6 +284,146 @@ namespace Argus.Controller.Store
 				this.items = listed;
 				this.busy = false;
 			});
+		}
+
+		/*
+		 * DELETE ME when no deployed server is older than 0.1.152.
+		 *
+		 * Those servers do not send parent_id, kind, or host on
+		 * SystemInfo.list. This calls Agent.list, patches rows, then
+		 * commits the tree the same way load() does for current servers.
+		 * Remove this whole method and the load() branch that calls it.
+		 */
+		private async void delete_me_when_no_server_older_than_0_1_152(
+			Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo> listed,
+			int epoch
+		) {
+			OLLMrpc.Response response;
+			try {
+				response = yield this.app.rpc.call(new OLLMrpc.Request() {
+					method = "Agent.list",
+					args = OLLMrpc.args("i", 0)
+				});
+			} catch (GLib.Error e) {
+				if (epoch != this.epoch) {
+					return;
+				}
+				this.busy = false;
+				this.failed("Could not list machines", e.message);
+				return;
+			}
+			if (epoch != this.epoch) {
+				return;
+			}
+			if (response.error != null) {
+				this.busy = false;
+				this.failed("Could not list machines", response.error.message);
+				return;
+			}
+			var agents = new Gee.ArrayList<Argus.Shared.Agent>();
+			if (response.retval.type().is_a(typeof(Gee.ArrayList))) {
+				agents = (Gee.ArrayList<Argus.Shared.Agent>) response.retval.get_object();
+			}
+			var by_agent = new Gee.HashMap<int, Argus.Shared.Agent>();
+			foreach (var agent in agents) {
+				by_agent.set((int) agent.id, agent);
+			}
+			var by_id = new Gee.HashMap<int, Argus.Shared.OSQuery.SystemInfo>();
+			foreach (var row in listed) {
+				if (row.agent_id != 0) {
+					by_id.set((int) row.agent_id, row);
+				}
+			}
+			foreach (var row in listed) {
+				var id = (int) row.agent_id;
+				if (!by_agent.has_key(id)) {
+					continue;
+				}
+				var agent = by_agent.get(id);
+				row.parent_id = agent.parent_id;
+				if (row.parent_id != 0) {
+					row.kind = "LXC";
+				} else if (row.kind == "") {
+					var vendor = row.hardware_vendor.casefold();
+					var model = row.hardware_model.casefold();
+					if (vendor == "qemu" || vendor == "bochs" || vendor == "innotek" ||
+						vendor == "oracle" || vendor == "vmware" || vendor == "xen" ||
+						model == "qemu" || model == "bochs" || model == "innotek" ||
+						model == "oracle" || model == "vmware" || model == "xen" ||
+						model == "virtual machine") {
+						row.kind = "virtual machine";
+					}
+				}
+				var parent_id = (int) row.parent_id;
+				if (parent_id != 0 && by_id.has_key(parent_id)) {
+					var parent = by_id.get(parent_id);
+					row.host = parent.computer_name != "" ? parent.computer_name :
+						parent.hostname;
+				}
+			}
+			var seen = new Gee.HashMap<int, bool>();
+			var guests = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
+			var fresh = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
+			var now = (int) new GLib.DateTime.now_utc().to_unix();
+			foreach (var row in listed) {
+				if (row.agent_id == 0) {
+					continue;
+				}
+				var id = (int) row.agent_id;
+				seen.set(id, true);
+				if (row.parent_id != 0) {
+					guests.add(row);
+					continue;
+				}
+				if (!this.by_id.has_key(id) || this.place.get(id) != 0) {
+					if (this.by_id.has_key(id)) {
+						this.by_id.get(id).deleted_dt = now;
+					}
+					fresh.add(row);
+					continue;
+				}
+				this.by_id.get(id).copy_from(row, {});
+			}
+			foreach (var row in guests) {
+				var id = (int) row.agent_id;
+				var parent = (int) row.parent_id;
+				if (!seen.has_key(parent)) {
+					parent = 0;
+				}
+				if (this.by_id.has_key(id) && this.place.get(id) == parent) {
+					this.by_id.get(id).copy_from(row, {});
+					continue;
+				}
+				if (this.by_id.has_key(id)) {
+					this.by_id.get(id).deleted_dt = now;
+				}
+				this.by_id.set(id, row);
+				this.place.set(id, parent);
+				if (parent == 0) {
+					this.roots.append(row);
+					continue;
+				}
+				if (!this.children.has_key(parent)) {
+					this.children.set(parent,
+						new GLib.ListStore(typeof(Argus.Shared.OSQuery.SystemInfo)));
+				}
+				((GLib.ListStore) this.children.get(parent)).append(row);
+			}
+			foreach (var row in fresh) {
+				var id = (int) row.agent_id;
+				this.by_id.set(id, row);
+				this.place.set(id, 0);
+				this.roots.append(row);
+			}
+			foreach (var id in this.by_id.keys) {
+				if (seen.has_key(id)) {
+					continue;
+				}
+				this.by_id.get(id).deleted_dt = now;
+			}
+			this.live.changed(Gtk.FilterChange.DIFFERENT);
+			this.items = listed;
+			this.busy = false;
 		}
 	}
 }

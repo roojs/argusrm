@@ -24,10 +24,11 @@ namespace Argus.Controller.Tab.Register
 	 * {@link Argus.Controller.Tab.Pairing} and
 	 * {@link Argus.Controller.Store.Pairing} back the list.
 	 * Accept and Reject call ''Offering.accept'' and
-	 * ''Offering.reject''. On a wide window they sit on
-	 * the top row with Auto accept. On a narrow window
-	 * they sit under the list, and Select all shares the
-	 * Auto accept row. Auto accept on hides Reject,
+	 * ''Offering.reject''. On a wide window Search and
+	 * Select all sit under the page switcher. Auto accept,
+	 * Reject, and Accept sit on the bottom row. On a narrow
+	 * window Reject and Accept sit under the list, and
+	 * Select all shares the Auto accept row. Auto accept on hides Reject,
 	 * Accept, Search, and Select all. The X on Bulk
 	 * Registration closes the desk.
 	 *
@@ -70,12 +71,10 @@ namespace Argus.Controller.Tab.Register
 		 */
 		public Pending(Argus.Controller.Window window)
 		{
-			Object(orientation: Gtk.Orientation.VERTICAL, spacing: 0);
+			Object(orientation: Gtk.Orientation.VERTICAL, spacing: 3);
 			this.window = window;
 			this.hexpand = true;
 			this.vexpand = true;
-			this.queue = new Argus.Controller.Tab.Pairing(this.window);
-			this.queue.margin_top = 0;
 			this.reject = new Gtk.Button.with_label("Reject");
 			this.accept = new Gtk.Button.with_label("Accept") {
 				css_classes = { "suggested-action" }
@@ -89,13 +88,20 @@ namespace Argus.Controller.Tab.Register
 			this.auto_accept = new Gtk.CheckButton.with_label("Auto accept") {
 				visible = false
 			};
-			var bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
-				margin_top = 12,
-				margin_start = 12,
-				margin_end = 12
+			this.toasts = new Adw.ToastOverlay() {
+				hexpand = true,
+				vexpand = true
 			};
-			bar.append(this.auto_accept);
 			if (window.is_narrow) {
+				this.queue = new Argus.Controller.Tab.Pairing(this.window);
+				this.queue.margin_top = 0;
+				this.toasts.child = this.queue;
+				var bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+					margin_top = 12,
+					margin_start = 12,
+					margin_end = 12
+				};
+				bar.append(this.auto_accept);
 				bar.append(this.queue.select_all);
 				var bottom = new Gtk.CenterBox() {
 					hexpand = true,
@@ -105,7 +111,22 @@ namespace Argus.Controller.Tab.Register
 				this.manual = bottom;
 				this.queue.append(bottom);
 				this.queue.tools.visible = false;
+				this.append(bar);
+				this.append(this.toasts);
 			} else {
+				this.queue = new Argus.Controller.Tab.Pairing(this.window, false);
+				this.toasts.child = this.queue;
+				var search_row = this.queue.tools;
+				search_row.margin_start = 12;
+				search_row.margin_end = 12;
+				var bottom = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+					margin_start = 12,
+					margin_end = 12,
+					margin_top = 12,
+					margin_bottom = 12,
+					css_classes = { "registration-footer" }
+				};
+				bottom.append(this.auto_accept);
 				var decide = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 					halign = Gtk.Align.END,
 					hexpand = true
@@ -113,13 +134,11 @@ namespace Argus.Controller.Tab.Register
 				decide.append(this.reject);
 				decide.append(this.accept);
 				this.manual = decide;
-				bar.append(decide);
+				bottom.append(decide);
+				this.append(search_row);
+				this.append(this.toasts);
+				this.append(bottom);
 			}
-			this.toasts = new Adw.ToastOverlay() {
-				hexpand = true,
-				vexpand = true,
-				child = this.queue
-			};
 			this.auto_accept.toggled.connect(() => {
 				if (this.painting_auto) {
 					return;
@@ -138,8 +157,6 @@ namespace Argus.Controller.Tab.Register
 				this.queue.select_all.visible = show;
 				this.queue.tools.visible = show && !this.window.is_narrow;
 			});
-			this.append(bar);
-			this.append(this.toasts);
 			this.window.app.rpc.notification.connect((notification) => {
 				if (notification.method == "event.pair" &&
 					notification.action == "closed") {

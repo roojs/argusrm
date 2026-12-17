@@ -107,38 +107,52 @@ namespace Argus.Controller.Tab.Register
 			this.pending_stack_page = this.pages.get_page(this.pending);
 			this.pending_stack_page.visible = false;
 			this.current_tab = new Gtk.ToggleButton.with_label("Current") {
-				active = true
+				active = true,
+				hexpand = true,
+				halign = Gtk.Align.FILL
 			};
-			this.bulk_tab = new Gtk.ToggleButton.with_label("Bulk Registration");
+			this.current_tab.add_css_class("registration-tab");
+			this.bulk_tab = new Gtk.ToggleButton.with_label("Bulk Registration") {
+				hexpand = true,
+				halign = Gtk.Align.FILL
+			};
 			this.bulk_tab.add_css_class("bulk-tab");
 			this.bulk_close = new Argus.Controller.Widget.HoldButton() {
 				icon_name = "window-close-symbolic"
 			};
 			this.bulk_close.add_css_class("bulk-close-part");
 			this.bulk_segment = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-				visible = false
+				visible = false,
+				hexpand = true,
+				halign = Gtk.Align.FILL
 			};
 			this.bulk_segment.add_css_class("bulk-segment");
 			this.bulk_segment.add_css_class("tile-warm");
 			this.bulk_segment.append(this.bulk_tab);
 			this.bulk_segment.append(this.bulk_close);
-			var bulk_slot = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0);
+			this.current.bulk_registration.hexpand = true;
+			this.current.bulk_registration.halign = Gtk.Align.FILL;
+			this.current.bulk_registration.add_css_class("bulk-start");
+			var bulk_slot = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+				hexpand = true,
+				homogeneous = true
+			};
 			bulk_slot.append(this.current.bulk_registration);
 			bulk_slot.append(this.bulk_segment);
-			if (window.is_narrow) {
-				this.current_tab.hexpand = true;
-				bulk_slot.hexpand = true;
-				this.current.bulk_registration.hexpand = true;
-				this.bulk_segment.hexpand = true;
-				this.bulk_tab.hexpand = true;
-			}
-			var switcher = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+			var current_slot = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+				hexpand = true,
+				homogeneous = true
+			};
+			current_slot.append(this.current_tab);
+			var switcher = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+				hexpand = true,
 				margin_start = 12,
 				margin_end = 12,
 				margin_top = 6,
-				margin_bottom = 4
+				margin_bottom = 4,
+				css_classes = { "registration-switcher" }
 			};
-			switcher.append(this.current_tab);
+			switcher.append(current_slot);
 			switcher.append(bulk_slot);
 			this.current_tab.toggled.connect(() => {
 				if (this.painting_tab || !this.current_tab.active) {
@@ -196,7 +210,6 @@ namespace Argus.Controller.Tab.Register
 				if (this.bulk_on) {
 					this.pending_stack_page.visible = true;
 					this.bulk_segment.visible = true;
-					this.pages.visible_child_name = "pending";
 					if (waiting < 1) {
 						this.pending.queue.show_waiting(false);
 					}
@@ -238,6 +251,14 @@ namespace Argus.Controller.Tab.Register
 				return;
 			}
 			this.pages.visible_child_name = "pending";
+		}
+
+		/**
+		 * Show the Current subtab.
+		 */
+		public void focus_current()
+		{
+			this.pages.visible_child_name = "current";
 		}
 
 		/**
