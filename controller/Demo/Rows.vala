@@ -2484,33 +2484,24 @@ WHERE
 		/**
 		 * ''Offering.has_argusrm_dns''.
 		 *
-		 * @return false. The sample company has no registration DNS
+		 * @return true. The sample company pretends the name is set
+		 * so bulk registration can open
 		 */
 		public OLLMrpc.Response offering_dns()
 		{
 			return new OLLMrpc.Response() {
 				msg = "ok",
-				retval = OLLMrpc.val("b", false)
+				retval = OLLMrpc.val("b", true)
 			};
 		}
 
 		/**
-		 * ''Offering.is_bulk_open''.
+		 * ''Offering.open'' for the six-digit window.
 		 *
-		 * @return false. The sample company is not registering
-		 */
-		public OLLMrpc.Response offering_bulk()
-		{
-			return new OLLMrpc.Response() {
-				msg = "ok",
-				retval = OLLMrpc.val("b", false)
-			};
-		}
-
-		/**
-		 * ''Offering.open''.
+		 * Bulk registration is answered on the session.
+		 * This is the bind failure the PIN window already shows.
 		 *
-		 * @return the bind failure the registration page already shows
+		 * @return that failure
 		 */
 		public OLLMrpc.Response offering_open()
 		{

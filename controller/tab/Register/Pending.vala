@@ -24,10 +24,12 @@ namespace Argus.Controller.Tab.Register
 	 * {@link Argus.Controller.Tab.Pairing} and
 	 * {@link Argus.Controller.Store.Pairing} back the list.
 	 * Accept and Reject call ''Offering.accept'' and
-	 * ''Offering.reject''. They sit on the top row with
-	 * Stop bulk registration and the Auto accept tick.
-	 * Stop and the tick show while provisional registration
-	 * is open.
+	 * ''Offering.reject''. On a wide window they sit on
+	 * the top row with Auto accept. On a narrow window
+	 * they sit under the list, and Select all shares the
+	 * Auto accept row. Auto accept on hides Reject,
+	 * Accept, Search, and Select all. The X on Bulk
+	 * Registration closes the desk.
 	 *
 	 * == Example ==
 	 *
@@ -43,19 +45,15 @@ namespace Argus.Controller.Tab.Register
 		 */
 		public Argus.Controller.Tab.Pairing queue { get; private set; }
 		/**
-		 * Ends provisional registration.
-		 *
-		 * Shown on this tab only while bulk registration is open.
-		 */
-		public Gtk.Button stop_bulk;
-		/**
 		 * Auto accept for this open bulk registration.
 		 *
-		 * Shown beside {@link stop_bulk}. The server
-		 * stores the value. Hidden while bulk registration
-		 * is stopped.
+		 * The server stores the value. Hidden while bulk
+		 * registration is stopped.
 		 */
 		public Gtk.CheckButton auto_accept;
+		private Gtk.Button reject;
+		private Gtk.Button accept;
+		private Gtk.Widget manual;
 		/**
 		 * True while the tick is being set from the server.
 		 *
@@ -76,69 +74,47 @@ namespace Argus.Controller.Tab.Register
 			this.window = window;
 			this.hexpand = true;
 			this.vexpand = true;
-			this.queue = new Argus.Controller.Tab.Pairing();
-			var reject = new Gtk.Button.with_label("Reject");
-			var accept = new Gtk.Button.with_label("Accept") {
+			this.queue = new Argus.Controller.Tab.Pairing(this.window);
+			this.queue.margin_top = 0;
+			this.reject = new Gtk.Button.with_label("Reject");
+			this.accept = new Gtk.Button.with_label("Accept") {
 				css_classes = { "suggested-action" }
 			};
-			reject.clicked.connect(() => {
+			this.reject.clicked.connect(() => {
 				this.decide(false);
 			});
-			accept.clicked.connect(() => {
+			this.accept.clicked.connect(() => {
 				this.decide(true);
 			});
-			this.stop_bulk = new Gtk.Button.with_label("Stop bulk registration") {
-				visible = false,
-				halign = Gtk.Align.START,
-				css_classes = { "destructive-action" }
-			};
 			this.auto_accept = new Gtk.CheckButton.with_label("Auto accept") {
 				visible = false
 			};
-			var decide_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
-				halign = Gtk.Align.END,
-				hexpand = true
-			};
-			decide_row.append(reject);
-			decide_row.append(accept);
 			var bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 				margin_top = 12,
 				margin_start = 12,
-				margin_end = 12,
-				margin_bottom = 12
+				margin_end = 12
 			};
-			bar.append(this.stop_bulk);
 			bar.append(this.auto_accept);
-			bar.append(decide_row);
-			this.stop_bulk.clicked.connect(() => {
-				var rpc = this.window.app.rpc;
-				if (rpc == null || !rpc.connected) {
-					this.toasts.add_toast(new Adw.Toast(
-						"The server connection is not open."));
-					return;
-				}
-				rpc.call.begin(new OLLMrpc.Request() {
-					method = "Offering.close",
-					args = OLLMrpc.args("b", true)
-				}, (obj, res) => {
-					OLLMrpc.Response response;
-					try {
-						response = rpc.call.end(res);
-					} catch (GLib.Error e) {
-						this.toasts.add_toast(new Adw.Toast(e.message));
-						return;
-					}
-					if (response.error != null) {
-						this.toasts.add_toast(new Adw.Toast(response.error.message));
-						return;
-					}
-					this.window.registration_relay.stop();
-					this.queue.store.completion.clear();
-					this.queue.clear();
-					this.window.bulk_stamp++;
-					this.window.register_page.bulk_on = false;
-				});
-			});
+			if (window.is_narrow) {
+				bar.append(this.queue.select_all);
+				var bottom = new Gtk.CenterBox() {
+					hexpand = true,
+					start_widget = this.reject,
+					end_widget = this.accept
+				};
+				this.manual = bottom;
+				this.queue.append(bottom);
+				this.queue.tools.visible = false;
+			} else {
+				var decide = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+					halign = Gtk.Align.END,
+					hexpand = true
+				};
+				decide.append(this.reject);
+				decide.append(this.accept);
+				this.manual = decide;
+				bar.append(decide);
+			}
 			this.toasts = new Adw.ToastOverlay() {
 				hexpand = true,
 				vexpand = true,
@@ -149,6 +125,18 @@ namespace Argus.Controller.Tab.Register
 					return;
 				}
 				this.on_auto_accept.begin(this.auto_accept.active);
+			});
+			this.auto_accept.notify.connect((pspec) => {
+				if (pspec.name != "visible" && pspec.name != "active") {
+					return;
+				}
+				var show = !this.auto_accept.visible || !this.auto_accept.active;
+				this.reject.visible = show;
+				this.accept.visible = show;
+				this.manual.visible = show;
+				this.queue.search.visible = show && !this.window.is_narrow;
+				this.queue.select_all.visible = show;
+				this.queue.tools.visible = show && !this.window.is_narrow;
 			});
 			this.append(bar);
 			this.append(this.toasts);
@@ -362,6 +350,49 @@ namespace Argus.Controller.Tab.Register
 				this.window.dashboard.bulk_label.label =
 					"Bulk registration open (auto accept on)";
 			}
+		}
+
+		/**
+		 * Close bulk registration.
+		 *
+		 * A waiting row ignores a click. Holding closes.
+		 * An empty queue closes on a click. Yields
+		 * ''Offering.close''.
+		 *
+		 * @param held true when the X was held
+		 */
+		public async void stop(bool held)
+		{
+			if (this.queue.store.get_n_items() > 0 && !held) {
+				this.toasts.add_toast(new Adw.Toast(
+					"Press and hold to stop bulk registration."));
+				return;
+			}
+			var rpc = this.window.app.rpc;
+			if (rpc == null || !rpc.connected) {
+				this.toasts.add_toast(new Adw.Toast(
+					"The server connection is not open."));
+				return;
+			}
+			var ask = new OLLMrpc.Request();
+			ask.method = "Offering.close";
+			ask.args = OLLMrpc.args("b", true);
+			OLLMrpc.Response response;
+			try {
+				response = yield rpc.call(ask);
+			} catch (GLib.Error e) {
+				this.toasts.add_toast(new Adw.Toast(e.message));
+				return;
+			}
+			if (response.error != null) {
+				this.toasts.add_toast(new Adw.Toast(response.error.message));
+				return;
+			}
+			this.window.registration_relay.stop();
+			this.queue.store.completion.clear();
+			this.queue.clear();
+			this.window.bulk_stamp++;
+			this.window.register_page.bulk_on = false;
 		}
 	}
 }

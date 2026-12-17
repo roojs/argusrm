@@ -30,7 +30,7 @@ namespace Argus.Controller.Tab
 	 * == Example ==
 	 *
 	 * {{{
-	 * var list = new Argus.Controller.Tab.Pairing();
+	 * var list = new Argus.Controller.Tab.Pairing(window);
 	 * list.add_machine(4, "192.168.88.14", "web-03");
 	 * }}}
 	 */
@@ -43,8 +43,10 @@ namespace Argus.Controller.Tab
 		public Argus.Controller.Store.Pairing store { get; private set; }
 		private Argus.Controller.Filters.Pairing filter;
 		private Gtk.FilterListModel listed;
-		private Gtk.SearchEntry search;
-		private Gtk.Button select_all;
+		private Argus.Controller.Window window;
+		public Gtk.SearchEntry search;
+		public Gtk.Button select_all;
+		public Gtk.Box tools;
 		private Gtk.Stack body;
 		/**
 		 * How many listed rows are in the store's picked map.
@@ -53,10 +55,13 @@ namespace Argus.Controller.Tab
 
 		/**
 		 * Empty list with the search bar.
+		 *
+		 * @param window the controller window this page belongs to
 		 */
-		public Pairing()
+		public Pairing(Argus.Controller.Window window)
 		{
 			Object(orientation: Gtk.Orientation.VERTICAL, spacing: 12);
+			this.window = window;
 			this.store = new Argus.Controller.Store.Pairing();
 			this.filter = new Argus.Controller.Filters.Pairing();
 			this.listed = new Gtk.FilterListModel(this.store, this.filter) {
@@ -190,11 +195,17 @@ namespace Argus.Controller.Tab
 				min_content_height = 240
 			}, "list");
 			this.body.add_named(empty_label, "empty");
-			this.body.visible_child_name = "wait";
-			var bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12);
-			bar.append(this.search);
-			bar.append(this.select_all);
-			this.append(bar);
+			this.body.visible_child_name = "empty";
+			this.tools = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+				hexpand = true
+			};
+			if (this.window.is_narrow) {
+				this.select_all.hexpand = true;
+			} else {
+				this.tools.append(this.search);
+			}
+			this.tools.append(this.select_all);
+			this.append(this.tools);
 			this.append(this.body);
 			this.margin_top = 16;
 			this.margin_bottom = 16;
@@ -252,7 +263,21 @@ namespace Argus.Controller.Tab
 			this.search.text = "";
 			this.filter.search = "";
 			this.select_all.label = "Select all";
-			this.body.visible_child_name = "wait";
+			this.show_waiting(true);
+		}
+
+		/**
+		 * Choose the idle stack child before any rows arrive.
+		 *
+		 * Bulk registration open with an empty queue uses the
+		 * empty page. A closed desk waiting for the first row
+		 * uses the spinner.
+		 *
+		 * @param waiting true for the spinner, false for the empty page
+		 */
+		public void show_waiting(bool waiting)
+		{
+			this.body.visible_child_name = waiting ? "wait" : "empty";
 		}
 
 		/**

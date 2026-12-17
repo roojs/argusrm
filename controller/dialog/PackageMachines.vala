@@ -171,9 +171,14 @@ namespace Argus.Controller.Dialog
 					if (row.update_since < 1) {
 						return;
 					}
-					var ids = new Gee.ArrayList<int32>();
-					ids.add((int32) row.agent_id);
-					if (this.app.server_response.compare("0.1.154", 3) < 0) {
+					var ids = new Gee.ArrayList<int>();
+					ids.add((int) row.agent_id);
+					var daemon = new OLLMrpc.Daemon();
+					var live = this.app.rpc as Argus.Controller.Session;
+					if (live != null) {
+						daemon = live.greeted;
+					}
+					if (daemon.compare("0.1.154", 3) < 0) {
 						this.toasts.add_toast(new Adw.Toast(
 							"The server is not new enough to upgrade one package"));
 						return;
@@ -266,8 +271,8 @@ namespace Argus.Controller.Dialog
 								"No uninstall command found for " + this.package_name));
 							return;
 						}
-						var ids = new Gee.ArrayList<int32>();
-						ids.add((int32) row.agent_id);
+						var ids = new Gee.ArrayList<int>();
+						ids.add((int) row.agent_id);
 						this.tasks.run_command(
 							"Uninstall " + this.package_name, program.silent_command(), ids);
 					});
@@ -327,17 +332,22 @@ namespace Argus.Controller.Dialog
 				if (this.kind != "deb" && this.kind != "rpm") {
 					return;
 				}
-				var ids = new Gee.ArrayList<int32>();
+				var ids = new Gee.ArrayList<int>();
 				for (uint i = 0; i < this.store.get_n_items(); i++) {
 					var row = (Argus.Shared.SQV.PackageMachine) this.store.get_item(i);
 					if (row.update_since > 0) {
-						ids.add((int32) row.agent_id);
+						ids.add((int) row.agent_id);
 					}
 				}
 				if (ids.size < 1) {
 					return;
 				}
-				if (this.app.server_response.compare("0.1.154", 3) < 0) {
+				var daemon = new OLLMrpc.Daemon();
+				var live = this.app.rpc as Argus.Controller.Session;
+				if (live != null) {
+					daemon = live.greeted;
+				}
+				if (daemon.compare("0.1.154", 3) < 0) {
 					this.toasts.add_toast(new Adw.Toast(
 						"The server is not new enough to upgrade one package"));
 					return;

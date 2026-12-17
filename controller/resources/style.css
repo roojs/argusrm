@@ -19,6 +19,60 @@ columnview > listview > row:nth-child(even):not(:selected) {
 	border-radius: 6px;
 }
 
+.bulk-segment {
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+.bulk-segment.tile-warm {
+	background-color: #f5c211;
+	color: #1c1c1c;
+}
+
+.bulk-segment.tile-hot {
+	background-color: #c01c28;
+	color: #ffffff;
+}
+
+.bulk-segment .bulk-tab {
+	border-radius: 0;
+}
+
+.bulk-segment .bulk-tab button {
+	border-radius: 0;
+	box-shadow: none;
+	background-image: none;
+	background-color: transparent;
+}
+
+.bulk-segment.tile-warm .bulk-tab button:checked {
+	background-color: color-mix(in srgb, #1c1c1c 12%, transparent);
+}
+
+.bulk-segment.tile-hot .bulk-tab button:checked {
+	background-color: color-mix(in srgb, #ffffff 18%, transparent);
+}
+
+.bulk-segment .bulk-close-part.hold-button {
+	border-radius: 0;
+}
+
+.bulk-segment .bulk-close-part.hold-button button {
+	border-radius: 0;
+	box-shadow: none;
+	background-image: none;
+	background-color: transparent;
+	border-left: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.bulk-segment.tile-warm .bulk-close-part.hold-button .hold-bar {
+	background-color: #1c1c1c;
+}
+
+.bulk-segment.tile-hot .bulk-close-part.hold-button .hold-bar {
+	background-color: #ffffff;
+}
+
 .hold-button.holding button {
 	background-color: #c01c28;
 	background-image: none;

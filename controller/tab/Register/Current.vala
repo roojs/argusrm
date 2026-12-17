@@ -24,8 +24,10 @@ namespace Argus.Controller.Tab.Register
 	 * A {@link Gtk.ColumnView} over
 	 * {@link Argus.Controller.Store.Agent}.
 	 * Agent and Controller open the six-digit window.
-	 * Bulk registration is for agents. The Pending tab
-	 * stops it, and the button hides while that is open.
+	 * Start bulk registration sits on the page switcher.
+	 * A narrow window puts search behind a button on the
+	 * button row. That button shows the search line and
+	 * focuses it.
 	 * The remove column uses click and hold. Other machines
 	 * remove at once. This controller asks first.
 	 *
@@ -51,8 +53,8 @@ namespace Argus.Controller.Tab.Register
 		/**
 		 * Starts provisional registration for agents.
 		 *
-		 * Hidden while that registration is open. Stop is on
-		 * the Pending tab.
+		 * Shown on the page switcher while that registration
+		 * is stopped and the queue is empty.
 		 */
 		public Gtk.Button bulk_registration;
 
@@ -67,9 +69,6 @@ namespace Argus.Controller.Tab.Register
 			this.core_columns = { "display-name", "display-kind", "connected", "remove" };
 			this.window = window;
 			this.store = new Argus.Controller.Store.Agent(window.app);
-			var bar_spinner = new Adw.Spinner() {
-				visible = false
-			};
 			var removing_label = new Gtk.Label("Removing") {
 				visible = false
 			};
@@ -88,11 +87,7 @@ namespace Argus.Controller.Tab.Register
 				},
 				tooltip_text = "Register one controller"
 			};
-			this.bulk_registration = new Gtk.Button() {
-				child = new Adw.ButtonContent() {
-					icon_name = "list-add-symbolic",
-					label = "Bulk registration"
-				},
+			this.bulk_registration = new Gtk.Button.with_label("Start bulk registration") {
 				tooltip_text = "Register agents without a PIN"
 			};
 			this.agent_registration.clicked.connect(() => {
@@ -110,7 +105,33 @@ namespace Argus.Controller.Tab.Register
 			this.bulk_registration.clicked.connect(() => {
 				this.on_bulk_registration_clicked.begin();
 			});
-			this.column_grid(this.store, true);
+			Gtk.SearchEntry search = null;
+			if (window.is_narrow) {
+				search = new Gtk.SearchEntry() {
+					placeholder_text = "Search",
+					hexpand = true
+				};
+				var filter = new Gtk.CustomFilter((item) => {
+					var text = search.text.down().strip();
+					if (text == "") {
+						return true;
+					}
+					var row = (Argus.Shared.Agent) item;
+					if (row.display_name.down().contains(text)) {
+						return true;
+					}
+					if (row.ip.down().contains(text)) {
+						return true;
+					}
+					return row.username.down().contains(text);
+				});
+				search.search_changed.connect(() => {
+					filter.changed(Gtk.FilterChange.DIFFERENT);
+				});
+				this.column_grid(new Gtk.FilterListModel(this.store, filter), true);
+			} else {
+				this.column_grid(this.store, true);
+			}
 			if (window.server.pem_client_certificate != "") {
 				try {
 					var cert = new GLib.TlsCertificate.from_pem(
@@ -180,18 +201,46 @@ namespace Argus.Controller.Tab.Register
 				margin_start = 12,
 				margin_end = 12
 			};
-			toolbar.append(bar_spinner);
 			toolbar.append(removing_label);
 			toolbar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 				hexpand = true
 			});
 			toolbar.append(this.agent_registration);
 			toolbar.append(this.controller_registration);
-			toolbar.append(this.bulk_registration);
-			this.content.append(toolbar);
+			if (search != null) {
+				toolbar.spacing = 6;
+				var search_toggle = new Gtk.ToggleButton() {
+					icon_name = "system-search-symbolic",
+					tooltip_text = "Search"
+				};
+				var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					margin_start = 12,
+					margin_end = 12,
+					margin_bottom = 12,
+					hexpand = true,
+					visible = false
+				};
+				search_bar.append(search);
+				search_toggle.toggled.connect(() => {
+					search_bar.visible = search_toggle.active;
+					if (search_toggle.active) {
+						search.grab_focus();
+					}
+				});
+				toolbar.prepend(search_toggle);
+				this.content.append(toolbar);
+				this.content.append(search_bar);
+			}
+			if (search == null) {
+				this.content.append(toolbar);
+			}
 			this.content.append(this.body);
-			this.store.bind_property("busy", bar_spinner, "visible",
-				GLib.BindingFlags.SYNC_CREATE);
+			this.store.notify["busy"].connect(() => {
+				var busy = this.store.busy;
+				var count = this.store.get_n_items();
+				this.spinner.visible = busy && count == 0;
+				this.refreshing = busy && count > 0;
+			});
 			this.store.notify["empty"].connect(() => {
 				if (this.store.empty) {
 					this.body.visible_child_name = "empty";
@@ -243,9 +292,6 @@ namespace Argus.Controller.Tab.Register
 		 */
 		private async void on_bulk_registration_clicked()
 		{
-			if (this.store.busy) {
-				return;
-			}
 			var rpc = this.window.app.rpc;
 			if (rpc == null || !rpc.connected) {
 				this.toasts.add_toast(new Adw.Toast(

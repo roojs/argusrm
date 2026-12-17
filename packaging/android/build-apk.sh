@@ -36,6 +36,7 @@ install_argus_java() {
   local dest_dir="$ROOT_DIR/.pixiewood/android/app/src/main/java/org/roojs/argus"
   local app_src="$ROOT_DIR/shared/android/ArgusApplication.java"
   local browse_src="$ROOT_DIR/shared/android/PairBrowse.java"
+  local orientation_src="$ROOT_DIR/shared/android/Orientation.java"
 
   if [ ! -f "$app_src" ]; then
     echo "ArgusApplication.java missing: $app_src" >&2
@@ -45,9 +46,14 @@ install_argus_java() {
     echo "PairBrowse.java missing: $browse_src" >&2
     exit 1
   fi
+  if [ ! -f "$orientation_src" ]; then
+    echo "Orientation.java missing: $orientation_src" >&2
+    exit 1
+  fi
   mkdir -p "$dest_dir"
   cp -a "$app_src" "$dest_dir/ArgusApplication.java"
   cp -a "$browse_src" "$dest_dir/PairBrowse.java"
+  cp -a "$orientation_src" "$dest_dir/Orientation.java"
 }
 
 install_argus_icons() {

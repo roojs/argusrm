@@ -165,6 +165,7 @@ elif host_machine.system() == 'android'
 		'android/Browse.vala',
 		'android/freerdp-android.c',
 		'android/openssl-legacy.c',
+		'android/orientation.c',
 		'android/pair-browse.c',
 		'RegistrationBroadcast.vala',
 		'TunnelScan.vala',
@@ -172,7 +173,8 @@ elif host_machine.system() == 'android'
 	shared_client_deps += meson.get_compiler('c').find_library('log')
 	shared_client_vala_args += [
 		'--vapidir', meson.current_source_dir() / 'android',
-		'--pkg', 'pair-browse', '--pkg', 'posix', '--pkg', 'linux',
+		'--pkg', 'pair-browse', '--pkg', 'posix',
+		'--pkg', 'linux',
 		'-D', 'ANDROID',
 	]
 	shared_client_c_args += ['-I' + meson.current_source_dir() / 'android']

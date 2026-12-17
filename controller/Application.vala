@@ -73,10 +73,6 @@ namespace Argus.Controller
 		};
 		public GLib.ApplicationCommandLine cli { get; set; }
 		public OLLMrpc.Client.SocketSession rpc { get; set; }
-		/**
-		 * Server response from the last hello.
-		 */
-		public OLLMrpc.Daemon server_response { get; set; default = new OLLMrpc.Daemon(); }
 
 		/**
 		 * Local ''server.sqlite'' for this process.

@@ -109,6 +109,10 @@ namespace Argus.Controller.Tab
 					disconnect.tooltip_text = "Press and hold to disconnect";
 					disconnect.confirmed.connect(() => {
 						this.window.app.running_window = false;
+						var old = this.window.app.rpc as Argus.Controller.Session;
+						if (old != null) {
+							old.watching = false;
+						}
 						this.window.app.rpc.disconnect();
 						try {
 							open_row.remove(this.window.app.client_db);
@@ -159,6 +163,10 @@ namespace Argus.Controller.Tab
 				leave.confirmed.connect(() => {
 					this.window.app.running_window = false;
 					if (this.window.app.rpc != null) {
+						var old = this.window.app.rpc as Argus.Controller.Session;
+						if (old != null) {
+							old.watching = false;
+						}
 						this.window.app.rpc.disconnect();
 					}
 #if ANDROID

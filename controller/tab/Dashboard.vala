@@ -22,8 +22,8 @@ namespace Argus.Controller.Tab
 	 * Dashboard page.
 	 *
 	 * Shows the logo, the company, the counts, and links to the
-	 * other places. While bulk registration is open, a red
-	 * square sits first and names how many machines are waiting
+	 * other places. While bulk registration is open, a square
+	 * sits first and names how many machines are waiting
 	 * to be approved. A narrow window wraps that extra square
 	 * onto a third row. A short window scrolls this page. The
 	 * header stays put. While the server connection is down,
@@ -71,10 +71,11 @@ namespace Argus.Controller.Tab
 		 * other squares stay on two rows on a narrow window.
 		 */
 		public Gtk.FlowBoxChild bulk_child;
+		public Gtk.Button bulk_tile;
 		/**
 		 * Machines waiting to be approved.
 		 *
-		 * The window copies the pending queue size here when
+		 * This page copies the pending queue size here when
 		 * that queue changes and when bulk registration opens.
 		 */
 		public Gtk.Label bulk_count;
@@ -217,18 +218,19 @@ namespace Argus.Controller.Tab
 			this.bulk_count.cursor = pointer;
 			bulk_box.append(this.bulk_count);
 			bulk_box.cursor = pointer;
-			var bulk = new Gtk.Button() {
+			this.bulk_tile = new Gtk.Button() {
 				child = bulk_box,
 				width_request = 148,
 				height_request = 148,
-				css_classes = { "dashboard-tile", "tile-hot" },
+				css_classes = { "dashboard-tile", "tile-warm" },
 				cursor = pointer
 			};
-			bulk.clicked.connect(() => {
+			this.bulk_tile.clicked.connect(() => {
 				this.window.tabs.select_key("registration");
 				this.window.register_page.focus_pending();
 			});
-			flow.append(bulk);
+			flow.append(this.bulk_tile);
+			GLib.Idle.add(this.watch_bulk);
 			this.bulk_child = (!) flow.get_child_at_index(0);
 			this.bulk_child.visible = false;
 			var assets_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
@@ -495,6 +497,39 @@ namespace Argus.Controller.Tab
 						break;
 				}
 			});
+		}
+
+		/**
+		 * Connect the bulk square to the registration page.
+		 *
+		 * This page is built first. The idle runs after
+		 * that page exists.
+		 *
+		 * @return false so the idle runs once
+		 */
+		private bool watch_bulk()
+		{
+			this.window.register_page.notify["bulk-on"].connect(() => {
+				this.bulk_child.visible = this.window.register_page.bulk_on;
+				var waiting =
+					this.window.register_page.pending.queue.store.get_n_items();
+				this.bulk_count.label = waiting.to_string();
+				this.bulk_label.label = "Bulk registration active";
+				this.bulk_tile.css_classes = { "dashboard-tile", "tile-warm" };
+				if (waiting > 0) {
+					this.bulk_tile.css_classes = { "dashboard-tile", "tile-hot" };
+				}
+			});
+			this.window.register_page.pending.queue.store.items_changed.connect(() => {
+				var waiting =
+					this.window.register_page.pending.queue.store.get_n_items();
+				this.bulk_count.label = waiting.to_string();
+				this.bulk_tile.css_classes = { "dashboard-tile", "tile-warm" };
+				if (waiting > 0) {
+					this.bulk_tile.css_classes = { "dashboard-tile", "tile-hot" };
+				}
+			});
+			return false;
 		}
 
 		/**

@@ -103,6 +103,10 @@ namespace Argus.Controller.Demo
 			session.connect.begin(hello, null, (obj, res) => {
 				session.connect.end(res);
 				if (this.app.running_window && this.app.rpc != null) {
+					var old = this.app.rpc as Argus.Controller.Session;
+					if (old != null) {
+						old.watching = false;
+					}
 					this.app.rpc.disconnect();
 				}
 				this.app.rpc = session;

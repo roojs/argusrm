@@ -22,13 +22,13 @@ namespace Argus.Controller.Tab.Register
 	 * Agent / Controller registration page.
 	 *
 	 * {@link Current} lists registered agents and controllers.
-	 * Its bar is Agent, Controller, and Bulk registration.
-	 * Bulk registration is for agents. {@link Pending} is the
-	 * provisional queue and the place that stops bulk
-	 * registration. The {@link Adw.ViewSwitcher} switches
-	 * between them. Pending stays hidden until the queue has
-	 * a row or bulk registration is open, and it is selected
-	 * when bulk registration starts or a new row arrives.
+	 * Its bar is Agent and Controller, right aligned.
+	 * Start bulk registration is the other half of the
+	 * switcher until the desk is open. {@link Pending} is the
+	 * queue. The X on Bulk Registration closes the desk.
+	 * The page stays hidden until the queue has a row or
+	 * bulk registration is open, and it is selected when
+	 * bulk registration starts or a new row arrives.
 	 *
 	 * == Example ==
 	 *
@@ -53,12 +53,20 @@ namespace Argus.Controller.Tab.Register
 		public Pending pending { get; private set; }
 		private Adw.ViewStack pages;
 		private Adw.ViewStackPage pending_stack_page;
+		private Gtk.ToggleButton current_tab;
+		private Gtk.ToggleButton bulk_tab;
+		/**
+		 * Bulk Registration title and close as one control.
+		 */
+		private Gtk.Box bulk_segment;
+		private Argus.Controller.Widget.HoldButton bulk_close;
+		private bool painting_tab = false;
 		private uint queue_size = 0;
 		/**
 		 * True while provisional agent registration is open.
 		 *
-		 * The Bulk registration button hides, and the Pending
-		 * tab is shown so it can be stopped.
+		 * Start bulk registration hides. The X on
+		 * Bulk Registration closes the desk.
 		 */
 		public bool bulk_on { get; set; default = false; }
 
@@ -93,43 +101,129 @@ namespace Argus.Controller.Tab.Register
 			this.pages.add_titled_with_icon(
 				this.pending,
 				"pending",
-				"Pending",
+				"Bulk Registration",
 				"hourglass-symbolic"
 			);
 			this.pending_stack_page = this.pages.get_page(this.pending);
 			this.pending_stack_page.visible = false;
-			this.sync_pending(false);
-			this.pending.queue.store.items_changed.connect(() => {
-				this.sync_pending(true);
-			});
-			this.append(new Adw.ViewSwitcher() {
-				stack = this.pages,
-				policy = Adw.ViewSwitcherPolicy.WIDE,
-				hexpand = true,
+			this.current_tab = new Gtk.ToggleButton.with_label("Current") {
+				active = true
+			};
+			this.bulk_tab = new Gtk.ToggleButton.with_label("Bulk Registration");
+			this.bulk_tab.add_css_class("bulk-tab");
+			this.bulk_close = new Argus.Controller.Widget.HoldButton() {
+				icon_name = "window-close-symbolic"
+			};
+			this.bulk_close.add_css_class("bulk-close-part");
+			this.bulk_segment = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+				visible = false
+			};
+			this.bulk_segment.add_css_class("bulk-segment");
+			this.bulk_segment.add_css_class("tile-warm");
+			this.bulk_segment.append(this.bulk_tab);
+			this.bulk_segment.append(this.bulk_close);
+			var bulk_slot = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0);
+			bulk_slot.append(this.current.bulk_registration);
+			bulk_slot.append(this.bulk_segment);
+			if (window.is_narrow) {
+				this.current_tab.hexpand = true;
+				bulk_slot.hexpand = true;
+				this.current.bulk_registration.hexpand = true;
+				this.bulk_segment.hexpand = true;
+				this.bulk_tab.hexpand = true;
+			}
+			var switcher = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 				margin_start = 12,
 				margin_end = 12,
 				margin_top = 6,
 				margin_bottom = 4
+			};
+			switcher.append(this.current_tab);
+			switcher.append(bulk_slot);
+			this.current_tab.toggled.connect(() => {
+				if (this.painting_tab || !this.current_tab.active) {
+					return;
+				}
+				this.painting_tab = true;
+				this.bulk_tab.active = false;
+				this.painting_tab = false;
+				this.pages.visible_child_name = "current";
 			});
-			this.append(this.pages);
-			this.notify["bulk-on"].connect(() => {
-				this.current.bulk_registration.visible = !this.bulk_on;
-				this.current.agent_registration.sensitive = !this.bulk_on;
-				this.current.controller_registration.sensitive = !this.bulk_on;
-				this.pending.stop_bulk.visible = this.bulk_on;
-				this.pending.auto_accept.visible = this.bulk_on;
-				if (!this.bulk_on) {
-					this.pending.show_auto(false);
-					var count = this.pending.queue.store.get_n_items();
-					this.pending_stack_page.visible = count > 0;
-					if (count < 1 && this.pages.visible_child_name == "pending") {
-						this.pages.visible_child_name = "current";
+			this.bulk_tab.toggled.connect(() => {
+				if (this.painting_tab) {
+					return;
+				}
+				if (!this.bulk_tab.active) {
+					if (this.bulk_on &&
+						this.pages.visible_child_name == "pending") {
+						this.painting_tab = true;
+						this.bulk_tab.active = true;
+						this.painting_tab = false;
 					}
 					return;
 				}
-				this.pending_stack_page.visible = true;
+				this.painting_tab = true;
+				this.current_tab.active = false;
+				this.painting_tab = false;
 				this.pages.visible_child_name = "pending";
 			});
+			this.pages.notify["visible-child-name"].connect(() => {
+				var on_pending = this.pages.visible_child_name == "pending";
+				this.painting_tab = true;
+				this.current_tab.active = !on_pending;
+				this.bulk_tab.active = on_pending;
+				this.painting_tab = false;
+			});
+			this.bulk_close.short_click.connect(() => {
+				this.pending.stop.begin(false);
+			});
+			this.bulk_close.confirmed.connect(() => {
+				this.pending.stop.begin(true);
+			});
+			this.sync_pending(false);
+			this.pending.queue.store.items_changed.connect(() => {
+				this.sync_pending(true);
+			});
+			this.append(switcher);
+			this.append(this.pages);
+			this.notify["bulk-on"].connect(() => {
+				this.current.agent_registration.sensitive = !this.bulk_on;
+				this.current.controller_registration.sensitive = !this.bulk_on;
+				this.pending.auto_accept.visible = this.bulk_on;
+				var waiting = this.pending.queue.store.get_n_items();
+				this.current.bulk_registration.visible = !this.bulk_on && waiting < 1;
+				this.paint_bulk_segment(waiting);
+				if (this.bulk_on) {
+					this.pending_stack_page.visible = true;
+					this.bulk_segment.visible = true;
+					this.pages.visible_child_name = "pending";
+					if (waiting < 1) {
+						this.pending.queue.show_waiting(false);
+					}
+					return;
+				}
+				this.pending.show_auto(false);
+				this.pending_stack_page.visible = waiting > 0;
+				this.bulk_segment.visible = waiting > 0;
+				if (waiting < 1 && this.pages.visible_child_name == "pending") {
+					this.pages.visible_child_name = "current";
+				}
+			});
+		}
+
+		/**
+		 * Orange while the queue is empty. Red when a row is waiting.
+		 *
+		 * @param waiting rows on the bulk desk
+		 */
+		private void paint_bulk_segment(uint waiting)
+		{
+			this.bulk_segment.remove_css_class("tile-hot");
+			this.bulk_segment.add_css_class("tile-warm");
+			if (waiting > 0) {
+				this.bulk_segment.remove_css_class("tile-warm");
+				this.bulk_segment.add_css_class("tile-hot");
+			}
 		}
 
 		/**
@@ -161,7 +255,9 @@ namespace Argus.Controller.Tab.Register
 			this.queue_size = count;
 			var on_pending = this.pages.visible_child_name == "pending";
 			this.pending_stack_page.visible = count > 0 || this.bulk_on;
-			this.pending_stack_page.needs_attention = count > 0;
+			this.bulk_segment.visible = count > 0 || this.bulk_on;
+			this.current.bulk_registration.visible = count < 1 && !this.bulk_on;
+			this.paint_bulk_segment(count);
 			if (count < 1 && on_pending && !this.bulk_on) {
 				this.pages.visible_child_name = "current";
 			}

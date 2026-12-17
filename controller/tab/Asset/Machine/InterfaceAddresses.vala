@@ -79,9 +79,36 @@ namespace Argus.Controller.Tab.Asset.Machine
 				css_classes = { "machines-filter" },
 				hexpand = true
 			};
-			bar.append(search);
-			bar.append(show_ipv6);
-			this.content.append(bar);
+			if (window.is_narrow) {
+				bar.spacing = 6;
+				var search_toggle = new Gtk.ToggleButton() {
+					icon_name = "system-search-symbolic",
+					tooltip_text = "Search"
+				};
+				var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+					css_classes = { "machines-filter" },
+					hexpand = true,
+					visible = false
+				};
+				search_bar.append(search);
+				search_toggle.toggled.connect(() => {
+					search_bar.visible = search_toggle.active;
+					if (search_toggle.active) {
+						search.grab_focus();
+					}
+				});
+				bar.append(search_toggle);
+				bar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					hexpand = true
+				});
+				bar.append(show_ipv6);
+				this.content.append(bar);
+				this.content.append(search_bar);
+			} else {
+				bar.append(search);
+				bar.append(show_ipv6);
+				this.content.append(bar);
+			}
 			this.content.append(this.overlay);
 		}
 

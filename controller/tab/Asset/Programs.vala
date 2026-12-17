@@ -122,7 +122,7 @@ namespace Argus.Controller.Tab.Asset
 				this.store.load_machines(row.name, row.source);
 			});
 			this.store.machines_loaded.connect((name, rows) => {
-				var grouped = new Gee.HashMap<string, Gee.ArrayList<int32>>();
+				var grouped = new Gee.HashMap<string, Gee.ArrayList<int>>();
 				var total = 0;
 				foreach (var row in rows) {
 					if (row.agent_id < 1) {
@@ -133,11 +133,11 @@ namespace Argus.Controller.Tab.Asset
 						continue;
 					}
 					if (!grouped.has_key(cmd)) {
-						grouped.set(cmd, new Gee.ArrayList<int32>());
+						grouped.set(cmd, new Gee.ArrayList<int>());
 					}
 					var ids = grouped.get(cmd);
-					if (!ids.contains((int32) row.agent_id)) {
-						ids.add((int32) row.agent_id);
+					if (!ids.contains((int) row.agent_id)) {
+						ids.add((int) row.agent_id);
 						total++;
 					}
 				}
@@ -173,47 +173,49 @@ namespace Argus.Controller.Tab.Asset
 				css_classes = { "machines-filter" },
 				hexpand = true
 			};
-#if ANDROID
-			bar.spacing = 6;
-			var search_toggle = new Gtk.ToggleButton() {
-				icon_name = "system-search-symbolic",
-				tooltip_text = "Search"
-			};
-			var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
-				css_classes = { "machines-filter" },
-				hexpand = true,
-				visible = false
-			};
-			search_bar.append(search);
-			search_toggle.toggled.connect(() => {
-				search_bar.visible = search_toggle.active;
-				if (search_toggle.active) {
-					search.grab_focus();
-				}
-			});
-			bar.append(search_toggle);
-			bar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-				hexpand = true
-			});
-			bar.append(filters);
-			bar.append(spread);
-			this.content.append(bar);
-			this.content.append(search_bar);
-#else
-			var save = new Gtk.Button() {
-				icon_name = "document-save-symbolic",
-				tooltip_text = "Save version spreadsheet",
-				halign = Gtk.Align.END
-			};
-			save.clicked.connect(() => {
-				this.export(save);
-			});
-			bar.append(search);
-			bar.append(filters);
-			bar.append(spread);
-			bar.append(save);
-			this.content.append(bar);
+			if (window.is_narrow) {
+				bar.spacing = 6;
+				var search_toggle = new Gtk.ToggleButton() {
+					icon_name = "system-search-symbolic",
+					tooltip_text = "Search"
+				};
+				var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+					css_classes = { "machines-filter" },
+					hexpand = true,
+					visible = false
+				};
+				search_bar.append(search);
+				search_toggle.toggled.connect(() => {
+					search_bar.visible = search_toggle.active;
+					if (search_toggle.active) {
+						search.grab_focus();
+					}
+				});
+				bar.append(search_toggle);
+				bar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					hexpand = true
+				});
+				bar.append(filters);
+				bar.append(spread);
+				this.content.append(bar);
+				this.content.append(search_bar);
+			} else {
+				bar.append(search);
+				bar.append(filters);
+				bar.append(spread);
+#if !ANDROID
+				var save = new Gtk.Button() {
+					icon_name = "document-save-symbolic",
+					tooltip_text = "Save version spreadsheet",
+					halign = Gtk.Align.END
+				};
+				save.clicked.connect(() => {
+					this.export(save);
+				});
+				bar.append(save);
 #endif
+				this.content.append(bar);
+			}
 			var click = new Gtk.GestureClick() {
 				button = Gdk.BUTTON_PRIMARY
 			};
@@ -592,7 +594,7 @@ namespace Argus.Controller.Tab.Asset
 		 * @param name software name
 		 */
 		private signal void delete_all(
-			Gee.HashMap<string, Gee.ArrayList<int32>> commands,
+			Gee.HashMap<string, Gee.ArrayList<int>> commands,
 			string name);
 
 		/**
@@ -609,7 +611,7 @@ namespace Argus.Controller.Tab.Asset
 		private void on_delete_all(
 			string heading,
 			string body,
-			Gee.HashMap<string, Gee.ArrayList<int32>> commands,
+			Gee.HashMap<string, Gee.ArrayList<int>> commands,
 			string name)
 		{
 			var confirm = new Adw.AlertDialog(heading, body);

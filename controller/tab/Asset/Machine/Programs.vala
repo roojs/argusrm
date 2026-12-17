@@ -109,8 +109,8 @@ namespace Argus.Controller.Tab.Asset.Machine
 						"No uninstall command found for " + row.name));
 					return;
 				}
-				var ids = new Gee.ArrayList<int32>();
-				ids.add((int32) row.agent_id);
+				var ids = new Gee.ArrayList<int>();
+				ids.add((int) row.agent_id);
 				task_store.run_command("Uninstall " + row.name, cmd, ids);
 			});
 			var search = new Gtk.SearchEntry() {
@@ -134,12 +134,39 @@ namespace Argus.Controller.Tab.Asset.Machine
 				css_classes = { "machines-filter" },
 				hexpand = true
 			};
-			bar.append(search);
-			bar.append(this.filter.menu());
+			if (window.is_narrow) {
+				bar.spacing = 6;
+				var search_toggle = new Gtk.ToggleButton() {
+					icon_name = "system-search-symbolic",
+					tooltip_text = "Search"
+				};
+				var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+					css_classes = { "machines-filter" },
+					hexpand = true,
+					visible = false
+				};
+				search_bar.append(search);
+				search_toggle.toggled.connect(() => {
+					search_bar.visible = search_toggle.active;
+					if (search_toggle.active) {
+						search.grab_focus();
+					}
+				});
+				bar.append(search_toggle);
+				bar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					hexpand = true
+				});
+				bar.append(this.filter.menu());
+				this.content.append(bar);
+				this.content.append(search_bar);
+			} else {
+				bar.append(search);
+				bar.append(this.filter.menu());
 #if !ANDROID
-			bar.append(save);
+				bar.append(save);
 #endif
-			this.content.append(bar);
+				this.content.append(bar);
+			}
 			this.content.append(this.overlay);
 			this.categories = new Argus.Controller.Widget.CategoryBar(
 				this.window,

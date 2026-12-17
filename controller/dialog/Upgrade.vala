@@ -403,14 +403,14 @@ namespace Argus.Controller.Dialog
 				this.upgrade.sensitive = upgrade_picked;
 			});
 			this.update.clicked.connect(() => {
-				var ids = new Gee.ArrayList<int32>();
+				var ids = new Gee.ArrayList<int>();
 				var total = this.rows.get_n_items();
 				for (var i = (uint) 0; i < total; i++) {
 					var row = (Argus.Controller.Dialog.UpgradeTarget) this.rows.get_item(i);
 					if (!row.picked || row.kind != this.filter.kind) {
 						continue;
 					}
-					ids.add((int32) row.agent_id);
+					ids.add((int) row.agent_id);
 					row.picked = false;
 				}
 				if (this.filter.kind == "deb") {
@@ -422,14 +422,14 @@ namespace Argus.Controller.Dialog
 				}
 			});
 			this.upgrade.clicked.connect(() => {
-				var ids = new Gee.ArrayList<int32>();
+				var ids = new Gee.ArrayList<int>();
 				var total = this.rows.get_n_items();
 				for (var i = (uint) 0; i < total; i++) {
 					var row = (Argus.Controller.Dialog.UpgradeTarget) this.rows.get_item(i);
 					if (!row.picked || !row.needs_upgrade || row.kind != this.filter.kind) {
 						continue;
 					}
-					ids.add((int32) row.agent_id);
+					ids.add((int) row.agent_id);
 					row.picked = false;
 				}
 				if (this.filter.kind == "deb") {

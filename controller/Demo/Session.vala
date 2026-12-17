@@ -28,6 +28,16 @@ namespace Argus.Controller.Demo
 		 * Demo database. Set by {@link Setup}.
 		 */
 		public SQ.Database database { get; private set; }
+		/**
+		 * Bulk registration is open in this sample company.
+		 *
+		 * Start bulk registration sets it. Closing clears it.
+		 */
+		private bool bulk_open = false;
+		/**
+		 * Auto accept while that desk is open.
+		 */
+		private bool bulk_auto = false;
 
 		/**
 		 * @param database the demo database
@@ -241,10 +251,85 @@ namespace Argus.Controller.Demo
 					return rows.offering_dns();
 
 				case "Offering.is_bulk_open":
-					return rows.offering_bulk();
+					return new OLLMrpc.Response() {
+						msg = "ok",
+						retval = OLLMrpc.val("b", this.bulk_open)
+					};
+
+				case "Offering.is_auto_accept":
+					return new OLLMrpc.Response() {
+						msg = "ok",
+						retval = OLLMrpc.val("b", this.bulk_auto)
+					};
 
 				case "Offering.open":
-					return rows.offering_open();
+					if (!request.args.get(0).get_boolean()) {
+						return rows.offering_open();
+					}
+					this.bulk_open = true;
+					this.bulk_auto = false;
+					GLib.Timeout.add(200, () => {
+						if (!this.bulk_open) {
+							return false;
+						}
+						var action = "pending";
+						if (this.bulk_auto) {
+							action = "completing";
+						}
+						this.notification(new OLLMrpc.Notification() {
+							method = "event.pair",
+							action = action,
+							args = OLLMrpc.args("isssb", 11, "192.0.2.21",
+								"npb-cafe",
+								"dd11dd11dd11dd11dd11dd11dd11dd11dd11dd11dd11dd11dd11dd11dd11dd11",
+								false)
+						});
+						return false;
+					});
+					GLib.Timeout.add(600, () => {
+						if (!this.bulk_open) {
+							return false;
+						}
+						var action = "pending";
+						if (this.bulk_auto) {
+							action = "completing";
+						}
+						this.notification(new OLLMrpc.Notification() {
+							method = "event.pair",
+							action = action,
+							args = OLLMrpc.args("isssb", 12, "192.0.2.22",
+								"npb-workshop",
+								"ee22ee22ee22ee22ee22ee22ee22ee22ee22ee22ee22ee22ee22ee22ee22ee22",
+								false)
+						});
+						return false;
+					});
+					return new OLLMrpc.Response() {
+						msg = "ok",
+						retval = OLLMrpc.val("as", new string[] {
+							"demo-pair",
+							Argus.REGISTER_PORT.to_string(),
+							"192.0.2.10",
+							"0"
+						})
+					};
+
+				case "Offering.auto_accept":
+					if (!this.bulk_open) {
+						return new OLLMrpc.Response() {
+							error = new OLLMrpc.Error.INVALID_REQUEST("bulk registration is not open")
+						};
+					}
+					this.bulk_auto = request.args.get(0).get_boolean();
+					this.notification(new OLLMrpc.Notification() {
+						method = "event.pair",
+						action = "auto",
+						args = OLLMrpc.args("b", this.bulk_auto)
+					});
+					return new OLLMrpc.Response() {
+						msg = "ok",
+						retval = OLLMrpc.val("b", this.bulk_auto)
+					};
 
 				case "Offering.accept":
 					return rows.none();
@@ -253,6 +338,10 @@ namespace Argus.Controller.Demo
 					return rows.none();
 
 				case "Offering.close":
+					if (request.args.get(0).get_boolean()) {
+						this.bulk_open = false;
+						this.bulk_auto = false;
+					}
 					return rows.none();
 
 				case "Relay.start":

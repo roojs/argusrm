@@ -217,7 +217,7 @@ namespace Argus.Controller.Store
 			string platform,
 			string app,
 			string action,
-			Gee.ArrayList<int32> agent_ids,
+			Gee.ArrayList<int> agent_ids,
 			string[] args = {}
 		) {
 			if (agent_ids.size < 1) {
@@ -252,12 +252,7 @@ namespace Argus.Controller.Store
 				}
 				var script = scripts.get(0);
 				var now = new GLib.DateTime.now_utc().to_unix();
-				int[] ids = new int[agent_ids.size];
-				var n = 0;
-				foreach (var id in agent_ids) {
-					ids[n] = id;
-					n++;
-				}
+				var ids = agent_ids.to_array();
 				var stored = "";
 				if (args.length > 0) {
 					stored = new GLib.Variant.strv(args).print(false);
@@ -283,18 +278,13 @@ namespace Argus.Controller.Store
 		public void run_command(
 			string name,
 			string command,
-			Gee.ArrayList<int32> agent_ids
+			Gee.ArrayList<int> agent_ids
 		) {
 			if (command.strip() == "" || agent_ids.size < 1) {
 				return;
 			}
 			var now = new GLib.DateTime.now_utc().to_unix();
-			int[] ids = new int[agent_ids.size];
-			var n = 0;
-			foreach (var id in agent_ids) {
-				ids[n] = id;
-				n++;
-			}
+			var ids = agent_ids.to_array();
 			var task = new Argus.Shared.SQT.Task() {
 				name = name,
 				is_script = false,
@@ -321,7 +311,11 @@ namespace Argus.Controller.Store
 			int[] ids
 		) throws GLib.Error {
 			var count = ids.length;
-			task.peer = this.app.server_response;
+			task.peer = new OLLMrpc.Daemon();
+			var live = this.app.rpc as Argus.Controller.Session;
+			if (live != null) {
+				task.peer = live.greeted;
+			}
 			var request = new OLLMrpc.Request();
 			request.method = "Task.submit";
 			request.args = OLLMrpc.args("oaib", task, ids, count, false);

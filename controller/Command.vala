@@ -66,7 +66,7 @@ namespace Argus.Controller
 		public void run()
 		{
 			var id = (int64) 0;
-			if (!int64.try_parse(Application.agent, out id) || id < 1 || id > int32.MAX) {
+			if (!int64.try_parse(Application.agent, out id) || id < 1 || id > int.MAX) {
 				this.fail("command needs an agent id");
 				return;
 			}

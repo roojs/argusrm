@@ -266,12 +266,7 @@ namespace Argus.Controller.Store
 			this.submitting = true;
 			var now = new GLib.DateTime.now_utc().to_unix();
 			var command = "/S";
-			int[] ids = new int[agent_ids.size];
-			var n = 0;
-			foreach (var id in agent_ids) {
-				ids[n] = id;
-				n++;
-			}
+			var ids = agent_ids.to_array();
 			var task = new Argus.Shared.SQT.Task() {
 				name = product.name + " " + product.version,
 				is_script = false,

@@ -96,7 +96,7 @@ namespace Argus.Controller.Dialog
 				css_classes = { "dim-label" }
 			};
 			body.append(this.note);
-			this.queue = new Argus.Controller.Tab.Pairing();
+			this.queue = new Argus.Controller.Tab.Pairing(this.window);
 			var reject = new Gtk.Button.with_label("Reject") {
 				halign = Gtk.Align.START
 			};

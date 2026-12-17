@@ -68,6 +68,9 @@ if host_machine.system() == 'android'
 		'--pkg', 'gioopenssl',
 	]
 	controller_c_args += ['-I' + meson.current_source_dir() / 'android']
+	controller_c_args += [
+		'-I' + meson.project_source_root() / 'shared' / 'android',
+	]
 else
 	controller_vala_args += ['--pkg', 'gee-0.8']
 endif
@@ -100,6 +103,7 @@ sources = files(
 	'About.vala',
 	'Command.vala',
 	'dialog/Bootstrap.vala',
+	'Session.vala',
 	'dialog/Pairing.vala',
 	'dialog/Repository.vala',
 	'dialog/Upload.vala',

@@ -1013,7 +1013,7 @@ namespace Argus.Controller.Dialog
 			}
 			this.show_connecting(this.connect_progress_label(
 				"Opening " + host + "…"));
-			var rpc = new OLLMrpc.Client.TlsSession(
+			var rpc = new Argus.Controller.Session(
 				"tcp://" + host + ":" + server.port.to_string()) {
 				live_handles = true,
 				call_timeout_seconds = 5,
@@ -1067,28 +1067,14 @@ namespace Argus.Controller.Dialog
 				var app = this.app;
 				var replace = app.running_window;
 				if (replace) {
+					var old = app.rpc as Argus.Controller.Session;
+					if (old != null) {
+						old.watching = false;
+					}
 					app.rpc.disconnect();
 				}
 				/* The agent page connects notifications while the window is built. */
 				app.rpc = rpc;
-				/* connect() does not return the hello reply. */
-				rpc.call.begin(new OLLMrpc.Request() {
-					method = "RPC-Daemon.hello",
-					args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
-				}, (obj, res) => {
-					try {
-						var response = rpc.call.end(res);
-						if (response.error != null) {
-							return;
-						}
-						if (!response.retval.holds(typeof(OLLMrpc.Daemon))) {
-							return;
-						}
-						app.server_response = (OLLMrpc.Daemon) response.retval.get_object();
-					} catch (GLib.Error e) {
-						GLib.warning("%s", e.message);
-					}
-				});
 #if ANDROID
 				app.running_window = true;
 				app.window.open(server, host);

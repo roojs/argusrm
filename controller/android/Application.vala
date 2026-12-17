@@ -39,10 +39,6 @@ namespace Argus.Controller
 		public static string agent = "";
 		public static string command = "";
 		public OLLMrpc.Client.SocketSession rpc { get; set; }
-		/**
-		 * Server response from the last hello.
-		 */
-		public OLLMrpc.Daemon server_response { get; set; default = new OLLMrpc.Daemon(); }
 
 		/**
 		 * Local ''server.sqlite'' for this process.

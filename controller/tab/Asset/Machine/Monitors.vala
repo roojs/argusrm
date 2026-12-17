@@ -108,42 +108,42 @@ namespace Argus.Controller.Tab.Asset.Machine
 				margin_top = 8,
 				margin_bottom = 4
 			};
-#if ANDROID
-			filter_bar.spacing = 6;
-			filter_bar.margin_start = 0;
-			filter_bar.margin_end = 0;
-			filter_bar.margin_top = 0;
-			filter_bar.margin_bottom = 0;
-			var search_toggle = new Gtk.ToggleButton() {
-				icon_name = "system-search-symbolic",
-				tooltip_text = "Search"
-			};
-			var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
-				css_classes = { "machines-filter" },
-				hexpand = true,
-				visible = false
-			};
-			search_bar.append(search);
-			search_toggle.toggled.connect(() => {
-				search_bar.visible = search_toggle.active;
-				if (search_toggle.active) {
-					search.grab_focus();
-				}
-			});
-			filter_bar.append(search_toggle);
-			filter_bar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-				hexpand = true
-			});
-			filter_bar.append(enable_all);
-			filter_bar.append(disable_all);
-			this.content.append(filter_bar);
-			this.content.append(search_bar);
-#else
-			filter_bar.append(search);
-			filter_bar.append(enable_all);
-			filter_bar.append(disable_all);
-			this.content.append(filter_bar);
-#endif
+			if (window.is_narrow) {
+				filter_bar.spacing = 6;
+				filter_bar.margin_start = 0;
+				filter_bar.margin_end = 0;
+				filter_bar.margin_top = 0;
+				filter_bar.margin_bottom = 0;
+				var search_toggle = new Gtk.ToggleButton() {
+					icon_name = "system-search-symbolic",
+					tooltip_text = "Search"
+				};
+				var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+					css_classes = { "machines-filter" },
+					hexpand = true,
+					visible = false
+				};
+				search_bar.append(search);
+				search_toggle.toggled.connect(() => {
+					search_bar.visible = search_toggle.active;
+					if (search_toggle.active) {
+						search.grab_focus();
+					}
+				});
+				filter_bar.append(search_toggle);
+				filter_bar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					hexpand = true
+				});
+				filter_bar.append(enable_all);
+				filter_bar.append(disable_all);
+				this.content.append(filter_bar);
+				this.content.append(search_bar);
+			} else {
+				filter_bar.append(search);
+				filter_bar.append(enable_all);
+				filter_bar.append(disable_all);
+				this.content.append(filter_bar);
+			}
 			this.content.append(this.overlay);
 			this.action_confirmed.connect((row) => {
 				var check = (Argus.Shared.SQT.MonitorState) row;

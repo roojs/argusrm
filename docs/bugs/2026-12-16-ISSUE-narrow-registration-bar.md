@@ -1,10 +1,10 @@
 # The registration bar is crowded, and Stop is its own button
 
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
-- 💩 Approve **Proposed fix** before product code. The pictures are the layout.
+- ✔️ **Proposed fix** applied. The pictures are the layout.
 
 ### User reported
 
@@ -27,6 +27,11 @@
 - 🔷 The Stop registration button is deleted.
 - 🔷 On a narrow window, Auto accept and Select all are one row.
 - 🔷 While Auto accept is on, hide Reject, Accept, Search, and Select all.
+- 🔷 The top bar is a fifty-fifty split. Current on one side. Start bulk registration, or Bulk Registration and the X, on the other.
+- 🔷 The add buttons are right aligned on the next row.
+- 🔷 The agents list follows the Android search. A search button, not a search bar on that row. The button shows the search line.
+- 🔷 The window is larger than the screen, so the page cannot be used.
+- 🔷 Start bulk registration on the demo company should pretend to be doing something.
 
 ### Success scenario
 
@@ -251,9 +256,22 @@ The hold rule stays later, so a hold is still red.
 #### Replace with
 
 ```vala
+		private Argus.Controller.Window window;
 		public Gtk.SearchEntry search;
 		public Gtk.Button select_all;
 		public Gtk.Box tools;
+```
+
+#### Remove
+
+```vala
+	 * var list = new Argus.Controller.Tab.Pairing();
+```
+
+#### Replace with
+
+```vala
+	 * var list = new Argus.Controller.Tab.Pairing(window);
 ```
 
 #### Remove
@@ -263,6 +281,8 @@ The hold rule stays later, so a hold is still red.
 		 * Empty list with the search bar.
 		 */
 		public Pairing()
+		{
+			Object(orientation: Gtk.Orientation.VERTICAL, spacing: 12);
 ```
 
 #### Replace with
@@ -271,9 +291,12 @@ The hold rule stays later, so a hold is still red.
 		/**
 		 * Empty list with the search bar.
 		 *
-		 * @param narrow true when Search stays off the bar
+		 * @param window the controller window this page belongs to
 		 */
-		public Pairing(bool narrow = false)
+		public Pairing(Argus.Controller.Window window)
+		{
+			Object(orientation: Gtk.Orientation.VERTICAL, spacing: 12);
+			this.window = window;
 ```
 
 #### Remove
@@ -291,7 +314,7 @@ The hold rule stays later, so a hold is still red.
 			this.tools = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 				hexpand = true
 			};
-			if (narrow) {
+			if (this.window.is_narrow) {
 				this.select_all.hexpand = true;
 			} else {
 				this.tools.append(this.search);
@@ -311,7 +334,7 @@ The hold rule stays later, so a hold is still red.
 #### Replace with
 
 ```vala
-			this.queue = new Argus.Controller.Tab.Pairing(window.is_narrow);
+			this.queue = new Argus.Controller.Tab.Pairing(this.window);
 ```
 
 ##### `controller/tab/Register/Pending.vala`
@@ -456,7 +479,7 @@ The hold rule stays later, so a hold is still red.
 #### Replace with
 
 ```vala
-			this.queue = new Argus.Controller.Tab.Pairing(window.is_narrow);
+			this.queue = new Argus.Controller.Tab.Pairing(this.window);
 			this.queue.margin_top = 0;
 			this.reject = new Gtk.Button.with_label("Reject");
 			this.accept = new Gtk.Button.with_label("Accept") {
@@ -506,52 +529,37 @@ The hold rule stays later, so a hold is still red.
 				if (this.painting_auto) {
 					return;
 				}
-				this.apply_bar();
 				this.on_auto_accept.begin(this.auto_accept.active);
+			});
+			this.auto_accept.notify.connect((pspec) => {
+				if (pspec.name != "visible" && pspec.name != "active") {
+					return;
+				}
+				var show = !this.auto_accept.visible || !this.auto_accept.active;
+				this.reject.visible = show;
+				this.accept.visible = show;
+				this.manual.visible = show;
+				this.queue.search.visible = show && !this.window.is_narrow;
+				this.queue.select_all.visible = show;
+				this.queue.tools.visible = show && !this.window.is_narrow;
 			});
 			this.append(bar);
 			this.append(this.toasts);
-			this.apply_bar();
 ```
 
-#### Remove
-
-```vala
-			this.window.dashboard.bulk_label.label =
-				"Bulk registration active";
-			if (on) {
-				this.window.dashboard.bulk_label.label =
-					"Bulk registration open (auto accept on)";
-			}
-		}
-```
-
-#### Replace with
-
-```vala
-			this.window.dashboard.bulk_label.label =
-				"Bulk registration active";
-			if (on) {
-				this.window.dashboard.bulk_label.label =
-					"Bulk registration open (auto accept on)";
-			}
-			this.apply_bar();
-		}
-```
-
-#### Add — `stop` and `apply_bar` after `show_auto`
+#### Add — `stop` after `show_auto`
 
 ```vala
 		/**
 		 * Close bulk registration.
 		 *
 		 * A waiting row ignores a click. Holding closes.
-		 * An empty queue closes on a click. The call is
+		 * An empty queue closes on a click. Yields
 		 * ''Offering.close''.
 		 *
 		 * @param held true when the X was held
 		 */
-		public void stop(bool held)
+		public async void stop(bool held)
 		{
 			if (this.queue.store.get_n_items() > 0 && !held) {
 				this.toasts.add_toast(new Adw.Toast(
@@ -564,45 +572,25 @@ The hold rule stays later, so a hold is still red.
 					"The server connection is not open."));
 				return;
 			}
-			rpc.call.begin(new OLLMrpc.Request() {
-				method = "Offering.close",
-				args = OLLMrpc.args("b", true)
-			}, (obj, res) => {
-				OLLMrpc.Response response;
-				try {
-					response = rpc.call.end(res);
-				} catch (GLib.Error e) {
-					this.toasts.add_toast(new Adw.Toast(e.message));
-					return;
-				}
-				if (response.error != null) {
-					this.toasts.add_toast(new Adw.Toast(response.error.message));
-					return;
-				}
-				this.window.registration_relay.stop();
-				this.queue.store.completion.clear();
-				this.queue.clear();
-				this.window.bulk_stamp++;
-				this.window.register_page.bulk_on = false;
-			});
-		}
-
-		/**
-		 * Show or hide Reject, Accept, Search, and Select all.
-		 *
-		 * Hidden while Auto accept is ticked and bulk
-		 * registration is open. Search stays off a narrow
-		 * window. The queue stays.
-		 */
-		public void apply_bar()
-		{
-			var show = !this.auto_accept.visible || !this.auto_accept.active;
-			this.reject.visible = show;
-			this.accept.visible = show;
-			this.manual.visible = show;
-			this.queue.search.visible = show && !this.window.is_narrow;
-			this.queue.select_all.visible = show;
-			this.queue.tools.visible = show && !this.window.is_narrow;
+			var ask = new OLLMrpc.Request();
+			ask.method = "Offering.close";
+			ask.args = OLLMrpc.args("b", true);
+			OLLMrpc.Response response;
+			try {
+				response = yield rpc.call(ask);
+			} catch (GLib.Error e) {
+				this.toasts.add_toast(new Adw.Toast(e.message));
+				return;
+			}
+			if (response.error != null) {
+				this.toasts.add_toast(new Adw.Toast(response.error.message));
+				return;
+			}
+			this.window.registration_relay.stop();
+			this.queue.store.completion.clear();
+			this.queue.clear();
+			this.window.bulk_stamp++;
+			this.window.register_page.bulk_on = false;
 		}
 ```
 
@@ -747,10 +735,10 @@ The hold rule stays later, so a hold is still red.
 				this.painting_tab = false;
 			});
 			this.bulk_close.short_click.connect(() => {
-				this.pending.stop(false);
+				this.pending.stop.begin(false);
 			});
 			this.bulk_close.confirmed.connect(() => {
-				this.pending.stop(true);
+				this.pending.stop.begin(true);
 			});
 			this.sync_pending(false);
 			this.pending.queue.store.items_changed.connect(() => {
@@ -764,21 +752,25 @@ The hold rule stays later, so a hold is still red.
 				this.current.controller_registration.sensitive = !this.bulk_on;
 				this.bulk_close.visible = this.bulk_on;
 				this.pending.auto_accept.visible = this.bulk_on;
-				this.paint_close();
-				if (!this.bulk_on) {
-					this.pending.show_auto(false);
-					var count = this.pending.queue.store.get_n_items();
-					this.pending_stack_page.visible = count > 0;
-					this.bulk_row.visible = count > 0;
-					if (count < 1 && this.pages.visible_child_name == "pending") {
-						this.pages.visible_child_name = "current";
-					}
+				var waiting = this.pending.queue.store.get_n_items();
+				this.bulk_close.remove_css_class("tile-hot");
+				this.bulk_close.add_css_class("tile-warm");
+				if (waiting > 0) {
+					this.bulk_close.remove_css_class("tile-warm");
+					this.bulk_close.add_css_class("tile-hot");
+				}
+				if (this.bulk_on) {
+					this.pending_stack_page.visible = true;
+					this.bulk_row.visible = true;
+					this.pages.visible_child_name = "pending";
 					return;
 				}
-				this.pending_stack_page.visible = true;
-				this.bulk_row.visible = true;
-				this.pages.visible_child_name = "pending";
-				this.pending.apply_bar();
+				this.pending.show_auto(false);
+				this.pending_stack_page.visible = waiting > 0;
+				this.bulk_row.visible = waiting > 0;
+				if (waiting < 1 && this.pages.visible_child_name == "pending") {
+					this.pages.visible_child_name = "current";
+				}
 			});
 ```
 
@@ -818,27 +810,12 @@ The titled page name stays Pending in `add_titled_with_icon`. The visible title 
 ```vala
 			this.pending_stack_page.visible = count > 0 || this.bulk_on;
 			this.bulk_row.visible = count > 0 || this.bulk_on;
-			this.paint_close();
-```
-
-#### Add — `paint_close` after `sync_pending`
-
-```vala
-		/**
-		 * Colour the X from the queue size.
-		 *
-		 * Orange while the queue is empty. Red when it has a row.
-		 */
-		private void paint_close()
-		{
-			this.bulk_close.remove_css_class("tile-warm");
 			this.bulk_close.remove_css_class("tile-hot");
-			if (this.pending.queue.store.get_n_items() > 0) {
-				this.bulk_close.add_css_class("tile-hot");
-				return;
-			}
 			this.bulk_close.add_css_class("tile-warm");
-		}
+			if (count > 0) {
+				this.bulk_close.remove_css_class("tile-warm");
+				this.bulk_close.add_css_class("tile-hot");
+			}
 ```
 
 ##### `controller/tab/Dashboard.vala`
@@ -855,6 +832,20 @@ The titled page name stays Pending in `add_titled_with_icon`. The visible title 
 ```vala
 	 * other places. While bulk registration is open, a square
 	 * sits first and names how many machines are waiting
+```
+
+#### Remove
+
+```vala
+		 * The window copies the pending queue size here when
+		 * that queue changes and when bulk registration opens.
+```
+
+#### Replace with
+
+```vala
+		 * This page copies the pending queue size here when
+		 * that queue changes and when bulk registration opens.
 ```
 
 #### Add — field after `bulk_child`
@@ -895,22 +886,45 @@ The titled page name stays Pending in `add_titled_with_icon`. The visible title 
 				this.window.register_page.focus_pending();
 			});
 			flow.append(this.bulk_tile);
+			GLib.Idle.add(this.watch_bulk);
 ```
 
-#### Add — `paint_bulk` after the constructor
+#### Add — `watch_bulk` before `fill`
+
+The dashboard is built before the registration page. The idle runs after that page exists.
 
 ```vala
 		/**
-		 * Colour the bulk square from the waiting count.
+		 * Connect the bulk square to the registration page.
 		 *
-		 * Orange when the label is 0. Red otherwise.
+		 * This page is built first. The idle runs after
+		 * that page exists.
+		 *
+		 * @return false so the idle runs once
 		 */
-		public void paint_bulk()
+		private bool watch_bulk()
 		{
-			this.bulk_tile.css_classes = { "dashboard-tile", "tile-warm" };
-			if (this.bulk_count.label != "0") {
-				this.bulk_tile.css_classes = { "dashboard-tile", "tile-hot" };
-			}
+			this.window.register_page.notify["bulk-on"].connect(() => {
+				this.bulk_child.visible = this.window.register_page.bulk_on;
+				var waiting =
+					this.window.register_page.pending.queue.store.get_n_items();
+				this.bulk_count.label = waiting.to_string();
+				this.bulk_label.label = "Bulk registration active";
+				this.bulk_tile.css_classes = { "dashboard-tile", "tile-warm" };
+				if (waiting > 0) {
+					this.bulk_tile.css_classes = { "dashboard-tile", "tile-hot" };
+				}
+			});
+			this.window.register_page.pending.queue.store.items_changed.connect(() => {
+				var waiting =
+					this.window.register_page.pending.queue.store.get_n_items();
+				this.bulk_count.label = waiting.to_string();
+				this.bulk_tile.css_classes = { "dashboard-tile", "tile-warm" };
+				if (waiting > 0) {
+					this.bulk_tile.css_classes = { "dashboard-tile", "tile-hot" };
+				}
+			});
+			return false;
 		}
 ```
 
@@ -931,44 +945,6 @@ The titled page name stays Pending in `add_titled_with_icon`. The visible title 
 			});
 ```
 
-#### Replace with
-
-```vala
-			this.register_page.notify["bulk-on"].connect(() => {
-				this.dashboard.bulk_child.visible = this.register_page.bulk_on;
-				this.dashboard.bulk_count.label =
-					this.register_page.pending.queue.store.get_n_items().to_string();
-				this.dashboard.bulk_label.label = "Bulk registration active";
-				this.dashboard.paint_bulk();
-			});
-			this.register_page.pending.queue.store.items_changed.connect(() => {
-				this.dashboard.bulk_count.label =
-					this.register_page.pending.queue.store.get_n_items().to_string();
-				this.dashboard.paint_bulk();
-			});
-```
-
-##### `controller/android/Window.vala`
-
-#### Add — after `pending_opened` is connected
-
-The desktop window already copies the queue size. This window does not.
-
-```vala
-			this.register_page.notify["bulk-on"].connect(() => {
-				this.dashboard.bulk_child.visible = this.register_page.bulk_on;
-				this.dashboard.bulk_count.label =
-					this.register_page.pending.queue.store.get_n_items().to_string();
-				this.dashboard.bulk_label.label = "Bulk registration active";
-				this.dashboard.paint_bulk();
-			});
-			this.register_page.pending.queue.store.items_changed.connect(() => {
-				this.dashboard.bulk_count.label =
-					this.register_page.pending.queue.store.get_n_items().to_string();
-				this.dashboard.paint_bulk();
-			});
-```
-
 ### LLM
 
 - ℹ️ Stop bulk registration is the labelled button in [`controller/tab/Register/Pending.vala`](../../controller/tab/Register/Pending.vala). The user deleted that control. Close moves to the X.
@@ -978,4 +954,6 @@ The desktop window already copies the queue size. This window does not.
 - ℹ️ The gap above Search is the bar `margin_bottom` of 12 plus the tick list `margin_top` of 16.
 - ℹ️ On a narrow window, Select all is packed into the Auto accept bar while that tick is off. It does not get a row of its own.
 - ℹ️ Auto accept on hides Reject, Accept, Search, and Select all. It does not hide the queue or the X. The six-digit dialog has no Auto accept tick, so its buttons stay.
-- 🚫 Do not apply either phase until the pictures are approved.
+- ✔️ 2026-12-17: Proposed fix applied. `packaging/android/build-apk.sh` built `app-arm64-v8a-debug.apk` 0.1.154. `adb -s emulator-5554 install -r` succeeded and `org.gtk.android.ToplevelActivity` started. The desktop `build/.ninja_log` is owned by root, so that tree was not rebuilt.
+- ℹ️ 2026-12-17: The always-visible search line on Current was the wrong reading. A narrow window now uses the same search button as the other Android lists. The line stays hidden until that button is on.
+- ℹ️ 2026-12-17: The demo `Offering.open` for bulk registration returns ok and then sends two `event.pair` rows, `npb-cafe` then `npb-workshop`. The six-digit window still gets the bind failure.

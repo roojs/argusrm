@@ -132,8 +132,7 @@ namespace Argus.Controller
 		private GLib.SimpleAction deregister_action;
 		private Dialog.Pairing pairing_dialog;
 		private Gtk.Label title_label;
-		private uint connection_check_id = 0;
-		private bool reconnecting = false;
+		private Argus.Controller.Session session;
 		private bool was_connected = true;
 		/**
 		 * Drops a late ''Offering.is_bulk_open'' reply.
@@ -145,7 +144,6 @@ namespace Argus.Controller
 		private bool told_offline = false;
 		private bool told_wait = false;
 		private bool closed = false;
-		private int64 next_reconnect = 0;
 
 		/**
 		 * Create the window for one server.
@@ -262,15 +260,10 @@ namespace Argus.Controller
 			var repository = new Tab.Repository(this);
 			this.dashboard = new Tab.Dashboard(this);
 			this.dashboard.reconnect.clicked.connect(() => {
-				if (this.reconnecting || this.app.rpc == null
-					|| this.app.rpc.connected) {
+				if (this.session == null) {
 					return;
 				}
-				this.next_reconnect = 0;
-				this.was_connected = true;
-				this.dashboard.reconnect.sensitive = false;
-				this.dashboard.reconnect.label = "Reconnecting...";
-				this.title_label.label = "Reconnecting...";
+				this.session.attempt.begin();
 			});
 			for (var i = 0; i < tabs.keys.length; i++) {
 				var key = tabs.keys[i];
@@ -317,16 +310,6 @@ namespace Argus.Controller
 				this.tabs.select_registration();
 				this.register_page.focus_pending();
 			});
-			this.register_page.notify["bulk-on"].connect(() => {
-				this.dashboard.bulk_child.visible = this.register_page.bulk_on;
-				this.dashboard.bulk_count.label =
-					this.register_page.pending.queue.store.get_n_items().to_string();
-				this.dashboard.bulk_label.label = "Bulk registration active";
-			});
-			this.register_page.pending.queue.store.items_changed.connect(() => {
-				this.dashboard.bulk_count.label =
-					this.register_page.pending.queue.store.get_n_items().to_string();
-			});
 			this.rdp = new Tab.Rdp(this);
 			pages.add_named(this.rdp, "rdp");
 			var sidebar_page = new Adw.NavigationPage(sidebar_bar, "Argus RM Controller");
@@ -338,7 +321,7 @@ namespace Argus.Controller
 				this.content_title_label.label = "Argus RM Controller - " + title;
 				content_page.title = this.content_title_label.label;
 				if (key == "registration") {
-					this.check_bulk_open();
+					this.check_bulk_open.begin();
 				}
 			});
 			pages.visible_child_name = tabs.keys[0];
@@ -353,9 +336,9 @@ namespace Argus.Controller
 			this.content = split;
 			this.close_request.connect(() => {
 				this.closed = true;
-				if (this.connection_check_id != 0) {
-					GLib.Source.remove(this.connection_check_id);
-					this.connection_check_id = 0;
+				if (this.session != null) {
+					this.session.state.disconnect(this.show_link);
+					this.session.watching = false;
 				}
 				if (this.leaving) {
 					return false;
@@ -363,7 +346,13 @@ namespace Argus.Controller
 				this.app.quit();
 				return false;
 			});
-			this.connection_check_id = GLib.Timeout.add_seconds(1, this.check_connection);
+			var session = this.app.rpc as Argus.Controller.Session;
+			if (session != null) {
+				this.session = session;
+				session.state.connect(this.show_link);
+				session.pause = 30;
+				session.watching = true;
+			}
 			this.app.rpc.notification.connect((notification) => {
 				if (notification.method != "event.osquery") {
 					return;
@@ -375,194 +364,135 @@ namespace Argus.Controller
 					notification.action,
 					notification.args.get(0).get_int());
 			});
-			this.check_bulk_open();
+			this.check_bulk_open.begin();
 		}
 
 		/**
 		 * Ask ''Offering.is_bulk_open'' and store the answer here.
 		 *
-		 * {@link Tab.Register.Agent.bulk_on} follows that reply. A true
-		 * reply then asks ''Offering.is_auto_accept'' and copies that
-		 * onto the tick. A failed call leaves the flag unchanged. A
-		 * newer ask, or a local open or stop, drops a late reply.
+		 * Yields that call. {@link Tab.Register.Agent.bulk_on} follows
+		 * the reply. A true reply then yields ''Offering.is_auto_accept''
+		 * and copies that onto the tick. A failed call leaves the flag
+		 * unchanged. A newer ask, or a local open or stop, drops a late
+		 * reply.
 		 */
-		private void check_bulk_open()
+		private async void check_bulk_open()
 		{
 			if (this.closed || !this.app.rpc.connected) {
 				return;
 			}
 			this.bulk_stamp++;
 			var asked = this.bulk_stamp;
-			this.app.rpc.call.begin(new OLLMrpc.Request() {
-				method = "Offering.is_bulk_open"
-			}, (obj, res) => {
-				if (this.closed || asked != this.bulk_stamp) {
-					return;
-				}
-				OLLMrpc.Response opened;
-				try {
-					opened = this.app.rpc.call.end(res);
-				} catch (GLib.Error e) {
-					GLib.warning("%s", e.message);
-					return;
-				}
-				if (this.closed || asked != this.bulk_stamp) {
-					return;
-				}
-				if (opened.error != null) {
-					GLib.warning("%s", opened.error.message);
-					return;
-				}
-				var open_desk = opened.retval.get_boolean();
-				this.register_page.bulk_on = open_desk;
-				if (!open_desk) {
-					return;
-				}
-				this.app.rpc.call.begin(new OLLMrpc.Request() {
-					method = "Offering.is_auto_accept"
-				}, (obj2, res2) => {
-					if (this.closed || asked != this.bulk_stamp) {
-						return;
-					}
-					OLLMrpc.Response flag;
-					try {
-						flag = this.app.rpc.call.end(res2);
-					} catch (GLib.Error e) {
-						GLib.warning("%s", e.message);
-						return;
-					}
-					if (this.closed || asked != this.bulk_stamp) {
-						return;
-					}
-					if (flag.error != null) {
-						GLib.warning("%s", flag.error.message);
-						return;
-					}
-					this.register_page.pending.show_auto(
-						flag.retval.get_boolean());
-				});
-			});
+			var open_ask = new OLLMrpc.Request();
+			open_ask.method = "Offering.is_bulk_open";
+			OLLMrpc.Response opened;
+			try {
+				opened = yield this.app.rpc.call(open_ask);
+			} catch (GLib.Error e) {
+				GLib.warning("%s", e.message);
+				return;
+			}
+			if (this.closed || asked != this.bulk_stamp) {
+				return;
+			}
+			if (opened.error != null) {
+				GLib.warning("%s", opened.error.message);
+				return;
+			}
+			this.register_page.bulk_on = opened.retval.get_boolean();
+			if (!this.register_page.bulk_on) {
+				return;
+			}
+			var flag_ask = new OLLMrpc.Request();
+			flag_ask.method = "Offering.is_auto_accept";
+			OLLMrpc.Response flag;
+			try {
+				flag = yield this.app.rpc.call(flag_ask);
+			} catch (GLib.Error e) {
+				GLib.warning("%s", e.message);
+				return;
+			}
+			if (this.closed || asked != this.bulk_stamp) {
+				return;
+			}
+			if (flag.error != null) {
+				GLib.warning("%s", flag.error.message);
+				return;
+			}
+			this.register_page.pending.show_auto(flag.retval.get_boolean());
 		}
 
 		/**
-		 * Show whether the server connection is open, and open it
-		 * again after it drops.
+		 * Paint the title and the Reconnect button for this link.
 		 *
-		 * This runs once a second and sets the sidebar title.
-		 * A dropped connection clears the right-hand page back to
-		 * the Dashboard and shows Reconnect. A failed open waits
-		 * thirty seconds before the next try. Reconnect skips that
-		 * wait.
+		 * {@link Argus.Controller.Session.state} calls this. A drop
+		 * selects the dashboard, stops the registration relay, and
+		 * toasts an open remote desktop.
 		 *
-		 * @return true while this window is open
+		 * @param connected true while the session is up
+		 * @param dialing true while a retry dial is in flight
 		 */
-		private bool check_connection()
+		private void show_link(bool connected, bool dialing)
 		{
-			if (this.closed) {
-				this.connection_check_id = 0;
-				return false;
-			}
-			var rpc = this.app.rpc;
-			var connected = rpc != null && rpc.connected;
 			this.dashboard.reconnect.visible = !connected;
-			this.dashboard.reconnect.sensitive = !this.reconnecting;
-			this.dashboard.reconnect.label = this.reconnecting
-				? "Reconnecting..."
-				: "Reconnect";
-			if (!connected && this.was_connected
-				&& this.pages.visible_child_name != "dashboard") {
+			this.dashboard.reconnect.sensitive = !dialing;
+			if (dialing) {
+				this.dashboard.reconnect.label = "Reconnecting...";
+			}
+			if (!dialing) {
+				this.dashboard.reconnect.label = "Reconnect";
+			}
+			if (!connected && this.was_connected &&
+				this.pages.visible_child_name != "dashboard") {
 				this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
 			}
 			if (!connected && this.was_connected) {
 				this.registration_relay.stop();
 			}
+			if (!connected && this.was_connected && !this.told_offline) {
+				foreach (var agent_id in this.rdp.screens.keys) {
+					this.rdp.toast(agent_id,
+						Argus.Rdp.State.RETRY_SERVER_DISCONNECTED, 1);
+				}
+				this.told_offline = true;
+			}
+			if (!connected && this.was_connected) {
+				this.was_connected = false;
+			}
 			if (connected) {
 				this.title_label.label = "Argus RM Controller " + Argus.VERSION;
 				this.title_label.css_classes = { "title" };
-				if (this.told_offline) {
-					foreach (var agent_id in this.rdp.screens.keys) {
-						this.rdp.toast(agent_id, Argus.Rdp.State.SUCCESS_SERVER_RECONNECTED, 0);
-					}
-					this.told_offline = false;
-					this.told_wait = false;
+			}
+			if (connected && this.told_offline) {
+				foreach (var agent_id in this.rdp.screens.keys) {
+					this.rdp.toast(agent_id,
+						Argus.Rdp.State.SUCCESS_SERVER_RECONNECTED, 0);
 				}
-			} else {
-				this.title_label.label = this.reconnecting
-					? "Reconnecting..."
-					: "Offline";
+				this.told_offline = false;
+				this.told_wait = false;
+			}
+			if (connected && !this.was_connected) {
+				this.check_bulk_open.begin();
+			}
+			if (connected) {
+				this.was_connected = true;
+			}
+			if (!connected && dialing) {
+				this.title_label.label = "Reconnecting...";
 				this.title_label.css_classes = { "title", "offline-title" };
-				if (!this.told_offline) {
-					foreach (var agent_id in this.rdp.screens.keys) {
-						this.rdp.toast(agent_id, Argus.Rdp.State.RETRY_SERVER_DISCONNECTED, 1);
-					}
-					this.told_offline = true;
-				}
+				this.told_wait = false;
 			}
-			if (connected || rpc == null || this.reconnecting) {
-				if (connected && !this.was_connected) {
-					this.check_bulk_open();
-				}
-				if (connected) {
-					this.was_connected = true;
-				}
-				return true;
+			if (!connected && !dialing) {
+				this.title_label.label = "Offline";
+				this.title_label.css_classes = { "title", "offline-title" };
 			}
-			var now = GLib.get_monotonic_time();
-			if (!this.was_connected && now < this.next_reconnect) {
-				if (!this.told_wait) {
-					foreach (var agent_id in this.rdp.screens.keys) {
-						this.rdp.toast(agent_id, Argus.Rdp.State.RETRY_SERVER_CONNECT_REFUSED, 1);
-					}
-					this.told_wait = true;
+			if (!connected && !dialing && !this.told_wait && !this.was_connected) {
+				foreach (var agent_id in this.rdp.screens.keys) {
+					this.rdp.toast(agent_id,
+						Argus.Rdp.State.RETRY_SERVER_CONNECT_REFUSED, 1);
 				}
-				return true;
+				this.told_wait = true;
 			}
-			this.told_wait = false;
-			this.was_connected = false;
-			/* Monotonic time is microseconds. Try the connection again in 30 seconds. */
-			this.next_reconnect = now + (int64) 30 * 1000000;
-			this.reconnecting = true;
-			this.title_label.label = "Reconnecting...";
-			this.dashboard.reconnect.sensitive = false;
-			this.dashboard.reconnect.label = "Reconnecting...";
-			rpc.disconnect();
-			rpc.connect.begin(new OLLMrpc.Request() {
-				method = "RPC-Daemon.hello",
-				args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
-			}, null, (obj, res) => {
-				this.reconnecting = false;
-				if (this.closed) {
-					return;
-				}
-				var opened = false;
-				try {
-					opened = rpc.connect.end(res);
-				} catch (GLib.Error e) {
-					GLib.debug("%s", e.message);
-				}
-				if (!opened) {
-					return;
-				}
-				/* connect() does not return the hello reply. */
-				rpc.call.begin(new OLLMrpc.Request() {
-					method = "RPC-Daemon.hello",
-					args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
-				}, (obj, res) => {
-					try {
-						var response = rpc.call.end(res);
-						if (response.error != null) {
-							return;
-						}
-						if (!response.retval.holds(typeof(OLLMrpc.Daemon))) {
-							return;
-						}
-						this.app.server_response = (OLLMrpc.Daemon) response.retval.get_object();
-					} catch (GLib.Error e) {
-						GLib.warning("%s", e.message);
-					}
-				});
-			});
-			return true;
 		}
 
 	}

@@ -205,6 +205,7 @@ valadoc_sources += files(
   '../controller/Command.vala',
   '../controller/linux/Server.vala',
   '../controller/dialog/Bootstrap.vala',
+  '../controller/Session.vala',
   '../controller/dialog/Pairing.vala',
   '../controller/dialog/Repository.vala',
   '../controller/dialog/Upload.vala',
