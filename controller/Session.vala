@@ -72,7 +72,7 @@ namespace Argus.Controller
 		private uint pause_id = 0;
 
 		/**
-		 * @param endpoint ''tcp://'' host and port
+		 * @param endpoint host and port for the management server
 		 */
 		public Session(string endpoint)
 		{
