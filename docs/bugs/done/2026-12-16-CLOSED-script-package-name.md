@@ -1,6 +1,6 @@
 # A script cannot take a package name
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -821,3 +821,4 @@ At the top of `### Changes`.
 - ℹ️ [`server/SQT/Task.vala`](../../server/SQT/Task.vala)
 - ℹ️ [`shared/SQT/Task.vala`](../../shared/SQT/Task.vala)
 - ℹ️ [`agent/linux/Command.vala`](../../agent/linux/Command.vala)
+- ✅ 2026-12-17: User confirmed done.

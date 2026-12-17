@@ -68,10 +68,10 @@ namespace Argus.Controller.Store
 		}
 
 		/**
-		 * True after a list reply with no rows. False while a load
-		 * is waiting, and false when rows are shown.
+		 * True before the first list reply and after a reply with
+		 * no rows. False when rows are shown.
 		 */
-		public bool empty { get; private set; default = false; }
+		public bool empty { get; private set; default = true; }
 
 		/**
 		 * True while the list call is in flight.
@@ -152,8 +152,10 @@ namespace Argus.Controller.Store
 				this.reload = true;
 				return;
 			}
+			if (this.app.rpc == null || !this.app.rpc.connected) {
+				return;
+			}
 			this.busy = true;
-			this.empty = false;
 			this.epoch++;
 			var epoch = this.epoch;
 			this.app.rpc.call.begin(new OLLMrpc.Request() {

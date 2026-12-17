@@ -1,10 +1,10 @@
 # The registration bar is crowded, and Stop is its own button
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
-- ✔️ **Proposed fix** applied. The pictures are the layout.
+None.
 
 ### User reported
 
@@ -957,3 +957,4 @@ The dashboard is built before the registration page. The idle runs after that pa
 - ✔️ 2026-12-17: Proposed fix applied. `packaging/android/build-apk.sh` built `app-arm64-v8a-debug.apk` 0.1.154. `adb -s emulator-5554 install -r` succeeded and `org.gtk.android.ToplevelActivity` started. The desktop `build/.ninja_log` is owned by root, so that tree was not rebuilt.
 - ℹ️ 2026-12-17: The always-visible search line on Current was the wrong reading. A narrow window now uses the same search button as the other Android lists. The line stays hidden until that button is on.
 - ℹ️ 2026-12-17: The demo `Offering.open` for bulk registration returns ok and then sends two `event.pair` rows, `npb-cafe` then `npb-workshop`. The six-digit window still gets the bind failure.
+- ✅ 2026-12-17: User confirmed done. Narrow layout uses `is_narrow` and Android `Orientation` JNI. Bulk Registration and close share one segment. Demo bulk and agent list loading fixes landed after apply.

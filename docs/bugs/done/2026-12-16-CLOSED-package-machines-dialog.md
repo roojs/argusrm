@@ -1,6 +1,6 @@
 # The package machines dialog has no close button
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -433,3 +433,4 @@ After a load, the circle and the Upgrade button follow the rows.
 - ✔️ 2026-12-16: Applied. The header close, the narrow layout, and the upgrade clicks are in `controller/dialog/PackageMachines.vala`.
 - ✔️ 2026-12-16: A narrow window shortens the columns and puts search behind a header button. The desktop search stays visible, on the same line as Upgrade. The status circle is not in the title. Android does not show the Upgrade button.
 - 🚫 Do not treat this as Android-only. The test is `window.is_narrow`. Column width is the narrow part.
+- ✅ 2026-12-17: User confirmed done.

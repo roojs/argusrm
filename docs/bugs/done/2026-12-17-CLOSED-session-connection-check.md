@@ -1,6 +1,6 @@
 # The controller reconnect loop can live on its own session
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -1117,3 +1117,4 @@ The sample company never becomes this session. Its button stays hidden, and its 
 - ℹ️ OLLMchat/libocrpc/Client/Session.vala
 - ℹ️ OLLMchat/libocrpc/Client/SocketSessionBase.vala
 - ℹ️ OLLMchat/libocrpc/Client/TlsSession.vala
+- ✅ 2026-12-17: User confirmed done.

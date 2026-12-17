@@ -73,11 +73,6 @@ namespace Argus.Controller.Demo
 		public override async OLLMrpc.Response call(
 			OLLMrpc.Request request
 		) throws GLib.Error {
-			GLib.Idle.add(() => {
-				this.call.callback();
-				return GLib.Source.REMOVE;
-			});
-			yield;
 			if (!this.connected) {
 				throw new OLLMrpc.RpcErrorCode.NOT_CONNECTED(
 					"The demo is disconnected.");

@@ -194,7 +194,7 @@ namespace Argus.Controller.Tab.Register
 			};
 			this.body.add_named(this.overlay, "list");
 			this.body.add_named(empty, "empty");
-			this.body.visible_child_name = "list";
+			this.body.visible_child_name = "empty";
 			var toolbar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 				margin_top = 12,
 				margin_bottom = 12,
@@ -235,12 +235,6 @@ namespace Argus.Controller.Tab.Register
 				this.content.append(toolbar);
 			}
 			this.content.append(this.body);
-			this.store.notify["busy"].connect(() => {
-				var busy = this.store.busy;
-				var count = this.store.get_n_items();
-				this.spinner.visible = busy && count == 0;
-				this.refreshing = busy && count > 0;
-			});
 			this.store.notify["empty"].connect(() => {
 				if (this.store.empty) {
 					this.body.visible_child_name = "empty";
@@ -279,6 +273,9 @@ namespace Argus.Controller.Tab.Register
 				this.store.load();
 			});
 			this.map.connect(() => {
+				if (this.store.busy) {
+					return;
+				}
 				this.store.load();
 			});
 		}
