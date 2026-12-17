@@ -1,5 +1,6 @@
-argusrm (0.1.154-1) unstable; urgency=medium
+argusrm (0.1.156-1) unstable; urgency=medium
 
-  * A script task can take arguments. An apt or dnf upgrade uses the first argument as one package name. An older agent is not sent a task that has arguments.
+  * The Assets System Info grid is a tree. Expanding a host shows the LXC containers that run on it, like the Machines list.
+  * On the registration Agents page, Current and Bulk Registration share one switcher row with equal-width slots on narrow and wide windows.
 
- -- Alan Knowles <alan@roojs.com>  Thu, 17 Dec 2026 02:14:05 +0000
+ -- Alan Knowles <alan@roojs.com>  Thu, 17 Dec 2026 10:30:12 +0000

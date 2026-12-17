@@ -8,7 +8,14 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.155] - Unreleased
+## [0.1.156] - Unreleased
+
+### Changed
+
+- The Assets System Info grid is a tree. Expanding a host shows the LXC containers that run on it, like the Machines list.
+- On the registration Agents page, Current and Bulk Registration share one switcher row with equal-width slots on narrow and wide windows.
+
+## [0.1.155] - 2026-12-17
 
 ### Added
 
