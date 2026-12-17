@@ -8,7 +8,25 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.154] - Unreleased
+## [0.1.155] - Unreleased
+
+### Added
+
+- The management link uses `Argus.Controller.Session`. `attempt` redials after a drop. `greeted` is the hello daemon for callers that need the server version.
+
+### Changed
+
+- The desktop and Android windows no longer poll the connection themselves. Reconnect, Offline, and the dashboard retry call `attempt` on that session.
+- Narrow layouts use `is_narrow` on the window. Android portrait is narrow and landscape is wide. The desktop is always wide.
+- On a narrow window the registration Agents page moves Reject and Accept to a bottom row, tucks search behind its button, and splits Auto accept and Select all on the top row. Bulk Registration replaces Pending. An X on that title closes bulk registration. Stop bulk registration is removed.
+- The Monitors list, Active Issues, and the monitoring service lists update rows in place when a reload returns the same checks.
+
+### Fixed
+
+- Linux asset pages no longer show the Android narrow filter bar.
+- A wide window keeps every turned-on grid column. Column fitting runs only when the window is narrow.
+
+## [0.1.154] - 2026-12-17
 
 ### Added
 
