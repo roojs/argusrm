@@ -354,6 +354,7 @@ namespace Argus.Controller
 				session.state.connect(this.show_link);
 				session.pause = 30;
 				session.watching = true;
+				this.show_link(session.connected, session.dialing);
 			}
 			this.app.rpc.notification.connect((notification) => {
 				if (notification.method != "event.osquery") {

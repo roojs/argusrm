@@ -88,8 +88,9 @@ namespace Argus.Controller
 		 */
 		public override void disconnect()
 		{
+			var retry = this.watching && !this.dialing;
 			base.disconnect();
-			if (!this.watching || this.dialing) {
+			if (!retry) {
 				return;
 			}
 			this.attempt.begin();
