@@ -89,33 +89,41 @@ namespace Argus.Controller.Widget
 				orientation = Gtk.Orientation.HORIZONTAL
 			};
 			var system = Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM;
-			this.categories.add(new Adw.Toggle() {
+			var system_toggle = new Adw.Toggle() {
 				name = ((int) system).to_string(),
 				label = system.label(),
 				tooltip = system.to_string(),
 				icon_name = system.icon()
-			});
+			};
+			((Gtk.Widget) system_toggle).add_css_class("category-system");
+			this.categories.add(system_toggle);
 			var keep = Argus.Shared.OSQuery.ProgramClass.Rating.INSTALLED;
-			this.categories.add(new Adw.Toggle() {
+			var keep_toggle = new Adw.Toggle() {
 				name = ((int) keep).to_string(),
 				label = keep.label(),
 				tooltip = keep.to_string(),
 				icon_name = keep.icon()
-			});
+			};
+			((Gtk.Widget) keep_toggle).add_css_class("category-keep");
+			this.categories.add(keep_toggle);
 			var unknown = Argus.Shared.OSQuery.ProgramClass.Rating.UNKNOWN;
-			this.categories.add(new Adw.Toggle() {
+			var unknown_toggle = new Adw.Toggle() {
 				name = ((int) unknown).to_string(),
 				label = unknown.label(),
 				tooltip = unknown.to_string(),
 				icon_name = unknown.icon()
-			});
+			};
+			((Gtk.Widget) unknown_toggle).add_css_class("category-unknown");
+			this.categories.add(unknown_toggle);
 			var bad = Argus.Shared.OSQuery.ProgramClass.Rating.BAD;
-			this.categories.add(new Adw.Toggle() {
+			var bad_toggle = new Adw.Toggle() {
 				name = ((int) bad).to_string(),
 				label = bad.label(),
 				tooltip = bad.to_string(),
 				icon_name = bad.icon()
-			});
+			};
+			((Gtk.Widget) bad_toggle).add_css_class("category-bad");
+			this.categories.add(bad_toggle);
 			this.apply_button = new Gtk.Button.with_label("Apply") {
 				sensitive = false,
 				visible = false
@@ -273,16 +281,27 @@ namespace Argus.Controller.Widget
 				}
 				var hide = !this.filter.show_system &&
 					rating == Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM;
+				var pending = new Gee.ArrayList<Argus.Shared.OSQuery.Programs>();
 				foreach (var row in picked) {
-					row.rating = rating;
-					if (!hide) {
-						continue;
+					if (hide && rating == Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM) {
+						row.rating = Argus.Shared.OSQuery.ProgramClass.Rating.PENDING_SYSTEM;
+						pending.add(row);
+					} else {
+						row.rating = rating;
 					}
-					var at = this.store.items.index_of(row);
-					if (at < 0) {
-						continue;
-					}
-					this.store.items_changed((uint) at, 1, 1);
+				}
+				if (pending.size > 0) {
+					GLib.Timeout.add_seconds(50, () => {
+						foreach (var row in pending) {
+							if (row.rating !=
+									Argus.Shared.OSQuery.ProgramClass.Rating.PENDING_SYSTEM) {
+								continue;
+							}
+							row.rating = Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM;
+						}
+						this.filter.changed(Gtk.FilterChange.DIFFERENT);
+						return false;
+					});
 				}
 				var left = this.selection.get_selection();
 				int[] ratings = {};

@@ -192,6 +192,7 @@ sources = files(
 	'tab/column_renderer/ColumnRenderer.vala',
 	'tab/column_renderer/TreeMachine.vala',
 	'tab/column_renderer/Status.vala',
+	'tab/column_renderer/InstalledStatus.vala',
 	'tab/column_renderer/MonitorStatus.vala',
 	'tab/Dashboard.vala',
 	'tab/Repository.vala',

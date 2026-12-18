@@ -8,4 +8,5 @@ Max version,max-version,ON,160,maxver,ON
 Max size,max-size,ON,90,bytes,ON
 Source,source,off,180,text,ON
 Vendor,vendor,off,160,text,ON
-Installed,installed,ON,80,number,ON
+Installed,installed,ON,80,installed-status,ON
+Status,view-name,ON,48,edit,off

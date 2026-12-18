@@ -4,7 +4,7 @@
 
 ### User decisions required
 
-- 💩 Phase 7.2 waits for a warm-open repro on the emulator at home. The phone has the distribution build.
+None.
 
 ### User reported
 
@@ -58,7 +58,6 @@
 - 🔷 Bad is red.
 - 🔷 Unknown is dark grey.
 - 🔷 System is orange.
-- 🔷 Versions differ is no use on Windows, because the version is not shown.
 - 🔷 The current controller's kind, on the desktop and on Android, is a narrow green bar around the letter C.
 - 🔷 That mark should be a circle with the letter in the middle.
 - 🔷 On Agent / Controller registration the title is too long.
@@ -113,8 +112,6 @@
 - Enabled is blank when the count is zero.
 - A cold open and a company switch leave the Android left menu collapsed.
 - A warm open does not show the keyboard when no entry is focused.
-- A selected Windows category button is green, red, dark grey, or orange, with readable text.
-- Windows software does not show Versions differ.
 - The current controller's kind is a circle with the letter centered, on the desktop and on Android.
 - Agent / Controller registration is titled Argus RM, then the page name.
 - The open company row starts expanded, with the name and Save above deregister or disconnect.
@@ -1326,14 +1323,11 @@ The details box and the split that follows it. Android uses a box. The desktop p
 - The menu button still opens the drawer.
 - Choosing a place still hides it.
 
-#### Phase 7.2 — A warm open shows the keyboard
+#### ✔️ Phase 7.2 — A warm open shows the keyboard
 
-- Minimizing the Android app and opening it again can show the keyboard.
-- No entry on the page is focused.
-- The step that makes this happen is not known yet.
-- This waits until it can be reproduced on the emulator at home.
-- The phone has the distribution build, so that install is not the debug target.
-- Do not guess a focus call until it can be reproduced.
+- **Closed** — user confirmed on the distribution build that warm resume no longer shows the keyboard with nothing focused, and the left menu no longer opens on its own.
+- No separate code change was made for this phase. Phase 6 keeps search off the bar until the button is pressed, and Phase 7.1 starts with `show_sidebar` false on every `open`.
+- If the keyboard or sidebar misbehaviour returns, reproduce on a debug build first, then add logging around focus and `show_sidebar` before guessing a fix.
 
 #### Phase 8 — Moved
 
@@ -1345,14 +1339,10 @@ The details box and the split that follows it. Android uses a box. The desktop p
 - The package-machines dialog is 2026-12-16-ISSUE-package-machines-dialog.md.
 - It is not a phase of this report.
 
-#### Phase 10 — Windows category buttons
+#### Phase 10 — Moved
 
-- A checked category button does not use `@theme_selected_bg_color`.
-- System is orange, Keep is `#2ec27e`, Unknown is dark grey, and Bad is `#c01c28`.
-- The label on the checked button stays white.
-- [`controller/tab/Asset/Programs.vala`](../../controller/tab/Asset/Programs.vala) does not show Versions differ.
-- The Debian and RPM lists keep that check.
-- The flag colors on the grid rows stay as they are.
+- `2026-12-18-ISSUE-assets-software-windows-categories-and-status.md`
+- It is not a phase of this report.
 
 #### Phase 11 — The current controller is a circle
 
@@ -1421,7 +1411,6 @@ After the dialog is built.
 - ℹ️ 2026-12-16 Android review. The user asked for a bug report of the easy wins. The larger items stay in User reported and are not phases.
 - ⏳ Later: long-press multi-select on monitors and active issues, hide the lower pane while it is on, and let Update use that selection.
 - ⏳ Later: editing one machine's monitor shows its colored circle and the output summary under the menu.
-- ⏳ Later: a long press on Windows software opens a dialog with details and the machines it is installed on. The user called that its own piece of work.
 - ℹ️ Company names. Save in [`controller/tab/Settings.vala`](../../controller/tab/Settings.vala) writes `hostname` on the client server row. Whether an Android update replaces that database was not checked. Phase 13 only moves the fields.
 - ℹ️ The machine tree and kind columns landed with `2026-12-15-FEATURE-asset-lxc-and-vm-host.md`. Phase 2 folds them into the computer name.
 - 🚫 2026-12-17: Phase 2.1–2.2 were applied without an explicit apply request (SQL helper on `SystemInfo`, generic `tree-text` box). Reverted. Proposals live under Phase 2 until you say to apply.
@@ -1432,6 +1421,6 @@ After the dialog is built.
 - ✔️ 2026-12-16: Phase 7 is applied. The monitors Check cell shows the name and the description. Defaults show 5m, 1h, 1D, or 90s, in a 48-wide column.
 - ℹ️ The Warnings tile still opens the warning filter, and that filter hides Unknown rows.
 - ℹ️ `Adw.AboutDialog.add_link` is the second link, so the website stays.
-- ℹ️ 2026-12-16: Phase 7.2 waits for a warm-open repro on the emulator at home. The phone has the distribution build.
+- ✔️ 2026-12-18: Phase 7.2 closed. User could not reproduce warm-open keyboard or unexpected sidebar on the distribution build. No extra fix beyond Phases 6 and 7.1.
 - ℹ️ 2026-12-16: The header close moved to 2026-12-16-CLOSED-monitor-editor-header-close.md. The standard control is the window-controls close image, the circular grey cross.
 - ℹ️ 2026-12-16: Phase 9 moved to 2026-12-16-ISSUE-package-machines-dialog.md.

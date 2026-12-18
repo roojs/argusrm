@@ -78,13 +78,24 @@ namespace Argus.Controller.Tab.Asset
 		public Programs(Argus.Controller.Window window)
 		{
 			base("programs", "view-name");
-			this.core_columns = { "view-name", "publisher", "uninstall-count" };
+			this.core_columns = { "view-name", "publisher", "installed" };
 			if (window.is_narrow) {
 				this.core_columns = { "rating", "view-name" };
 			}
 			this.window = window;
 			this.store = new Argus.Controller.Store.Programs(window.app);
 			this.filter = new Argus.Controller.Filters.Programs();
+			this.filter.notify["show-system"].connect(() => {
+				if (!this.filter.show_system) {
+					return;
+				}
+				foreach (var row in this.store.items) {
+					if (row.rating ==
+							Argus.Shared.OSQuery.ProgramClass.Rating.PENDING_SYSTEM) {
+						row.rating = Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM;
+					}
+				}
+			});
 			this.machines = new Argus.Controller.Dialog.PackageMachines(window, "programs");
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
@@ -114,48 +125,12 @@ namespace Argus.Controller.Tab.Asset
 					count.to_string() + " tasks created and running — view them in the Tasks tab";
 				this.toasts.add_toast(new Adw.Toast(label));
 			});
-			this.remove_confirmed.connect((obj) => {
+			this.action_confirmed.connect((obj) => {
 				var row = obj as Argus.Shared.OSQuery.Programs;
 				if (row == null) {
 					return;
 				}
-				this.store.load_machines(row.name, row.source);
-			});
-			this.store.machines_loaded.connect((name, rows) => {
-				var grouped = new Gee.HashMap<string, Gee.ArrayList<int>>();
-				var total = 0;
-				foreach (var row in rows) {
-					if (row.agent_id < 1) {
-						continue;
-					}
-					var cmd = row.silent_command();
-					if (cmd == "") {
-						continue;
-					}
-					if (!grouped.has_key(cmd)) {
-						grouped.set(cmd, new Gee.ArrayList<int>());
-					}
-					var ids = grouped.get(cmd);
-					if (!ids.contains((int) row.agent_id)) {
-						ids.add((int) row.agent_id);
-						total++;
-					}
-				}
-				if (total < 1) {
-					this.toasts.add_toast(new Adw.Toast(
-						"No uninstall command found for " + name));
-					return;
-				}
-				var count_label = total == 1 ? "1 machine" : total.to_string() + " machines";
-				this.on_delete_all("Uninstall " + name,
-						"This removes " + name + " from " + count_label + ".\nType \"delete all\" to confirm.",
-						grouped, name);
-			});
-			this.delete_all.connect((commands, software) => {
-				foreach (var entry_cmd in commands.entries) {
-					task_store.run_command(
-						"Uninstall " + software, entry_cmd.key, entry_cmd.value);
-				}
+				this.machines.open(this.window, row.name);
 			});
 			var filters = this.filter.menu();
 			var search = new Gtk.SearchEntry() {
@@ -164,10 +139,6 @@ namespace Argus.Controller.Tab.Asset
 			};
 			search.search_changed.connect(() => {
 				this.filter.search = search.text;
-			});
-			var spread = new Gtk.CheckButton.with_label("Versions differ");
-			spread.toggled.connect(() => {
-				this.filter.spread = spread.active;
 			});
 			var bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 				css_classes = { "machines-filter" },
@@ -196,10 +167,13 @@ namespace Argus.Controller.Tab.Asset
 					hexpand = true
 				});
 				bar.append(filters);
-				bar.append(spread);
 				this.content.append(bar);
 				this.content.append(search_bar);
 			} else {
+				var spread = new Gtk.CheckButton.with_label("Versions differ");
+				spread.toggled.connect(() => {
+					this.filter.spread = spread.active;
+				});
 				bar.append(search);
 				bar.append(filters);
 				bar.append(spread);
@@ -587,56 +561,5 @@ namespace Argus.Controller.Tab.Asset
 
 #endif
 
-		/**
-		 * The words ''delete all'' were confirmed for one uninstall.
-		 *
-		 * @param commands one command and the agents that run it
-		 * @param name software name
-		 */
-		private signal void delete_all(
-			Gee.HashMap<string, Gee.ArrayList<int>> commands,
-			string name);
-
-		/**
-		 * Ask for the words ''delete all''.
-		 *
-		 * Uninstall stays off until the entry matches those words.
-		 * A match emits {@link delete_all}.
-		 *
-		 * @param heading dialog title
-		 * @param body dialog text
-		 * @param commands one command and the agents that run it
-		 * @param name software name
-		 */
-		private void on_delete_all(
-			string heading,
-			string body,
-			Gee.HashMap<string, Gee.ArrayList<int>> commands,
-			string name)
-		{
-			var confirm = new Adw.AlertDialog(heading, body);
-			var entry = new Gtk.Entry() {
-				placeholder_text = "delete all"
-			};
-			confirm.set_extra_child(entry);
-			confirm.add_response("cancel", "Cancel");
-			confirm.add_response("uninstall", "Uninstall");
-			confirm.set_response_appearance(
-				"uninstall", Adw.ResponseAppearance.DESTRUCTIVE);
-			confirm.set_response_enabled("uninstall", false);
-			confirm.set_default_response("cancel");
-			confirm.set_close_response("cancel");
-			entry.changed.connect(() => {
-				confirm.set_response_enabled(
-					"uninstall", entry.text.strip() == "delete all");
-			});
-			confirm.response.connect((response) => {
-				if (response != "uninstall" || entry.text.strip() != "delete all") {
-					return;
-				}
-				this.delete_all(commands, name);
-			});
-			confirm.present(this);
-		}
 	}
 }

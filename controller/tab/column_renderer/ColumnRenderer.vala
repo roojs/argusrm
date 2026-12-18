@@ -33,6 +33,7 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			types = new Gee.HashMap<string, GLib.Type>();
 			TreeMachine.register();
 			Status.register();
+			InstalledStatus.register();
 			MonitorStatus.register();
 		}
 

@@ -59,6 +59,10 @@ namespace Argus.Controller.Tab.Asset
 			this.store = new Argus.Controller.Store.RpmPackages(window.app);
 			this.filter = new Argus.Controller.Filters.RpmPackages();
 			this.machines = new Argus.Controller.Dialog.PackageMachines(window, "rpm");
+			this.action_confirmed.connect((obj) => {
+				var row = (Argus.Shared.OSQuery.RpmPackages) obj;
+				this.machines.open(this.window, row.name);
+			});
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
 			};

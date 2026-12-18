@@ -4,3 +4,4 @@ Flag,rating,ON,40,rating,ON
 Name,view-name,ON,180,text,ON
 Publisher,publisher,ON,120,text,ON
 Installed,installed,ON,56,number,ON
+Status,view-name,ON,48,edit,off

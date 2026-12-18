@@ -52,7 +52,12 @@ namespace Argus.Shared.OSQuery
 			SYSTEM = 1,
 			INSTALLED = 2,
 			UNKNOWN = 3,
-			BAD = 4;
+			BAD = 4,
+			/**
+			 * Controller-only after classify System while Hide system
+			 * is on. Not sent to ''program_class'' or classify RPC.
+			 */
+			PENDING_SYSTEM = 5;
 
 			/**
 			 * Short name on a category button.
@@ -66,6 +71,7 @@ namespace Argus.Shared.OSQuery
 			{
 				switch (this) {
 					case SYSTEM:
+					case PENDING_SYSTEM:
 						return "System";
 					case INSTALLED:
 						return "Keep";
@@ -90,6 +96,7 @@ namespace Argus.Shared.OSQuery
 			{
 				switch (this) {
 					case SYSTEM:
+					case PENDING_SYSTEM:
 						return "System - included with Windows";
 					case INSTALLED:
 						return "Keep - regular application";
@@ -116,6 +123,7 @@ namespace Argus.Shared.OSQuery
 			{
 				switch (this) {
 					case SYSTEM:
+					case PENDING_SYSTEM:
 						return "argus-program-system-symbolic";
 					case INSTALLED:
 						return "object-select-symbolic";
@@ -139,6 +147,7 @@ namespace Argus.Shared.OSQuery
 			{
 				switch (this) {
 					case SYSTEM:
+					case PENDING_SYSTEM:
 						return "program-system";
 					case INSTALLED:
 						return "program-installed";

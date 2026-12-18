@@ -169,6 +169,34 @@ namespace Argus.Controller.Tab.Asset.Machine
 				bar.append(upgrade);
 				this.content.append(bar);
 			}
+			var machines = new Argus.Controller.Dialog.PackageMachines(window, "deb");
+			var click = new Gtk.GestureClick() {
+				button = Gdk.BUTTON_PRIMARY
+			};
+			click.pressed.connect((n_press, x, y) => {
+				if (n_press < 2) {
+					return;
+				}
+				var row_item = this.pick(x, y);
+				if (row_item == null || row_item.item == null) {
+					return;
+				}
+				machines.open(window,
+					((Argus.Shared.OSQuery.DebPackages) row_item.item).name);
+			});
+			var hold = new Gtk.GestureLongPress() {
+				touch_only = true
+			};
+			hold.pressed.connect((x, y) => {
+				var row_item = this.pick(x, y);
+				if (row_item == null || row_item.item == null) {
+					return;
+				}
+				machines.open(window,
+					((Argus.Shared.OSQuery.DebPackages) row_item.item).name);
+			});
+			this.grid.add_controller(click);
+			this.grid.add_controller(hold);
 			this.content.append(this.overlay);
 		}
 

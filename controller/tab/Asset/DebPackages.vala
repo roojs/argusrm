@@ -58,15 +58,15 @@ namespace Argus.Controller.Tab.Asset
 		public DebPackages(Argus.Controller.Window window)
 		{
 			base("deb_packages", "name");
-			this.core_columns = { "name", "max-version", "remove" };
+			this.core_columns = { "name", "max-version" };
 			this.window = window;
 			this.store = new Argus.Controller.Store.DebPackages(window.app);
 			this.filter = new Argus.Controller.Filters.DebPackages();
 			this.machines = new Argus.Controller.Dialog.PackageMachines(window, "deb");
 			this.depends = new Argus.Controller.Dialog.AptDepends(window.app);
-			this.remove_confirmed.connect((obj) => {
+			this.action_confirmed.connect((obj) => {
 				var row = (Argus.Shared.OSQuery.DebPackages) obj;
-				this.depends.open(this.window, row.name);
+				this.machines.open(this.window, row.name);
 			});
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true

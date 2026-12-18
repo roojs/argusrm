@@ -59,6 +59,11 @@ namespace Argus.Controller.Dialog
 		 * Upgrade button, shown when a row has an update waiting.
 		 */
 		private Gtk.Button upgrade_button;
+		private Argus.Controller.Window parent_window;
+		private Argus.Controller.Widget.HoldButton remove_all_button;
+		private Gtk.Box actions_row;
+		private Gtk.ToggleButton? search_toggle;
+		private Gtk.Box? narrow_search_bar;
 		private Gtk.Label empty_label;
 		private Gtk.Stack body;
 		/**
@@ -80,6 +85,7 @@ namespace Argus.Controller.Dialog
 			);
 			this.app = window.app;
 			this.kind = kind;
+			this.parent_window = window;
 			this.store = new Argus.Controller.Store.PackageMachines(window.app);
 			this.tasks = new Argus.Controller.Store.TaskTarget(window.app);
 			this.depends = new Argus.Controller.Dialog.AptDepends(window.app);
@@ -364,9 +370,29 @@ namespace Argus.Controller.Dialog
 			};
 			var page = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
 			page.append(header);
+			this.remove_all_button = new Argus.Controller.Widget.HoldButton() {
+				label = "Remove all",
+				halign = Gtk.Align.END,
+				visible = false
+			};
+			this.remove_all_button.short_click.connect(() => {
+				this.toasts.add_toast(new Adw.Toast(
+					"Click and hold to remove from all machines"));
+			});
+			this.remove_all_button.confirmed.connect(() => {
+				this.remove_all();
+			});
+			this.actions_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+				margin_start = 16,
+				margin_end = 16,
+				margin_top = 8,
+				margin_bottom = 8,
+				spacing = 12
+			};
+			this.actions_row.append(this.upgrade_button);
+			this.actions_row.append(this.remove_all_button);
 			if (window.is_narrow) {
-				this.presentation_mode = Adw.DialogPresentationMode.FLOATING;
-				var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				this.narrow_search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
 					hexpand = true,
 					visible = false,
 					margin_start = 16,
@@ -374,19 +400,19 @@ namespace Argus.Controller.Dialog
 					margin_top = 8,
 					margin_bottom = 8
 				};
-				search_bar.append(this.search);
-				var search_toggle = new Gtk.ToggleButton() {
+				this.narrow_search_bar.append(this.search);
+				this.search_toggle = new Gtk.ToggleButton() {
 					icon_name = "system-search-symbolic",
 					tooltip_text = "Search"
 				};
-				search_toggle.toggled.connect(() => {
-					search_bar.visible = search_toggle.active;
-					if (search_toggle.active) {
+				this.search_toggle.toggled.connect(() => {
+					this.narrow_search_bar.visible = this.search_toggle.active;
+					if (this.search_toggle.active) {
 						this.search.grab_focus();
 					}
 				});
-				header.pack_start(search_toggle);
-				page.append(search_bar);
+				header.pack_start(this.search_toggle);
+				page.append(this.narrow_search_bar);
 			}
 			if (!window.is_narrow) {
 				var tools = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
@@ -396,9 +422,9 @@ namespace Argus.Controller.Dialog
 					margin_bottom = 8
 				};
 				tools.append(this.search);
-				tools.append(this.upgrade_button);
 				page.append(tools);
 			}
+			page.append(this.actions_row);
 			page.append(this.body);
 			this.toasts = new Adw.ToastOverlay() {
 				child = page
@@ -420,9 +446,10 @@ namespace Argus.Controller.Dialog
 						break;
 					}
 				}
-				if (!window.is_narrow) {
-					this.upgrade_button.visible = waiting;
-				}
+				this.upgrade_button.visible = waiting &&
+					(this.kind == "deb" || this.kind == "rpm");
+				this.remove_all_button.visible =
+					this.kind == "deb" || this.kind == "programs";
 				if (window.is_narrow) {
 					this.machines_column.title = "Machine";
 				}
@@ -466,6 +493,49 @@ namespace Argus.Controller.Dialog
 			});
 		}
 
+		private void remove_all()
+		{
+			if (this.kind == "deb") {
+				this.depends.open(this.parent_window, this.package_name);
+				return;
+			}
+			if (this.kind != "programs") {
+				return;
+			}
+			var grouped = new Gee.HashMap<string, Gee.ArrayList<int>>();
+			var total = 0;
+			for (uint i = 0; i < this.store.get_n_items(); i++) {
+				var row = (Argus.Shared.SQV.PackageMachine) this.store.get_item(i);
+				if (row.agent_id < 1) {
+					continue;
+				}
+				var program = new Argus.Shared.OSQuery.Programs();
+				program.name = this.package_name;
+				program.uninstall_string = row.uninstall_string;
+				var cmd = program.silent_command();
+				if (cmd == "") {
+					continue;
+				}
+				if (!grouped.has_key(cmd)) {
+					grouped.set(cmd, new Gee.ArrayList<int>());
+				}
+				var ids = grouped.get(cmd);
+				if (!ids.contains((int) row.agent_id)) {
+					ids.add((int) row.agent_id);
+					total++;
+				}
+			}
+			if (total < 1) {
+				this.toasts.add_toast(new Adw.Toast(
+					"No uninstall command found for " + this.package_name));
+				return;
+			}
+			foreach (var entry in grouped.entries) {
+				this.tasks.run_command(
+					"Uninstall " + this.package_name, entry.key, entry.value);
+			}
+		}
+
 		/**
 		 * Show the dialog and load machines for ''name''.
 		 *
@@ -478,7 +548,13 @@ namespace Argus.Controller.Dialog
 				return;
 			}
 			this.package_name = name;
-			this.title = "Installation status - " + name;
+			this.title = "Status - " + name;
+			if (this.search_toggle != null) {
+				this.search_toggle.active = false;
+			}
+			if (this.narrow_search_bar != null) {
+				this.narrow_search_bar.visible = false;
+			}
 			this.search.text = "";
 			this.filter.search = "";
 			this.showing = true;

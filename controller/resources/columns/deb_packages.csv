@@ -10,5 +10,5 @@ Max version,max-version,ON,140,maxver,ON
 Max size,max-size,ON,90,bytes,ON
 Source,source,off,160,text,ON
 Maintainer,maintainer,off,220,text,ON
-Installed,installed,ON,80,number,ON
-Remove,remove,ON,48,remove,ON
+Installed,installed,ON,80,installed-status,ON
+Status,view-name,ON,48,edit,off
