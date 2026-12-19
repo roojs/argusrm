@@ -19,6 +19,14 @@ Each entry names:
 
 ### Changes
 
+#### `Agent.list` / `Task.all_targets` `connection_status` — 0.1.158
+
+List rows gain optional `connection_status` and `agent_id_connection_status` (`Argus.Shared.ConnectionStatus` on the wire as `int`). A server older than 0.1.158 omits those properties. A controller at 0.1.158 or newer uses `Session.greeted.compare(Argus.VERSION, 3)` and `ConnectionStatus.from_bool(connected, false)` when the server is older, so the default decoded enum is not trusted. `connected` / `agent_id_connected` stay on the wire for older controllers. `event.agent` gains action `flapping`. Agents do not call these lists.
+
+#### `MachineGeneral.detail` — 0.1.157
+
+A new controller call. Arguments `i` (`agent_id`). Reply `retval` `o`: `Argus.MachineGeneralDetail` with `system_info`, `agent`, `os_version`, `os_releases`, `uptime`, and `cpus` (every `cpu_info` row for that host). `Agent.connected` is set from the open app sockets on the server. A server older than 0.1.157 has no handler. A controller at 0.1.157 or newer still talks to that server and keeps the six separate list calls when its hello version is below 0.1.157. Agents do not call this.
+
 #### `agent.task.run` `args` — 0.1.154
 
 `Argus.Task` gains `args` `s`, a variant string array. An agent at 0.1.154 or newer is sent `args`, including when it is empty. An older agent is not sent the property, and still runs a task that has no arguments. A task that has arguments does not run on that older agent: that target ends failed and its stderr file is `agent is out of date`. The other targets on the task still run. Controllers move with the server. An older controller omits the property, and the column stays empty. A controller keeps the server response from a hello it sends when the connection opens, and does not send a one-package upgrade when that version is older than 0.1.154.

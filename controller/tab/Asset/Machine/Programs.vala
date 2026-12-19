@@ -50,8 +50,8 @@ namespace Argus.Controller.Tab.Asset.Machine
 	{
 		private Argus.Controller.Store.Programs store;
 		private Argus.Controller.Filters.Programs filter;
-		private Argus.Controller.Window window;
 		private Argus.Controller.Widget.CategoryBar categories;
+
 #if !ANDROID
 		/**
 		 * Agent whose list was last requested.
@@ -72,11 +72,11 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public Programs(Argus.Controller.Window window)
 		{
 			base("programs_machine", "view-name");
+			this.window = window;
 			this.core_columns = { "view-name", "version" };
 			if (window.is_narrow) {
 				this.core_columns = { "rating", "view-name", "version" };
 			}
-			this.window = window;
 			this.store = new Argus.Controller.Store.Programs(window.app);
 			this.filter = new Argus.Controller.Filters.Programs();
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {
@@ -87,6 +87,19 @@ namespace Argus.Controller.Tab.Asset.Machine
 				var notice = new Argus.Shared.Notice(heading, message);
 				notice.add_response("ok", "OK");
 				notice.present(this);
+			});
+			window.app.db_changed.connect((table, changed_id) => {
+				if (table != "Programs") {
+					return;
+				}
+				if (changed_id > 0 && this.agent_id > 0 && changed_id != this.agent_id) {
+					return;
+				}
+				this.dirty = true;
+				if (this.agent_id < 1 || !this.get_mapped()) {
+					return;
+				}
+				this.load(this.agent_id);
 			});
 			var task_store = new Argus.Controller.Store.TaskTarget(window.app);
 			task_store.failed.connect((heading, message) => {
@@ -329,13 +342,13 @@ namespace Argus.Controller.Tab.Asset.Machine
 		}
 #endif
 
-		/**
-		 * Load installed Windows programs for ''agent_id''.
-		 *
-		 * @param agent_id selected machine agent id
-		 */
-		public void load(int agent_id)
+		public override void load(int agent_id, bool force = false)
 		{
+			if (!force && !this.dirty) {
+				return;
+			}
+			this.dirty = false;
+			this.agent_id = agent_id;
 #if !ANDROID
 			this.loaded_agent = agent_id;
 #endif

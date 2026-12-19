@@ -218,8 +218,9 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - `last_connected` is the unix time of the latest app-socket session. `0` means it has never connected.
 - `version` is the release from the last app-socket hello. Empty until that machine sends one.
 - `parent_id` is the agent id of the machine this guest runs on. `0` means this row is not a guest, or the parent interface has not been stored yet. The server writes it when interface rows arrive. It is not sent by the agent.
-- `connected` is true while that machine's app socket is open. It is not a database column.
-- The method is `server/SQT/Agent.vala`. `Store.MachineGeneral` calls `Agent.list` with the selected machine id for the **General** tab **Connection** expander.
+- `connected` is true while that machine should read as online on the row. It is not a database column. New servers set it from `connection_status`.
+- `connection_status` is an `Argus.Shared.ConnectionStatus` enum (`int`): committed link state (`OFFLINE`, `ONLINE`, `FLAPPING`, `FLAPPING_OFFLINE`, `FLAPPING_ONLINE`). Older servers omit it; controllers map `connected` when the server hello is older than their build.
+- The method is `server/SQT/Agent.vala`. `Store.MachineGeneral` calls `Agent.list` with the selected machine id for the **General** tab **Connection** expander when the server is older than 0.1.157.
 - The command line prints `id` and `requester`.
 
 ### `Agent.remove`
@@ -405,7 +406,16 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - `parent_id` is `agent.parent_id`. `0` means this row is not a guest, or the parent is not stored. It is not a column of `system_info`.
 - `major`, `minor`, and `patch` are text here, so a missing row stays blank. They are not columns of `system_info`.
 - A caller that is not a controller is `controller only`.
-- The method is `shared/OSQuery/SystemInfo.vala`. `Store.SystemInfo` calls `SystemInfo.list(0, true)` and `Store.MachineGeneral` calls `SystemInfo.list(agent_id, false)`. [5.8](plans/done/5.8-DONE-assets-page.md).
+- The method is `shared/OSQuery/SystemInfo.vala`. `Store.SystemInfo` calls `SystemInfo.list(0, true)` and `Store.MachineGeneral` calls `SystemInfo.list(agent_id, false)` when the server is older than 0.1.157. [5.8](plans/done/5.8-DONE-assets-page.md).
+
+### `MachineGeneral.detail`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments `i`: `agent_id`.
+- Reply `retval` `o`: one `Argus.MachineGeneralDetail` object. It carries the same slices as the six General tab list calls: `SystemInfo` (no join), `Argus.Agent` (with `connected` set on the server), `OsVersion`, `OsReleases`, `Uptime`, and every `CpuInfo` row for that host ordered by `device_id`. An `agent_id` less than one returns empty defaults.
+- A caller that is not a controller is `controller only`. Servers before 0.1.157 do not register this call.
+- The method is `shared/SQV/MachineGeneral.vala`. The server handler is `server/SQV/MachineGeneral.vala`, which sets `connected`. `Store.MachineGeneral` calls it when the hello version is 0.1.157 or newer; otherwise it keeps the separate list calls.
 
 ### `MachineSheet.sheet`
 
@@ -428,7 +438,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `retval` `o`: an array of `OsVersion` rows (`deleted_dt = 0`) for that `agent_id`. An `agent_id` less than one returns an empty array.
 - `pkgs_status` uses the same codes as `SystemInfo.list`: `0` up to date, `2` updates waiting, `-1` unchecked or unsupported.
 - A caller that is not a controller is `controller only`.
-- The method is `shared/OSQuery/OsVersion.vala`. `Store.MachineGeneral` calls it.
+- The method is `shared/OSQuery/OsVersion.vala`. `Store.MachineGeneral` calls it when the server is older than 0.1.157.
 
 ### `OsReleases.list`
 
@@ -437,7 +447,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array containing zero or one `OsReleases` row matching that host's `os_version` (`platform`, `major`, `minor`, with `os_version.deleted_dt = 0`). An `agent_id` less than one returns an empty array.
 - A caller that is not a controller is `controller only`.
-- The method is `shared/OsReleases.vala`. `Store.MachineGeneral` calls it.
+- The method is `shared/OsReleases.vala`. `Store.MachineGeneral` calls it when the server is older than 0.1.157.
 
 ### `CpuInfo.list`
 
@@ -446,7 +456,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array of `CpuInfo` rows (`deleted_dt = 0`) for that `agent_id` when `agent_id` is in `agent`, ordered by `device_id`. An `agent_id` less than one returns an empty array.
 - A caller that is not a controller is `controller only`.
-- The method is `shared/OSQuery/CpuInfo.vala`. `Store.MachineGeneral` calls it for the per-machine **General** tab (one key-value block per processor).
+- The method is `shared/OSQuery/CpuInfo.vala`. `Store.MachineGeneral` calls it for the per-machine **General** tab (one key-value block per processor) when the server is older than 0.1.157.
 
 ### `Uptime.list`
 
@@ -455,7 +465,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array of `Uptime` rows (`deleted_dt = 0`) for that `agent_id` when `agent_id` is in `agent`. An `agent_id` less than one returns an empty array. Osquery returns one row per host.
 - A caller that is not a controller is `controller only`.
-- The method is `shared/OSQuery/Uptime.vala`. `Store.MachineGeneral` calls it for the per-machine **General** tab **Uptime** expander.
+- The method is `shared/OSQuery/Uptime.vala`. `Store.MachineGeneral` calls it for the per-machine **General** tab **Uptime** expander when the server is older than 0.1.157.
 
 ### `Mounts.list`
 
@@ -653,6 +663,7 @@ Broadcast on the app socket. No reply.
 
 - Action `connected`: a known certificate joined. Argument `s`: that certificate fingerprint.
 - Action `disconnected`: that socket stopped. No arguments.
+- Action `flapping`: the app socket toggled again during the 30 s defer window. No arguments.
 - Action `accepted`: `Offering.accept` made a pending certificate permanent. No arguments.
 - Action `removed`: `Agent.remove` deleted that machine. No arguments.
 - The agent page reloads on this notification.
@@ -1082,6 +1093,7 @@ Controller calls, except `Task.agent_boot`. A caller that is not a controller is
 
 - Arguments: none.
 - Reply `o`: joined targets. A target whose task or agent row is gone is left out. Removing a machine drops that machine's runs from the list.
+- Each `Argus.Shared.SQT.TaskTarget` row may include `agent_id_connection_status` (`int` enum, same values as `Agent.list` `connection_status`) and `agent_id_connected` derived for older clients.
 
 ### `Task.logs`
 

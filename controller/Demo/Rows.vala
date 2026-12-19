@@ -1685,6 +1685,28 @@ ORDER BY
 		}
 
 		/**
+		 * ''MachineGeneral.detail''.
+		 *
+		 * Ids 1 and 2 are connected, the same as ''Agent.list''.
+		 *
+		 * @param request argument ''i'' is the agent id
+		 * @return General tab slices for that machine
+		 */
+		public OLLMrpc.Response machine_general_detail(OLLMrpc.Request request)
+		{
+			var agent_id = request.args.get(0).get_int();
+			Argus.Shared.SQV.MachineGeneral.init_db(this.database);
+			var detail = new Argus.Shared.SQV.MachineGeneral().load(agent_id);
+			if (detail.agent.id == 1 || detail.agent.id == 2) {
+				detail.agent.connected = true;
+			}
+			return new OLLMrpc.Response() {
+				msg = "ok",
+				retval = OLLMrpc.val("o", detail)
+			};
+		}
+
+		/**
 		 * ''ProgramMatrix.matrix''.
 		 *
 		 * @return one row per Windows program on each Windows machine

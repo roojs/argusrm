@@ -634,13 +634,19 @@ namespace Argus.Server.SQT
 				ORDER BY
 					task_target.id DESC
 			", rows);
-			// overlay if they are connected
 			foreach (var row in rows) {
-				row.agent_id_connected = false;
-				if (!this.app.ssl_listen.by_id.has_key((int) row.agent_id)) {
-					continue;
+				var tracked = this.app.connected_agents.get((int) row.agent_id);
+				if (tracked != null) {
+					row.agent_id_connection_status =
+						tracked.connection_status.wire_status();
+				} else {
+					var link = this.app.ssl_listen.by_id.get((int) row.agent_id);
+					var live = link != null && link.running;
+					row.agent_id_connection_status =
+						Argus.Shared.ConnectionStatus.from_bool(live, false);
 				}
-				row.agent_id_connected = this.app.ssl_listen.by_id.get((int) row.agent_id).running;
+				row.agent_id_connected =
+					row.agent_id_connection_status.is_connected();
 			}
 			var response = new OLLMrpc.Response() {
 				msg = "ok"

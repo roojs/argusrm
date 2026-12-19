@@ -264,11 +264,15 @@ namespace Argus.Server.Net
 						if (changed) {
 							this.app.db.backupDB();
 						}
-						this.app.broadcast(new OLLMrpc.Notification() {
-							method = "event.agent",
-							action = "connected",
-							args = OLLMrpc.args("s", fingerprint)
-						});
+						var agent_rpc = new Argus.Server.SQT.Agent.for_rpc(this.app);
+						var agent_id = (int) rpc.user.id;
+						if (agent_rpc.notify_connection(agent_id, true)) {
+							this.app.broadcast(new OLLMrpc.Notification() {
+								method = "event.agent",
+								action = "connected",
+								args = OLLMrpc.args("s", fingerprint)
+							});
+						}
 						this.app.scheduler.reschedule();
 						new Argus.Server.SQT.Task.for_rpc(this.app).sweep();
 					}

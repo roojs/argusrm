@@ -21,22 +21,9 @@ namespace Argus.Controller.Tab
 	/**
 	 * Settings page.
 	 *
-	 * The Companies group lists each saved company, then
-	 * Demo Mode. The row
-	 * title is that server's host name. The subtitle is its
-	 * IP addresses, cut off with an ellipsis, and a hover
-	 * shows the full list. The company
-	 * this window has open shows a green circle. Expanding
-	 * that row offers deregister and disconnect via
-	 * {@link Argus.Controller.Widget.HoldButton}. Holding for two
-	 * seconds removes that saved company, closes this window,
-	 * and walks the remaining companies.
-	 * Expanding another row offers connect. Add a connection is
-	 * the last row in that group. Connect and add open
-	 * {@link Dialog.Bootstrap}. Below that, ''Connected company''
-	 * names the open connection. The field defaults to its
-	 * address; **Save** writes {@link Argus.Shared.SQT.Server.hostname}
-	 * on the window {@link Argus.Controller.Window.server} row.
+	 * Lists each saved company, then Demo Mode.
+	 *
+	 * Connect and Add a connection open {@link Dialog.Bootstrap}.
 	 *
 	 * == Example ==
 	 *
@@ -78,7 +65,6 @@ namespace Argus.Controller.Tab
 			}
 			var live_name = this.window.server.name;
 			Argus.Controller.SQT.Server? open_row = null;
-			Adw.ExpanderRow? open_expander = null;
 			for (var i = 0; i < saved.size; i++) {
 				var row = saved.get(i);
 				if (row.name == "") {
@@ -94,9 +80,37 @@ namespace Argus.Controller.Tab
 					server.subtitle = row.addresses_subtitle;
 					server.tooltip_text = row.addresses_subtitle;
 				}
+				var name_entry = new Adw.EntryRow() {
+					title = "Company name"
+				};
+				name_entry.text = row.default_display_name();
+				if (open) {
+					name_entry.text = row.default_display_name(this.window.host);
+				}
+				var saved_row = row;
+				var list_row = server;
+				var row_open = open;
+				name_entry.changed.connect(() => {
+					var text = name_entry.text.strip();
+					if (text == "") {
+						return;
+					}
+					saved_row.hostname = text;
+					if (row_open) {
+						this.window.server.hostname = text;
+					}
+					try {
+						saved_row.save(this.window.app.client_db);
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+						return;
+					}
+					list_row.title = text;
+				});
+				server.add_row(name_entry);
 				if (open) {
 					open_row = row;
-					open_expander = server;
+					server.expanded = true;
 					server.add_prefix(new Gtk.Label("●") {
 						valign = Gtk.Align.CENTER,
 						css_classes = { "server-current" }
@@ -203,47 +217,6 @@ namespace Argus.Controller.Tab
 			});
 			servers.add(add);
 			this.add(servers);
-			if (open_row != null) {
-				var naming = new Adw.PreferencesGroup() {
-					title = "Connected company",
-					description =
-						"Name for the company you have open. " +
-						"The list above shows addresses until you save a name here."
-				};
-				var default_name = open_row.default_display_name(this.window.host);
-				var name_entry = new Adw.EntryRow() {
-					title = "Company name"
-				};
-				name_entry.text = default_name;
-				var save_row = new Adw.ActionRow() {
-					title = "Save name",
-					activatable = true
-				};
-				save_row.add_prefix(
-					new Gtk.Image.from_icon_name("document-save-symbolic"));
-				var saved_row = open_row;
-				var list_row = open_expander;
-				save_row.activated.connect(() => {
-					var text = name_entry.text.strip();
-					if (text == "") {
-						return;
-					}
-					saved_row.hostname = text;
-					this.window.server.hostname = text;
-					try {
-						saved_row.save(this.window.app.client_db);
-					} catch (GLib.Error e) {
-						GLib.warning("%s", e.message);
-						return;
-					}
-					if (list_row != null) {
-						list_row.title = text;
-					}
-				});
-				naming.add(name_entry);
-				naming.add(save_row);
-				this.add(naming);
-			}
 		}
 	}
 }

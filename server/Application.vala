@@ -72,6 +72,16 @@ namespace Argus.Server
 		public Net.SslListen ssl_listen { get; private set; }
 
 		/**
+		 * Registered agents with in-memory connection state (defer / flapping).
+		 *
+		 * Key is ''agent.id''. Values are {@link Argus.Shared.Agent} instances,
+		 * not DB handles.
+		 */
+		internal Gee.HashMap<int, Argus.Shared.Agent> connected_agents {
+			get; set; default = new Gee.HashMap<int, Argus.Shared.Agent>();
+		}
+
+		/**
 		 * Registration desk: TLS, registration firewall, PairPublish.
 		 */
 		public Offering.Network? offering { get; internal set; }

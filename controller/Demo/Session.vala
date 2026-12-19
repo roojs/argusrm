@@ -190,6 +190,9 @@ namespace Argus.Controller.Demo
 				case "MachineSheet.sheet":
 					return rows.machine_sheet();
 
+				case "MachineGeneral.detail":
+					return rows.machine_general_detail(request);
+
 				case "ProgramClass.classify":
 					return rows.classify(request);
 

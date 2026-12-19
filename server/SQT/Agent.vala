@@ -95,8 +95,16 @@ namespace Argus.Server.SQT
 				Argus.Shared.Agent.query(this.app.db).select("", rows);
 			}
 			foreach (var row in rows) {
-				var open = this.app.ssl_listen.by_id.get((int) row.id);
-				row.connected = open != null && open.running;
+				var tracked = this.app.connected_agents.get((int) row.id);
+				if (tracked != null) {
+					row.connection_status = tracked.connection_status.wire_status();
+				} else {
+					var link = this.app.ssl_listen.by_id.get((int) row.id);
+					var live = link != null && link.running;
+					row.connection_status =
+						Argus.Shared.ConnectionStatus.from_bool(live, false);
+				}
+				row.connected = row.connection_status.is_connected();
 			}
 			var response = new OLLMrpc.Response() {
 				msg = "ok"
@@ -158,6 +166,63 @@ namespace Argus.Server.SQT
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"
 			});
+		}
+
+		/**
+		 * Apply socket open/close to cached connection state; defer broadcasts.
+		 *
+		 * @return true when the legacy immediate ''connected'' /
+		 *   ''disconnected'' notification should still be sent
+		 */
+		internal bool notify_connection(int agent_id, bool live_online)
+		{
+			if (agent_id < 1) {
+				return false;
+			}
+			var row = this.app.connected_agents.get(agent_id);
+			if (row == null) {
+				var rows = new Gee.ArrayList<Argus.Shared.Agent>();
+				var int_binds = new Gee.HashMap<string, int>();
+				var text_binds = new Gee.HashMap<string, string>();
+				int_binds.set("id", agent_id);
+				Argus.Shared.Agent.query(this.app.db).selectWhere(
+					"WHERE id = $id", int_binds, text_binds, rows);
+				if (rows.size < 1) {
+					return false;
+				}
+				row = rows.get(0);
+				this.app.connected_agents.set(agent_id, row);
+			}
+			if (row.defer_source != 0) {
+				GLib.Source.remove(row.defer_source);
+				row.defer_source = 0;
+			}
+			var status = row.connection_status;
+			if (status.is_pending()) {
+				row.connection_status =
+					Argus.Shared.ConnectionStatus.ANNOUNCED_FLAPPING;
+				this.app.broadcast(new OLLMrpc.Notification() {
+					method = "event.agent",
+					action = "flapping"
+				});
+				row.connection_status = status.to_flapping();
+			} else if (status.is_stable()) {
+				row.connection_status =
+					Argus.Shared.ConnectionStatus.from_bool(live_online, true);
+			}
+			row.defer_source = GLib.Timeout.add_seconds(30, () => {
+				row.defer_source = 0;
+				var link = this.app.ssl_listen.by_id.get(agent_id);
+				var live = link != null && link.running;
+				row.connection_status =
+					Argus.Shared.ConnectionStatus.from_bool(live, false);
+				this.app.broadcast(new OLLMrpc.Notification() {
+					method = "event.agent",
+					action = live ? "connected" : "disconnected"
+				});
+				return false;
+			});
+			return false;
 		}
 
 		/**

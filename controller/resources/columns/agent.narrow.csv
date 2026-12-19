@@ -6,5 +6,5 @@ User,username,ON,72,text,ON
 Kind,display-kind,ON,32,controller-kind,ON
 Version,version,ON,80,text,ON
 Registered on,created,ON,92,recent-created,ON
-Connected,connected,ON,32,tick-connected,ON
-Remove,remove,ON,48,remove,ON
+,connection-status,ON,32,tick-connected,ON
+,remove,ON,48,remove,ON

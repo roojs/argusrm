@@ -44,7 +44,6 @@ namespace Argus.Controller.Tab.Asset.Machine
 		private Argus.Controller.Store.RpmPackages store;
 		private Argus.Controller.Store.TaskTarget tasks;
 		private Argus.Controller.Filters.RpmPackages filter;
-		private int agent_id = 0;
 
 		/**
 		 * Build the per-machine RPM package grid.
@@ -54,6 +53,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public RpmPackages(Argus.Controller.Window window)
 		{
 			base("rpm_packages_machine", "name");
+			this.window = window;
 			this.core_columns = { "name", "version" };
 			this.store = new Argus.Controller.Store.RpmPackages(window.app);
 			this.tasks = new Argus.Controller.Store.TaskTarget(window.app);
@@ -154,13 +154,12 @@ namespace Argus.Controller.Tab.Asset.Machine
 			this.content.append(this.overlay);
 		}
 
-		/**
-		 * Load installed RPM packages for ''agent_id''.
-		 *
-		 * @param agent_id selected machine agent id
-		 */
-		public void load(int agent_id)
+		public override void load(int agent_id, bool force = false)
 		{
+			if (!force && !this.dirty) {
+				return;
+			}
+			this.dirty = false;
 			this.agent_id = agent_id;
 			this.store.load(agent_id);
 		}

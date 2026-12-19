@@ -54,6 +54,20 @@ namespace Argus.Shared
 		 * It is not a column.
 		 */
 		public bool connected { get; set; default = false; }
+		/**
+		 * Committed link state for lists.
+		 *
+		 * {@link ConnectionStatus}. Server fills on list replies. Not a column.
+		 */
+		public ConnectionStatus connection_status {
+			get; set; default = ConnectionStatus.OFFLINE;
+		}
+		/**
+		 * ''GLib.Timeout'' id for the 30 s commit timer.
+		 *
+		 * Server cache only. Not sent on the wire.
+		 */
+		public uint defer_source { get; set; default = 0; }
 		public string requester { get; set; default = ""; }
 		public string username { get; set; default = ""; }
 		public string hostname { get; set; default = ""; }
@@ -90,6 +104,10 @@ namespace Argus.Shared
 				this.notify_property("display-last");
 			});
 			this.notify["connected"].connect(() => {
+				this.notify_property("display-connected");
+			});
+			this.notify["connection-status"].connect(() => {
+				this.notify_property("connected");
 				this.notify_property("display-connected");
 			});
 		}
@@ -168,10 +186,10 @@ namespace Argus.Shared
 		 */
 		public string display_connected {
 			owned get {
-				if (this.connected) {
-					return "✔️";
+				if (this.connection_status.is_flapping()) {
+					return "";
 				}
-				return "❌";
+				return this.connection_status.is_connected() ? "✔️" : "❌";
 			}
 		}
 
@@ -208,6 +226,9 @@ namespace Argus.Shared
 			OLLMrpc.Bin.Stream ctx, GLib.ParamSpec prop) throws GLib.Error
 		{
 			if (prop.name == "installed" || prop.name.has_prefix("display-")) {
+				return;
+			}
+			if (prop.name == "defer-source") {
 				return;
 			}
 			this.bin_default_write_prop(ctx, prop);

@@ -8,6 +8,22 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
+## [0.1.158] - Unreleased
+
+### Added
+
+- ``Agent.list`` and ``Task.all_targets`` optionally send ``connection_status`` / ``agent_id_connection_status`` on each row. The server defers committed online/offline for 30 s and reports flapping with ``event.agent`` action ``flapping``. Registers and tasks show ``weather-windy-symbolic`` while flapping. Older servers still send ``connected`` only; controllers map that bool when the server hello is older than ``Argus.VERSION``.
+
+### Fixed
+
+- The controller no longer aborts when Tasks or Register builds a Connected column whose row property is ``ConnectionStatus``.
+
+## [0.1.157] - Unreleased
+
+### Added
+
+- ``MachineGeneral.detail`` returns every General tab slice in one RPC call. The controller uses it when the server is 0.1.157 or newer; older servers keep the six separate list calls.
+
 ## [0.1.156] - Unreleased
 
 ### Changed

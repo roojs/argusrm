@@ -28,7 +28,7 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			ColumnRenderer.types.set("installed-status", typeof(InstalledStatus));
 		}
 
-		protected override void setup_cell(Gtk.ListItem item)
+		protected override void on_setup(Gtk.ListItem item)
 		{
 			var button = new Gtk.Button() {
 				halign = Gtk.Align.END,
@@ -57,7 +57,7 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			item.child = button;
 		}
 
-		protected override void bind_cell(Gtk.ListItem item)
+		protected override void on_bind(Gtk.ListItem item)
 		{
 			var row = item.item as GLib.Object;
 			var button = item.child as Gtk.Button;

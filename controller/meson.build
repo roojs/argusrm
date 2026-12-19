@@ -194,6 +194,7 @@ sources = files(
 	'tab/column_renderer/Status.vala',
 	'tab/column_renderer/InstalledStatus.vala',
 	'tab/column_renderer/MonitorStatus.vala',
+	'tab/column_renderer/ControllerKind.vala',
 	'tab/Dashboard.vala',
 	'tab/Repository.vala',
 	'tab/Distributables.vala',

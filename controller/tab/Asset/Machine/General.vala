@@ -30,22 +30,16 @@ namespace Argus.Controller.Tab.Asset.Machine
 	 *
 	 * {{{
 	 * var tab = new Argus.Controller.Tab.Asset.Machine.General(window);
-	 * tab.store.load.begin(1);
+	 * tab.load(1, true);
 	 * }}}
 	 */
-	public class General : Gtk.Box
+	public class General : Argus.Controller.Tab.Base
 	{
 		/**
 		 * Store backing this view.
 		 */
 		public Argus.Controller.Store.MachineGeneral store { get; private set; }
 		private Gtk.Box list;
-		private Argus.Controller.Window window;
-
-		/**
-		 * True while a later load is in flight and rows are already shown.
-		 */
-		public bool refreshing { get; private set; default = false; }
 
 		/**
 		 * Build the per-machine General vertical key-value view.
@@ -54,10 +48,8 @@ namespace Argus.Controller.Tab.Asset.Machine
 		 */
 		public General(Argus.Controller.Window window)
 		{
-			Object(orientation: Gtk.Orientation.VERTICAL, spacing: 0);
+			base("", "");
 			this.window = window;
-			this.hexpand = true;
-			this.vexpand = true;
 			this.store = new Argus.Controller.Store.MachineGeneral(window.app);
 			this.list = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
 				css_classes = { "vertical-list" },
@@ -137,8 +129,8 @@ namespace Argus.Controller.Tab.Asset.Machine
 			this.store.notify["desktop"].connect(() => {
 				bar.visible = this.store.desktop;
 			});
-			this.append(bar);
-			this.append(overlay);
+			this.content.append(bar);
+			this.content.append(overlay);
 		}
 
 		/**
@@ -228,6 +220,16 @@ namespace Argus.Controller.Tab.Asset.Machine
 				}
 				this.list.append(row);
 			}
+		}
+
+		public override void load(int agent_id, bool force = false)
+		{
+			if (!force && !this.dirty) {
+				return;
+			}
+			this.dirty = false;
+			this.agent_id = agent_id;
+			this.store.load.begin(agent_id);
 		}
 	}
 }

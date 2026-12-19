@@ -67,6 +67,7 @@ shared_sqv_sources = files(
 	'SQV/PackageMachine.vala',
 	'SQV/ProgramMatrix.vala',
 	'SQV/MachineSheet.vala',
+	'SQV/MachineGeneral.vala',
 	'SQV/AptDepends.vala',
 	'SQV/MonitorAsset.vala',
 	'SQV/MonitorSummary.vala',
@@ -76,6 +77,7 @@ shared_core_sources = files(
 	'Monitoring/CheckStatus.vala',
 	'Rdp.vala',
 	'Agent.vala',
+	'ConnectionStatus.vala',
 	'AgentPending.vala',
 	'OsReleases.vala',
 )

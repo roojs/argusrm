@@ -28,7 +28,7 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			ColumnRenderer.types.set("tree-machine", typeof(TreeMachine));
 		}
 
-		protected override void setup_cell(Gtk.ListItem item)
+		protected override void on_setup(Gtk.ListItem item)
 		{
 			var attrs = new Pango.AttrList();
 			attrs.insert(Pango.attr_weight_new(Pango.Weight.SEMIBOLD));
@@ -54,7 +54,7 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			item.child.set_data("argus-grid-row", item);
 		}
 
-		protected override void bind_cell(Gtk.ListItem item)
+		protected override void on_bind(Gtk.ListItem item)
 		{
 			var row = (GLib.Object) item.item;
 			if (item.child == null || row == null) {

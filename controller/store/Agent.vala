@@ -219,7 +219,21 @@ namespace Argus.Controller.Store
 					}
 					current.status = row.status;
 					current.last_connected = row.last_connected;
-					current.connected = row.connected;
+					var live = this.app.rpc as Argus.Controller.Session;
+					var speaks = live != null &&
+						live.greeted.compare(Argus.VERSION, 3) >= 0;
+					if (!speaks) {
+						current.connection_status =
+							Argus.Shared.ConnectionStatus.from_bool(row.connected, false);
+					} else {
+						current.connection_status = row.connection_status;
+						if (row.connected &&
+							!current.connection_status.is_connected()) {
+							current.connection_status =
+								Argus.Shared.ConnectionStatus.from_bool(row.connected, false);
+						}
+					}
+					current.connected = current.connection_status.is_connected();
 				}
 				for (var i = this.items_store.size - 1; i >= 0; i--) {
 					if (seen.has_key(this.items_store.get(i).id.to_string())) {

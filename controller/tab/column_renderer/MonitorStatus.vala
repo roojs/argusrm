@@ -28,7 +28,7 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			ColumnRenderer.types.set("monitor-status", typeof(MonitorStatus));
 		}
 
-		protected override void setup_cell(Gtk.ListItem item)
+		protected override void on_setup(Gtk.ListItem item)
 		{
 			var monitor_dot = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 				css_classes = { "status-dot" },
@@ -52,7 +52,7 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			item.child.set_data("argus-grid-row", item);
 		}
 
-		protected override void bind_cell(Gtk.ListItem item)
+		protected override void on_bind(Gtk.ListItem item)
 		{
 			var row = (GLib.Object) item.item;
 			if (item.child == null || row == null) {

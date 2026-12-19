@@ -35,6 +35,7 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			Status.register();
 			InstalledStatus.register();
 			MonitorStatus.register();
+			ControllerKind.register();
 		}
 
 		public Gtk.SignalListItemFactory factory { get; private set; }
@@ -46,32 +47,37 @@ namespace Argus.Controller.Tab.ColumnRenderer
 		construct {
 			this.factory = new Gtk.SignalListItemFactory();
 			this.factory.setup.connect((obj) => {
-				this.setup_cell((Gtk.ListItem) obj);
+				this.on_setup((Gtk.ListItem) obj);
 			});
 			this.factory.bind.connect((obj) => {
-				this.bind_cell((Gtk.ListItem) obj);
+				this.on_bind((Gtk.ListItem) obj);
 			});
 			this.factory.unbind.connect((obj) => {
-				var item = (Gtk.ListItem) obj;
-				if (item.child == null) {
-					return;
-				}
-				var binding = item.child.get_data<GLib.Binding>("argus-column-binding");
-				if (binding != null) {
-					binding.unbind();
-				}
-				item.child.set_data<GLib.Binding>("argus-column-binding", null);
-				if (item.child is Gtk.Label) {
-					((Gtk.Label) item.child).remove_css_class("argus-this-controller");
-				}
-				if (item.child is Argus.Controller.Widget.HoldButton) {
-					((Argus.Controller.Widget.HoldButton) item.child).reset();
-				}
+				this.on_unbind((Gtk.ListItem) obj);
 			});
 		}
 
-		protected abstract void setup_cell(Gtk.ListItem item);
-		protected abstract void bind_cell(Gtk.ListItem item);
+		protected abstract void on_setup(Gtk.ListItem item);
+		protected abstract void on_bind(Gtk.ListItem item);
+
+		/**
+		 * Release bindings and cell state when a row scrolls off.
+		 */
+		protected virtual void on_unbind(Gtk.ListItem item)
+		{
+			if (item.child == null) {
+				return;
+			}
+			var binding = item.child.get_data<GLib.Binding>("argus-column-binding");
+			if (binding != null) {
+				binding.unbind();
+			}
+			item.child.set_data<GLib.Binding>("argus-column-binding", null);
+			var hold = item.child as Argus.Controller.Widget.HoldButton;
+			if (hold != null) {
+				hold.reset();
+			}
+		}
 
 		/**
 		 * Unwrap {@link Gtk.TreeListRow} for tree columns.

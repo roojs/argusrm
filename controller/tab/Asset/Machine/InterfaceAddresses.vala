@@ -51,6 +51,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public InterfaceAddresses(Argus.Controller.Window window)
 		{
 			base("interface_addresses_machine", "address");
+			this.window = window;
 			this.core_columns = { "interface", "address" };
 			this.store = new Argus.Controller.Store.InterfaceAddresses(window.app);
 			this.filter = new Argus.Controller.Filters.InterfaceAddresses();
@@ -112,13 +113,13 @@ namespace Argus.Controller.Tab.Asset.Machine
 			this.content.append(this.overlay);
 		}
 
-		/**
-		 * Load interface addresses for ''agent_id''.
-		 *
-		 * @param agent_id selected machine agent id
-		 */
-		public void load(int agent_id)
+		public override void load(int agent_id, bool force = false)
 		{
+			if (!force && !this.dirty) {
+				return;
+			}
+			this.dirty = false;
+			this.agent_id = agent_id;
 			this.store.load(agent_id);
 		}
 	}

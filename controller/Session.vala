@@ -77,6 +77,18 @@ namespace Argus.Controller
 		public Session(string endpoint)
 		{
 			base(endpoint);
+			// DEBUG: remove when docs/bugs/2026-12-19-ISSUE-controller-agent-list-rpc-timeout.md is closed.
+			this.notification.connect((notif) => {
+				if (notif.method != "event.agent") {
+					return;
+				}
+				if (notif.args.size >= 1 && notif.args.get(0).holds(typeof(string))) {
+					GLib.debug("action=%s fingerprint=%s",
+						notif.action, notif.args.get(0).get_string());
+					return;
+				}
+				GLib.debug("action=%s", notif.action);
+			});
 		}
 
 		/**

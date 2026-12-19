@@ -50,17 +50,20 @@ namespace Argus.Controller
 					issue_url = "https://github.com/roojs/argusrm/issues",
 					license_type = Gtk.License.LGPL_3_0,
 					copyright = "Copyright © 2026 Alan Knowles",
-					comments = """<b>Argus Remote Manager</b> is a work-in-progress remote
-management suite for coordinating Linux and Windows machines from a
-central server and desktop controller.
+					comments = """<b>Argus Remote Manager</b> is a remote management suite for coordinating Linux and Windows machines from a central server and desktop controller.
 
 <b>Key Features:</b>
-• Plug-and-play enrollment with short-lived PINs and TLS certificates
-• Cross-platform agents for Linux and Windows with osquery reporting
-• Machine inventory, installed packages, and software tracking
-• Script repositories and remote task execution
-• Server connection management with keyring credential storage"""
+• Enrollment with PINs and TLS certificates
+• Linux and Windows agents with osquery
+• Machine inventory and software tracking
+• Scripts and remote task execution
+• Server connections in the keyring
+• Monitoring checks and active issues
+• Remote desktop sessions
+• Distributable packages"""
 				};
+				about.add_link("Play Store",
+					"https://play.google.com/store/apps/details?id=org.roojs.argusrm_controller");
 				about.present(this);
 			});
 		}

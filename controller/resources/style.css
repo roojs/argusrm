@@ -5,6 +5,15 @@ columnview > listview > row:nth-child(even):not(:selected) {
 .argus-this-controller {
 	background-color: #2ec27e;
 	color: #ffffff;
+	border-radius: 999px;
+	padding: 2px 10px;
+}
+
+.argus-this-controller-letter {
+	border-radius: 50%;
+	min-width: 24px;
+	min-height: 24px;
+	padding: 0;
 }
 
 .server-current {
@@ -359,37 +368,37 @@ toggle-group > toggle:checked.keyboard-activating {
 	color: @theme_selected_fg_color;
 }
 
-.category-bar toggle-group > toggle.category-system:checked,
-.category-bar toggle-group > toggle.category-system:checked:hover,
-.category-bar toggle-group > toggle.category-system:checked:active,
-.category-bar toggle-group > toggle.category-system:checked.keyboard-activating {
+.category-bar toggle-group > toggle:nth-child(2):checked,
+.category-bar toggle-group > toggle:nth-child(2):checked:hover,
+.category-bar toggle-group > toggle:nth-child(2):checked:active,
+.category-bar toggle-group > toggle:nth-child(2):checked.keyboard-activating {
 	background-color: #e66100;
 	background-image: none;
 	color: #ffffff;
 }
 
-.category-bar toggle-group > toggle.category-keep:checked,
-.category-bar toggle-group > toggle.category-keep:checked:hover,
-.category-bar toggle-group > toggle.category-keep:checked:active,
-.category-bar toggle-group > toggle.category-keep:checked.keyboard-activating {
+.category-bar toggle-group > toggle:nth-child(4):checked,
+.category-bar toggle-group > toggle:nth-child(4):checked:hover,
+.category-bar toggle-group > toggle:nth-child(4):checked:active,
+.category-bar toggle-group > toggle:nth-child(4):checked.keyboard-activating {
 	background-color: #2ec27e;
 	background-image: none;
 	color: #ffffff;
 }
 
-.category-bar toggle-group > toggle.category-unknown:checked,
-.category-bar toggle-group > toggle.category-unknown:checked:hover,
-.category-bar toggle-group > toggle.category-unknown:checked:active,
-.category-bar toggle-group > toggle.category-unknown:checked.keyboard-activating {
+.category-bar toggle-group > toggle:nth-child(6):checked,
+.category-bar toggle-group > toggle:nth-child(6):checked:hover,
+.category-bar toggle-group > toggle:nth-child(6):checked:active,
+.category-bar toggle-group > toggle:nth-child(6):checked.keyboard-activating {
 	background-color: #5e5c64;
 	background-image: none;
 	color: #ffffff;
 }
 
-.category-bar toggle-group > toggle.category-bad:checked,
-.category-bar toggle-group > toggle.category-bad:checked:hover,
-.category-bar toggle-group > toggle.category-bad:checked:active,
-.category-bar toggle-group > toggle.category-bad:checked.keyboard-activating {
+.category-bar toggle-group > toggle:nth-child(8):checked,
+.category-bar toggle-group > toggle:nth-child(8):checked:hover,
+.category-bar toggle-group > toggle:nth-child(8):checked:active,
+.category-bar toggle-group > toggle:nth-child(8):checked.keyboard-activating {
 	background-color: #c01c28;
 	background-image: none;
 	color: #ffffff;

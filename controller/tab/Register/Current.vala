@@ -270,12 +270,25 @@ namespace Argus.Controller.Tab.Register
 				if (!refresh) {
 					return;
 				}
+				if (!this.get_mapped()) {
+					this.dirty = true;
+					return;
+				}
+				if (this.store.busy) {
+					this.dirty = true;
+					return;
+				}
+				this.dirty = false;
 				this.store.load();
 			});
 			this.map.connect(() => {
 				if (this.store.busy) {
 					return;
 				}
+				if (!this.dirty && this.store.items.size > 0) {
+					return;
+				}
+				this.dirty = false;
 				this.store.load();
 			});
 		}

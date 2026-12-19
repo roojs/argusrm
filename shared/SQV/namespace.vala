@@ -22,8 +22,9 @@
  * {@link DistributeMachine} is one machine a distributable can be
  * sent to. {@link PackageMachine} is one machine that has a package
  * name. {@link ProgramMatrix} is one Windows package on one
- * machine. {@link MachineSheet} is one machine with the General
- * page fields. {@link AptDepends} is one package in a Debian
+	 * machine. {@link MachineSheet} is one machine with the General
+	 * page fields for a spreadsheet. {@link MachineGeneral} is the
+	 * same General tab in one call per host. {@link AptDepends} is one package in a Debian
  * dependency preview. None of these types has a table.
  * The stored rows stay in
  * {@link Argus.Shared.SQT}.
@@ -45,6 +46,7 @@ namespace Argus.Shared.SQV
 		PackageMachine.rpc_register();
 		ProgramMatrix.rpc_register();
 		MachineSheet.rpc_register();
+		MachineGeneral.rpc_register();
 		AptDepends.rpc_register();
 		MonitorAsset.rpc_register();
 		MonitorSummary.rpc_register();

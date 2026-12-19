@@ -109,6 +109,18 @@ namespace Argus.Controller.Tab
 		 * shown.
 		 */
 		public bool refreshing { get; protected set; default = false; }
+		/**
+		 * Controller window when this page belongs to one.
+		 */
+		public Argus.Controller.Window window { get; protected set; }
+		/**
+		 * Selected machine ''agent_id'' on per-agent detail tabs.
+		 */
+		protected int agent_id = 0;
+		/**
+		 * True when {@link load} should fetch for the current machine.
+		 */
+		public bool dirty { get; set; default = false; }
 
 		/**
 		 * Emitted when a hold button in a ''bin'' or ''remove'' cell is
@@ -612,6 +624,8 @@ namespace Argus.Controller.Tab
 		 *
 		 *  * Numeric and boolean properties return
 		 *    {@link Gtk.NumericSorter}.
+		 *  * Enum properties return {@link Gtk.CustomSorter}
+		 *    on the enum value.
 		 *  * ''remove'' sorts by ''installed''.
 		 *  * String properties return {@link Gtk.StringSorter}
 		 *    ignoring case.
@@ -667,10 +681,32 @@ namespace Argus.Controller.Tab
 					return new Gtk.NumericSorter(expr);
 
 				default:
-					return new Gtk.StringSorter(expr) {
-						ignore_case = true
-					};
+					break;
 			}
+			if (!prop.value_type.is_enum()) {
+				return new Gtk.StringSorter(expr) {
+					ignore_case = true
+				};
+			}
+			return new Gtk.CustomSorter((oa, ob) => {
+				var row_a = (GLib.Object) oa;
+				var row_b = (GLib.Object) ob;
+				if (row_a is Gtk.TreeListRow) {
+					row_a = ((Gtk.TreeListRow) row_a).item;
+					row_b = ((Gtk.TreeListRow) row_b).item;
+				}
+				var va = GLib.Value(prop.value_type);
+				var vb = GLib.Value(prop.value_type);
+				row_a.get_property(sort_name, ref va);
+				row_b.get_property(sort_name, ref vb);
+				if (va.get_enum() < vb.get_enum()) {
+					return Gtk.Ordering.SMALLER;
+				}
+				if (va.get_enum() > vb.get_enum()) {
+					return Gtk.Ordering.LARGER;
+				}
+				return Gtk.Ordering.EQUAL;
+			});
 		}
 
 		/**
@@ -678,9 +714,7 @@ namespace Argus.Controller.Tab
 		 *
 		 *  * ''text'', ''dim-text'', ''date'', ''elapsed'', and ''cidr'' are labels.
 		 *  * ''dim-text'' is muted body text.
-		 *  * ''controller-kind'' shows Agent or Controller. A narrow
-		 *    screen shows A or C. The tooltip is the full word.
-		 *    ''argus-this-controller'' when this window owns the row.
+		 *  * ''controller-kind'' is {@link Tab.ColumnRenderer.ControllerKind}.
 		 *  * ''recent-created'' / ''recent-last-connected'' bind ''display-created'' / ''display-last''.
 		 *  * ''tick-registered'' / ''tick-connected'' are ticks with live ''status'' / ''connected'' bindings.
 		 *  * ''elapsed'' shows relative time since a unix timestamp, with
@@ -888,7 +922,6 @@ namespace Argus.Controller.Tab
 						};
 						break;
 
-					case "controller-kind":
 					case "recent-created":
 					case "recent-last-connected":
 					case "date":
@@ -963,9 +996,6 @@ namespace Argus.Controller.Tab
 					binding.unbind();
 				}
 				item.child.set_data<GLib.Binding>("argus-column-binding", null);
-				if (item.child is Gtk.Label) {
-					((Gtk.Label) item.child).remove_css_class("argus-this-controller");
-				}
 				if (item.child is Argus.Controller.Widget.HoldButton) {
 					((Argus.Controller.Widget.HoldButton) item.child).reset();
 				}
@@ -1129,39 +1159,6 @@ namespace Argus.Controller.Tab
 						break;
 				}
 				switch (format) {
-					case "controller-kind":
-						var kind_label = (Gtk.Label) item.child;
-						var window = this.get_root() as Argus.Controller.Window;
-						if (window == null || !window.is_narrow) {
-							kind_label.label = shown;
-						}
-						if (window != null && window.is_narrow) {
-							var letter = "";
-							if (shown == "Controller") {
-								letter = "C";
-							} else if (shown == "Agent") {
-								letter = "A";
-							} else if (shown.length > 0) {
-								letter = shown.substring(0, 1);
-							}
-							kind_label.label = letter;
-							kind_label.xalign = (float) 0.5;
-							kind_label.halign = Gtk.Align.CENTER;
-						}
-						kind_label.tooltip_text = shown != "" ? shown : null;
-						kind_label.remove_css_class("argus-this-controller");
-						var mine = this.grid.get_data<string>("argus-controller-fingerprint");
-						if (mine == null || mine == "") {
-							break;
-						}
-						var fp_val = GLib.Value(GLib.Type.STRING);
-						row.get_property("fingerprint", ref fp_val);
-						if (fp_val.get_string() != mine) {
-							break;
-						}
-						((Gtk.Label) item.child).add_css_class("argus-this-controller");
-						break;
-
 					case "recent-created":
 						item.child.set_data("argus-column-binding",
 							((GLib.Object) row).bind_property(
@@ -1338,16 +1335,19 @@ namespace Argus.Controller.Tab
 
 					case "tick-connected":
 						var connected_tick = (Gtk.Image) item.child;
+						connected_tick.tooltip_text = null;
 						item.child.set_data("argus-column-binding",
 							((GLib.Object) row).bind_property(
 								lookup, connected_tick, "icon-name",
 								GLib.BindingFlags.SYNC_CREATE,
 								(binding, from_value, ref to_value) => {
-									var on = from_value.holds(typeof(bool)) &&
-										from_value.get_boolean();
-									connected_tick.icon_name = on ?
-										"object-select-symbolic" : null;
-									connected_tick.visible = on;
+									var status = (Argus.Shared.ConnectionStatus) from_value.get_enum();
+									var icon = status.icon_name();
+									connected_tick.icon_name = icon;
+									connected_tick.visible = icon != "";
+									if (status.is_flapping()) {
+										connected_tick.tooltip_text = "Connection flapping";
+									}
 									return false;
 								}));
 						break;
@@ -1551,6 +1551,19 @@ namespace Argus.Controller.Tab
 				label.tooltip_text = "Explicitly installed";
 			}
 			label.attributes = attrs;
+		}
+
+		/**
+		 * Load per-agent data for a machine detail tab.
+		 *
+		 * {@link Asset.Machine.Detail} calls this on {@link Tab.Base}.
+		 * Detail sub-tabs override with the full fetch.
+		 *
+		 * @param agent_id selected machine agent id
+		 * @param force load even when {@link dirty} is false
+		 */
+		public virtual void load(int agent_id, bool force = false)
+		{
 		}
 	}
 }

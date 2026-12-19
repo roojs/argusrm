@@ -44,7 +44,6 @@ namespace Argus.Controller.Tab.Asset.Machine
 		private Argus.Controller.Store.DebPackages store;
 		private Argus.Controller.Store.TaskTarget tasks;
 		private Argus.Controller.Filters.DebPackages filter;
-		private int agent_id = 0;
 		private bool refresh = false;
 
 		/**
@@ -55,6 +54,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public DebPackages(Argus.Controller.Window window)
 		{
 			base("deb_packages_machine", "name");
+			this.window = window;
 			this.core_columns = { "name", "version" };
 			this.store = new Argus.Controller.Store.DebPackages(window.app);
 			this.tasks = new Argus.Controller.Store.TaskTarget(window.app);
@@ -200,13 +200,12 @@ namespace Argus.Controller.Tab.Asset.Machine
 			this.content.append(this.overlay);
 		}
 
-		/**
-		 * Load installed Debian packages for ''agent_id''.
-		 *
-		 * @param agent_id selected machine agent id
-		 */
-		public void load(int agent_id)
+		public override void load(int agent_id, bool force = false)
 		{
+			if (!force && !this.dirty) {
+				return;
+			}
+			this.dirty = false;
 			this.agent_id = agent_id;
 			var do_refresh = this.refresh;
 			this.refresh = false;

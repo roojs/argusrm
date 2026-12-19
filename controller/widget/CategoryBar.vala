@@ -89,41 +89,33 @@ namespace Argus.Controller.Widget
 				orientation = Gtk.Orientation.HORIZONTAL
 			};
 			var system = Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM;
-			var system_toggle = new Adw.Toggle() {
+			this.categories.add(new Adw.Toggle() {
 				name = ((int) system).to_string(),
 				label = system.label(),
 				tooltip = system.to_string(),
 				icon_name = system.icon()
-			};
-			((Gtk.Widget) system_toggle).add_css_class("category-system");
-			this.categories.add(system_toggle);
+			});
 			var keep = Argus.Shared.OSQuery.ProgramClass.Rating.INSTALLED;
-			var keep_toggle = new Adw.Toggle() {
+			this.categories.add(new Adw.Toggle() {
 				name = ((int) keep).to_string(),
 				label = keep.label(),
 				tooltip = keep.to_string(),
 				icon_name = keep.icon()
-			};
-			((Gtk.Widget) keep_toggle).add_css_class("category-keep");
-			this.categories.add(keep_toggle);
+			});
 			var unknown = Argus.Shared.OSQuery.ProgramClass.Rating.UNKNOWN;
-			var unknown_toggle = new Adw.Toggle() {
+			this.categories.add(new Adw.Toggle() {
 				name = ((int) unknown).to_string(),
 				label = unknown.label(),
 				tooltip = unknown.to_string(),
 				icon_name = unknown.icon()
-			};
-			((Gtk.Widget) unknown_toggle).add_css_class("category-unknown");
-			this.categories.add(unknown_toggle);
+			});
 			var bad = Argus.Shared.OSQuery.ProgramClass.Rating.BAD;
-			var bad_toggle = new Adw.Toggle() {
+			this.categories.add(new Adw.Toggle() {
 				name = ((int) bad).to_string(),
 				label = bad.label(),
 				tooltip = bad.to_string(),
 				icon_name = bad.icon()
-			};
-			((Gtk.Widget) bad_toggle).add_css_class("category-bad");
-			this.categories.add(bad_toggle);
+			});
 			this.apply_button = new Gtk.Button.with_label("Apply") {
 				sensitive = false,
 				visible = false

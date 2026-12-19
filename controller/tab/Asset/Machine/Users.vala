@@ -46,6 +46,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public Users(Argus.Controller.Window window)
 		{
 			base("users", "username");
+			this.window = window;
 			this.store = new Argus.Controller.Store.Users(window.app);
 			this.filter = new Argus.Controller.Filters.Users();
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {
@@ -170,13 +171,13 @@ namespace Argus.Controller.Tab.Asset.Machine
 			this.content.append(paned);
 		}
 
-		/**
-		 * Load groups and users for ''agent_id''.
-		 *
-		 * @param agent_id selected machine agent id
-		 */
-		public void load(int agent_id)
+		public override void load(int agent_id, bool force = false)
 		{
+			if (!force && !this.dirty) {
+				return;
+			}
+			this.dirty = false;
+			this.agent_id = agent_id;
 			this.groups.load(agent_id);
 			this.store.load(agent_id);
 		}

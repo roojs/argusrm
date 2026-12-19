@@ -298,7 +298,7 @@ namespace Argus.Controller.Tab.Asset
 					this.overlay.height_request = -1;
 					this.overlay.vexpand = true;
 #endif
-					detail.clear();
+					detail.show_machine(new Argus.Shared.OSQuery.SystemInfo());
 					return;
 				}
 				if (!detail.visible) {

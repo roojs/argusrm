@@ -58,10 +58,6 @@ None.
 - 🔷 Bad is red.
 - 🔷 Unknown is dark grey.
 - 🔷 System is orange.
-- 🔷 The current controller's kind, on the desktop and on Android, is a narrow green bar around the letter C.
-- 🔷 That mark should be a circle with the letter in the middle.
-- 🔷 On Agent / Controller registration the title is too long.
-- 🔷 That page says Argus RM, not Argus RM Controller.
 - 🔷 On Switch company, the company that is open should start expanded.
 - 🔷 Edit name sits inside that row, above deregister and connect or disconnect.
 - 🔷 Save sits there too.
@@ -93,6 +89,18 @@ None.
 - 🔷 There is no other way to close it. Without the X the dialog is a dead end.
 - 🔷 Container expanders should show jigsaw and **web**, not the text **LXC web**.
 - 🔷 Machine names in monitoring should match the LXC **parent · jigsaw · container** style from Assets.
+- 🔷 When the management link starts dropping, **Could not list machines** modals keep appearing. Offline or Reconnecting on the dashboard should be enough.
+- 🔷 Address the Play Store link on the About dialog.
+- 🔷 The listing is not showing because the app has not been released yet.
+- 🔷 It is only on closed testing.
+- 🔷 Assume that Play Store URL is correct.
+- 🔷 Rewrite the About text.
+- 🔷 It is not really a work in progress.
+- 🔷 It is beta level, under active testing.
+- 🔷 Remove the status from the About dialog. It is pointless.
+- 🔷 Line breaks in the About text show as line breaks. The text flows on its own, so do not add line breaks.
+- 🔷 The longer bullet sentences need to be about two words shorter.
+- 🔷 A few more bullet points can be added if they are relevant.
 
 ### Success scenario
 
@@ -112,13 +120,13 @@ None.
 - Enabled is blank when the count is zero.
 - A cold open and a company switch leave the Android left menu collapsed.
 - A warm open does not show the keyboard when no entry is focused.
-- The current controller's kind is a circle with the letter centered, on the desktop and on Android.
-- Agent / Controller registration is titled Argus RM, then the page name.
-- The open company row starts expanded, with the name and Save above deregister or disconnect.
 - About keeps the website and adds a Play Store link.
+- About describes Argus as a remote management suite, with no work-in-progress or beta status.
+- About sentences are not broken across lines. Each bullet is one short line.
 - The scripts empty page uses an icon that draws.
 - LXC containers under a host show the jigsaw and the container name, not a kind prefix.
 - Active Issues, Monitors assets, and issue detail use the same machine label as Assets (`parent · container` for an LXC guest).
+- While the session is down or dialing again, list loads do not stack **Could not list machines** dialogs.
 
 ### Current behavior
 
@@ -149,11 +157,12 @@ None.
   - A selected Windows category button is white on white.
   - Keep is green, Bad is red, Unknown is dark grey, and System is orange.
   - Versions differ is not useful on Windows.
-  - The current controller kind is a narrow green bar around C, and should be a circle with the letter.
-  - The registration title should start with Argus RM.
-  - The open company should start expanded, with the name and Save inside that row.
   - Saved names appear to be lost after an update.
   - About should keep the site and add the Play Store when two links fit.
+  - Address the Play Store link on the About dialog.
+  - The listing is not public yet because the app is only on closed testing. The details URL is still the Play Store address.
+  - Rewrite the About text. It is not a work in progress. It is beta level, under active testing.
+  - Remove the status from the About dialog. It is pointless.
   - The scripts icon is broken, or there are no scripts.
 - Observable outcome
   - The larger Android behaviors were described and are not part of the success scenario.
@@ -216,21 +225,42 @@ None.
   - Unknown's flag color is the same red as Bad. System's flag color is `#9a9996`.
 - [`controller/tab/Asset/Programs.vala`](../../controller/tab/Asset/Programs.vala) has a `Versions differ` check.
   - The Debian and RPM lists have the same check.
-- [`controller/resources/style.css`](../../controller/resources/style.css) `.argus-this-controller` is a green background and white text on the kind label.
-  - [`controller/tab/Base.vala`](../../controller/tab/Base.vala) writes the full kind on a wide window and the first letter on a narrow window.
-  - [`controller/resources/columns/agent.narrow.csv`](../../controller/resources/columns/agent.narrow.csv) gives Kind a width of 32.
-  - [`controller/Window.vala`](../../controller/Window.vala) is never narrow, so the desktop label is the word Controller inside that green background.
-- [`controller/android/Window.vala`](../../controller/android/Window.vala) sets the content title to `Argus RM Controller - ` plus the place.
-  - [`controller/TabList.vala`](../../controller/TabList.vala) uses `Agent / Controller registration` for that place.
-  - [`controller/Window.vala`](../../controller/Window.vala) uses the same prefix.
-- [`controller/tab/Settings.vala`](../../controller/tab/Settings.vala) draws a green dot on the open company and does not expand that row.
-  - Deregister and disconnect is a row inside it.
-  - The name entry and Save name are a later group, Connected company.
-  - Save writes `hostname` through `saved_row.save` on the client database.
 - [`controller/About.vala`](../../controller/About.vala) sets `website` to `https://github.com/roojs/argusrm`.
-  - `Adw.AboutDialog` can take another link through `add_link`.
+  - `add_link` adds Play Store under that website.
+  - Desktop and Android both pack this same About button.
+  - `Adw.AboutDialog.add_link` adds an extra Details link under the website.
+  - Desktop libadwaita is 1.7.0. The Android pixie is 1.10.0. Both VAPIs declare `add_link`.
   - [`packaging/android/pixiewood-argus.xml`](../../packaging/android/pixiewood-argus.xml) uses the id `org.roojs.argusrm_controller`.
+  - [`.github/workflows/release.yml`](../../.github/workflows/release.yml) uploads Play builds to `track: alpha`.
+
+```49:50:controller/About.vala
+					website = "https://github.com/roojs/argusrm",
+					issue_url = "https://github.com/roojs/argusrm/issues",
+```
+
+```64:65:controller/About.vala
+				about.add_link("Play Store",
+					"https://play.google.com/store/apps/details?id=org.roojs.argusrm_controller");
+```
+  - The comments describe the suite. They do not name a release status.
+  - The opening sentence is one line. Each feature is one short bullet.
+
+```53:63:controller/About.vala
+					comments = """<b>Argus Remote Manager</b> is a remote management suite for coordinating Linux and Windows machines from a central server and desktop controller.
+
+<b>Key Features:</b>
+• Enrollment with PINs and TLS certificates
+• Linux and Windows agents with osquery
+• Machine inventory and software tracking
+• Scripts and remote task execution
+• Server connections in the keyring
+• Monitoring checks and active issues
+• Remote desktop sessions
+• Distributable packages"""
+```
 - [`controller/tab/Scripts.vala`](../../controller/tab/Scripts.vala) shows an empty status page with `text-x-script-symbolic` when the library has no files under `bin/`.
+- [`controller/store/SystemInfo.vala`](../../controller/store/SystemInfo.vala) and [`controller/store/Agent.vala`](../../controller/store/Agent.vala) emit `failed("Could not list machines", …)` on RPC errors without checking link state.
+- [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala) connects `store.failed` to [`Argus.Shared.Notice`](../../shared/Notice.vala) and presents it on the tab.
 - [`controller/tab/Base.vala`](../../controller/tab/Base.vala) `tree-text` prefixes every non-empty `kind`, so LXC children read **LXC web** instead of jigsaw plus **web**.
 - [`server/SQT/MonitorCheck.vala`](../../server/SQT/MonitorCheck.vala) sets `view_machine` from hostname or requester only. [`server/SQV/MonitorSummary.vala`](../../server/SQV/MonitorSummary.vala) `assets` uses the same fallback. [`server/SQV/PackageMachine.vala`](../../server/SQV/PackageMachine.vala) already prefers `system_info.computer_name` and is the pattern to extend for LXC.
 
@@ -238,7 +268,25 @@ None.
 
 #### Current debug output
 
-None yet.
+- Play Store listing for `org.roojs.argusrm_controller`, 2026-12-19, browser and `curl`.
+```
+https://play.google.com/store/apps/details?id=org.roojs.argusrm_controller
+HTTP 404
+We're sorry, the requested URL was not found on this server.
+```
+  - The public listing is not visible from this machine. The app is only on closed testing and has not been released.
+- Closed-testing join page, same day.
+```
+https://play.google.com/apps/testing/org.roojs.argusrm_controller
+HTTP 302 to Google sign-in
+```
+  - That join page exists. It asks for a Google account.
+- Control listing, same day.
+```
+https://play.google.com/store/apps/details?id=com.google.android.gm
+Gmail - Apps on Google Play
+```
+  - A public listing still loads.
 
 #### Debug code added (remove when complete)
 
@@ -1344,44 +1392,23 @@ The details box and the split that follows it. Android uses a box. The desktop p
 - `2026-12-18-ISSUE-assets-software-windows-categories-and-status.md`
 - It is not a phase of this report.
 
-#### Phase 11 — The current controller is a circle
+#### Phase 11 — Moved
 
-- The current controller's kind cell is a circle with the letter centered.
-- The letter is C or A.
-- The circle uses the existing green `#2ec27e` and white text.
-- This is the same on the desktop and on Android.
-- Other rows keep the word on a wide window and the letter on a narrow window, with no green fill.
+- `2026-12-19-ISSUE-android-agent-controller-registration-layout.md`
+- Merged old phases 11 and 12 (registration kind circle, title, narrow Connected/Remove headers). Not a phase of this report.
 
-#### Phase 12 — The registration title
+#### Phase 12 — Moved
 
-- While the place is Agent / Controller registration, the content title starts with `Argus RM`.
-- Other places stay `Argus RM Controller`.
-- Both window classes set that title.
+- The open company row is 2026-12-19-ISSUE-switch-company-open-company-row.md.
+- It is not a phase of this report.
 
-##### `controller/android/Window.vala`
-
-The registration branch of `tabs.chosen`.
-
-#### Replace with
-
-```vala
-				this.content_title_label.label = "Argus RM - " + title;
-```
-
-The other branch stays `Argus RM Controller - `.
-
-#### Phase 13 — The open company row holds the name
-
-- The open company expander starts expanded.
-- The name entry and Save are rows inside it, above Deregister and disconnect.
-- The Connected company group goes away.
-- Save still writes `hostname` the way it does now.
-
-#### Phase 14 — About links to the Play Store
+#### ✔️ Phase 13 — About links to the Play Store
 
 - The GitHub website stays.
 - `add_link` adds Play Store.
-- The address is `https://play.google.com/store/apps/details?id=org.roojs.argusrm_controller`.
+- The dialog can show two links. The website does not have to become the Play Store link.
+- The listing address is `https://play.google.com/store/apps/details?id=org.roojs.argusrm_controller`.
+- That page is not public yet because the app is only on closed testing. The URL is still the Play Store link.
 
 ##### `controller/About.vala`
 
@@ -1394,13 +1421,57 @@ After the dialog is built.
 					"https://play.google.com/store/apps/details?id=org.roojs.argusrm_controller");
 ```
 
-#### Phase 15 — The scripts empty icon
+#### Phase 14 — The scripts empty icon
 
 - The empty status page uses `text-x-generic-symbolic`.
 - `text-x-script-symbolic` is not in the Android icon theme, so the page draws a broken image when `bin/` has no files`.
 - An empty library is still an empty library.
 
+#### Phase 15 — No list-error spam while offline
 
+Continuation of connection UX. Resume and reconnect shipped in `2026-12-13-FIXED-android-controller-drops-connection-on-task.md` in `docs/bugs/done/`. That report stays closed.
+
+- 💩 The repeating modals come from list `failed` signals while the link is already down; that chain is not traced on a device in this report.
+- 💩 While `!app.rpc.connected`, or while [`controller/Session.vala`](../../controller/Session.vala) `dialing` is true, list stores could skip `failed` for transport-style errors (`NOT_CONNECTED`, disconnect, timeout). Debug logging would still be fine.
+- 💩 Mapped tabs could avoid a new **Could not list machines** `Notice` per failed load during one offline episode; Offline / Reconnecting on the dashboard (and title) might be enough.
+- 💩 Gating in store `load` completion paths ([`controller/store/SystemInfo.vala`](../../controller/store/SystemInfo.vala), [`controller/store/Agent.vala`](../../controller/store/Agent.vala), same pattern elsewhere) is one shape; gating in each tab’s `failed` handler is another.
+- 💩 Desktop might need the same rule while dialing; not confirmed here.
+- 💩 After reconnect, one notice for a genuine server error may still be right. Dedup when several stores fail together is an open choice.
+
+#### ✔️ Phase 16 — About drops the release status
+
+- The GitHub website and the Play Store link stay.
+- The opening sentence does not say work-in-progress or beta.
+- The opening sentence is one line, with no inserted breaks.
+- Each feature bullet is one short line.
+
+##### `controller/About.vala`
+
+The comments string.
+
+#### Remove
+
+```vala
+					comments = """<b>Argus Remote Manager</b> is a work-in-progress remote
+management suite for coordinating Linux and Windows machines from a
+central server and desktop controller.
+```
+
+#### Replace with
+
+```vala
+					comments = """<b>Argus Remote Manager</b> is a remote management suite for coordinating Linux and Windows machines from a central server and desktop controller.
+
+<b>Key Features:</b>
+• Enrollment with PINs and TLS certificates
+• Linux and Windows agents with osquery
+• Machine inventory and software tracking
+• Scripts and remote task execution
+• Server connections in the keyring
+• Monitoring checks and active issues
+• Remote desktop sessions
+• Distributable packages"""
+```
 
 ### LLM
 
@@ -1411,7 +1482,7 @@ After the dialog is built.
 - ℹ️ 2026-12-16 Android review. The user asked for a bug report of the easy wins. The larger items stay in User reported and are not phases.
 - ⏳ Later: long-press multi-select on monitors and active issues, hide the lower pane while it is on, and let Update use that selection.
 - ⏳ Later: editing one machine's monitor shows its colored circle and the output summary under the menu.
-- ℹ️ Company names. Save in [`controller/tab/Settings.vala`](../../controller/tab/Settings.vala) writes `hostname` on the client server row. Whether an Android update replaces that database was not checked. Phase 13 only moves the fields.
+- ℹ️ Company names. Save in [`controller/tab/Settings.vala`](../../controller/tab/Settings.vala) writes `hostname` on the client server row. Whether an Android update replaces that database was not checked. The layout move is 2026-12-19-ISSUE-switch-company-open-company-row.md.
 - ℹ️ The machine tree and kind columns landed with `2026-12-15-FEATURE-asset-lxc-and-vm-host.md`. Phase 2 folds them into the computer name.
 - 🚫 2026-12-17: Phase 2.1–2.2 were applied without an explicit apply request (SQL helper on `SystemInfo`, generic `tree-text` box). Reverted. Proposals live under Phase 2 until you say to apply.
 - ℹ️ Phase 2.1 **tree-machine**: [`2026-12-17-CLOSED-column-renderer-registration.md`](done/2026-12-17-CLOSED-column-renderer-registration.md) (✔️). Do not add LXC logic to generic `tree-text` in `Base`.
@@ -1421,6 +1492,18 @@ After the dialog is built.
 - ✔️ 2026-12-16: Phase 7 is applied. The monitors Check cell shows the name and the description. Defaults show 5m, 1h, 1D, or 90s, in a 48-wide column.
 - ℹ️ The Warnings tile still opens the warning filter, and that filter hides Unknown rows.
 - ℹ️ `Adw.AboutDialog.add_link` is the second link, so the website stays.
+- ℹ️ 2026-12-19: User asked to address the Play Store link. `add_link` is on desktop 1.7.0 and Android 1.10.0. The public details URL 404s. The testing join URL redirects to Google sign-in. Product code was not changed.
+- ✔️ 2026-12-19: User said the listing is hidden because the app is only on closed testing and has not been released. Assume `https://play.google.com/store/apps/details?id=org.roojs.argusrm_controller` is correct. Do not use the closed-testing join page.
+- ✔️ 2026-12-19: User approved Phase 13. `controller/About.vala` calls `add_link` with that listing URL. `ninja -C build controller/argusrm-controller` linked. The running `/usr/bin/argusrm-controller --debug` was left alone, so the About dialog was not opened on this build.
+- 🚫 Do not replace the GitHub website with the Play Store URL. Two links fit.
 - ✔️ 2026-12-18: Phase 7.2 closed. User could not reproduce warm-open keyboard or unexpected sidebar on the distribution build. No extra fix beyond Phases 6 and 7.1.
 - ℹ️ 2026-12-16: The header close moved to 2026-12-16-CLOSED-monitor-editor-header-close.md. The standard control is the window-controls close image, the circular grey cross.
 - ℹ️ 2026-12-16: Phase 9 moved to 2026-12-16-ISSUE-package-machines-dialog.md.
+- ℹ️ 2026-12-19: Phase 11 moved to `2026-12-19-ISSUE-android-agent-controller-registration-layout.md` (merged registration phases).
+- ℹ️ 2026-12-19: Phase 12 moved to 2026-12-19-ISSUE-switch-company-open-company-row.md.
+- 🚫 2026-12-19: Do not reopen `2026-12-13-FIXED-android-controller-drops-connection-on-task.md`. Connection follow-up is Phase 15 here only.
+- 💩 Phase 15: every bullet under that heading is agent proposal until reproduced and you say to apply.
+- ℹ️ 2026-12-19: User asked to rewrite About. The only About dialog is [`controller/About.vala`](../../controller/About.vala).
+- ✔️ 2026-12-19: User said the About rewrite does not need a proposal. Comments briefly said beta software under active testing.
+- ✔️ 2026-12-19: User then said to remove the status. Comments now say Argus is a remote management suite, with no work-in-progress or beta line. The feature list stayed. `ninja -C build controller/argusrm-controller` linked.
+- ✔️ 2026-12-19: User said About line breaks are visible, bullets should be shorter, and a few more bullets are fine. The opening sentence is one line. Bullets were shortened and Monitoring, Remote desktop, and Distributables were added. `ninja -C build controller/argusrm-controller` linked.

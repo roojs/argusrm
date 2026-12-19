@@ -99,6 +99,12 @@ namespace Argus.Shared.SQT
 		 * It is not a column.
 		 */
 		public bool agent_id_connected { get; set; default = false; }
+		/**
+		 * Same as {@link Argus.Shared.Agent.connection_status} for this target’s agent.
+		 */
+		public ConnectionStatus agent_id_connection_status {
+			get; set; default = ConnectionStatus.OFFLINE;
+		}
 
 		/**
 		 * Update derived display labels when source properties change.
@@ -117,6 +123,10 @@ namespace Argus.Shared.SQT
 				this.notify_property("display-state");
 			});
 			this.notify["agent-id-connected"].connect(() => {
+				this.notify_property("display-state");
+			});
+			this.notify["agent-id-connection-status"].connect(() => {
+				this.notify_property("agent-id-connected");
 				this.notify_property("display-state");
 			});
 			this.notify["scheduled"].connect(() => {
@@ -179,7 +189,11 @@ namespace Argus.Shared.SQT
 				if (this.task_id_is_draft) {
 					return "Draft";
 				}
-				if (!this.agent_id_connected) {
+				var link_label = this.agent_id_connection_status.label();
+				if (link_label != "") {
+					return link_label;
+				}
+				if (!this.agent_id_connection_status.is_connected()) {
 					return "Offline";
 				}
 				var target_time = this.scheduled > this.task_id_scheduled ?

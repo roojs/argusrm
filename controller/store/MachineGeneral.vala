@@ -22,8 +22,10 @@ namespace Argus.Controller.Store
 	 * Key-value rows for the per-machine General detail tab.
 	 *
 	 * A {@link GLib.ListModel} of {@link KeyValue}. {@link load} fetches
-	 * ''SystemInfo.list'', ''OsVersion.list'', ''OsReleases.list'',
-	 * ''CpuInfo.list'', ''Uptime.list'', and ''Agent.list'' for one ''agent_id'' and replaces {@link items} from
+	 * ''MachineGeneral.detail'' when the server is 0.1.157 or newer,
+	 * otherwise ''SystemInfo.list'', ''OsVersion.list'',
+	 * ''OsReleases.list'', ''CpuInfo.list'', ''Uptime.list'', and
+	 * ''Agent.list'' for one ''agent_id''. Replaces {@link items} from
 	 * ''machine_general.csv''.
 	 *
 	 * == Example ==
@@ -35,6 +37,8 @@ namespace Argus.Controller.Store
 	 */
 	public class MachineGeneral : GLib.Object, GLib.ListModel, Base
 	{
+		const string DETAIL_SINCE = "0.1.157";
+
 		public Application app;
 		private Gee.ArrayList<KeyValue> items_store {
 			get; set; default = new Gee.ArrayList<KeyValue>();
@@ -121,10 +125,8 @@ namespace Argus.Controller.Store
 		}
 
 		/**
-		 * Fetch ''SystemInfo.list'', ''OsVersion.list'',
-		 * ''OsReleases.list'', ''CpuInfo.list'', ''Uptime.list'', and
-		 * ''Agent.list'' for ''agent_id'' and replace {@link items} using
-		 * ''machine_general.csv''.
+		 * Fetch General tab slices for ''agent_id'' and replace
+		 * {@link items} using ''machine_general.csv''.
 		 *
 		 * @param agent_id selected machine agent id
 		 */
@@ -144,31 +146,160 @@ namespace Argus.Controller.Store
 			this.loaded_agent = agent_id;
 			this.epoch++;
 			this.built = new Gee.ArrayList<KeyValue>();
-			if (!yield this.load_section(
-				"system_info", "SystemInfo.list", OLLMrpc.args("ib", agent_id, false))) {
-				return;
-			}
-			if (!yield this.load_section(
-				"agent", "Agent.list", OLLMrpc.args("i", agent_id))) {
-				return;
-			}
-			if (!yield this.load_section(
-				"os_version", "OsVersion.list", OLLMrpc.args("i", agent_id))) {
-				return;
-			}
-			if (!yield this.load_section(
-				"os_releases", "OsReleases.list", OLLMrpc.args("i", agent_id))) {
-				return;
-			}
-			if (!yield this.load_section(
-				"uptime", "Uptime.list", OLLMrpc.args("i", agent_id))) {
-				return;
-			}
-			if (!yield this.load_cpu_section(agent_id)) {
-				return;
+			var live = this.app.rpc as Argus.Controller.Session;
+			if (live != null && live.greeted.compare(DETAIL_SINCE, 3) >= 0) {
+				if (!yield this.load_detail(agent_id)) {
+					return;
+				}
+			} else {
+				if (!yield this.load_lists(agent_id)) {
+					return;
+				}
 			}
 			this.items = this.built;
 			this.busy = false;
+		}
+
+		/**
+		 * ''MachineGeneral.detail'' and append {@link KeyValue} rows.
+		 *
+		 * @param agent_id selected machine agent id
+		 * @return false when superseded or failed
+		 */
+		private async bool load_detail(int agent_id)
+		{
+			var epoch = this.epoch;
+			OLLMrpc.Response response;
+			try {
+				response = yield this.app.rpc.call(new OLLMrpc.Request() {
+					method = "MachineGeneral.detail",
+					args = OLLMrpc.args("i", agent_id)
+				});
+			} catch (GLib.Error e) {
+				if (epoch == this.epoch) {
+					this.busy = false;
+					this.failed("Could not load MachineGeneral.detail", e.message);
+				}
+				return false;
+			}
+			if (epoch != this.epoch) {
+				return false;
+			}
+			if (response.error != null) {
+				this.busy = false;
+				this.failed("Could not load MachineGeneral.detail", response.error.message);
+				return false;
+			}
+			var detail = (Argus.Shared.SQV.MachineGeneralDetail) response.retval.get_object();
+			if (detail.system_info.agent_id > 0) {
+				this.append_section("system_info", detail.system_info);
+			}
+			if (detail.agent.id > 0) {
+				this.append_section("agent", detail.agent);
+			}
+			if (detail.os_version.agent_id > 0) {
+				this.append_section("os_version", detail.os_version);
+			}
+			if (detail.os_releases.id > 0) {
+				this.append_section("os_releases", detail.os_releases);
+			}
+			if (detail.uptime.agent_id > 0) {
+				this.append_section("uptime", detail.uptime);
+			}
+			this.append_cpus(detail.cpus);
+			return true;
+		}
+
+		/**
+		 * Six list calls for servers older than {@link DETAIL_SINCE}.
+		 *
+		 * @param agent_id selected machine agent id
+		 * @return false when superseded or failed
+		 */
+		private async bool load_lists(int agent_id)
+		{
+			if (!yield this.load_section(
+				"system_info", "SystemInfo.list", OLLMrpc.args("ib", agent_id, false))) {
+				return false;
+			}
+			if (!yield this.load_section(
+				"agent", "Agent.list", OLLMrpc.args("i", agent_id))) {
+				return false;
+			}
+			if (!yield this.load_section(
+				"os_version", "OsVersion.list", OLLMrpc.args("i", agent_id))) {
+				return false;
+			}
+			if (!yield this.load_section(
+				"os_releases", "OsReleases.list", OLLMrpc.args("i", agent_id))) {
+				return false;
+			}
+			if (!yield this.load_section(
+				"uptime", "Uptime.list", OLLMrpc.args("i", agent_id))) {
+				return false;
+			}
+			if (!yield this.load_cpu_section(agent_id)) {
+				return false;
+			}
+			return true;
+		}
+
+		/**
+		 * Append matching {@link KeyValue} rows from {@link cols} onto
+		 * {@link built} for one stored object.
+		 *
+		 * @param source section key matching {@link ColumnSchema.source}
+		 * @param row stored slice
+		 */
+		private void append_section(string source, GLib.Object row)
+		{
+			if (source == "os_version") {
+				var version = (Argus.Shared.OSQuery.OsVersion) row;
+				this.desktop = version.platform == "windows";
+			}
+			if (source == "system_info") {
+				var info = (Argus.Shared.OSQuery.SystemInfo) row;
+				this.hostname = info.hostname;
+				if (this.hostname == "") {
+					this.hostname = info.computer_name;
+				}
+			}
+			foreach (var col in this.cols) {
+				if (!col.visible || col.source != source) {
+					continue;
+				}
+				this.built.add(col.display_value(row));
+			}
+		}
+
+		/**
+		 * Append one expander block per processor onto {@link built}.
+		 *
+		 * @param rows stored ''cpu_info'' rows
+		 */
+		private void append_cpus(Gee.ArrayList<GLib.Object> rows)
+		{
+			if (rows.size == 0) {
+				return;
+			}
+			for (var i = 0; i < rows.size; i++) {
+				var row = rows.get(i);
+				var title = "CPU";
+				if (rows.size > 1) {
+					title = @"CPU $(i + 1)";
+				}
+				this.built.add(new KeyValue() {
+					key = title,
+					expander = true,
+					expanded = true
+				});
+				foreach (var col in this.cols) {
+					if (!col.visible || col.source != "cpu_info") {
+						continue;
+					}
+					this.built.add(col.display_value(row));
+				}
+			}
 		}
 
 		/**
@@ -206,27 +337,7 @@ namespace Argus.Controller.Store
 				return true;
 			}
 			var rows = (Gee.ArrayList<GLib.Object>) response.retval.get_object();
-			if (rows.size == 0) {
-				return true;
-			}
-			for (var i = 0; i < rows.size; i++) {
-				var row = rows.get(i);
-				var title = "CPU";
-				if (rows.size > 1) {
-					title = @"CPU $(i + 1)";
-				}
-				this.built.add(new KeyValue() {
-					key = title,
-					expander = true,
-					expanded = true
-				});
-				foreach (var col in this.cols) {
-					if (!col.visible || col.source != "cpu_info") {
-						continue;
-					}
-					this.built.add(col.display_value(row));
-				}
-			}
+			this.append_cpus(rows);
 			return true;
 		}
 
@@ -273,23 +384,7 @@ namespace Argus.Controller.Store
 			if (rows.size == 0) {
 				return true;
 			}
-			if (source == "os_version") {
-				var version = (Argus.Shared.OSQuery.OsVersion) rows.get(0);
-				this.desktop = version.platform == "windows";
-			}
-			if (source == "system_info") {
-				var info = (Argus.Shared.OSQuery.SystemInfo) rows.get(0);
-				this.hostname = info.hostname;
-				if (this.hostname == "") {
-					this.hostname = info.computer_name;
-				}
-			}
-			foreach (var col in this.cols) {
-				if (!col.visible || col.source != source) {
-					continue;
-				}
-				this.built.add(col.display_value(rows.get(0)));
-			}
+			this.append_section(source, rows.get(0));
 			return true;
 		}
 

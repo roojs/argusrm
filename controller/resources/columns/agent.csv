@@ -7,6 +7,6 @@ Kind,display-kind,ON,84,controller-kind,ON
 Version,version,ON,80,text,ON
 Registered,status,off,64,tick-registered,ON
 Registered on,created,ON,92,recent-created,ON
-Connected,connected,ON,64,tick-connected,ON
+Connected,connection-status,ON,64,tick-connected,ON
 Last connected,last-connected,off,92,recent-last-connected,ON
 Remove,remove,ON,48,remove,ON

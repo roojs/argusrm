@@ -191,10 +191,17 @@ namespace Argus.Server.Net
 			}
 			base.stop();
 			if (tell) {
-				this.app.broadcast(new OLLMrpc.Notification() {
-					method = "event.agent",
-					action = "disconnected"
-				});
+				var agent_rpc = new Argus.Server.SQT.Agent.for_rpc(this.app);
+				var send_disconnect = true;
+				if (!controller) {
+					send_disconnect = agent_rpc.notify_connection((int) user_id, false);
+				}
+				if (send_disconnect) {
+					this.app.broadcast(new OLLMrpc.Notification() {
+						method = "event.agent",
+						action = "disconnected"
+					});
+				}
 			}
 			var listen = this.get_data<SslListen>("argus-listen");
 			if (listen == null) {

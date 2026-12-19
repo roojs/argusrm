@@ -38,7 +38,6 @@ namespace Argus.Controller.Tab.Asset.Machine
 		private Argus.Controller.Store.Monitoring.AgentChecks store;
 		private Argus.Controller.Filters.AgentChecks filter;
 		private Argus.Controller.Dialog.EditMonitor dialog;
-		private int agent_id = 0;
 
 		/**
 		 * Build the results grid and the enable bar.
@@ -48,6 +47,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 		public Monitors(Argus.Controller.Window window)
 		{
 			base("monitor_machine", "view-status-output");
+			this.window = window;
 			this.core_columns = {
 				"display-status",
 				"view-check-label",
@@ -175,13 +175,12 @@ namespace Argus.Controller.Tab.Asset.Machine
 			});
 		}
 
-		/**
-		 * Load checks for ''agent_id''.
-		 *
-		 * @param agent_id selected agent id
-		 */
-		public void load(int agent_id)
+		public override void load(int agent_id, bool force = false)
 		{
+			if (!force && !this.dirty) {
+				return;
+			}
+			this.dirty = false;
 			this.agent_id = agent_id;
 			this.store.load(agent_id);
 		}

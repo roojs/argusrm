@@ -39,7 +39,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 	public class Detail : Gtk.Box
 	{
 		private Adw.ToggleGroup group;
-		private Adw.ViewStack pages;
+		private Adw.ViewStack stack;
 		private Gtk.Box bar;
 		private Adw.Toggle general_toggle;
 		private Adw.Toggle users_toggle;
@@ -58,14 +58,18 @@ namespace Argus.Controller.Tab.Asset.Machine
 		private int current_agent_id = 0;
 		private Argus.Shared.OSQuery.PackageManager current_pm = Argus.Shared.OSQuery.PackageManager.UNKNOWN;
 		private bool has_pm = false;
-		private bool general_loaded = false;
-		private bool rpm_loaded = false;
-		private bool windows_loaded = false;
-		private bool interfaces_loaded = false;
-		private bool storage_loaded = false;
+		/**
+		 * True while {@link show_machine} rebuilds the package toggle.
+		 *
+		 * Intermediate ''active-name'' changes must not load tabs.
+		 */
+		private bool arranging = false;
 		private Adw.Toggle monitors_toggle;
 		private Monitors monitors;
-		private bool monitors_loaded = false;
+		/**
+		 * Stack child name to detail page.
+		 */
+		private Gee.HashMap<string, Argus.Controller.Tab.Base> pages;
 
 		/**
 		 * Build the per-machine tab switcher and stacked detail pages.
@@ -77,7 +81,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			Object(orientation: Gtk.Orientation.VERTICAL, spacing: 0);
 			this.hexpand = true;
 			this.vexpand = true;
-			this.pages = new Adw.ViewStack() {
+			this.stack = new Adw.ViewStack() {
 				hexpand = true,
 				vexpand = true
 			};
@@ -88,7 +92,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			};
 			this.group.add_css_class("both");
 			this.general = new General(window);
-			this.pages.add_titled_with_icon(
+			this.stack.add_titled_with_icon(
 				this.general, "general", "General", "dialog-information-symbolic");
 			var general_spin = new Adw.Spinner() {
 				visible = false,
@@ -114,7 +118,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			};
 			this.general.bind_property("refreshing", general_spin, "visible", GLib.BindingFlags.SYNC_CREATE);
 			this.users = new Users(window);
-			this.pages.add_titled_with_icon(
+			this.stack.add_titled_with_icon(
 				this.users, "users", "Users", "system-users-symbolic");
 			var users_spin = new Adw.Spinner() {
 				visible = false,
@@ -140,7 +144,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			};
 			this.users.bind_property("refreshing", users_spin, "visible", GLib.BindingFlags.SYNC_CREATE);
 			this.debian = new DebPackages(window);
-			this.pages.add_titled_with_icon(
+			this.stack.add_titled_with_icon(
 				this.debian, "debian", "Debian packages", "emblem-debian-symbolic");
 			var debian_spin = new Adw.Spinner() {
 				visible = false,
@@ -166,7 +170,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			};
 			this.debian.bind_property("refreshing", debian_spin, "visible", GLib.BindingFlags.SYNC_CREATE);
 			this.rpm = new RpmPackages(window);
-			this.pages.add_titled_with_icon(
+			this.stack.add_titled_with_icon(
 				this.rpm, "rpm", "RPM packages", "application-x-rpm-symbolic");
 			var rpm_spin = new Adw.Spinner() {
 				visible = false,
@@ -192,7 +196,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			};
 			this.rpm.bind_property("refreshing", rpm_spin, "visible", GLib.BindingFlags.SYNC_CREATE);
 			this.windows = new Programs(window);
-			this.pages.add_titled_with_icon(
+			this.stack.add_titled_with_icon(
 				this.windows, "windows", "Windows programs", "windows-symbolic");
 			var windows_spin = new Adw.Spinner() {
 				visible = false,
@@ -218,7 +222,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			};
 			this.windows.bind_property("refreshing", windows_spin, "visible", GLib.BindingFlags.SYNC_CREATE);
 			this.interfaces = new InterfaceAddresses(window);
-			this.pages.add_titled_with_icon(
+			this.stack.add_titled_with_icon(
 				this.interfaces, "interfaces", "Interfaces", "network-wired-symbolic");
 			var interfaces_spin = new Adw.Spinner() {
 				visible = false,
@@ -244,7 +248,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			};
 			this.interfaces.bind_property("refreshing", interfaces_spin, "visible", GLib.BindingFlags.SYNC_CREATE);
 			this.storage = new Storage(window);
-			this.pages.add_titled_with_icon(
+			this.stack.add_titled_with_icon(
 				this.storage, "storage", "Storage", "drive-harddisk-symbolic");
 			var storage_spin = new Adw.Spinner() {
 				visible = false,
@@ -270,7 +274,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			};
 			this.storage.bind_property("refreshing", storage_spin, "visible", GLib.BindingFlags.SYNC_CREATE);
 			this.monitors = new Monitors(window);
-			this.pages.add_titled_with_icon(
+			this.stack.add_titled_with_icon(
 				this.monitors, "monitors", "Monitors", "argus-monitors-symbolic");
 			var monitors_spin = new Adw.Spinner() {
 				visible = false,
@@ -295,74 +299,26 @@ namespace Argus.Controller.Tab.Asset.Machine
 				}
 			};
 			this.monitors.bind_property("refreshing", monitors_spin, "visible", GLib.BindingFlags.SYNC_CREATE);
+			this.pages = new Gee.HashMap<string, Argus.Controller.Tab.Base>();
+			this.pages.set("general", this.general);
+			this.pages.set("users", this.users);
+			this.pages.set("debian", this.debian);
+			this.pages.set("rpm", this.rpm);
+			this.pages.set("windows", this.windows);
+			this.pages.set("interfaces", this.interfaces);
+			this.pages.set("storage", this.storage);
+			this.pages.set("monitors", this.monitors);
 			this.group.notify["active-name"].connect(() => {
 				var name = this.group.active_name;
 				if (name == null || name == "") {
 					return;
 				}
-				this.pages.visible_child_name = name;
-				if (this.current_agent_id < 1) {
+				this.stack.visible_child_name = name;
+				if (this.arranging || this.current_agent_id < 1) {
 					return;
 				}
-				switch (name) {
-					case "general":
-						if (this.general_loaded) {
-							break;
-						}
-						this.general_loaded = true;
-						this.general.store.load.begin(this.current_agent_id);
-						break;
-
-					case "users":
-						this.users.load(this.current_agent_id);
-						break;
-
-					case "debian":
-						this.debian.load(this.current_agent_id);
-						break;
-
-					case "rpm":
-						if (this.rpm_loaded) {
-							break;
-						}
-						this.rpm_loaded = true;
-						this.rpm.load(this.current_agent_id);
-						break;
-
-					case "windows":
-						if (this.windows_loaded) {
-							break;
-						}
-						this.windows_loaded = true;
-						this.windows.load(this.current_agent_id);
-						break;
-
-					case "interfaces":
-						if (this.interfaces_loaded) {
-							break;
-						}
-						this.interfaces_loaded = true;
-						this.interfaces.load(this.current_agent_id);
-						break;
-
-					case "storage":
-						if (this.storage_loaded) {
-							break;
-						}
-						this.storage_loaded = true;
-						this.storage.load(this.current_agent_id);
-						break;
-
-					case "monitors":
-						if (this.monitors_loaded) {
-							break;
-						}
-						this.monitors_loaded = true;
-						this.monitors.load(this.current_agent_id);
-						break;
-
-					default:
-						break;
+				if (this.pages.has_key(name)) {
+					this.pages.get(name).load(this.current_agent_id);
 				}
 			});
 			this.bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
@@ -373,37 +329,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			};
 			this.bar.append(this.group);
 			this.append(this.bar);
-			this.append(this.pages);
-			window.app.db_changed.connect((table, agent_id) => {
-				if (table != "Programs") {
-					return;
-				}
-				if (agent_id > 0 && this.current_agent_id > 0 &&
-					agent_id != this.current_agent_id) {
-					return;
-				}
-				this.windows_loaded = false;
-				if (this.pages.visible_child_name != "windows" ||
-					this.current_agent_id < 1) {
-					return;
-				}
-				this.windows_loaded = true;
-				this.windows.load(this.current_agent_id);
-			});
-		}
-
-		/**
-		 * Clear the active machine selection state.
-		 */
-		public void clear()
-		{
-			this.current_agent_id = 0;
-			this.general_loaded = false;
-			this.rpm_loaded = false;
-			this.windows_loaded = false;
-			this.interfaces_loaded = false;
-			this.storage_loaded = false;
-			this.monitors_loaded = false;
+			this.append(this.stack);
 		}
 
 		/**
@@ -416,144 +342,100 @@ namespace Argus.Controller.Tab.Asset.Machine
 		{
 			var agent_id = (int) machine.agent_id;
 			if (agent_id < 1) {
-				this.clear();
+				this.current_agent_id = 0;
+				foreach (var page in this.pages.values) {
+					page.dirty = true;
+				}
 				return;
 			}
 			this.current_agent_id = 0;
-			this.general_loaded = false;
-			this.rpm_loaded = false;
-			this.windows_loaded = false;
-			this.interfaces_loaded = false;
-			this.storage_loaded = false;
-			this.monitors_loaded = false;
+			foreach (var page in this.pages.values) {
+				page.dirty = true;
+			}
+			this.arranging = true;
 			var pm = machine.package_manager();
-			if (!this.has_pm || pm != this.current_pm) {
-				this.has_pm = true;
-				this.current_pm = pm;
-				var previous = "";
+			if (this.has_pm && pm == this.current_pm) {
+				this.arranging = false;
+				this.current_agent_id = agent_id;
+				var active = "general";
 				if (this.group.active_name != null) {
-					previous = this.group.active_name;
+					active = this.group.active_name;
 				}
-				var pkg_tab = "";
-				while (this.group.n_toggles > 0) {
-					var toggle = this.group.get_toggle(0);
-					if (toggle == null) {
-						break;
-					}
-					this.group.remove(toggle);
+				this.stack.visible_child_name = active;
+				if (this.pages.has_key(active)) {
+					this.pages.get(active).load(this.current_agent_id);
 				}
-				this.group.add(this.general_toggle);
-				this.group.add(this.users_toggle);
-				switch (pm) {
-					case Argus.Shared.OSQuery.PackageManager.APT:
-						this.group.add(this.debian_toggle);
-						pkg_tab = "debian";
-						break;
-
-					case Argus.Shared.OSQuery.PackageManager.DNF:
-						this.group.add(this.rpm_toggle);
-						pkg_tab = "rpm";
-						break;
-
-					case Argus.Shared.OSQuery.PackageManager.WIN:
-						this.group.add(this.windows_toggle);
-						pkg_tab = "windows";
-						break;
-
-					default:
-						break;
-				}
-				this.group.add(this.interfaces_toggle);
-				this.group.add(this.storage_toggle);
-				this.group.add(this.monitors_toggle);
-				var target = "general";
-				switch (previous) {
-					case "general":
-					case "users":
-					case "interfaces":
-					case "storage":
-					case "monitors":
-						target = previous;
-						break;
-
-					case "debian":
-					case "rpm":
-					case "windows":
-						if (pkg_tab != "") {
-							target = pkg_tab;
-						}
-						break;
-
-					default:
-						break;
-				}
-				this.group.active_name = target;
+				return;
 			}
-			this.current_agent_id = agent_id;
-			var active = "general";
+			this.has_pm = true;
+			this.current_pm = pm;
+			var previous = "";
 			if (this.group.active_name != null) {
-				active = this.group.active_name;
+				previous = this.group.active_name;
 			}
-			this.pages.visible_child_name = active;
-			switch (active) {
-				case "general":
-					if (this.general_loaded) {
-						break;
-					}
-					this.general_loaded = true;
-					this.general.store.load.begin(agent_id);
+			var pkg_tab = "";
+			while (this.group.n_toggles > 0) {
+				var toggle = this.group.get_toggle(0);
+				if (toggle == null) {
+					break;
+				}
+				this.group.remove(toggle);
+			}
+			this.group.add(this.general_toggle);
+			this.group.add(this.users_toggle);
+			switch (pm) {
+				case Argus.Shared.OSQuery.PackageManager.APT:
+					this.group.add(this.debian_toggle);
+					pkg_tab = "debian";
 					break;
 
-				case "users":
-					this.users.load(agent_id);
+				case Argus.Shared.OSQuery.PackageManager.DNF:
+					this.group.add(this.rpm_toggle);
+					pkg_tab = "rpm";
 					break;
 
-				case "debian":
-					this.debian.load(agent_id);
-					break;
-
-				case "rpm":
-					if (this.rpm_loaded) {
-						break;
-					}
-					this.rpm_loaded = true;
-					this.rpm.load(agent_id);
-					break;
-
-				case "windows":
-					if (this.windows_loaded) {
-						break;
-					}
-					this.windows_loaded = true;
-					this.windows.load(agent_id);
-					break;
-
-				case "interfaces":
-					if (this.interfaces_loaded) {
-						break;
-					}
-					this.interfaces_loaded = true;
-					this.interfaces.load(agent_id);
-					break;
-
-				case "storage":
-					if (this.storage_loaded) {
-						break;
-					}
-					this.storage_loaded = true;
-					this.storage.load(agent_id);
-					break;
-
-				case "monitors":
-					if (this.monitors_loaded) {
-						break;
-					}
-					this.monitors_loaded = true;
-					this.monitors.load(agent_id);
+				case Argus.Shared.OSQuery.PackageManager.WIN:
+					this.group.add(this.windows_toggle);
+					pkg_tab = "windows";
 					break;
 
 				default:
 					break;
+			}
+			this.group.add(this.interfaces_toggle);
+			this.group.add(this.storage_toggle);
+			this.group.add(this.monitors_toggle);
+			var target = "general";
+			switch (previous) {
+				case "general":
+				case "users":
+				case "interfaces":
+				case "storage":
+				case "monitors":
+					target = previous;
+					break;
+
+				case "debian":
+				case "rpm":
+				case "windows":
+					if (pkg_tab != "") {
+						target = pkg_tab;
+					}
+					break;
+
+				default:
+					break;
+			}
+			this.group.active_name = target;
+			this.arranging = false;
+			this.current_agent_id = agent_id;
+			var shown = "general";
+			if (this.group.active_name != null) {
+				shown = this.group.active_name;
+			}
+			this.stack.visible_child_name = shown;
+			if (this.pages.has_key(shown)) {
+				this.pages.get(shown).load(this.current_agent_id);
 			}
 		}
 	}

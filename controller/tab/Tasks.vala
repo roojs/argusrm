@@ -673,6 +673,15 @@ namespace Argus.Controller.Tab
 				switch (notification.method) {
 					case "event.task":
 					case "event.agent":
+						if (!this.get_mapped()) {
+							this.dirty = true;
+							break;
+						}
+						if (this.store.busy) {
+							this.dirty = true;
+							break;
+						}
+						this.dirty = false;
 						this.store.load();
 						break;
 
@@ -723,6 +732,15 @@ namespace Argus.Controller.Tab
 							notification.args.get(0).get_int() != this.watched_identifier) {
 							break;
 						}
+						if (!this.get_mapped()) {
+							this.dirty = true;
+							break;
+						}
+						if (this.store.busy) {
+							this.dirty = true;
+							break;
+						}
+						this.dirty = false;
 						this.store.load();
 						break;
 
@@ -731,7 +749,12 @@ namespace Argus.Controller.Tab
 				}
 			});
 			this.map.connect(() => {
-				this.store.load();
+				if (!this.store.busy) {
+					if (this.dirty || this.store.items.size < 1) {
+						this.dirty = false;
+						this.store.load();
+					}
+				}
 				if (this.focus_id > 0 && this.focus_wait == 0) {
 					this.focus_tries = 0;
 					this.focus_hold = true;

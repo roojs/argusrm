@@ -104,10 +104,13 @@ namespace Argus.Controller.Tab
 		 */
 		public Dashboard(Argus.Controller.Window window)
 		{
-			Object(orientation: Gtk.Orientation.VERTICAL, spacing: 0);
+			Object(
+				orientation: Gtk.Orientation.VERTICAL,
+				spacing: 0,
+				hexpand: true,
+				vexpand: true
+			);
 			this.window = window;
-			this.hexpand = true;
-			this.vexpand = true;
 			var page = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
 				hexpand = true,
 				valign = Gtk.Align.START
