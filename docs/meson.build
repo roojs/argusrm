@@ -47,6 +47,7 @@ valadoc_sources = files(
   # shared sources (must come before agent, server, and controller)
   '../shared/namespace.vala',
   '../shared/Monitoring/CheckStatus.vala',
+  '../shared/ConnectionStatus.vala',
   '../shared/Tls.vala',
   '../shared/Rdp.vala',
   '../shared/Agent.vala',
@@ -296,7 +297,9 @@ valadoc_sources += files(
   '../controller/tab/column_renderer/ColumnRenderer.vala',
   '../controller/tab/column_renderer/TreeMachine.vala',
   '../controller/tab/column_renderer/Status.vala',
+  '../controller/tab/column_renderer/InstalledStatus.vala',
   '../controller/tab/column_renderer/MonitorStatus.vala',
+  '../controller/tab/column_renderer/ControllerKind.vala',
   '../controller/tab/Dashboard.vala',
   '../controller/tab/Repository.vala',
   '../controller/tab/Distributables.vala',
