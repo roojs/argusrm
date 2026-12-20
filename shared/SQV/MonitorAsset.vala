@@ -28,6 +28,55 @@ namespace Argus.Shared.SQV
 		public string machine { get; set; default = ""; }
 
 		/**
+		 * Daemon of the peer that will read this object.
+		 *
+		 * Set from the controller hello version before the assets
+		 * reply. Not stored, and omitted on the wire.
+		 */
+		public OLLMrpc.Daemon peer { get; set; default = new OLLMrpc.Daemon(); }
+		public int64 agent_id { get; set; default = 0; }
+		// Machine facts for Edit Monitor → Assets (controllers 0.1.158+). See bin_write_prop.
+		public string view_computer_name { get; set; default = ""; }
+		public int64 view_parent_id { get; set; default = 0; }
+		public string view_host { get; set; default = ""; }
+		public string view_hostname { get; set; default = ""; }
+		public string view_requester { get; set; default = ""; }
+
+		/** Display name only; not serialized. */
+		public string view_name {
+			owned get {
+				var name = this.view_computer_name;
+				if (name == "") {
+					name = this.view_hostname;
+				}
+				if (name == "") {
+					name = this.view_requester;
+				}
+				if (name == "") {
+					name = this.agent_id.to_string();
+				}
+				return name;
+			}
+		}
+
+		/**
+		 * Assets grid label. **0.1.158+** uses facts; **before 0.1.158** uses
+		 * legacy {@link machine} from SQL.
+		 */
+		public string view_machine {
+			owned get {
+				if (this.view_computer_name != "" || this.view_parent_id != 0 ||
+					this.view_hostname != "" || this.view_requester != "") {
+					if (this.view_parent_id != 0 && this.view_host != "") {
+						return this.view_host + " · " + this.view_name;
+					}
+					return this.view_name;
+				}
+				return this.machine;
+			}
+		}
+
+		/**
 		 * Zero follows the global setting. Minus one disables the check.
 		 */
 		public int enabled { get; set; default = 0; }
@@ -83,8 +132,33 @@ namespace Argus.Shared.SQV
 		 */
 		public override void bin_write_prop(OLLMrpc.Bin.Stream ctx, GLib.ParamSpec prop) throws GLib.Error
 		{
-			if (prop.name == "use-default" || prop.name == "edit-visible") {
-				return;
+			switch (prop.name) {
+				case "use-default":
+				case "edit-visible":
+				case "view-name":
+				case "view-machine":
+				case "peer":
+					return;
+
+				case "machine":
+					if (this.peer.compare("0.1.158", 3) >= 0) {
+						return;
+					}
+					break;
+
+				case "agent-id":
+				case "view-computer-name":
+				case "view-parent-id":
+				case "view-host":
+				case "view-hostname":
+				case "view-requester":
+					if (this.peer.compare("0.1.158", 3) < 0) {
+						return;
+					}
+					break;
+
+				default:
+					break;
 			}
 			this.bin_default_write_prop(ctx, prop);
 		}

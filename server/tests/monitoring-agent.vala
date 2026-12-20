@@ -38,6 +38,7 @@ namespace Argus.Server
 			Application.opt_data_dir = GLib.DirUtils.make_tmp("argus-monitoring-agent-XXXXXX");
 			var app = new Application();
 			Argus.Shared.Agent.init_db(app.db);
+			Argus.Shared.OSQuery.init_db(app.db);
 			Argus.Shared.SQT.init_db(app.db);
 			OLLMrpc.rpc_register();
 			SQT.MonitorCheck.rpc_register();

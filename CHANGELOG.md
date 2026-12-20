@@ -26,6 +26,7 @@ package changelogs.
 - Switch company opens with the current company expanded. The company name is in that row and is saved as it is typed.
 - The current controller's kind is a circle with the letter in the middle. Agent / Controller registration is titled Argus RM. A narrow registration list leaves Connected and Remove without headers.
 - About describes Argus as a remote management suite, with shorter feature bullets.
+- Monitoring machine labels use the same Assets name, including `parent · container` for an LXC guest. Controllers older than 0.1.158 still receive the hostname string.
 
 ### Fixed
 

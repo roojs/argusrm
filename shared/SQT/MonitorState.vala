@@ -84,8 +84,69 @@ namespace Argus.Shared.SQT
 		public int updated_dt { get; set; default = 0; }
 		public int deleted_dt { get; set; default = 0; }
 
+		/**
+		 * Daemon of the peer that will read this object.
+		 *
+		 * Set from the controller hello version before a list
+		 * reply or notification. Not stored, and omitted on the wire.
+		 */
+		public OLLMrpc.Daemon peer { get; set; default = new OLLMrpc.Daemon(); }
+
 		// Joined columns for the controller list, not stored on monitor_state.
-		public string view_machine { get; set; default = ""; }
+		/**
+		 * Machine facts from ''system_info''. On the wire from **0.1.158**;
+		 * see {@link bin_write_prop}.
+		 */
+		public string view_computer_name { get; set; default = ""; }
+		public int64 view_parent_id { get; set; default = 0; }
+		public string view_host { get; set; default = ""; }
+		public string view_hostname { get; set; default = ""; }
+		public string view_requester { get; set; default = ""; }
+
+		/**
+		 * Display name only. Derived in the controller; never serialized.
+		 */
+		public string view_name {
+			owned get {
+				var name = this.view_computer_name;
+				if (name == "") {
+					name = this.view_hostname;
+				}
+				if (name == "") {
+					name = this.view_requester;
+				}
+				if (name == "") {
+					name = this.agent_id.to_string();
+				}
+				return name;
+			}
+		}
+
+		/**
+		 * Shipped hostname fallback string from SQL (`view-machine` before
+		 * **0.1.158**). Not a wire name — storage for the setter only.
+		 */
+		private string view_machine_legacy { get; set; default = ""; }
+
+		/**
+		 * Machine column. **0.1.158+** formats from factual fields; older
+		 * controllers use {@link view_machine_legacy} as today.
+		 */
+		public string view_machine {
+			owned get {
+				if (this.view_computer_name != "" || this.view_parent_id != 0 ||
+					this.view_hostname != "" || this.view_requester != "") {
+					if (this.view_parent_id != 0 && this.view_host != "") {
+						return this.view_host + " · " + this.view_name;
+					}
+					return this.view_name;
+				}
+				return this.view_machine_legacy;
+			}
+			set {
+				this.view_machine_legacy = value;
+			}
+		}
 		public string view_check_name { get; set; default = ""; }
 		public string view_service_description { get; set; default = ""; }
 
@@ -186,18 +247,51 @@ namespace Argus.Shared.SQT
 		/**
 		 * Keep the agent report unchanged and derive grid labels locally.
 		 *
+		 * Controllers at 0.1.158 or newer receive factual machine fields.
+		 * Older controllers still receive ''view-machine''.
+		 *
 		 * @param ctx active binary RPC stream
 		 * @param prop property to serialize
 		 * @throws GLib.Error if writing the property fails
 		 */
 		public override void bin_write_prop(OLLMrpc.Bin.Stream ctx, GLib.ParamSpec prop) throws GLib.Error
 		{
-			if ((prop.flags & GLib.ParamFlags.WRITABLE) == 0 || prop.name == "display-status") {
+			if ((prop.flags & GLib.ParamFlags.WRITABLE) == 0) {
 				return;
 			}
+			// Agent ''report'' rows: joined list fields never leave the server.
 			if ((prop.name.has_prefix("view") || prop.name == "issue-since-ts") &&
 				this.view_check_name == "") {
 				return;
+			}
+			switch (prop.name) {
+				case "display-status":
+				case "view-name":
+				case "peer":
+					return;
+
+				case "view-machine":
+					if (this.peer.compare("0.1.158", 3) >= 0) {
+						return;
+					}
+					var val = GLib.Value(GLib.Type.STRING);
+					val.set_string(this.view_machine_legacy);
+					ctx.write_tag(prop.name);
+					OLLMrpc.Bin.StreamValue.write(ctx, val);
+					return;
+
+				case "view-computer-name":
+				case "view-parent-id":
+				case "view-host":
+				case "view-hostname":
+				case "view-requester":
+					if (this.peer.compare("0.1.158", 3) < 0) {
+						return;
+					}
+					break;
+
+				default:
+					break;
 			}
 			this.bin_default_write_prop(ctx, prop);
 		}

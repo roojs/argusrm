@@ -383,7 +383,17 @@ SELECT
 	monitor_state.agent_id,
 	monitor_state.service_id,
 	monitor_check.id AS check_id,
-	agent.hostname AS view_machine,
+	COALESCE(system_info.computer_name, '') AS view_computer_name,
+	agent.parent_id AS view_parent_id,
+	CASE
+		WHEN parent_agent.id IS NULL THEN ''
+		WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+		WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+		WHEN parent_agent.requester != '' THEN parent_agent.requester
+		ELSE CAST(parent_agent.id AS TEXT)
+	END AS view_host,
+	agent.hostname AS view_hostname,
+	agent.requester AS view_requester,
 	monitor_service.check_name AS view_check_name,
 	monitor_service.service_description AS view_service_description,
 	monitor_state.current_state,
@@ -397,6 +407,25 @@ JOIN
 	agent
 ON
 	agent.id = monitor_state.agent_id
+
+LEFT JOIN
+	system_info
+ON
+	system_info.agent_id = agent.id
+AND
+	system_info.deleted_dt = 0
+
+LEFT JOIN
+	agent AS parent_agent
+ON
+	parent_agent.id = agent.parent_id
+
+LEFT JOIN
+	system_info AS parent_system_info
+ON
+	parent_system_info.agent_id = parent_agent.id
+AND
+	parent_system_info.deleted_dt = 0
 
 JOIN
 	monitor_service
@@ -426,6 +455,7 @@ AND
 
 ORDER BY
 	agent.hostname,
+	system_info.computer_name,
 	monitor_service.check_name
 
 ", rows);
@@ -457,7 +487,17 @@ SELECT
 	COALESCE(monitor_state.current_state, -1) AS current_state,
 	COALESCE(monitor_state.plugin_output, '') AS plugin_output,
 	monitor_check.check_name AS view_check_name,
-	agent.hostname AS view_machine,
+	COALESCE(system_info.computer_name, '') AS view_computer_name,
+	agent.parent_id AS view_parent_id,
+	CASE
+		WHEN parent_agent.id IS NULL THEN ''
+		WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+		WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+		WHEN parent_agent.requester != '' THEN parent_agent.requester
+		ELSE CAST(parent_agent.id AS TEXT)
+	END AS view_host,
+	agent.hostname AS view_hostname,
+	agent.requester AS view_requester,
 	COALESCE(monitor_service.service_description, '') AS view_service_description,
 	CASE
 		WHEN monitor_service.enabled = 1 THEN 1
@@ -484,6 +524,25 @@ JOIN
 	agent
 ON
 	agent.id = monitor_check.agent_id
+
+LEFT JOIN
+	system_info
+ON
+	system_info.agent_id = agent.id
+AND
+	system_info.deleted_dt = 0
+
+LEFT JOIN
+	agent AS parent_agent
+ON
+	parent_agent.id = agent.parent_id
+
+LEFT JOIN
+	system_info AS parent_system_info
+ON
+	parent_system_info.agent_id = parent_agent.id
+AND
+	parent_system_info.deleted_dt = 0
 
 LEFT JOIN
 	monitor_service
@@ -1905,7 +1964,18 @@ AND
 
 SELECT
 	monitor_check.id AS check_id,
-	system_info.computer_name AS machine,
+	monitor_check.agent_id AS agent_id,
+	COALESCE(system_info.computer_name, '') AS view_computer_name,
+	agent.parent_id AS view_parent_id,
+	CASE
+		WHEN parent_agent.id IS NULL THEN ''
+		WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+		WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+		WHEN parent_agent.requester != '' THEN parent_agent.requester
+		ELSE CAST(parent_agent.id AS TEXT)
+	END AS view_host,
+	agent.hostname AS view_hostname,
+	agent.requester AS view_requester,
 	CASE
 		WHEN monitor_check.id IN (
 			SELECT
@@ -1924,9 +1994,28 @@ FROM
 	monitor_check
 
 JOIN
+	agent
+ON
+	agent.id = monitor_check.agent_id
+
+LEFT JOIN
 	system_info
 ON
-	system_info.agent_id = monitor_check.agent_id
+	system_info.agent_id = agent.id
+AND
+	system_info.deleted_dt = 0
+
+LEFT JOIN
+	agent AS parent_agent
+ON
+	parent_agent.id = agent.parent_id
+
+LEFT JOIN
+	system_info AS parent_system_info
+ON
+	parent_system_info.agent_id = parent_agent.id
+AND
+	parent_system_info.deleted_dt = 0
 
 WHERE
 	monitor_check.check_name = '$(name)'
@@ -1934,7 +2023,9 @@ AND
 	monitor_check.deleted_dt = 0
 
 ORDER BY
-	system_info.computer_name
+	view_hostname COLLATE NOCASE,
+	view_computer_name COLLATE NOCASE,
+	check_id
 
 ", rows);
 			return this.ok(rows.size, rows);
@@ -2218,7 +2309,17 @@ SELECT
 	monitor_state.agent_id,
 	monitor_state.service_id,
 	monitor_check.id AS check_id,
-	agent.hostname AS view_machine,
+	COALESCE(system_info.computer_name, '') AS view_computer_name,
+	agent.parent_id AS view_parent_id,
+	CASE
+		WHEN parent_agent.id IS NULL THEN ''
+		WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+		WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+		WHEN parent_agent.requester != '' THEN parent_agent.requester
+		ELSE CAST(parent_agent.id AS TEXT)
+	END AS view_host,
+	agent.hostname AS view_hostname,
+	agent.requester AS view_requester,
 	monitor_service.check_name AS view_check_name,
 	monitor_service.service_description AS view_service_description,
 	monitor_state.current_state,
@@ -2232,6 +2333,25 @@ JOIN
 	agent
 ON
 	agent.id = monitor_state.agent_id
+
+LEFT JOIN
+	system_info
+ON
+	system_info.agent_id = agent.id
+AND
+	system_info.deleted_dt = 0
+
+LEFT JOIN
+	agent AS parent_agent
+ON
+	parent_agent.id = agent.parent_id
+
+LEFT JOIN
+	system_info AS parent_system_info
+ON
+	parent_system_info.agent_id = parent_agent.id
+AND
+	parent_system_info.deleted_dt = 0
 
 JOIN
 	monitor_service

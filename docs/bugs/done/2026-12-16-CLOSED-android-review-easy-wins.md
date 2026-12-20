@@ -1,6 +1,6 @@
 # The Android review's small layout mistakes
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
@@ -1507,3 +1507,4 @@ central server and desktop controller.
 - ✔️ 2026-12-19: User said the About rewrite does not need a proposal. Comments briefly said beta software under active testing.
 - ✔️ 2026-12-19: User then said to remove the status. Comments now say Argus is a remote management suite, with no work-in-progress or beta line. The feature list stayed. `ninja -C build controller/argusrm-controller` linked.
 - ✔️ 2026-12-19: User said About line breaks are visible, bullets should be shorter, and a few more bullets are fine. The opening sentence is one line. Bullets were shortened and Monitoring, Remote desktop, and Distributables were added. `ninja -C build controller/argusrm-controller` linked.
+- ✅ 2026-12-20: User asked to close this report. Remaining phases continue in 2026-12-20-ISSUE-android-review-easy-wins.md.

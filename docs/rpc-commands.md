@@ -288,7 +288,8 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments: none (empty signature).
 - Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorState` rows, omitted when no enabled check has a current non-OK result.
   - The displayed severity comes from `current_state`. `hard_state` remains the separately confirmed status and does not gate the list.
-  - The rows include the issue start, last report time, and plugin output. The list also fills in `view_machine`, `view_check_name`, and `view_service_description` from the related tables. Timestamps are Unix seconds.
+  - The rows include the issue start, last report time, and plugin output. The list fills `view_check_name` and `view_service_description` from the related tables. Timestamps are Unix seconds.
+  - Controllers at **0.1.158** or newer receive factual machine fields (`view_computer_name`, `view_parent_id`, `view_host`, `view_hostname`, `view_requester`) and derive `view_name` and `view_machine` on the row. Older controllers still receive `view_machine` as a single string (hostname, otherwise requester, otherwise the agent id).
   - `view_interval`, `view_timeout`, `view_retry`, and `view_attempts` are the global timing. `view_global_enabled` is true when that global row is enabled.
   - `view_overriding` is true when this machine stores its own description or timing. A disable that still has the column defaults is not an override. The stored values are `view_override_description`, `view_override_interval`, `view_override_timeout`, `view_override_retry`, and `view_override_attempts`.
 
@@ -305,7 +306,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Argument `i`: `agent.id`. An id below 1 is `agent id is required`.
 - Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorState` rows, omitted when that agent has no current checks.
   - One row per non-deleted check on that agent. OK, unchecked, and disabled checks are included.
-  - `view_check_name` is the check name. `view_machine` is the Assets Machine column: hostname, otherwise requester, otherwise the agent id.
+  - `view_check_name` is the check name. Controllers at **0.1.158** or newer receive factual machine fields (`view_computer_name`, `view_parent_id`, `view_host`, `view_hostname`, `view_requester`) and derive `view_name` and `view_machine` on the row. Older controllers still receive `view_machine` as a single string (hostname, otherwise requester, otherwise the agent id).
   - `view_service_description` is the global description, or empty when that check has no saved defaults.
   - `view_interval`, `view_timeout`, `view_retry`, and `view_attempts` are the global timing. A check with no saved defaults uses 300, 10, 60, and 3.
   - `view_overriding` is true when this machine stores its own description or timing. A disable that still has the column defaults is not an override. The stored values are `view_override_description`, `view_override_interval`, `view_override_timeout`, `view_override_retry`, and `view_override_attempts`.
@@ -366,7 +367,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 
 - Socket: Unix socket or controller TLS connection. Agents cannot call it.
 - Argument `s`: exact check name.
-- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorAsset` rows, empty when no machine offers the check. Each row has `check_id`, `machine`, `enabled`, and the override columns.
+- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorAsset` rows, empty when no machine offers the check. Controllers at **0.1.158** or newer receive `check_id`, `agent_id`, factual `view_*` machine fields, `enabled`, and the override columns; `view_name` and `view_machine` are derived on the row. Older controllers still receive `check_id`, `machine` (hostname fallback), `enabled`, and the override columns.
   - `enabled`: `0` follows the global setting and `-1` disables the check on that machine.
   - `overriding` is true when that machine stores a description or timing that is not a plain disable.
   - `override_description`, `override_interval`, `override_timeout`, `override_retry`, and `override_attempts` are that stored row. They are empty and zero when `overriding` is false.
@@ -776,7 +777,7 @@ Notification on the controller connection that initialized the run, when that co
 
 Notification on the controller socket that submitted `MonitorCheck.check`. No reply.
 
-- Arguments `o`: the saved `Argus.MonitorState`, including its `check_id` and issue display fields.
+- Arguments `o`: the saved `Argus.MonitorState`, including its `check_id` and issue display fields. Controllers at **0.1.158** or newer receive the same factual machine fields as `MonitorCheck.issues`. Older controllers still receive `view_machine` as a single string.
 - Sent after `MonitorCheck.report` stores a result for a check id that `MonitorCheck.check` accepted.
 
 ## Calls the agent sends for a run

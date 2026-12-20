@@ -19,6 +19,22 @@ Each entry names:
 
 ### Changes
 
+#### `MonitorCheck.issues` / `MonitorCheck.list` / `MonitorSummary.assets` machine fields — 0.1.158
+
+`MonitorState` gains factual machine properties: `view_computer_name`, `view_parent_id`, `view_host`, `view_hostname`, `view_requester`. `MonitorAsset` gains `agent_id` and the same factual fields.
+
+`MonitorState` and `MonitorAsset` gain `peer` (not on the wire). Before a list reply or `controller.monitor_checked`, the server sets `peer.version` from the TLS controller hello. A Unix-socket controller is on the same machine as the server, so that path uses `Argus.VERSION`. `bin_write_prop` uses `peer.compare("0.1.158", 3)` to omit properties the peer does not know — same pattern as `Task.args`.
+
+A controller at **0.1.158** or newer receives the factual machine properties. Legacy `view-machine` / `machine` strings are omitted on that path; the row type derives `view_name` and `view_machine` for the UI.
+
+A controller older than **0.1.158** still receives only the legacy strings. `bin_write_prop` omits the five new factual machine properties so decode does not fail.
+
+A new controller on an older server still decodes the legacy strings. Factual fields stay empty and `view_machine` uses the legacy value.
+
+`controller.monitor_checked` uses the same rules for the `MonitorState` payload.
+
+Agents do not call these lists.
+
 #### `Agent.list` / `Task.all_targets` `connection_status` — 0.1.158
 
 List rows gain optional `connection_status` and `agent_id_connection_status` (`Argus.Shared.ConnectionStatus` on the wire as `int`). A server older than 0.1.158 omits those properties. A controller at 0.1.158 or newer uses `Session.greeted.compare(Argus.VERSION, 3)` and `ConnectionStatus.from_bool(connected, false)` when the server is older, so the default decoded enum is not trusted. `connected` / `agent_id_connected` stay on the wire for older controllers. `event.agent` gains action `flapping`. Agents do not call these lists.

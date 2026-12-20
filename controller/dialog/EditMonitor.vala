@@ -838,7 +838,7 @@ namespace Argus.Controller.Dialog
 			this.check_id = 0;
 			this.machine_saved = new Argus.Shared.SQT.MonitorService();
 			this.machine_overridden = false;
-			this.machine_name = asset.machine;
+			this.machine_name = asset.view_machine;
 			this.machine.fill(this.row.settings);
 			if (asset.overriding) {
 				var saved = new Argus.Shared.SQT.MonitorService() {

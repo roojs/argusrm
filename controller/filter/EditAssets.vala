@@ -43,7 +43,7 @@ namespace Argus.Controller.Filters
 				return true;
 			}
 			var row = (Argus.Shared.SQV.MonitorAsset) item;
-			return row.machine.down().contains(query);
+			return row.view_machine.down().contains(query);
 		}
 	}
 }

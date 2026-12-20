@@ -36,7 +36,7 @@ namespace Argus.Controller.Tab.Monitoring
 		 */
 		public EditAssets(Application app)
 		{
-			base("monitor_edit_assets", "machine");
+			base("monitor_edit_assets", "view-machine");
 			this.store = new Argus.Controller.Store.Monitoring.EditAssets(app);
 			this.filter = new Argus.Controller.Filters.EditAssets();
 			this.column_grid(new Gtk.FilterListModel(this.store, this.filter) {

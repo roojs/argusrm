@@ -38,6 +38,7 @@ namespace Argus.Server
 			Application.opt_data_dir = GLib.DirUtils.make_tmp("argus-monitoring-issues-XXXXXX");
 			var app = new Application();
 			Argus.Shared.Agent.init_db(app.db);
+			Argus.Shared.OSQuery.init_db(app.db);
 			Argus.Shared.SQT.init_db(app.db);
 			OLLMrpc.rpc_register();
 			SQT.MonitorCheck.rpc_register();
@@ -336,7 +337,7 @@ namespace Argus.Server
 		};
 		assert(remaining.dispatch());
 		var rows = (Gee.ArrayList<Argus.Shared.SQT.MonitorState>) controller.response.retval.get_object();
-		assert(rows.size == 1 && rows.get(0).check_id == ids[2]);
+		assert(rows.size == 2 && rows.get(0).check_id == ids[2] && rows.get(1).check_id == ids[0]);
 	}
 
 	private OLLMrpc.Bin.Serializable round_trip(OLLMrpc.Bin.Serializable message) throws GLib.Error

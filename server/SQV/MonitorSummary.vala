@@ -119,6 +119,18 @@ namespace Argus.Server.SQV
 					monitor_check.id AS check_id,
 					COALESCE(NULLIF(agent.hostname, ''), NULLIF(agent.requester, ''),
 						CAST(agent.id AS TEXT)) AS machine,
+					monitor_check.agent_id AS agent_id,
+					COALESCE(system_info.computer_name, '') AS view_computer_name,
+					agent.parent_id AS view_parent_id,
+					CASE
+						WHEN parent_agent.id IS NULL THEN ''
+						WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+						WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+						WHEN parent_agent.requester != '' THEN parent_agent.requester
+						ELSE CAST(parent_agent.id AS TEXT)
+					END AS view_host,
+					agent.hostname AS view_hostname,
+					agent.requester AS view_requester,
 					CASE WHEN monitor_service.enabled = -1 THEN -1 ELSE 0 END AS enabled,
 					CASE
 						WHEN monitor_service.id IS NULL THEN 0
@@ -139,15 +151,33 @@ namespace Argus.Server.SQV
 				JOIN
 					agent ON agent.id = monitor_check.agent_id
 				LEFT JOIN
+					system_info ON system_info.agent_id = agent.id AND
+						system_info.deleted_dt = 0
+				LEFT JOIN
+					agent AS parent_agent ON parent_agent.id = agent.parent_id
+				LEFT JOIN
+					system_info AS parent_system_info ON
+						parent_system_info.agent_id = parent_agent.id AND
+						parent_system_info.deleted_dt = 0
+				LEFT JOIN
 					monitor_service ON monitor_service.check_id = monitor_check.id AND
 						monitor_service.deleted_dt = 0
 				WHERE
 					monitor_check.check_name = $name AND monitor_check.deleted_dt = 0
 				ORDER BY
-					machine COLLATE NOCASE, check_id
+					view_hostname COLLATE NOCASE,
+					view_computer_name COLLATE NOCASE,
+					check_id
 				""");
 			stmt.bind_text(stmt.bind_parameter_index("$name"), check_name);
 			query.selectExecute(stmt, rows);
+			var heard = new OLLMrpc.Daemon() {
+				version = request.connection.cert_fingerprint == "" ?
+					Argus.VERSION : Argus.Shared.Agent.user(request).version
+			};
+			foreach (var row in rows) {
+				row.peer = heard;
+			}
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok",
 				retval = OLLMrpc.val("o", rows)

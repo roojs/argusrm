@@ -305,6 +305,42 @@ namespace Argus.Server.SQT
 				if (row.view_machine == "") {
 					row.view_machine = agent.id.to_string();
 				}
+				var facts = new Gee.ArrayList<Argus.Shared.SQT.MonitorState>();
+				Argus.Shared.SQT.MonitorState.query(this.app.db).selectQuery(@"
+					SELECT
+						COALESCE(system_info.computer_name, '') AS view_computer_name,
+						agent.parent_id AS view_parent_id,
+						CASE
+							WHEN parent_agent.id IS NULL THEN ''
+							WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+							WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+							WHEN parent_agent.requester != '' THEN parent_agent.requester
+							ELSE CAST(parent_agent.id AS TEXT)
+						END AS view_host,
+						agent.hostname AS view_hostname,
+						agent.requester AS view_requester
+					FROM
+						agent
+					LEFT JOIN
+						system_info ON system_info.agent_id = agent.id AND
+							system_info.deleted_dt = 0
+					LEFT JOIN
+						agent AS parent_agent ON parent_agent.id = agent.parent_id
+					LEFT JOIN
+						system_info AS parent_system_info ON
+							parent_system_info.agent_id = parent_agent.id AND
+							parent_system_info.deleted_dt = 0
+					WHERE
+						agent.id = $(agent.id)
+					", facts);
+				if (facts.size > 0) {
+					var src = facts.get(0);
+					row.view_computer_name = src.view_computer_name;
+					row.view_parent_id = src.view_parent_id;
+					row.view_host = src.view_host;
+					row.view_hostname = src.view_hostname;
+					row.view_requester = src.view_requester;
+				}
 				row.view_check_name = checks.get(0).check_name;
 				row.view_service_description = services.get(0).service_description;
 			}
@@ -329,7 +365,8 @@ namespace Argus.Server.SQT
 					"id", "check-id", "agent-id", "service-id", "received-ts", "last-state-change-ts",
 					"hard-state", "last-hard-change-ts", "issue-since-ts", "task-id",
 					"added-dt", "updated-dt", "deleted-dt",
-					"view-machine", "view-check-name", "view-service-description", "display-status"
+					"view-machine", "view-check-name", "view-service-description", "display-status",
+					"peer"
 				});
 				row.received_ts = now;
 				this.start_resolution(row, report.check_id, checks.get(0).check_name, agent.id);
@@ -343,6 +380,16 @@ namespace Argus.Server.SQT
 			}
 			OLLMrpc.Transport.Connection controller;
 			if (this.pending.unset((int) row.check_id, out controller) && controller.running) {
+				var heard = new OLLMrpc.Daemon() {
+					version = controller.cert_fingerprint == "" ? Argus.VERSION : ""
+				};
+				if (heard.version == "") {
+					var caller = controller.get_data<Argus.Shared.Agent>("argus-user");
+					if (caller != null) {
+						heard.version = caller.version;
+					}
+				}
+				row.peer = heard;
 				controller.write(new OLLMrpc.Notification() {
 					method = "controller.monitor_checked",
 					args = OLLMrpc.args("o", row)
@@ -457,6 +504,17 @@ namespace Argus.Server.SQT
 					monitor_check.id AS check_id,
 					COALESCE(NULLIF(agent.hostname, ''), NULLIF(agent.requester, ''),
 						CAST(agent.id AS TEXT)) AS view_machine,
+					COALESCE(system_info.computer_name, '') AS view_computer_name,
+					agent.parent_id AS view_parent_id,
+					CASE
+						WHEN parent_agent.id IS NULL THEN ''
+						WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+						WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+						WHEN parent_agent.requester != '' THEN parent_agent.requester
+						ELSE CAST(parent_agent.id AS TEXT)
+					END AS view_host,
+					agent.hostname AS view_hostname,
+					agent.requester AS view_requester,
 					monitor_service.check_name AS view_check_name,
 					monitor_service.service_description AS view_service_description,
 					COALESCE(monitor_service.check_interval_sec, 300) AS view_interval,
@@ -502,6 +560,15 @@ namespace Argus.Server.SQT
 					monitor_state
 				JOIN
 					agent ON agent.id = monitor_state.agent_id
+				LEFT JOIN
+					system_info ON system_info.agent_id = agent.id AND
+						system_info.deleted_dt = 0
+				LEFT JOIN
+					agent AS parent_agent ON parent_agent.id = agent.parent_id
+				LEFT JOIN
+					system_info AS parent_system_info ON
+						parent_system_info.agent_id = parent_agent.id AND
+						parent_system_info.deleted_dt = 0
 				JOIN
 					monitor_service ON monitor_service.id = monitor_state.service_id
 				JOIN
@@ -530,8 +597,17 @@ namespace Argus.Server.SQT
 							enabled = -1 AND deleted_dt = 0
 					)
 				ORDER BY
-					view_machine COLLATE NOCASE, monitor_service.check_name
+					view_hostname COLLATE NOCASE,
+					view_computer_name COLLATE NOCASE,
+					monitor_service.check_name
 				", rows);
+			var heard = new OLLMrpc.Daemon() {
+				version = request.connection.cert_fingerprint == "" ?
+					Argus.VERSION : Argus.Shared.Agent.user(request).version
+			};
+			foreach (var row in rows) {
+				row.peer = heard;
+			}
 			var response = new OLLMrpc.Response() { msg = "ok" };
 			if (rows.size > 0) {
 				response.retval = OLLMrpc.val("o", rows);
@@ -627,6 +703,17 @@ namespace Argus.Server.SQT
 					monitor_check.check_name AS view_check_name,
 					COALESCE(NULLIF(agent.hostname, ''), NULLIF(agent.requester, ''),
 						CAST(monitor_check.agent_id AS TEXT)) AS view_machine,
+					COALESCE(system_info.computer_name, '') AS view_computer_name,
+					agent.parent_id AS view_parent_id,
+					CASE
+						WHEN parent_agent.id IS NULL THEN ''
+						WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
+						WHEN parent_agent.hostname != '' THEN parent_agent.hostname
+						WHEN parent_agent.requester != '' THEN parent_agent.requester
+						ELSE CAST(parent_agent.id AS TEXT)
+					END AS view_host,
+					agent.hostname AS view_hostname,
+					agent.requester AS view_requester,
 					COALESCE(global_service.service_description, '') AS view_service_description,
 					COALESCE(global_service.check_interval_sec, 300) AS view_interval,
 					COALESCE(global_service.timeout_sec, 10) AS view_timeout,
@@ -674,6 +761,15 @@ namespace Argus.Server.SQT
 				LEFT JOIN
 					agent ON agent.id = monitor_check.agent_id
 				LEFT JOIN
+					system_info ON system_info.agent_id = agent.id AND
+						system_info.deleted_dt = 0
+				LEFT JOIN
+					agent AS parent_agent ON parent_agent.id = agent.parent_id
+				LEFT JOIN
+					system_info AS parent_system_info ON
+						parent_system_info.agent_id = parent_agent.id AND
+						parent_system_info.deleted_dt = 0
+				LEFT JOIN
 					monitor_service AS global_service ON global_service.check_id = 0 AND
 						global_service.agent_group_id = 0 AND
 						global_service.check_name = monitor_check.check_name AND
@@ -695,6 +791,13 @@ namespace Argus.Server.SQT
 				ORDER BY
 					monitor_check.check_name COLLATE NOCASE
 				", rows);
+			var heard = new OLLMrpc.Daemon() {
+				version = request.connection.cert_fingerprint == "" ?
+					Argus.VERSION : Argus.Shared.Agent.user(request).version
+			};
+			foreach (var row in rows) {
+				row.peer = heard;
+			}
 			var response = new OLLMrpc.Response() { msg = "ok" };
 			if (rows.size > 0) {
 				response.retval = OLLMrpc.val("o", rows);

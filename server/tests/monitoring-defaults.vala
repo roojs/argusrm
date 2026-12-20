@@ -31,6 +31,7 @@ namespace Argus.Server
 			Application.opt_data_dir = GLib.DirUtils.make_tmp("argus-monitoring-defaults-XXXXXX");
 			var app = new Application();
 			Argus.Shared.Agent.init_db(app.db);
+			Argus.Shared.OSQuery.init_db(app.db);
 			Argus.Shared.SQT.init_db(app.db);
 			OLLMrpc.rpc_register();
 			Argus.Shared.SQV.MonitorAsset.rpc_register();
@@ -222,9 +223,9 @@ namespace Argus.Server
 						assert(assets.size == 0);
 						continue;
 					}
-					assert(assets.size == 2 && assets.get(0).machine == "branch");
+					assert(assets.size == 2 && assets.get(0).view_machine == "branch");
 					assert(assets.get(0).enabled == (i == 13 || i == 18 ? -1 : 0));
-					assert(assets.get(1).machine == "office" && assets.get(1).check_id == first_disk);
+					assert(assets.get(1).view_machine == "office" && assets.get(1).check_id == first_disk);
 					assert(assets.get(1).enabled == (i == 13 ? -1 : 0));
 					continue;
 				}
