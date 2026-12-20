@@ -12,19 +12,27 @@ package changelogs.
 
 ### Added
 
+- ``MachineGeneral.detail`` returns every General tab slice in one RPC call. The controller uses it when the server is 0.1.157 or newer; older servers keep the six separate list calls.
 - ``Agent.list`` and ``Task.all_targets`` optionally send ``connection_status`` / ``agent_id_connection_status`` on each row. The server defers committed online/offline for 30 s and reports flapping with ``event.agent`` action ``flapping``. Registers and tasks show ``weather-windy-symbolic`` while flapping. Older servers still send ``connected`` only; controllers map that bool when the server hello is older than ``Argus.VERSION``.
+- The About dialog links to the Play Store listing.
+
+### Changed
+
+- Fleet software lists open Status from an edit icon. The rubbish-bin column is gone. On a wide window the Installed count also opens that dialog. Search stays behind its button until pressed. Upgrade all and Remove all sit on a second row when they apply. A narrow window uses the bottom sheet.
+- Per-machine Debian software opens the same Status dialog on a double-click or a long press.
+- A selected Windows software category uses that category's colour with a white label.
+- A narrow Windows software bar has no Versions differ checkbox.
+- Marking a row System while Hide system is on leaves the row visible for about fifty seconds, then hides it.
+- Switch company opens with the current company expanded. The company name is in that row and is saved as it is typed.
+- The current controller's kind is a circle with the letter in the middle. Agent / Controller registration is titled Argus RM. A narrow registration list leaves Connected and Remove without headers.
+- About describes Argus as a remote management suite, with shorter feature bullets.
 
 ### Fixed
 
 - The controller no longer aborts when Tasks or Register builds a Connected column whose row property is ``ConnectionStatus``.
+- After a drop, the controller session dials again. Library reconnect is off so the two retries do not fight.
 
-## [0.1.157] - Unreleased
-
-### Added
-
-- ``MachineGeneral.detail`` returns every General tab slice in one RPC call. The controller uses it when the server is 0.1.157 or newer; older servers keep the six separate list calls.
-
-## [0.1.156] - Unreleased
+## [0.1.156] - 2026-12-17
 
 ### Changed
 
