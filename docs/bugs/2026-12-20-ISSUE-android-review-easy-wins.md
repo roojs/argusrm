@@ -27,12 +27,14 @@ Light split so wrong vs intent is obvious. Wording is still your review notes, n
 - 🔷 Container expanders show the text **LXC web** instead of jigsaw + **web**.
 - 🔷 The scripts page shows a broken icon when the library is empty.
 - 🔷 While the link is down, **Could not list machines** modals keep stacking even though the dashboard already shows Offline / Reconnecting.
+- 🔷 On narrow layout while Offline / Reconnecting, the dashboard still shows the main tile buttons and the place links below **Switch company**.
 
 **Desired**
 
 - 🔷 Container expanders show jigsaw and **web** (no **LXC web** text).
 - 🔷 Machine names in monitoring match Assets (**parent · jigsaw · container** for LXC guests).
 - 🔷 Offline / Reconnecting on the dashboard is enough; no repeated list-error modals for the same outage.
+- 🔷 On narrow layout while Offline / Reconnecting, hide everything below **Switch company** (tile grid and place links); keep **Switch company** and the reconnect control.
 
 **2026-12-23 — Phone review (homepage through monitoring)** — wording says Android; layout items below map to **`is_narrow`** in **Proposed fix**
 
@@ -70,6 +72,7 @@ Light split so wrong vs intent is obvious. Wording is still your review notes, n
 Plain **desired** outcomes for **⏳** phases only. Applied phases: closed report **Success scenario**.
 
 - When `is_narrow`, dashboard: Critical and Warnings are half-height in one tile footprint; two tile rows total.
+- When `is_narrow` and the management link is down, dashboard hides tile grid and place links below **Switch company**; reconnect control remains.
 - When `is_narrow`, Machines: no status filter; jigsaw for LXC; OS name/version column; correct Debian text if still wrong; detail shows OS circle + label.
 - **Android build:** Take Control icon draws; **Users** visible and **Groups** hidden.
 - When `is_narrow`, fleet software: readable category selection; flag + name columns; long-press edit with Details and Machines tabs; Microsoft + Status lists expected machines.
@@ -90,7 +93,7 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 | Review | Phases |
 | ------ | ------ |
-| ⏳ Dashboard | **17** |
+| ✔️ Dashboard | **17** |
 | ⏳ Assets | **2.3**, **2.4**, **10.1** |
 | ⏳ Monitoring | **3.1**, **6.1** |
 | ⏳ About / connection | **14**, **15** |
@@ -108,16 +111,19 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 - ℹ️ Closed report — Phase 1.
 
-#### ⏳ Phase 17 — Critical and Warnings half tiles when `is_narrow`
+#### ✔️ Phase 17 — Narrow dashboard tiles and offline chrome
 
 **Wrong**
 
-- Critical Issues and Warnings are full-height tiles; narrow dashboard uses three tile rows.
+- When `is_narrow`, Critical Issues and Warnings are full-height tiles; dashboard uses three tile rows.
+- When `is_narrow` and the session is down or dialing, [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala) still shows the tile `FlowBox` and the `places` links below **Switch company**.
 
 **Desired**
 
-- When `is_narrow`, Critical and Warnings are two half-height tiles in the footprint of one full tile today.
-- Narrow dashboard uses two tile rows; Updates, Assets, Distributables, and other tiles stay as they are.
+- When `is_narrow`, Critical and Warnings are two half-height tiles in the footprint of one full tile today; dashboard uses two tile rows; Updates, Assets, and other tiles stay as they are.
+- When `is_narrow` and `!connected` (Offline, **Reconnect**, or **Reconnecting...**), hide everything on the dashboard below **Switch company** except the reconnect button — tile grid first, then all place links.
+- Logo, company name, sample hint, and **Switch company** stay visible; tiles and links return when the link is up again.
+- Wide layout (`!is_narrow`) keeps today’s full dashboard whether connected or not.
 
 ---
 
@@ -338,4 +344,6 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 - ℹ️ **Narrow vs Android build:** default layout scope is **`window.is_narrow`**; exceptions called out (**Phase 3** applied as `#if ANDROID`, **2.4**, **7.1**, **13**–**14**, Take Control).
 - ℹ️ Thinned report — no proposal fences here; closed archive holds detail.
 - ℹ️ Reopen map: **17**, **2.3–2.4**, **10.1**, **3.1**, **6.1** (not Phase 17–28).
+- ℹ️ 2026-12-21: Phase **17** is all **`is_narrow`** dashboard work — half tiles plus hide below Switch company while offline (`show_link` on shared Dashboard).
+- ✔️ 2026-12-21: Phase **17** applied — [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala) `refresh_layout` / `set_link_connected`; [`controller/resources/style.css`](../../controller/resources/style.css) `dashboard-tile-half`; wired from desktop and Android `show_link`.
 - ✔️ Phase 2.2 shipped **0.1.158**.

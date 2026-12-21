@@ -96,6 +96,14 @@ namespace Argus.Controller.Tab
 		public Gtk.Button warnings_tile;
 		public Gtk.Expander hint_row;
 		public Adw.ToastOverlay toasts;
+		/**
+		 * Tile grid; hidden while offline on a narrow layout.
+		 */
+		public Gtk.FlowBox flow;
+		/**
+		 * Links below the tiles; hidden while offline on a narrow layout.
+		 */
+		public Gtk.Box places;
 
 		/**
 		 * Build the centred dashboard.
@@ -111,6 +119,9 @@ namespace Argus.Controller.Tab
 				vexpand: true
 			);
 			this.window = window;
+			if (window.is_narrow) {
+				this.add_css_class("is-narrow");
+			}
 			var page = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
 				hexpand = true,
 				valign = Gtk.Align.START
@@ -190,7 +201,7 @@ namespace Argus.Controller.Tab
 			this.systems = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
 				halign = Gtk.Align.CENTER
 			};
-			var flow = new Gtk.FlowBox() {
+			this.flow = new Gtk.FlowBox() {
 				homogeneous = true,
 				selection_mode = Gtk.SelectionMode.NONE,
 				min_children_per_line = 2,
@@ -200,7 +211,8 @@ namespace Argus.Controller.Tab
 				halign = Gtk.Align.CENTER,
 				margin_top = 18,
 				margin_start = 12,
-				margin_end = 12
+				margin_end = 12,
+				css_classes = { "dashboard-tiles" }
 			};
 			var bulk_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
 				halign = Gtk.Align.CENTER,
@@ -232,8 +244,8 @@ namespace Argus.Controller.Tab
 				this.window.tabs.select_key("registration");
 				this.window.register_page.focus_pending();
 			});
-			flow.append(this.bulk_tile);
-			this.bulk_child = (!) flow.get_child_at_index(0);
+			this.flow.append(this.bulk_tile);
+			this.bulk_child = (!) this.flow.get_child_at_index(0);
 			this.bulk_child.visible = false;
 			var assets_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
 				halign = Gtk.Align.CENTER,
@@ -258,7 +270,7 @@ namespace Argus.Controller.Tab
 			assets.clicked.connect(() => {
 				this.window.tabs.select_key("assets");
 			});
-			flow.append(assets);
+			this.flow.append(assets);
 			var updates_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
 				halign = Gtk.Align.CENTER,
 				valign = Gtk.Align.CENTER
@@ -281,7 +293,7 @@ namespace Argus.Controller.Tab
 				this.window.tabs.select_key("assets");
 				this.window.assets_page.pages.visible_child_name = "software";
 			});
-			flow.append(this.updates_tile);
+			this.flow.append(this.updates_tile);
 			var critical_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
 				halign = Gtk.Align.CENTER,
 				valign = Gtk.Align.CENTER
@@ -304,7 +316,6 @@ namespace Argus.Controller.Tab
 				this.window.tabs.select_key("monitoring");
 				this.window.monitoring_page.show_issues("critical");
 			});
-			flow.append(this.critical_tile);
 			var warnings_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
 				halign = Gtk.Align.CENTER,
 				valign = Gtk.Align.CENTER
@@ -327,13 +338,28 @@ namespace Argus.Controller.Tab
 				this.window.tabs.select_key("monitoring");
 				this.window.monitoring_page.show_issues("warning");
 			});
-			flow.append(this.warnings_tile);
-			page.append(flow);
-			var places = new Gtk.Box(Gtk.Orientation.VERTICAL, 18) {
+			if (window.is_narrow) {
+				var issues_pair = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
+					width_request = 148,
+					height_request = 148,
+					halign = Gtk.Align.CENTER,
+					valign = Gtk.Align.CENTER,
+					css_classes = { "dashboard-issues-pair" }
+				};
+				issues_pair.append(this.critical_tile);
+				issues_pair.append(this.warnings_tile);
+				this.flow.append(issues_pair);
+			} else {
+				this.flow.append(this.critical_tile);
+				this.flow.append(this.warnings_tile);
+			}
+			page.append(this.flow);
+			this.places = new Gtk.Box(Gtk.Orientation.VERTICAL, 18) {
 				halign = Gtk.Align.CENTER,
 				margin_top = 18,
 				margin_start = 24,
-				margin_end = 24
+				margin_end = 24,
+				css_classes = { "dashboard-places" }
 			};
 			var distributables_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
 				halign = Gtk.Align.CENTER
@@ -360,7 +386,7 @@ namespace Argus.Controller.Tab
 			distributables.clicked.connect(() => {
 				this.window.tabs.select_key("distributables");
 			});
-			places.append(distributables);
+			this.places.append(distributables);
 			var tasks_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
 				halign = Gtk.Align.CENTER
 			};
@@ -386,7 +412,7 @@ namespace Argus.Controller.Tab
 			tasks.clicked.connect(() => {
 				this.window.tabs.select_key("tasks");
 			});
-			places.append(tasks);
+			this.places.append(tasks);
 			var repositories_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
 				halign = Gtk.Align.CENTER
 			};
@@ -412,7 +438,7 @@ namespace Argus.Controller.Tab
 			repositories.clicked.connect(() => {
 				this.window.tabs.select_key("repositories");
 			});
-			places.append(repositories);
+			this.places.append(repositories);
 			var scripts_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
 				halign = Gtk.Align.CENTER
 			};
@@ -438,7 +464,7 @@ namespace Argus.Controller.Tab
 			scripts.clicked.connect(() => {
 				this.window.tabs.select_key("scripts");
 			});
-			places.append(scripts);
+			this.places.append(scripts);
 			var registration_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
 				halign = Gtk.Align.CENTER
 			};
@@ -458,8 +484,8 @@ namespace Argus.Controller.Tab
 			registration.clicked.connect(() => {
 				this.window.tabs.select_key("registration");
 			});
-			places.append(registration);
-			page.append(places);
+			this.places.append(registration);
+			page.append(this.places);
 			this.reconnect = new Gtk.Button.with_label("Reconnect") {
 				halign = Gtk.Align.CENTER,
 				margin_top = 24,
@@ -543,14 +569,13 @@ namespace Argus.Controller.Tab
 		 */
 		private async void fill()
 		{
-			var company = this.window.server;
-			this.company_name.label = company.title;
-			this.company_name.visible = company.title != "";
-			var show = company.hint != "";
+			this.company_name.label = this.window.server.title;
+			this.company_name.visible = this.window.server.title != "";
+			var show = this.window.server.hint != "";
 			if (show && !this.hint_row.visible) {
 				this.hint_row.expanded = true;
 			}
-			this.hint.label = company.hint;
+			this.hint.label = this.window.server.hint;
 			this.hint_row.visible = show;
 			OLLMrpc.Response response;
 			try {

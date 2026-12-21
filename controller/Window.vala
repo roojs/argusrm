@@ -437,6 +437,11 @@ namespace Argus.Controller
 		 */
 		private void show_link(bool connected, bool dialing)
 		{
+			if (connected) {
+				this.dashboard.remove_css_class("dashboard-offline");
+			} else {
+				this.dashboard.add_css_class("dashboard-offline");
+			}
 			this.dashboard.reconnect.visible = !connected;
 			this.dashboard.reconnect.sensitive = !dialing;
 			if (dialing) {
