@@ -73,7 +73,7 @@ Plain **desired** outcomes for **⏳** phases only. Applied phases: closed repor
 
 - When `is_narrow`, dashboard: Critical and Warnings are half-height in one tile footprint; two tile rows total.
 - When `is_narrow` and the management link is down, dashboard hides tile grid and place links below **Switch company**; reconnect control remains.
-- When `is_narrow`, Machines: no status filter; jigsaw for LXC; OS name/version column; correct Debian text if still wrong; detail shows OS circle + label.
+- When `is_narrow`, Machines: no status filter; jigsaw for LXC; OS name/version column (`operating_system`); detail shows OS circle + label.
 - **Android build:** Take Control icon draws; **Users** visible and **Groups** hidden.
 - When `is_narrow`, fleet software: readable category selection; flag + name columns; long-press edit with Details and Machines tabs; Microsoft + Status lists expected machines.
 - When `is_narrow`, machine monitors: ~50/50 or 60/40 split; column layout as in **Desired** above; Edit Monitors fits without horizontal scroll; Enable/Disable all on long-press; search + IME does not scroll chrome away.
@@ -94,7 +94,8 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 | Review | Phases |
 | ------ | ------ |
 | ✔️ Dashboard | **17** |
-| ⏳ Assets | **2.3**, **2.4**, **10.1** |
+| ✔️ Assets | **2.3** |
+| ⏳ Assets | **2.4**, **10.1** |
 | ⏳ Monitoring | **3.1**, **6.1** |
 | ⏳ About / connection | **14**, **15** |
 
@@ -149,25 +150,70 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 - ℹ️ Closed report — Phase 2.2; [`docs/rpc-upgrades.md`](../../docs/rpc-upgrades.md).
 
-#### ⏳ Phase 2.3 — Narrow Machines list and detail (reopened 2026-12-23)
+#### ✔️ Phase 2.3 — Narrow Machines list and detail (reopened 2026-12-23)
 
 **Wrong**
 
 - When `is_narrow`, status filter is still on Assets → Machines.
-- When `is_narrow`, LXC jigsaw does not show in the list.
+- **Android build:** LXC jigsaw does not show in the machine list (`is_narrow` is separate).
 - Narrow column file has no OS name/version text; OS status circle dominates the cell.
-- Debian OS version may still be wrong (all widths).
 - Machine detail omits the OS status circle + explanatory label beside it.
 - **Android build:** Take Control icon does not draw.
 
 **Desired**
 
 - When `is_narrow`, no status filter on Machines.
-- When `is_narrow`, LXC jigsaw visible in the list (same intent as desktop `tree-machine`).
-- When `is_narrow`, OS name and version in a text column (`system_info.narrow.csv` or equivalent).
-- Correct Debian OS version (check [`done/2026-11-13-FIXED-machines-detail-pane.md`](done/2026-11-13-FIXED-machines-detail-pane.md) before a duplicate fix).
+- **Android build:** LXC jigsaw visible in the list (`application-x-addon-symbolic` in `/argusrm/icons`).
+- When `is_narrow`, OS name/version in a text column (`system_info.narrow.csv` or equivalent).
 - Machine detail shows OS status circle beside an explanatory label (e.g. orange on Windows).
 - **Android build:** Take Control icon draws (if regression, see [`done/2026-12-03-CLOSED-android-take-control-rdp.md`](done/2026-12-03-CLOSED-android-take-control-rdp.md)).
+
+**Applied**
+
+- ✔️ No Status filter when `is_narrow`.
+- ✔️ `name` (`os_version.name`) in `system_info.narrow.csv` after `os-status` — wired on `SystemInfo.list(join=true)` ([`shared/OSQuery/SystemInfo.vala`](../../shared/OSQuery/SystemInfo.vala)).
+- ✔️ LXC jigsaw (**Android build**).
+- ✔️ OS status on Machine **General** under **OS version**.
+- ✔️ Take Control icon bundled (**Android build**; confirm on device).
+
+**Osquery `os_version` columns** (agent sync → [`shared/OSQuery/OsVersion.vala`](../../shared/OSQuery/OsVersion.vala))
+
+| Column | Demo Debian | Demo Windows |
+| --- | --- | --- |
+| `name` | Debian GNU/Linux | Microsoft Windows 11 Pro |
+| `version` | 12 | 24H2 |
+| `major` | 12 | 10 |
+| `minor` | 0 | 0 |
+| `patch` | 0 | 0 |
+| `build` | | 26200 |
+| `platform` | debian | windows |
+| `platform_like` | debian | windows |
+| `codename` | bookworm | 24H2 |
+| `arch` | x86_64 | x86_64 |
+
+**Machines list (`SystemInfo.list` join) — CSV property on the row**
+
+| CSV property in [`system_info.csv`](../../controller/resources/columns/system_info.csv) | From osquery `os_version`? | On row today? |
+| --- | --- | --- |
+| `name` | yes | yes (narrow column uses this) |
+| `version` | yes | **no** |
+| `major` | yes | yes |
+| `minor` | yes | yes |
+| `patch` | yes | yes |
+| `build` | yes | yes |
+| `platform` | yes | yes |
+| `platform-like` | yes | yes |
+| `codename` | yes | yes |
+| `arch` | yes | yes |
+| `operating-system` | uses `name` + `version` | yes — **server-generated** in `SystemInfo.list` join SQL, not an osquery column |
+
+- Osquery **`system_info`** table has host/CPU/hardware fields only ([`shared/OSQuery/SystemInfo.vala`](../../shared/OSQuery/SystemInfo.vala)); no OS name or version there.
+**Narrow column `name` — demo cell text**
+
+| |
+| --- |
+| Debian GNU/Linux |
+| Microsoft Windows 11 Pro |
 
 #### ⏳ Phase 2.4 — Assets tabs: Users only (**Android build**, reopened 2026-12-23)
 

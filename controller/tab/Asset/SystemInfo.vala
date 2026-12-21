@@ -65,6 +65,11 @@ namespace Argus.Controller.Tab.Asset
 		{
 			base("system_info", "cpu-brand");
 			this.core_columns = { "pkgs-status", "os-status", "computer-name" };
+			if (window.is_narrow) {
+				this.core_columns = {
+					"pkgs-status", "os-status", "name", "computer-name"
+				};
+			}
 			this.window = window;
 			this.store = new Argus.Controller.Store.SystemInfo(window.app);
 			this.filter = new Argus.Controller.Filters.SystemInfo();
@@ -228,8 +233,10 @@ namespace Argus.Controller.Tab.Asset
 				bar.append(new Gtk.Label("OS type"));
 			}
 			bar.append(os_drop);
-			bar.append(new Gtk.Label("Status"));
-			bar.append(status_drop);
+			if (!this.window.is_narrow) {
+				bar.append(new Gtk.Label("Status"));
+				bar.append(status_drop);
+			}
 			bar.append(upgrade_all);
 #if !ANDROID
 			var save = new Gtk.Button() {

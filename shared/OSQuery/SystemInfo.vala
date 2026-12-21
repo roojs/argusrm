@@ -132,6 +132,7 @@ namespace Argus.Shared.OSQuery
 				query.selectQuery(@"
 					SELECT 
 						$(columns),
+						COALESCE(os_version.name, '') as name,
 						trim(COALESCE(os_version.name, '') || ' ' ||
 							COALESCE(os_version.version, '')) as operating_system,
 						CAST(os_version.major AS TEXT) as major,
@@ -355,6 +356,10 @@ namespace Argus.Shared.OSQuery
 		 * The following are overlaid from os_version.
 		 * Empty when that host has no os_version row.
 		 */
+		/**
+		 * Joined ''os_version.name'' when {@link list} uses ''join'' true.
+		 */
+		public string name { get; set; default = ""; }
 		public string operating_system { get; set; default = ""; }
 		public string major { get; set; default = ""; }
 		public string minor { get; set; default = ""; }

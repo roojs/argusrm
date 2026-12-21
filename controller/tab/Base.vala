@@ -1399,7 +1399,11 @@ namespace Argus.Controller.Tab
 						switch (shown) {
 							case "LXC":
 							case "virtual machine":
+#if ANDROID
+								machine_image.icon_name = "application-x-addon-symbolic";
+#else
 								machine_image.icon_name = "application-x-addon";
+#endif
 								machine_image.visible = true;
 								break;
 

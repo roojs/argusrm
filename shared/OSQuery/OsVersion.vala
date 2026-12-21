@@ -240,6 +240,52 @@ namespace Argus.Shared.OSQuery
 		 * ''1'' when waiting. ''0'' when not.
 		 */
 		public int reboot_required { get; set; default = 0; }
+		/**
+		 * Joined OS release status for the Machines grid and General tab.
+		 *
+		 * ''1'' up to date, ''2'' update available, ''0'' EOL,
+		 * and ''-1'' when unchecked or unmatched. Not stored on
+		 * ''os_version''.
+		 */
+		public int os_status { get; set; default = -1; }
+		/**
+		 * Matched release end-of-life date in ''YYYY-MM-DD'' format.
+		 *
+		 * Empty when unknown or unmatched. Not stored on ''os_version''.
+		 */
+		public string os_eol { get; set; default = ""; }
+		/**
+		 * Latest released version string for this host's platform.
+		 *
+		 * Empty when unmatched. Not stored on ''os_version''.
+		 */
+		public string os_latest { get; set; default = ""; }
+		/**
+		 * Label beside the OS status dot on the General tab.
+		 *
+		 * Derived from {@link os_status}, {@link os_eol}, and
+		 * {@link os_latest}. Not stored or sent on the wire.
+		 */
+		public string tooltip_os_status {
+			owned get {
+				switch (this.os_status) {
+					case 0:
+						return "End of life (" + this.os_eol + ")";
+
+					case 2:
+						return "Update available (" + this.os_latest + ")";
+
+					case 1:
+						if (this.os_eol != "") {
+							return "Up to date (EOL " + this.os_eol + ")";
+						}
+						return "Up to date";
+
+					default:
+						return "";
+				}
+			}
+		}
 
 		/**
 		 * Package command for this operating system.

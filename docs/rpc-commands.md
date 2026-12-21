@@ -396,7 +396,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Reply `retval` `o`: an array of `SystemInfo` rows. One row per host that has sent `system_info` (and whose `agent_id` is still in `agent` when `agent_id` is zero).
 - `os_version` and `logged_in_users` in that reply are included only when their `agent_id` is in `agent`.
 - Startup deletes `system_info` rows whose `agent_id` is not in `agent`.
-- With `join` true, the row also carries `logged-in-users`, `operating_system` (`name` and `version`), `major`, `minor`, `patch`, `build`, `platform`, `platform_like`, `codename`, `arch`, `os_updated`, `os_status`, `os_eol`, `os_latest`, `pkgs_updated`, `pkgs_status`, `pkgs_updates`, and `reboot_required`.
+- With `join` true, the row also carries `logged-in-users`, `name` (`os_version.name`), `operating_system` (`name` and `version` combined), `major`, `minor`, `patch`, `build`, `platform`, `platform_like`, `codename`, `arch`, `os_updated`, `os_status`, `os_eol`, `os_latest`, `pkgs_updated`, `pkgs_status`, `pkgs_updates`, and `reboot_required`.
 - `os_updated`, `os_status`, `os_eol`, and `os_latest` come from `os_releases`. `os_status` uses the NRPE severity codes: `0` up to date, `1` newer release available, `2` end of life, `-1` unchecked or unmatched.
 - `pkgs_updated`, `pkgs_status`, and `pkgs_updates` come from `os_version` and `package_updates`. `pkgs_status` is `0` up to date, `2` updates waiting, or `-1` unchecked or unsupported.
 - `logged-in-users` is `GROUP_CONCAT(DISTINCT logged_in_users.user)` excluding `login`, `reboot`, and `runlevel` (case-insensitive). A host with no `os_version` row, or no session, stays in the list and those fields are empty.
@@ -415,6 +415,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Direction: controller calls the server.
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: one `Argus.MachineGeneralDetail` object. It carries the same slices as the six General tab list calls: `SystemInfo` (no join), `Argus.Agent` (with `connected` set on the server), `OsVersion`, `OsReleases`, `Uptime`, and every `CpuInfo` row for that host ordered by `device_id`. An `agent_id` less than one returns empty defaults.
+- `detail.os_version` also carries joined `os_status`, `os_eol`, and `os_latest` (same rules as `SystemInfo.list` with `join` true). `OsVersion.list` does not.
 - A caller that is not a controller is `controller only`. Servers before 0.1.157 do not register this call.
 - The method is `shared/SQV/MachineGeneral.vala`. The server handler is `server/SQV/MachineGeneral.vala`, which sets `connected`. `Store.MachineGeneral` calls it when the hello version is 0.1.157 or newer; otherwise it keeps the separate list calls.
 

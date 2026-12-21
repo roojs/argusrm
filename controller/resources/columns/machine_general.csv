@@ -30,6 +30,7 @@ Indent  |  Column header  |  Database name [JSON]  |  Visible  |  Width in pixel
 0,OS version,name,ON,0,expander,off,os_version
 1,Name,name,ON,0,text,off,os_version
 1,Version,version,ON,0,text,off,os_version
+1,OS status,os-status,ON,0,status,off,os_version
 1,Major,major,ON,0,number,off,os_version
 1,Minor,minor,ON,0,number,off,os_version
 1,Patch,patch,ON,0,number,off,os_version

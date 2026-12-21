@@ -84,7 +84,11 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			this.delete_me_when_no_server_older_than_0_1_152(ref kind_text, machine);
 			var guest_kind = kind_text == "LXC" || kind_text == "virtual machine";
 			if (guest_kind) {
+#if ANDROID
+				kind_icon.icon_name = "application-x-addon-symbolic";
+#else
 				kind_icon.icon_name = "application-x-addon";
+#endif
 				kind_icon.tooltip_text = kind_text;
 				kind_icon.visible = true;
 			} else {

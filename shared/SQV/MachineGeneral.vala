@@ -147,9 +147,35 @@ namespace Argus.Shared.SQV
 					CASE
 						WHEN os_version.pkgs_updated = 0 THEN -1
 						ELSE os_version.pkgs_status
-					END as pkgs_status
+					END as pkgs_status,
+					CASE
+						WHEN os_releases.id IS NULL THEN -1
+						WHEN os_releases.eol != '' AND os_releases.eol < date('now') THEN 0
+						WHEN (
+							SELECT MAX(released)
+							FROM os_releases
+							WHERE platform = os_version.platform
+							AND released <= date('now')
+						) > os_releases.released THEN 2
+						ELSE 1
+					END as os_status,
+					COALESCE(os_releases.eol, '') as os_eol,
+					COALESCE((
+						SELECT version
+						FROM os_releases
+						WHERE platform = os_version.platform
+						AND released <= date('now')
+						ORDER BY released DESC
+						LIMIT 1
+					), '') as os_latest
 				FROM
 					os_version
+				LEFT JOIN
+					os_releases
+				ON
+					os_releases.platform = os_version.platform
+					AND os_releases.major = os_version.major
+					AND os_releases.minor = os_version.minor
 				WHERE
 					os_version.agent_id = $(agent_id)
 				AND
