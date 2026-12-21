@@ -10,7 +10,7 @@ In **Proposed fix**, each phase uses **Wrong** (what you see or what breaks toda
 
 - You reviewed on the phone app, so **User reported** still says **Android**. For implementation, **layout and columns mean `window.is_narrow`** (under ~600 application pixels), same rule as [`2026-12-18-ISSUE-assets-software-windows-categories-and-status.md`](2026-12-18-ISSUE-assets-software-windows-categories-and-status.md) — not `#if ANDROID`.
 - A narrow desktop window should get the same layout as a phone; a wide Android tablet should keep wide layout (except where a phase is tagged **Android build**).
-- **Android build** (`#if ANDROID`) only when the fix is genuinely mobile-only: drawer defaults, Play Store About link, missing Android icon theme, mobile IME/chrome, Take Control on the controller APK, **Groups** / **Users** tab visibility for now.
+- **Android build** (`#if ANDROID`) only when the fix is genuinely mobile-only: drawer defaults, Play Store About link, missing Android icon theme, mobile IME/chrome, Take Control on the controller APK.
 
 ### User decisions required
 
@@ -74,7 +74,7 @@ Plain **desired** outcomes for **⏳** phases only. Applied phases: closed repor
 - When `is_narrow`, dashboard: Critical and Warnings are half-height in one tile footprint; two tile rows total.
 - When `is_narrow` and the management link is down, dashboard hides tile grid and place links below **Switch company**; reconnect control remains.
 - When `is_narrow`, Machines: no status filter; jigsaw for LXC; OS name/version column (`operating_system`); detail shows OS circle + label.
-- **Android build:** Take Control icon draws; **Users** visible and **Groups** hidden.
+- **Android build:** Take Control icon draws.
 - When `is_narrow`, fleet software: readable category selection; flag + name columns; long-press edit with Details and Machines tabs; Microsoft + Status lists expected machines.
 - When `is_narrow`, machine monitors: ~50/50 or 60/40 split; column layout as in **Desired** above; Edit Monitors fits without horizontal scroll; Enable/Disable all on long-press; search + IME does not scroll chrome away.
 - **Android build:** empty scripts page uses an icon that draws.
@@ -94,8 +94,8 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 | Review | Phases |
 | ------ | ------ |
 | ✔️ Dashboard | **17** |
-| ✔️ Assets | **2.3** |
-| ⏳ Assets | **2.4**, **10.1** |
+| ✔️ Assets | **2.3**, **2.4** |
+| ⏳ Assets | **10.1** |
 | ⏳ Monitoring | **3.1**, **6.1** |
 | ⏳ About / connection | **14**, **15** |
 
@@ -215,15 +215,15 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 | Debian GNU/Linux |
 | Microsoft Windows 11 Pro |
 
-#### ⏳ Phase 2.4 — Assets tabs: Users only (**Android build**, reopened 2026-12-23)
-
-**Wrong**
-
-- **Android build:** **Groups** is visible when you only want **Users** for now.
+#### ✔️ Phase 2.4 — Assets tabs: Users only (reopened 2026-12-23)
 
 **Desired**
 
-- **Android build:** **Groups** hidden; **Users** shown (`#if ANDROID`, not `is_narrow`).
+- When `is_narrow`, **Groups** hidden; **Users** shown.
+
+**Applied**
+
+- ✔️ [`controller/tab/Asset/Machine/Users.vala`](../../controller/tab/Asset/Machine/Users.vala) omits the groups list and `Groups.list` when `window.is_narrow`. Wide layout shows Groups beside Users on every build.
 
 ---
 
@@ -248,6 +248,157 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 - When `is_narrow`, fleet list: flag and application name only, like Machines.
 - When `is_narrow`, long-press opens edit with **Details** then **Machines**; no row edit icon.
 - Microsoft + Status lists machines that have the package installed.
+
+**Observed**
+
+- [`controller/widget/CategoryBar.vala`](../../controller/widget/CategoryBar.vala) adds plain `Adw.Toggle` objects. `Adw.Toggle` is a `GLib.Object`, so it cannot take a CSS class.
+- Desktop libadwaita 1.7 ToggleGroup children are hidden separator, toggle, separator, toggle, … so [`controller/resources/style.css`](../../controller/resources/style.css) `toggle:nth-child(2|4|6|8)` hits System, Keep, Unknown, Bad.
+- Android pixie libadwaita is 1.10. If that tree has no leading hidden separator, those nth-child rules miss, and the global `toggle-group > toggle:checked` rule paints theme selected colours.
+- [`controller/resources/columns/programs.narrow.csv`](../../controller/resources/columns/programs.narrow.csv) still lists Publisher, Installed, and Status. [`controller/tab/Base.vala`](../../controller/tab/Base.vala) `fit_columns` keeps core Flag and Name, then adds any other ON column that fits.
+- Debian and RPM fleet lists have no narrow CSV, so a narrow window still loads the wide columns.
+- Long-press on the fleet grids opens [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) with the machine list only.
+- Fleet `Programs.list` groups by `source` and `name`, and the Windows list includes `appx`, `service`, and `chocolatey`. Search **Microsoft** matches those publishers and names.
+- [`server/SQV/PackageMachine.vala`](../../server/SQV/PackageMachine.vala) `machines` for `kind` `programs` adds `source = 'programs'`. A Store app or other non-`programs` row then returns no machines. Demo [`controller/Demo/Rows.vala`](../../controller/Demo/Rows.vala) does not apply that source filter.
+
+**Proposed fix**
+
+- Paint category toggles from classes on the ToggleGroup `toggle` widgets, not from nth-child.
+- Narrow Windows fleet CSV is Flag and Name. Narrow Debian and RPM CSVs are Name. Drop the Status edit column on those narrow files.
+- When `is_narrow`, PackageMachines opens on **Details** (row fields) then **Machines** (the current list). Wide layout stays the Status machine list.
+- `PackageMachine.machines` takes `name`, `kind`, and `source`. Windows Status filters that source. Debian and RPM send an empty source.
+
+##### `controller/widget/CategoryBar.vala`
+
+After the four toggles are added, **add**:
+
+```vala
+			this.categories.map.connect(() => {
+				string[] paint = {
+					"category-system", "category-keep", "category-unknown", "category-bad"
+				};
+				var n = 0;
+				var child = this.categories.get_first_child();
+				while (child != null && n < paint.length) {
+					if (child.get_css_name() == "toggle") {
+						child.add_css_class(paint[n]);
+						n++;
+					}
+					child = child.get_next_sibling();
+				}
+			});
+```
+
+##### `controller/resources/style.css`
+
+#### Replace
+
+```css
+.category-bar toggle-group > toggle:nth-child(2):checked,
+.category-bar toggle-group > toggle:nth-child(2):checked:hover,
+.category-bar toggle-group > toggle:nth-child(2):checked:active,
+.category-bar toggle-group > toggle:nth-child(2):checked.keyboard-activating {
+	background-color: #e66100;
+	background-image: none;
+	color: #ffffff;
+}
+
+.category-bar toggle-group > toggle:nth-child(4):checked,
+.category-bar toggle-group > toggle:nth-child(4):checked:hover,
+.category-bar toggle-group > toggle:nth-child(4):checked:active,
+.category-bar toggle-group > toggle:nth-child(4):checked.keyboard-activating {
+	background-color: #2ec27e;
+	background-image: none;
+	color: #ffffff;
+}
+
+.category-bar toggle-group > toggle:nth-child(6):checked,
+.category-bar toggle-group > toggle:nth-child(6):checked:hover,
+.category-bar toggle-group > toggle:nth-child(6):checked:active,
+.category-bar toggle-group > toggle:nth-child(6):checked.keyboard-activating {
+	background-color: #5e5c64;
+	background-image: none;
+	color: #ffffff;
+}
+
+.category-bar toggle-group > toggle:nth-child(8):checked,
+.category-bar toggle-group > toggle:nth-child(8):checked:hover,
+.category-bar toggle-group > toggle:nth-child(8):checked:active,
+.category-bar toggle-group > toggle:nth-child(8):checked.keyboard-activating {
+	background-color: #c01c28;
+	background-image: none;
+	color: #ffffff;
+}
+```
+
+#### With
+
+```css
+.category-bar toggle-group > toggle.category-system:checked,
+.category-bar toggle-group > toggle.category-system:checked:hover,
+.category-bar toggle-group > toggle.category-system:checked:active,
+.category-bar toggle-group > toggle.category-system:checked.keyboard-activating {
+	background-color: #e66100;
+	background-image: none;
+	color: #ffffff;
+}
+
+.category-bar toggle-group > toggle.category-keep:checked,
+.category-bar toggle-group > toggle.category-keep:checked:hover,
+.category-bar toggle-group > toggle.category-keep:checked:active,
+.category-bar toggle-group > toggle.category-keep:checked.keyboard-activating {
+	background-color: #2ec27e;
+	background-image: none;
+	color: #ffffff;
+}
+
+.category-bar toggle-group > toggle.category-unknown:checked,
+.category-bar toggle-group > toggle.category-unknown:checked:hover,
+.category-bar toggle-group > toggle.category-unknown:checked:active,
+.category-bar toggle-group > toggle.category-unknown:checked.keyboard-activating {
+	background-color: #5e5c64;
+	background-image: none;
+	color: #ffffff;
+}
+
+.category-bar toggle-group > toggle.category-bad:checked,
+.category-bar toggle-group > toggle.category-bad:checked:hover,
+.category-bar toggle-group > toggle.category-bad:checked:active,
+.category-bar toggle-group > toggle.category-bad:checked.keyboard-activating {
+	background-color: #c01c28;
+	background-image: none;
+	color: #ffffff;
+}
+```
+
+##### Narrow column files
+
+[`controller/resources/columns/programs.narrow.csv`](../../controller/resources/columns/programs.narrow.csv):
+
+```text
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+Flag,rating,ON,40,rating,ON
+Name,view-name,ON,180,text,ON
+```
+
+Add [`controller/resources/columns/deb_packages.narrow.csv`](../../controller/resources/columns/deb_packages.narrow.csv) and [`controller/resources/columns/rpm_packages.narrow.csv`](../../controller/resources/columns/rpm_packages.narrow.csv) with a Name column only. Pack both in [`controller/resources/argusrm.gresource.xml`](../../controller/resources/argusrm.gresource.xml).
+
+When `window.is_narrow`, [`controller/tab/Asset/DebPackages.vala`](../../controller/tab/Asset/DebPackages.vala) and [`controller/tab/Asset/RpmPackages.vala`](../../controller/tab/Asset/RpmPackages.vala) set `core_columns` to `{ "name" }`.
+
+##### `PackageMachine.machines` source
+
+- Arguments become `sss`: name, kind, source.
+- Windows Status uses `programs.source` from the fleet row.
+- Debian and RPM pass `""`.
+- Update [`docs/rpc-commands.md`](../../docs/rpc-commands.md) and [`docs/rpc-upgrades.md`](../../docs/rpc-upgrades.md). An older controller still sends `ss`; this controller and server move together.
+
+##### Narrow Details + Machines
+
+- When `is_narrow`, [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) shows **Details** then **Machines**.
+- Details lists the opened row fields. Machines keeps the current machine grid, search, Upgrade all, and Remove all.
+- Open starts on Details.
+- Call sites pass the fleet or machine row so Details and `source` are known.
+- Wide layout stays the machine list titled **Status**.
 
 ---
 
@@ -387,9 +538,13 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 ### LLM
 
 - ℹ️ 2026-12-23: **Wrong** / **Desired** labels on all agent-written phase bullets; **User reported** split the same way.
-- ℹ️ **Narrow vs Android build:** default layout scope is **`window.is_narrow`**; exceptions called out (**Phase 3** applied as `#if ANDROID`, **2.4**, **7.1**, **13**–**14**, Take Control).
+- ℹ️ **Narrow vs Android build:** default layout scope is **`window.is_narrow`**; exceptions called out (**Phase 3** applied as `#if ANDROID`, **7.1**, **13**–**14**, Take Control).
 - ℹ️ Thinned report — no proposal fences here; closed archive holds detail.
 - ℹ️ Reopen map: **17**, **2.3–2.4**, **10.1**, **3.1**, **6.1** (not Phase 17–28).
 - ℹ️ 2026-12-21: Phase **17** is all **`is_narrow`** dashboard work — half tiles plus hide below Switch company while offline (`show_link` on shared Dashboard).
 - ✔️ 2026-12-21: Phase **17** applied — [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala) `refresh_layout` / `set_link_connected`; [`controller/resources/style.css`](../../controller/resources/style.css) `dashboard-tile-half`; wired from desktop and Android `show_link`.
 - ✔️ Phase 2.2 shipped **0.1.158**.
+- ✔️ 2026-12-21: Phase **2.4** applied — narrow Users page is the users grid only (`window.is_narrow` in [`controller/tab/Asset/Machine/Users.vala`](../../controller/tab/Asset/Machine/Users.vala)). Wide layout keeps the Groups paned on every build. The old `#if ANDROID` stack was only for showing Groups on a narrow phone.
+- ℹ️ 2026-12-21: Phase **10.1** source edits are in the tree. `ninja -C build` stopped: `Error writing to build log: Permission denied`. `build/.ninja_log` is `root:root` and not writable.
+- ℹ️ Desktop ToggleGroup child order was dumped on libadwaita 1.7: hidden separator, then toggles on even nth-child indexes. Android pixie is 1.10; category paint now uses classes on the `toggle` widgets.
+- ℹ️ Live `/var/lib/argusrm` is not readable in this session. Microsoft Status empty list is explained by `source = 'programs'` against a fleet list that includes `appx`.

@@ -191,6 +191,14 @@ namespace Argus.Controller.Store
 				if (listed == null) {
 					listed = new Gee.ArrayList<Argus.Shared.Agent>();
 				}
+				var live = this.app.rpc as Argus.Controller.Session;
+				var speaks = live != null && live.greeted.compare("0.1.158", 3) >= 0;
+				foreach (var row in listed) {
+					if (!speaks || (row.connected && !row.connection_status.is_connected())) {
+						row.connection_status = Argus.Shared.ConnectionStatus.from_bool(row.connected, false);
+					}
+					row.connected = row.connection_status.is_connected();
+				}
 				this.empty = listed.size == 0;
 				if (this.items_store.size == 0) {
 					this.items = listed;
@@ -219,21 +227,8 @@ namespace Argus.Controller.Store
 					}
 					current.status = row.status;
 					current.last_connected = row.last_connected;
-					var live = this.app.rpc as Argus.Controller.Session;
-					var speaks = live != null &&
-						live.greeted.compare(Argus.VERSION, 3) >= 0;
-					if (!speaks) {
-						current.connection_status =
-							Argus.Shared.ConnectionStatus.from_bool(row.connected, false);
-					} else {
-						current.connection_status = row.connection_status;
-						if (row.connected &&
-							!current.connection_status.is_connected()) {
-							current.connection_status =
-								Argus.Shared.ConnectionStatus.from_bool(row.connected, false);
-						}
-					}
-					current.connected = current.connection_status.is_connected();
+					current.connection_status = row.connection_status;
+					current.connected = row.connected;
 				}
 				for (var i = this.items_store.size - 1; i >= 0; i--) {
 					if (seen.has_key(this.items_store.get(i).id.to_string())) {

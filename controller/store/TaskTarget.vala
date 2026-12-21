@@ -184,21 +184,12 @@ namespace Argus.Controller.Store
 				}
 				var listed = (Gee.ArrayList<Argus.Shared.SQT.TaskTarget>) response.retval.get_object();
 				var live = this.app.rpc as Argus.Controller.Session;
-				var speaks = live != null &&
-					live.greeted.compare(Argus.VERSION, 3) >= 0;
+				var speaks = live != null && live.greeted.compare("0.1.158", 3) >= 0;
 				foreach (var row in listed) {
-					if (!speaks) {
-						row.agent_id_connection_status =
-							Argus.Shared.ConnectionStatus.from_bool(
-								row.agent_id_connected, false);
-					} else if (row.agent_id_connected &&
-						!row.agent_id_connection_status.is_connected()) {
-						row.agent_id_connection_status =
-							Argus.Shared.ConnectionStatus.from_bool(
-								row.agent_id_connected, false);
+					if (!speaks || (row.agent_id_connected && !row.agent_id_connection_status.is_connected())) {
+						row.agent_id_connection_status = Argus.Shared.ConnectionStatus.from_bool(row.agent_id_connected, false);
 					}
-					row.agent_id_connected =
-						row.agent_id_connection_status.is_connected();
+					row.agent_id_connected = row.agent_id_connection_status.is_connected();
 				}
 				this.items = listed;
 				this.finish_load();

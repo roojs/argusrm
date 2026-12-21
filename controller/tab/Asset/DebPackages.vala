@@ -59,6 +59,9 @@ namespace Argus.Controller.Tab.Asset
 		{
 			base("deb_packages", "name");
 			this.core_columns = { "name", "max-version" };
+			if (window.is_narrow) {
+				this.core_columns = { "name" };
+			}
 			this.window = window;
 			this.store = new Argus.Controller.Store.DebPackages(window.app);
 			this.filter = new Argus.Controller.Filters.DebPackages();
@@ -66,7 +69,7 @@ namespace Argus.Controller.Tab.Asset
 			this.depends = new Argus.Controller.Dialog.AptDepends(window.app);
 			this.action_confirmed.connect((obj) => {
 				var row = (Argus.Shared.OSQuery.DebPackages) obj;
-				this.machines.open(this.window, row.name);
+				this.machines.open(this.window, row);
 			});
 			var rows = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
@@ -150,8 +153,7 @@ namespace Argus.Controller.Tab.Asset
 				if (row_item == null || row_item.item == null) {
 					return;
 				}
-				this.machines.open(this.window,
-					((Argus.Shared.OSQuery.DebPackages) row_item.item).name);
+				this.machines.open(this.window, row_item.item);
 			});
 			var hold = new Gtk.GestureLongPress() {
 				touch_only = true
@@ -161,8 +163,7 @@ namespace Argus.Controller.Tab.Asset
 				if (row_item == null || row_item.item == null) {
 					return;
 				}
-				this.machines.open(this.window,
-					((Argus.Shared.OSQuery.DebPackages) row_item.item).name);
+				this.machines.open(this.window, row_item.item);
 			});
 			this.grid.add_controller(click);
 			this.grid.add_controller(hold);

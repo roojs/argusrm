@@ -29,7 +29,7 @@ namespace Argus.Controller.Store
 	 *
 	 * {{{
 	 * var store = new Argus.Controller.Store.PackageMachines(app);
-	 * store.load("bash", "deb");
+	 * store.load("bash", "deb", "");
 	 * }}}
 	 */
 	public class PackageMachines : GLib.Object, GLib.ListModel
@@ -122,8 +122,9 @@ namespace Argus.Controller.Store
 		 *
 		 * @param name exact package or program name
 		 * @param kind ''deb'', ''rpm'', or ''programs''
+		 * @param source ''programs.source'' for a Windows row, or empty
 		 */
-		public void load(string name, string kind)
+		public void load(string name, string kind, string source)
 		{
 			this.busy = true;
 			this.empty = false;
@@ -132,7 +133,7 @@ namespace Argus.Controller.Store
 			var epoch = this.epoch;
 			this.app.rpc.call.begin(new OLLMrpc.Request() {
 				method = "PackageMachine.machines",
-				args = OLLMrpc.args("ss", name, kind)
+				args = OLLMrpc.args("sss", name, kind, source)
 			}, (obj, res) => {
 				if (epoch != this.epoch) {
 					return;

@@ -185,105 +185,199 @@ namespace Argus.Controller.Store
 		 * An empty list is omitted on the wire, so an unset return
 		 * is no rows.
 		 */
-		public void load()
+		public async void load()
 		{
 			this.busy = true;
 			this.epoch++;
 			var epoch = this.epoch;
-			this.app.rpc.call.begin(new OLLMrpc.Request() {
-				method = "SystemInfo.list",
-				args = OLLMrpc.args("ib", 0, true)
-			}, (obj, res) => {
+			OLLMrpc.Response response;
+			try {
+				response = yield this.app.rpc.call(new OLLMrpc.Request() {
+					method = "SystemInfo.list",
+					args = OLLMrpc.args("ib", 0, true)
+				});
+			} catch (GLib.Error e) {
 				if (epoch != this.epoch) {
 					return;
 				}
+				this.busy = false;
+				this.failed("Could not list machines", e.message);
+				return;
+			}
+			if (epoch != this.epoch) {
+				return;
+			}
+			if (response.error != null) {
+				this.busy = false;
+				this.failed("Could not list machines", response.error.message);
+				return;
+			}
+			var listed = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
+			if (response.retval.type().is_a(typeof(Gee.ArrayList))) {
+				listed = (Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>) response.retval.get_object();
+			}
+			var live = this.app.rpc as Argus.Controller.Session;
+			if (live != null && live.greeted.compare("0.1.157", 3) < 0) {
+				if (!yield this.delete_me_when_no_server_older_than_0_1_157(listed, epoch)) {
+					return;
+				}
+				if (epoch != this.epoch) {
+					return;
+				}
+			}
+			if (live != null && live.greeted.compare("0.1.152", 3) < 0) {
+				this.delete_me_when_no_server_older_than_0_1_152.begin(
+					listed, epoch);
+				return;
+			}
+			var seen = new Gee.HashMap<int, bool>();
+			var guests = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
+			var fresh = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
+			var now = (int) new GLib.DateTime.now_utc().to_unix();
+			foreach (var row in listed) {
+				if (row.agent_id == 0) {
+					continue;
+				}
+				var id = (int) row.agent_id;
+				seen.set(id, true);
+				if (row.parent_id != 0) {
+					guests.add(row);
+					continue;
+				}
+				if (!this.by_id.has_key(id) || this.place.get(id) != 0) {
+					if (this.by_id.has_key(id)) {
+						this.by_id.get(id).deleted_dt = now;
+					}
+					fresh.add(row);
+					continue;
+				}
+				this.by_id.get(id).copy_from(row, {});
+			}
+			foreach (var row in guests) {
+				var id = (int) row.agent_id;
+				var parent = (int) row.parent_id;
+				if (!seen.has_key(parent)) {
+					parent = 0;
+				}
+				if (this.by_id.has_key(id) && this.place.get(id) == parent) {
+					this.by_id.get(id).copy_from(row, {});
+					continue;
+				}
+				if (this.by_id.has_key(id)) {
+					this.by_id.get(id).deleted_dt = now;
+				}
+				this.by_id.set(id, row);
+				this.place.set(id, parent);
+				if (parent == 0) {
+					this.roots.append(row);
+					continue;
+				}
+				if (!this.children.has_key(parent)) {
+					this.children.set(parent,
+						new GLib.ListStore(typeof(Argus.Shared.OSQuery.SystemInfo)));
+				}
+				((GLib.ListStore) this.children.get(parent)).append(row);
+			}
+			foreach (var row in fresh) {
+				var id = (int) row.agent_id;
+				this.by_id.set(id, row);
+				this.place.set(id, 0);
+				this.roots.append(row);
+			}
+			foreach (var id in this.by_id.keys) {
+				if (seen.has_key(id)) {
+					continue;
+				}
+				this.by_id.get(id).deleted_dt = now;
+			}
+			this.live.changed(Gtk.FilterChange.DIFFERENT);
+			this.items = listed;
+			this.busy = false;
+		}
+
+		/*
+		 * DELETE ME when no deployed server is older than 0.1.157.
+		 *
+		 * Servers older than 0.1.157 can leave os_status at -1, and the
+		 * Machines OS dot is hidden. This asks OsReleases.list for each
+		 * such row and sets os_status from that release. Orange uses the
+		 * newest matched release on the same platform in this list,
+		 * because OsReleases.list does not return the platform catalog.
+		 */
+		private async bool delete_me_when_no_server_older_than_0_1_157(
+			Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo> listed,
+			int epoch
+		) {
+			var matched = new Gee.HashMap<int, Argus.Shared.OsReleases>();
+			foreach (var row in listed) {
+				if (row.agent_id < 1 || row.os_status != -1) {
+					continue;
+				}
 				OLLMrpc.Response response;
 				try {
-					response = this.app.rpc.call.end(res);
+					response = yield this.app.rpc.call(new OLLMrpc.Request() {
+						method = "OsReleases.list",
+						args = OLLMrpc.args("i", (int) row.agent_id)
+					});
 				} catch (GLib.Error e) {
+					if (epoch != this.epoch) {
+						return false;
+					}
 					this.busy = false;
 					this.failed("Could not list machines", e.message);
-					return;
+					return false;
+				}
+				if (epoch != this.epoch) {
+					return false;
 				}
 				if (response.error != null) {
 					this.busy = false;
 					this.failed("Could not list machines", response.error.message);
-					return;
+					return false;
 				}
-				var listed = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
-				if (response.retval.type().is_a(typeof(Gee.ArrayList))) {
-					listed = (Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>) response.retval.get_object();
+				if (!response.retval.type().is_a(typeof(Gee.ArrayList))) {
+					continue;
 				}
-				var live = this.app.rpc as Argus.Controller.Session;
-				if (live != null && live.greeted.compare("0.1.152", 3) < 0) {
-					this.delete_me_when_no_server_older_than_0_1_152.begin(
-						listed, epoch);
-					return;
+				var releases = (Gee.ArrayList<Argus.Shared.OsReleases>) response.retval.get_object();
+				if (releases.size < 1) {
+					continue;
 				}
-				var seen = new Gee.HashMap<int, bool>();
-				var guests = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
-				var fresh = new Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>();
-				var now = (int) new GLib.DateTime.now_utc().to_unix();
-				foreach (var row in listed) {
-					if (row.agent_id == 0) {
-						continue;
-					}
-					var id = (int) row.agent_id;
-					seen.set(id, true);
-					if (row.parent_id != 0) {
-						guests.add(row);
-						continue;
-					}
-					if (!this.by_id.has_key(id) || this.place.get(id) != 0) {
-						if (this.by_id.has_key(id)) {
-							this.by_id.get(id).deleted_dt = now;
-						}
-						fresh.add(row);
-						continue;
-					}
-					this.by_id.get(id).copy_from(row, {});
+				matched.set((int) row.agent_id, releases.get(0));
+			}
+			var today_fmt = new GLib.DateTime.now_utc().format("%Y-%m-%d");
+			var today = today_fmt != null ? today_fmt : "";
+			var latest_released = new Gee.HashMap<string, string>();
+			var latest_version = new Gee.HashMap<string, string>();
+			foreach (var id in matched.keys) {
+				var release = matched.get(id);
+				if (!latest_released.has_key(release.platform) ||
+					release.released > latest_released.get(release.platform)) {
+					latest_released.set(release.platform, release.released);
+					latest_version.set(release.platform, release.version);
 				}
-				foreach (var row in guests) {
-					var id = (int) row.agent_id;
-					var parent = (int) row.parent_id;
-					if (!seen.has_key(parent)) {
-						parent = 0;
-					}
-					if (this.by_id.has_key(id) && this.place.get(id) == parent) {
-						this.by_id.get(id).copy_from(row, {});
-						continue;
-					}
-					if (this.by_id.has_key(id)) {
-						this.by_id.get(id).deleted_dt = now;
-					}
-					this.by_id.set(id, row);
-					this.place.set(id, parent);
-					if (parent == 0) {
-						this.roots.append(row);
-						continue;
-					}
-					if (!this.children.has_key(parent)) {
-						this.children.set(parent,
-							new GLib.ListStore(typeof(Argus.Shared.OSQuery.SystemInfo)));
-					}
-					((GLib.ListStore) this.children.get(parent)).append(row);
+			}
+			foreach (var row in listed) {
+				var id = (int) row.agent_id;
+				if (!matched.has_key(id)) {
+					continue;
 				}
-				foreach (var row in fresh) {
-					var id = (int) row.agent_id;
-					this.by_id.set(id, row);
-					this.place.set(id, 0);
-					this.roots.append(row);
+				var release = matched.get(id);
+				row.os_eol = release.eol;
+				row.os_updated = release.updated;
+				row.os_status = 1;
+				if (latest_version.has_key(release.platform)) {
+					row.os_latest = latest_version.get(release.platform);
 				}
-				foreach (var id in this.by_id.keys) {
-					if (seen.has_key(id)) {
-						continue;
-					}
-					this.by_id.get(id).deleted_dt = now;
+				if (release.eol != "" && today != "" && release.eol < today) {
+					row.os_status = 0;
+					continue;
 				}
-				this.live.changed(Gtk.FilterChange.DIFFERENT);
-				this.items = listed;
-				this.busy = false;
-			});
+				if (latest_released.has_key(release.platform) &&
+					latest_released.get(release.platform) > release.released) {
+					row.os_status = 2;
+				}
+			}
+			return true;
 		}
 
 		/*

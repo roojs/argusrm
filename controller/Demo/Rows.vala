@@ -1536,13 +1536,14 @@ ORDER BY
 		/**
 		 * ''PackageMachine.machines''.
 		 *
-		 * @param request arguments ''ss'' are the package name and kind
+		 * @param request arguments ''sss'' are the package name, kind, and source
 		 * @return one row per machine that has the package
 		 */
 		public OLLMrpc.Response package_machines(OLLMrpc.Request request)
 		{
 			var name = this.quote(request.args.get(0).get_string());
 			var kind = request.args.get(1).get_string();
+			var source = this.quote(request.args.get(2).get_string());
 			var table = "deb_packages";
 			var version = "deb_packages.version";
 			if (kind == "programs") {
@@ -1604,6 +1605,7 @@ AND
 	$(table).name = '$(name)'
 AND
 	$(table).deleted_dt = 0
+" + (kind == "programs" && source != "" ? @"AND\n\t$(table).source = '$(source)'\n" : "") + @"
 
 ORDER BY
 	system_info.computer_name

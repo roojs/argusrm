@@ -181,8 +181,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 				if (row_item == null || row_item.item == null) {
 					return;
 				}
-				machines.open(window,
-					((Argus.Shared.OSQuery.DebPackages) row_item.item).name);
+				machines.open(window, row_item.item);
 			});
 			var hold = new Gtk.GestureLongPress() {
 				touch_only = true
@@ -192,8 +191,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 				if (row_item == null || row_item.item == null) {
 					return;
 				}
-				machines.open(window,
-					((Argus.Shared.OSQuery.DebPackages) row_item.item).name);
+				machines.open(window, row_item.item);
 			});
 			this.grid.add_controller(click);
 			this.grid.add_controller(hold);

@@ -18,6 +18,8 @@ package changelogs.
 
 ### Changed
 
+- A narrow software fleet list shows the application name, and the Windows flag. Long-press opens Details, then Machines. A selected Windows category keeps its colour on that layout.
+- ``PackageMachine.machines`` takes ``source`` so Windows Status lists the machines for that row, including Store apps.
 - Fleet software lists open Status from an edit icon. The rubbish-bin column is gone. On a wide window the Installed count also opens that dialog. Search stays behind its button until pressed. Upgrade all and Remove all sit on a second row when they apply. A narrow window uses the bottom sheet.
 - Per-machine Debian software opens the same Status dialog on a double-click or a long press.
 - A selected Windows software category uses that category's colour with a white label.
@@ -30,6 +32,7 @@ package changelogs.
 
 ### Fixed
 
+- The Machines OS colour dot and the General OS status row fill from ``OsReleases.list`` when the server is older than 0.1.157.
 - The controller no longer aborts when Tasks or Register builds a Connected column whose row property is ``ConnectionStatus``.
 - After a drop, the controller session dials again. Library reconnect is off so the two retries do not fight.
 

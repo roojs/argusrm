@@ -116,6 +116,20 @@ namespace Argus.Controller.Widget
 				tooltip = bad.to_string(),
 				icon_name = bad.icon()
 			});
+			this.categories.map.connect(() => {
+				string[] paint = {
+					"category-system", "category-keep", "category-unknown", "category-bad"
+				};
+				var n = 0;
+				var child = this.categories.get_first_child();
+				while (child != null && n < paint.length) {
+					if (child.get_css_name() == "toggle") {
+						child.add_css_class(paint[n]);
+						n++;
+					}
+					child = child.get_next_sibling();
+				}
+			});
 			this.apply_button = new Gtk.Button.with_label("Apply") {
 				sensitive = false,
 				visible = false

@@ -29,6 +29,7 @@ namespace Argus.Controller.Dialog
 	 * The title is Installation status, then the package name.
 	 *
 	 * A narrow window shortens the columns. Its header has the search button.
+	 * That window opens on Details, then Machines.
 	 *
 	 * The desktop search sits beside Upgrade all.
 	 *
@@ -40,7 +41,7 @@ namespace Argus.Controller.Dialog
 	 *
 	 * {{{
 	 * var dialog = new Argus.Controller.Dialog.PackageMachines(window, "deb");
-	 * dialog.open(window, "bash");
+	 * dialog.open(window, row);
 	 * }}}
 	 */
 	public class PackageMachines : Adw.Dialog
@@ -53,6 +54,11 @@ namespace Argus.Controller.Dialog
 		private Adw.ToastOverlay toasts;
 		private string kind = "";
 		private string package_name = "";
+		private string package_source = "";
+		private Gtk.Box details_list;
+		private Gtk.Box machines_page;
+		private Adw.ViewStack? pages;
+		private Adw.ToggleGroup? detail_tabs;
 		private Gtk.ColumnViewColumn machines_column;
 		private Gtk.SearchEntry search;
 		/**
@@ -370,6 +376,15 @@ namespace Argus.Controller.Dialog
 			};
 			var page = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
 			page.append(header);
+			this.machines_page = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				hexpand = true,
+				vexpand = true
+			};
+			this.details_list = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				css_classes = { "vertical-list" },
+				hexpand = true,
+				valign = Gtk.Align.START
+			};
 			this.remove_all_button = new Argus.Controller.Widget.HoldButton() {
 				label = "Remove all",
 				halign = Gtk.Align.END,
@@ -412,7 +427,7 @@ namespace Argus.Controller.Dialog
 					}
 				});
 				header.pack_start(this.search_toggle);
-				page.append(this.narrow_search_bar);
+				this.machines_page.append(this.narrow_search_bar);
 			}
 			if (!window.is_narrow) {
 				var tools = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
@@ -422,10 +437,62 @@ namespace Argus.Controller.Dialog
 					margin_bottom = 8
 				};
 				tools.append(this.search);
-				page.append(tools);
+				this.machines_page.append(tools);
 			}
-			page.append(this.actions_row);
-			page.append(this.body);
+			this.machines_page.append(this.actions_row);
+			this.machines_page.append(this.body);
+			if (window.is_narrow) {
+				this.detail_tabs = new Adw.ToggleGroup() {
+					orientation = Gtk.Orientation.HORIZONTAL,
+					homogeneous = true,
+					hexpand = true
+				};
+				this.detail_tabs.add(new Adw.Toggle() {
+					name = "details",
+					label = "Details"
+				});
+				this.detail_tabs.add(new Adw.Toggle() {
+					name = "machines",
+					label = "Machines"
+				});
+				this.pages = new Adw.ViewStack() {
+					hexpand = true,
+					vexpand = true
+				};
+				var details_scroll = new Gtk.ScrolledWindow() {
+					child = this.details_list,
+					hexpand = true,
+					vexpand = true
+				};
+				this.pages.add_titled(details_scroll, "details", "Details");
+				this.pages.add_titled(this.machines_page, "machines", "Machines");
+				this.detail_tabs.notify["active-name"].connect(() => {
+					if (this.detail_tabs == null || this.pages == null || this.search_toggle == null) {
+						return;
+					}
+					var name = this.detail_tabs.active_name;
+					if (name == null || name == "") {
+						return;
+					}
+					this.pages.visible_child_name = name;
+					this.search_toggle.visible = name == "machines";
+					if (name != "machines") {
+						this.search_toggle.active = false;
+					}
+				});
+				var tab_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					margin_start = 12,
+					margin_end = 12,
+					margin_top = 4,
+					margin_bottom = 4
+				};
+				tab_bar.append(this.detail_tabs);
+				page.append(tab_bar);
+				page.append(this.pages);
+			}
+			if (!window.is_narrow) {
+				page.append(this.machines_page);
+			}
 			this.toasts = new Adw.ToastOverlay() {
 				child = page
 			};
@@ -537,18 +604,35 @@ namespace Argus.Controller.Dialog
 		}
 
 		/**
-		 * Show the dialog and load machines for ''name''.
+		 * Show the dialog and load machines for this row.
 		 *
 		 * @param parent window the dialog is attached to
-		 * @param name package or program name
+		 * @param row fleet or machine package row
 		 */
-		public void open(Gtk.Widget parent, string name)
+		public void open(Gtk.Widget parent, GLib.Object row)
 		{
 			if (this.showing) {
 				return;
 			}
-			this.package_name = name;
-			this.title = "Status - " + name;
+			var name_val = GLib.Value(GLib.Type.STRING);
+			row.get_property("name", ref name_val);
+			this.package_name = name_val.get_string();
+			this.package_source = "";
+			if (this.kind == "programs") {
+				var source_val = GLib.Value(GLib.Type.STRING);
+				row.get_property("source", ref source_val);
+				this.package_source = source_val.get_string();
+			}
+			var title_name = this.package_name;
+			if (row.get_class().find_property("view-name") != null) {
+				var view_val = GLib.Value(GLib.Type.STRING);
+				row.get_property("view-name", ref view_val);
+				title_name = view_val.get_string();
+			}
+			this.title = "Status - " + title_name;
+			if (this.parent_window.is_narrow) {
+				this.title = title_name;
+			}
 			if (this.search_toggle != null) {
 				this.search_toggle.active = false;
 			}
@@ -557,9 +641,60 @@ namespace Argus.Controller.Dialog
 			}
 			this.search.text = "";
 			this.filter.search = "";
+			var child = this.details_list.get_first_child();
+			while (child != null) {
+				var next = child.get_next_sibling();
+				this.details_list.remove(child);
+				child = next;
+			}
+			string[] keys = { "name", "source", "publisher", "vendor", "arch",
+				"architecture", "min-version", "max-version", "version",
+				"installed", "section", "priority", "package-group" };
+			string[] labels = { "Name", "Source", "Publisher", "Vendor", "Arch",
+				"Architecture", "Min version", "Max version", "Version",
+				"Installed", "Section", "Priority", "Package group" };
+			for (var i = 0; i < keys.length; i++) {
+				if (row.get_class().find_property(keys[i]) == null) {
+					continue;
+				}
+				var spec = row.get_class().find_property(keys[i]);
+				var text = "";
+				if (spec.value_type == GLib.Type.STRING) {
+					var val = GLib.Value(GLib.Type.STRING);
+					row.get_property(keys[i], ref val);
+					text = val.get_string();
+				}
+				if (spec.value_type == GLib.Type.INT) {
+					var val = GLib.Value(GLib.Type.INT);
+					row.get_property(keys[i], ref val);
+					text = val.get_int().to_string();
+				}
+				if (text == "") {
+					continue;
+				}
+				var line = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+					margin_start = 16,
+					margin_end = 16,
+					margin_top = 8,
+					margin_bottom = 8
+				};
+				line.append(new Gtk.Label(labels[i]) {
+					xalign = 0,
+					width_chars = 14
+				});
+				line.append(new Gtk.Label(text) {
+					xalign = 0,
+					hexpand = true,
+					wrap = true
+				});
+				this.details_list.append(line);
+			}
+			if (this.detail_tabs != null) {
+				this.detail_tabs.active_name = "details";
+			}
 			this.showing = true;
 			this.present(parent);
-			this.store.load(name, this.kind);
+			this.store.load(this.package_name, this.kind, this.package_source);
 		}
 	}
 }

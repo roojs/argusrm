@@ -66,7 +66,7 @@ namespace Argus.Server.SQV
 			Argus.Shared.SQV.PackageMachine.rpc_register();
 			OLLMrpc.Request.add_class(
 				"PackageMachine", typeof(PackageMachine),
-				"machines", "ss"
+				"machines", "sss"
 			);
 		}
 
@@ -88,8 +88,9 @@ namespace Argus.Server.SQV
 		 * @param request inbound RPC from a controller
 		 * @param name exact package or program name
 		 * @param kind ''deb'', ''rpm'', or ''programs''
+		 * @param source ''programs.source'' for a Windows row, or empty
 		 */
-		public void machines(OLLMrpc.Request request, string name, string kind)
+		public void machines(OLLMrpc.Request request, string name, string kind, string source)
 		{
 			if (!Argus.Shared.Agent.is_a_controller(request)) {
 				return;
@@ -123,9 +124,9 @@ namespace Argus.Server.SQV
 			}
 			var source_filter = "";
 			var live_source = "";
-			if (kind == "programs") {
-				source_filter = @"AND $(table).source = 'programs'";
-				live_source = "AND source = 'programs'";
+			if (kind == "programs" && source != "") {
+				source_filter = @"AND $(table).source = $$source";
+				live_source = "AND source = $source";
 			}
 			var rows = new Gee.ArrayList<Argus.Shared.SQV.PackageMachine>();
 			var query = new SQ.Query<Argus.Shared.SQV.PackageMachine>(this.app.db, table);
@@ -206,6 +207,9 @@ namespace Argus.Server.SQV
 					machine COLLATE NOCASE
 				");
 			stmt.bind_text(stmt.bind_parameter_index("$name"), name);
+			if (kind == "programs" && source != "") {
+				stmt.bind_text(stmt.bind_parameter_index("$source"), source);
+			}
 			query.selectExecute(stmt, rows);
 			var response = new OLLMrpc.Response() {
 				msg = "ok"

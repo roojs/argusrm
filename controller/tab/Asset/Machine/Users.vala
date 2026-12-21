@@ -22,8 +22,9 @@ namespace Argus.Controller.Tab.Asset.Machine
 	 * Per-machine users page in {@link Detail}.
 	 *
 	 * Groups list on the left with Clear. Users grid on the right with
-	 * search and show-system. {@link Argus.Controller.Tab.Base.column_menu}
-	 * on the users grid reads ''users.csv''.
+	 * search and show-system. The narrow layout shows the users grid only.
+	 * {@link Argus.Controller.Tab.Base.column_menu} on the users grid reads
+	 * ''users.csv''.
 	 *
 	 * == Example ==
 	 *
@@ -39,7 +40,9 @@ namespace Argus.Controller.Tab.Asset.Machine
 		private Groups groups;
 
 		/**
-		 * Build the split groups / users page.
+		 * Build the groups and users page.
+		 *
+		 * The narrow layout omits the groups list.
 		 *
 		 * @param window the window this page belongs to
 		 */
@@ -79,61 +82,48 @@ namespace Argus.Controller.Tab.Asset.Machine
 				margin_top = 8,
 				margin_bottom = 4
 			};
-			this.groups = new Groups(window, groups_filter);
-			this.groups.group_selected.connect((group_name) => {
-				this.filter.group_name = group_name;
-			});
-			var clear = new Gtk.Button.with_label("Clear");
-			clear.clicked.connect(() => {
-				this.groups.clear_selection();
-			});
-			var groups_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
-				margin_start = 8,
-				margin_end = 8,
-				margin_top = 4,
-				margin_bottom = 4
-			};
-			groups_bar.append(new Gtk.Label("Groups") {
-				hexpand = true,
-				xalign = 0
-			});
-			groups_bar.append(clear);
-			var groups_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
-#if !ANDROID
-			groups_box.width_request = 320;
-#endif
-			groups_box.append(groups_bar);
-			groups_box.append(this.groups);
-			this.store.notify["busy"].connect(() => {
-				if (this.groups.refreshing) {
-					this.refreshing = true;
-				}
-			});
-			this.groups.notify["refreshing"].connect(() => {
-				this.refreshing = (this.store.busy && this.store.get_n_items() > 0) ||
-					this.groups.refreshing;
-			});
-#if ANDROID
-			groups_box.height_request = 160;
-			var paned = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
-				hexpand = true,
-				vexpand = true
-			};
-			paned.append(groups_box);
-			paned.append(new Gtk.Separator(Gtk.Orientation.HORIZONTAL));
-			paned.append(this.overlay);
-#else
-			var paned = new Gtk.Paned(Gtk.Orientation.HORIZONTAL) {
-				start_child = groups_box,
-				end_child = this.overlay,
-				resize_start_child = false,
-				shrink_start_child = false,
-				position = 340,
-				hexpand = true,
-				vexpand = true
-			};
-#endif
 			if (!window.is_narrow) {
+				this.groups = new Groups(window, groups_filter);
+				this.groups.group_selected.connect((group_name) => {
+					this.filter.group_name = group_name;
+				});
+				var clear = new Gtk.Button.with_label("Clear");
+				clear.clicked.connect(() => {
+					this.groups.clear_selection();
+				});
+				var groups_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+					margin_start = 8,
+					margin_end = 8,
+					margin_top = 4,
+					margin_bottom = 4
+				};
+				groups_bar.append(new Gtk.Label("Groups") {
+					hexpand = true,
+					xalign = 0
+				});
+				groups_bar.append(clear);
+				var groups_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
+				groups_box.width_request = 320;
+				groups_box.append(groups_bar);
+				groups_box.append(this.groups);
+				this.store.notify["busy"].connect(() => {
+					if (this.groups.refreshing) {
+						this.refreshing = true;
+					}
+				});
+				this.groups.notify["refreshing"].connect(() => {
+					this.refreshing = (this.store.busy && this.store.get_n_items() > 0) ||
+						this.groups.refreshing;
+				});
+				var paned = new Gtk.Paned(Gtk.Orientation.HORIZONTAL) {
+					start_child = groups_box,
+					end_child = this.overlay,
+					resize_start_child = false,
+					shrink_start_child = false,
+					position = 340,
+					hexpand = true,
+					vexpand = true
+				};
 				filter_bar.append(search);
 				filter_bar.append(show_system);
 				this.content.append(filter_bar);
@@ -168,7 +158,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			filter_bar.append(show_system);
 			this.content.append(filter_bar);
 			this.content.append(search_bar);
-			this.content.append(paned);
+			this.content.append(this.overlay);
 		}
 
 		public override void load(int agent_id, bool force = false)
@@ -178,7 +168,9 @@ namespace Argus.Controller.Tab.Asset.Machine
 			}
 			this.dirty = false;
 			this.agent_id = agent_id;
-			this.groups.load(agent_id);
+			if (!this.window.is_narrow) {
+				this.groups.load(agent_id);
+			}
 			this.store.load(agent_id);
 		}
 	}

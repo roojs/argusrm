@@ -19,6 +19,10 @@ Each entry names:
 
 ### Changes
 
+#### `PackageMachine.machines` `source` — 0.1.158
+
+Arguments change from `ss` (`name`, `kind`) to `sss` (`name`, `kind`, `source`). A Windows Status call sends `programs.source` so an `appx`, `service`, or `chocolatey` row lists the machines that have that row. Debian and RPM send an empty `source`. Controllers move with the server. An older controller still sending `ss` does not match this server.
+
 #### `MonitorCheck.issues` / `MonitorCheck.list` / `MonitorSummary.assets` machine fields — 0.1.158
 
 `MonitorState` gains factual machine properties: `view_computer_name`, `view_parent_id`, `view_host`, `view_hostname`, `view_requester`. `MonitorAsset` gains `agent_id` and the same factual fields.
@@ -41,7 +45,7 @@ With `join` true, each row gains `name`, the joined `os_version.name`. `operatin
 
 #### `Agent.list` / `Task.all_targets` `connection_status` — 0.1.158
 
-List rows gain optional `connection_status` and `agent_id_connection_status` (`Argus.Shared.ConnectionStatus` on the wire as `int`). A server older than 0.1.158 omits those properties. A controller at 0.1.158 or newer uses `Session.greeted.compare(Argus.VERSION, 3)` and `ConnectionStatus.from_bool(connected, false)` when the server is older, so the default decoded enum is not trusted. `connected` / `agent_id_connected` stay on the wire for older controllers. `event.agent` gains action `flapping`. Agents do not call these lists.
+List rows gain optional `connection_status` and `agent_id_connection_status` (`Argus.Shared.ConnectionStatus` on the wire as `int`). A server older than 0.1.158 omits those properties. A controller at 0.1.158 or newer uses `Session.greeted.compare("0.1.158", 3)` and `ConnectionStatus.from_bool(connected, false)` when the server hello is older than 0.1.158, so the default decoded enum is not trusted. `connected` / `agent_id_connected` stay on the wire for older controllers. `event.agent` gains action `flapping`. Agents do not call these lists.
 
 #### `MachineGeneral.detail` — 0.1.157
 

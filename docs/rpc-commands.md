@@ -219,7 +219,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - `version` is the release from the last app-socket hello. Empty until that machine sends one.
 - `parent_id` is the agent id of the machine this guest runs on. `0` means this row is not a guest, or the parent interface has not been stored yet. The server writes it when interface rows arrive. It is not sent by the agent.
 - `connected` is true while that machine should read as online on the row. It is not a database column. New servers set it from `connection_status`.
-- `connection_status` is an `Argus.Shared.ConnectionStatus` enum (`int`): committed link state (`OFFLINE`, `ONLINE`, `FLAPPING`, `FLAPPING_OFFLINE`, `FLAPPING_ONLINE`). Older servers omit it; controllers map `connected` when the server hello is older than their build.
+- `connection_status` is an `Argus.Shared.ConnectionStatus` enum (`int`): committed link state (`OFFLINE`, `ONLINE`, `FLAPPING`, `FLAPPING_OFFLINE`, `FLAPPING_ONLINE`). Servers older than **0.1.158** omit it; controllers map `connected` when the server hello is older than **0.1.158**.
 - The method is `server/SQT/Agent.vala`. `Store.MachineGeneral` calls `Agent.list` with the selected machine id for the **General** tab **Connection** expander when the server is older than 0.1.157.
 - The command line prints `id` and `requester`.
 
@@ -407,7 +407,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - `parent_id` is `agent.parent_id`. `0` means this row is not a guest, or the parent is not stored. It is not a column of `system_info`.
 - `major`, `minor`, and `patch` are text here, so a missing row stays blank. They are not columns of `system_info`.
 - A caller that is not a controller is `controller only`.
-- The method is `shared/OSQuery/SystemInfo.vala`. `Store.SystemInfo` calls `SystemInfo.list(0, true)` and `Store.MachineGeneral` calls `SystemInfo.list(agent_id, false)` when the server is older than 0.1.157. [5.8](plans/done/5.8-DONE-assets-page.md).
+- The method is `shared/OSQuery/SystemInfo.vala`. `Store.SystemInfo` calls `SystemInfo.list(0, true)` and `Store.MachineGeneral` calls `SystemInfo.list(agent_id, true)` when the server is older than 0.1.157. [5.8](plans/done/5.8-DONE-assets-page.md).
 
 ### `MachineGeneral.detail`
 
@@ -449,7 +449,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments `i`: `agent_id`.
 - Reply `retval` `o`: an array containing zero or one `OsReleases` row matching that host's `os_version` (`platform`, `major`, `minor`, with `os_version.deleted_dt = 0`). An `agent_id` less than one returns an empty array.
 - A caller that is not a controller is `controller only`.
-- The method is `shared/OsReleases.vala`. `Store.MachineGeneral` calls it when the server is older than 0.1.157.
+- The method is `shared/OsReleases.vala`. `Store.MachineGeneral` and `Store.SystemInfo` call it when the server is older than 0.1.157.
 
 ### `CpuInfo.list`
 
@@ -587,8 +587,8 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
-- Arguments `ss`: exact package name, and `kind`. `kind` is `deb`, `rpm`, or `programs`.
-- Reply `retval` `o`: an array of `PackageMachine` rows. One row per agent still in `agent` that has a live row of that name. The machine name is `system_info.computer_name`, or the agent hostname, requester, or id. `logged_in_users` is the distinct live sessions excluding `login`, `reboot`, and `runlevel` (case-insensitive). Debian `version` is version and revision. RPM `version` is epoch, version, and release. Windows `version` is `programs.version`. `update_since` is the earliest `package_updates.since` for that name on that agent, or zero when none is waiting. `uninstall_string` is the Windows uninstall command, or empty. Ordered by the machine name.
+- Arguments `sss`: exact package name, `kind`, and `source`. `kind` is `deb`, `rpm`, or `programs`. `source` is `programs.source` for a Windows row, or empty for Debian and RPM.
+- Reply `retval` `o`: an array of `PackageMachine` rows. One row per agent still in `agent` that has a live row of that name. A Windows call with a non-empty `source` keeps that `programs.source`. The machine name is `system_info.computer_name`, or the agent hostname, requester, or id. `logged_in_users` is the distinct live sessions excluding `login`, `reboot`, and `runlevel` (case-insensitive). Debian `version` is version and revision. RPM `version` is epoch, version, and release. Windows `version` is `programs.version`. `update_since` is the earliest `package_updates.since` for that name on that agent, or zero when none is waiting. `uninstall_string` is the Windows uninstall command, or empty. Ordered by the machine name.
 - A caller that is not a controller is `controller only`. An unknown `kind` is `unknown package list`.
 - The method is `server/SQV/PackageMachine.vala`. `Store.PackageMachines` calls it. The Software dialog is `controller/dialog/PackageMachines.vala`.
 

@@ -130,7 +130,7 @@ namespace Argus.Controller.Tab.Asset
 				if (row == null) {
 					return;
 				}
-				this.machines.open(this.window, row.name);
+				this.machines.open(this.window, row);
 			});
 			var filters = this.filter.menu();
 			var search = new Gtk.SearchEntry() {
@@ -201,8 +201,7 @@ namespace Argus.Controller.Tab.Asset
 				if (row_item == null || row_item.item == null) {
 					return;
 				}
-				this.machines.open(this.window,
-					((Argus.Shared.OSQuery.Programs) row_item.item).name);
+				this.machines.open(this.window, row_item.item);
 			});
 			var hold = new Gtk.GestureLongPress() {
 				touch_only = true
@@ -212,8 +211,7 @@ namespace Argus.Controller.Tab.Asset
 				if (row_item == null || row_item.item == null) {
 					return;
 				}
-				this.machines.open(this.window,
-					((Argus.Shared.OSQuery.Programs) row_item.item).name);
+				this.machines.open(this.window, row_item.item);
 			});
 			this.grid.add_controller(click);
 			this.grid.add_controller(hold);
