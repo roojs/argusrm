@@ -36,7 +36,7 @@ Light split so wrong vs intent is obvious. Wording is still your review notes, n
 - 🔷 Offline / Reconnecting on the dashboard is enough; no repeated list-error modals for the same outage.
 - 🔷 On narrow layout while Offline / Reconnecting, hide everything below **Switch company** (tile grid and place links); keep **Switch company** and the reconnect control.
 
-**2026-12-23 — Phone review (homepage through monitoring)** — wording says Android; layout items below map to **`is_narrow`** in **Proposed fix**
+**2026-12-23 — Phone review (homepage through monitoring)** — wording says Android; layout and columns below map to **`is_narrow`** in **Proposed fix**. Opening a software row is a double-click or a long press at every width.
 
 **Wrong**
 
@@ -60,8 +60,9 @@ Light split so wrong vs intent is obvious. Wording is still your review notes, n
 - 🔷 Remove the Machines status filter on narrow layout.
 - 🔷 Add a text column for OS name and version on narrow layout (e.g. Debian 12, Windows 11).
 - 🔷 On the Android build, hide **Groups**; show **Users** only for now.
-- 🔷 Windows fleet software on narrow layout: flag and application name only, like Machines; long-press opens edit; no row edit icon.
-- 🔷 Long-press software edit opens **Details** (full fields, like machine detail) then **Machines** (where installed).
+- 🔷 Windows fleet software on narrow layout: flag and application name only, like Machines; no row edit icon.
+- 🔷 Double-click or long-press opens a software row.
+- 🔷 That open shows **Details** (full fields, like machine detail) then **Machines** (where installed).
 - 🔷 On narrow machine monitors: no **Status** column header; narrower status glyph; check name visible; ellipsize status output.
 - 🔷 List vs detail split nearer **50/50** or **60/40**.
 - 🔷 Enable all / Disable all are long-press when `is_narrow` only.
@@ -75,7 +76,8 @@ Plain **desired** outcomes for **⏳** phases only. Applied phases: closed repor
 - When `is_narrow` and the management link is down, dashboard hides tile grid and place links below **Switch company**; reconnect control remains.
 - When `is_narrow`, Machines: no status filter; jigsaw for LXC; OS name/version column (`operating_system`); detail shows OS circle + label.
 - **Android build:** Take Control icon draws.
-- When `is_narrow`, fleet software: readable category selection; flag + name columns; long-press edit with Details and Machines tabs; Microsoft + Status lists expected machines.
+- When `is_narrow`, fleet software: readable category selection; flag + name columns; Microsoft + Status lists expected machines.
+- Double-click or long-press on a software row opens **Details** then **Machines**, at every width.
 - When `is_narrow`, machine monitors: ~50/50 or 60/40 split; column layout as in **Desired** above; Edit Monitors fits without horizontal scroll; Enable/Disable all on long-press; search + IME does not scroll chrome away.
 - **Android build:** empty scripts page uses an icon that draws.
 - No **Could not list machines** spam while Offline / Reconnecting / dialing.
@@ -86,6 +88,8 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 - Narrow-layout tiles and Machines/software/monitoring issues match **User reported → Wrong** until fixed.
 - Phase 2.2 monitoring labels: **Desired** for LXC-style names is in tree at **0.1.158**; narrow Machines list issues in Phase 2.3 are separate.
+- Software fleet grids already open [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) on a double-click or a long press, at every width.
+- That dialog shows **Details** then **Machines** only when `is_narrow`. A wide window still shows the machine list titled **Status**.
 
 ### Proposed fix
 
@@ -233,172 +237,50 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 - [`docs/bugs/2026-12-18-ISSUE-assets-software-windows-categories-and-status.md`](2026-12-18-ISSUE-assets-software-windows-categories-and-status.md).
 
-#### ⏳ Phase 10.1 — Narrow software fleet and categories (reopened 2026-12-23)
+#### ⏳ Phase 10.1 — Software fleet columns, categories, and package open (reopened 2026-12-23)
 
 **Wrong**
 
 - When `is_narrow`, selected category footer toggles can be white-on-white.
 - When `is_narrow`, fleet grid shows extra columns and/or a row edit icon.
-- Long-press edit does not match the Details + Machines tab pattern.
+- A wide window still opens the machine list titled **Status**. **Details** then **Machines** is only on a narrow window.
 - Microsoft + Status yields an empty machine list when installs exist (investigate at all widths if needed).
 
 **Desired**
 
 - When `is_narrow`, selected category uses readable colours (confirm Phase 10 / Windows report on device if unsure).
-- When `is_narrow`, fleet list: flag and application name only, like Machines.
-- When `is_narrow`, long-press opens edit with **Details** then **Machines**; no row edit icon.
+- When `is_narrow`, fleet list: flag and application name only, like Machines; no row edit icon.
+- A double-click or a long press opens the software row, at every width.
+- That open shows **Details** then **Machines**, at every width.
 - Microsoft + Status lists machines that have the package installed.
 
 **Observed**
 
-- [`controller/widget/CategoryBar.vala`](../../controller/widget/CategoryBar.vala) adds plain `Adw.Toggle` objects. `Adw.Toggle` is a `GLib.Object`, so it cannot take a CSS class.
-- Desktop libadwaita 1.7 ToggleGroup children are hidden separator, toggle, separator, toggle, … so [`controller/resources/style.css`](../../controller/resources/style.css) `toggle:nth-child(2|4|6|8)` hits System, Keep, Unknown, Bad.
-- Android pixie libadwaita is 1.10. If that tree has no leading hidden separator, those nth-child rules miss, and the global `toggle-group > toggle:checked` rule paints theme selected colours.
-- [`controller/resources/columns/programs.narrow.csv`](../../controller/resources/columns/programs.narrow.csv) still lists Publisher, Installed, and Status. [`controller/tab/Base.vala`](../../controller/tab/Base.vala) `fit_columns` keeps core Flag and Name, then adds any other ON column that fits.
-- Debian and RPM fleet lists have no narrow CSV, so a narrow window still loads the wide columns.
-- Long-press on the fleet grids opens [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) with the machine list only.
-- Fleet `Programs.list` groups by `source` and `name`, and the Windows list includes `appx`, `service`, and `chocolatey`. Search **Microsoft** matches those publishers and names.
-- [`server/SQV/PackageMachine.vala`](../../server/SQV/PackageMachine.vala) `machines` for `kind` `programs` adds `source = 'programs'`. A Store app or other non-`programs` row then returns no machines. Demo [`controller/Demo/Rows.vala`](../../controller/Demo/Rows.vala) does not apply that source filter.
+- [`controller/widget/CategoryBar.vala`](../../controller/widget/CategoryBar.vala) paints `category-system`, `category-keep`, `category-unknown`, and `category-bad` on the ToggleGroup `toggle` widgets. [`controller/resources/style.css`](../../controller/resources/style.css) colours those classes when checked.
+- [`controller/resources/columns/programs.narrow.csv`](../../controller/resources/columns/programs.narrow.csv) is Flag and Name. [`controller/resources/columns/deb_packages.narrow.csv`](../../controller/resources/columns/deb_packages.narrow.csv) and [`controller/resources/columns/rpm_packages.narrow.csv`](../../controller/resources/columns/rpm_packages.narrow.csv) are Name.
+- [`controller/tab/Asset/Programs.vala`](../../controller/tab/Asset/Programs.vala), [`controller/tab/Asset/DebPackages.vala`](../../controller/tab/Asset/DebPackages.vala), and [`controller/tab/Asset/RpmPackages.vala`](../../controller/tab/Asset/RpmPackages.vala) open [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) on a double-click and on a touch long press. Those handlers do not test `is_narrow`.
+- [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) builds **Details** then **Machines** only when `window.is_narrow`. A wide window appends the machine list and titles it **Status**.
+- [`server/SQV/PackageMachine.vala`](../../server/SQV/PackageMachine.vala) `machines` takes `sss`. A Windows call with a non-empty `source` keeps that `programs.source`.
 
 **Proposed fix**
 
-- Paint category toggles from classes on the ToggleGroup `toggle` widgets, not from nth-child.
-- Narrow Windows fleet CSV is Flag and Name. Narrow Debian and RPM CSVs are Name. Drop the Status edit column on those narrow files.
-- When `is_narrow`, PackageMachines opens on **Details** (row fields) then **Machines** (the current list). Wide layout stays the Status machine list.
-- `PackageMachine.machines` takes `name`, `kind`, and `source`. Windows Status filters that source. Debian and RPM send an empty source.
-
-##### `controller/widget/CategoryBar.vala`
-
-After the four toggles are added, **add**:
-
-```vala
-			this.categories.map.connect(() => {
-				string[] paint = {
-					"category-system", "category-keep", "category-unknown", "category-bad"
-				};
-				var n = 0;
-				var child = this.categories.get_first_child();
-				while (child != null && n < paint.length) {
-					if (child.get_css_name() == "toggle") {
-						child.add_css_class(paint[n]);
-						n++;
-					}
-					child = child.get_next_sibling();
-				}
-			});
-```
-
-##### `controller/resources/style.css`
-
-#### Replace
-
-```css
-.category-bar toggle-group > toggle:nth-child(2):checked,
-.category-bar toggle-group > toggle:nth-child(2):checked:hover,
-.category-bar toggle-group > toggle:nth-child(2):checked:active,
-.category-bar toggle-group > toggle:nth-child(2):checked.keyboard-activating {
-	background-color: #e66100;
-	background-image: none;
-	color: #ffffff;
-}
-
-.category-bar toggle-group > toggle:nth-child(4):checked,
-.category-bar toggle-group > toggle:nth-child(4):checked:hover,
-.category-bar toggle-group > toggle:nth-child(4):checked:active,
-.category-bar toggle-group > toggle:nth-child(4):checked.keyboard-activating {
-	background-color: #2ec27e;
-	background-image: none;
-	color: #ffffff;
-}
-
-.category-bar toggle-group > toggle:nth-child(6):checked,
-.category-bar toggle-group > toggle:nth-child(6):checked:hover,
-.category-bar toggle-group > toggle:nth-child(6):checked:active,
-.category-bar toggle-group > toggle:nth-child(6):checked.keyboard-activating {
-	background-color: #5e5c64;
-	background-image: none;
-	color: #ffffff;
-}
-
-.category-bar toggle-group > toggle:nth-child(8):checked,
-.category-bar toggle-group > toggle:nth-child(8):checked:hover,
-.category-bar toggle-group > toggle:nth-child(8):checked:active,
-.category-bar toggle-group > toggle:nth-child(8):checked.keyboard-activating {
-	background-color: #c01c28;
-	background-image: none;
-	color: #ffffff;
-}
-```
-
-#### With
-
-```css
-.category-bar toggle-group > toggle.category-system:checked,
-.category-bar toggle-group > toggle.category-system:checked:hover,
-.category-bar toggle-group > toggle.category-system:checked:active,
-.category-bar toggle-group > toggle.category-system:checked.keyboard-activating {
-	background-color: #e66100;
-	background-image: none;
-	color: #ffffff;
-}
-
-.category-bar toggle-group > toggle.category-keep:checked,
-.category-bar toggle-group > toggle.category-keep:checked:hover,
-.category-bar toggle-group > toggle.category-keep:checked:active,
-.category-bar toggle-group > toggle.category-keep:checked.keyboard-activating {
-	background-color: #2ec27e;
-	background-image: none;
-	color: #ffffff;
-}
-
-.category-bar toggle-group > toggle.category-unknown:checked,
-.category-bar toggle-group > toggle.category-unknown:checked:hover,
-.category-bar toggle-group > toggle.category-unknown:checked:active,
-.category-bar toggle-group > toggle.category-unknown:checked.keyboard-activating {
-	background-color: #5e5c64;
-	background-image: none;
-	color: #ffffff;
-}
-
-.category-bar toggle-group > toggle.category-bad:checked,
-.category-bar toggle-group > toggle.category-bad:checked:hover,
-.category-bar toggle-group > toggle.category-bad:checked:active,
-.category-bar toggle-group > toggle.category-bad:checked.keyboard-activating {
-	background-color: #c01c28;
-	background-image: none;
-	color: #ffffff;
-}
-```
-
-##### Narrow column files
-
-[`controller/resources/columns/programs.narrow.csv`](../../controller/resources/columns/programs.narrow.csv):
-
-```text
-Column header | Database name [JSON] | Visible | Width | Format | Sort
-
-Flag,rating,ON,40,rating,ON
-Name,view-name,ON,180,text,ON
-```
-
-Add [`controller/resources/columns/deb_packages.narrow.csv`](../../controller/resources/columns/deb_packages.narrow.csv) and [`controller/resources/columns/rpm_packages.narrow.csv`](../../controller/resources/columns/rpm_packages.narrow.csv) with a Name column only. Pack both in [`controller/resources/argusrm.gresource.xml`](../../controller/resources/argusrm.gresource.xml).
-
-When `window.is_narrow`, [`controller/tab/Asset/DebPackages.vala`](../../controller/tab/Asset/DebPackages.vala) and [`controller/tab/Asset/RpmPackages.vala`](../../controller/tab/Asset/RpmPackages.vala) set `core_columns` to `{ "name" }`.
-
-##### `PackageMachine.machines` source
-
-- Arguments become `sss`: name, kind, source.
-- Windows Status uses `programs.source` from the fleet row.
-- Debian and RPM pass `""`.
-- Update [`docs/rpc-commands.md`](../../docs/rpc-commands.md) and [`docs/rpc-upgrades.md`](../../docs/rpc-upgrades.md). An older controller still sends `ss`; this controller and server move together.
-
-##### Narrow Details + Machines
-
-- When `is_narrow`, [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) shows **Details** then **Machines**.
+- Keep the fleet-grid open as it is: double-click or long press, at every width.
+- [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) shows **Details** then **Machines** at every width. Open starts on **Details**.
 - Details lists the opened row fields. Machines keeps the current machine grid, search, Upgrade all, and Remove all.
-- Open starts on Details.
-- Call sites pass the fleet or machine row so Details and `source` are known.
-- Wide layout stays the machine list titled **Status**.
+- When `is_narrow`, Machines still uses the search button and the shorter columns.
+
+##### Applied
+
+- ✔️ Category toggles paint from classes on the ToggleGroup `toggle` widgets.
+- ✔️ Narrow Windows fleet CSV is Flag and Name. Narrow Debian and RPM CSVs are Name.
+- ✔️ `PackageMachine.machines` takes `name`, `kind`, and `source`.
+
+##### Details + Machines
+
+- [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) shows **Details** then **Machines** at every width.
+- Drop the `window.is_narrow` branch that builds those tabs, and the `!window.is_narrow` branch that appends only `machines_page`.
+- Open starts on **Details**.
+- When `is_narrow`, Machines still uses the search button and the shorter columns.
 
 ---
 
@@ -548,3 +430,5 @@ When `window.is_narrow`, [`controller/tab/Asset/DebPackages.vala`](../../control
 - ℹ️ 2026-12-21: Phase **10.1** source edits are in the tree. `ninja -C build` stopped: `Error writing to build log: Permission denied`. `build/.ninja_log` is `root:root` and not writable.
 - ℹ️ Desktop ToggleGroup child order was dumped on libadwaita 1.7: hidden separator, then toggles on even nth-child indexes. Android pixie is 1.10; category paint now uses classes on the `toggle` widgets.
 - ℹ️ Live `/var/lib/argusrm` is not readable in this session. Microsoft Status empty list is explained by `source = 'programs'` against a fleet list that includes `appx`.
+- ℹ️ 2026-12-22: a software row opens on a double-click or a long press, at every width. **Details** then **Machines** is that open. `is_narrow` is the fleet columns, the search button, and the shorter machine columns.
+- 🚫 Do not gate the software-row open, or **Details** then **Machines**, on `is_narrow`.
