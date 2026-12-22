@@ -3,8 +3,10 @@
  * programs-grid-offtest-lib/ (Tab.Base, HoldButton, Filters.Programs, etc.).
  *
  * Usage:
- *   build/tests/argus-programs-grid-offtest SQLITE_PATH [--gui] [--legacy-sql]
- *   build/tests/argus-programs-grid-offtest --rpc HOST PORT SERVER_NAME [--gui]
+ *   build/tests/argus-programs-grid-offtest SQLITE_PATH [--agent ID] [--gui]
+ *   build/tests/argus-programs-grid-offtest --rpc HOST PORT SERVER_NAME [--agent ID] [--gui]
+ *
+ * ``--agent ID`` uses real ``Programs.list`` for one machine and ``programs_machine.csv``.
  *
  * In-test Unix RPC server runs real ``Programs.list`` on SQLITE_PATH (no live server).
  * Exits **1** with ``REPRO_FAIL`` until prod ``frozen_ms`` >= 3000 (user ~3–4 s).
@@ -270,6 +272,8 @@ class ProgramsGridOfftest
 	private static ReproResult? run_repro_grid(
 		Gee.ArrayList<Argus.Shared.OSQuery.Programs> rows,
 		string label,
+		int agent_id,
+		bool fold_like_store,
 		bool sort_incremental,
 		bool defer_sorter,
 		bool freeze_while_busy,
@@ -280,7 +284,7 @@ class ProgramsGridOfftest
 			return null;
 		}
 		var store = new ProgramsGridStore();
-		var page = new ProgramsGridProbePage(store);
+		var page = new ProgramsGridProbePage(store, agent_id);
 		page.tune_sort(sort_incremental, defer_sorter);
 		var win = new Gtk.Window() {
 			title = "programs off-test",
@@ -309,6 +313,9 @@ class ProgramsGridOfftest
 			var listed = rows;
 			if (bin_decode_in_callback) {
 				listed = decode_rows_on_main(rows);
+			}
+			if (fold_like_store) {
+				listed = ProgramsGridStore.fold_services(listed);
 			}
 			var t_rep = GLib.get_monotonic_time();
 			store.replace_all(listed);
@@ -375,10 +382,13 @@ class ProgramsGridOfftest
 		return result;
 	}
 
-	private static void run_gui(Gee.ArrayList<Argus.Shared.OSQuery.Programs> rows)
+	private static void run_gui(
+		Gee.ArrayList<Argus.Shared.OSQuery.Programs> rows,
+		int agent_id,
+		bool fold_like_store)
 	{
 		var store = new ProgramsGridStore();
-		var page = new ProgramsGridProbePage(store);
+		var page = new ProgramsGridProbePage(store, agent_id);
 		var win = new Gtk.Window() {
 			title = "Programs off-test (%d rows)".printf(rows.size),
 			default_width = 920,
@@ -392,7 +402,11 @@ class ProgramsGridOfftest
 		});
 		win.present();
 		store.busy = true;
-		store.replace_all(rows);
+		var apply = rows;
+		if (fold_like_store) {
+			apply = ProgramsGridStore.fold_services(rows);
+		}
+		store.replace_all(apply);
 		store.busy = false;
 		line("gui: loaded — scroll the real programs grid");
 		loop.run();
@@ -402,6 +416,7 @@ class ProgramsGridOfftest
 		string host,
 		uint16 port,
 		string server_name,
+		int agent_id,
 		out int64 rpc_ms) throws GLib.Error
 	{
 		var stored = new Argus.Controller.SQT.Server() { name = server_name };
@@ -440,7 +455,7 @@ class ProgramsGridOfftest
 		var start = GLib.get_monotonic_time();
 		var response = yield rpc.call(new OLLMrpc.Request() {
 			method = "Programs.list",
-			args = OLLMrpc.args("ii", 0, 0)
+			args = OLLMrpc.args("ii", agent_id, 0)
 		});
 		rpc_ms = (GLib.get_monotonic_time() - start) / 1000;
 		if (response.error != null) {
@@ -485,16 +500,22 @@ class ProgramsGridOfftest
 	private static void run_repro_suite(
 		Gee.ArrayList<Argus.Shared.OSQuery.Programs> rows,
 		string heading,
+		int agent_id,
+		bool fold_like_store,
 		bool sim_bin_decode_in_callback)
 	{
 		line("");
 		line("=== " + heading + " ===");
 		line("rows=%d payload_chars=%lld".printf(rows.size, payload_chars(rows)));
 		line("bin_encode_decode_ms=%lld".printf(bin_wire_roundtrip_ms(rows)));
-		run_repro_grid(rows, "prod", false, false, false, sim_bin_decode_in_callback);
-		run_repro_grid(rows, "fixA_incr_sort", true, false, false, sim_bin_decode_in_callback);
-		run_repro_grid(rows, "fixB_defer_sorter", true, true, false, sim_bin_decode_in_callback);
-		run_repro_grid(rows, "fixC_freeze_sort", true, true, true, sim_bin_decode_in_callback);
+		run_repro_grid(rows, "prod", agent_id, fold_like_store,
+			false, false, false, sim_bin_decode_in_callback);
+		run_repro_grid(rows, "fixA_incr_sort", agent_id, fold_like_store,
+			true, false, false, sim_bin_decode_in_callback);
+		run_repro_grid(rows, "fixB_defer_sorter", agent_id, fold_like_store,
+			true, true, false, sim_bin_decode_in_callback);
+		run_repro_grid(rows, "fixC_freeze_sort", agent_id, fold_like_store,
+			true, true, true, sim_bin_decode_in_callback);
 	}
 
 	private static int finish_repro_batch()
@@ -510,7 +531,7 @@ class ProgramsGridOfftest
 		return 0;
 	}
 
-	private static int run_batch_sqlite(string sqlite_path)
+	private static int run_batch_sqlite(string sqlite_path, int agent_id)
 	{
 		var server = new ProgramsGridOfftestRpcServer();
 		try {
@@ -524,7 +545,7 @@ class ProgramsGridOfftest
 		var exit_code = 1;
 		GLib.Idle.add(() => {
 			ProgramsGridOfftestRpcServer.fetch_list.begin(
-				server.socket_path, (obj, res) => {
+				server.socket_path, agent_id, (obj, res) => {
 			Gee.ArrayList<Argus.Shared.OSQuery.Programs>? rows = null;
 			int64 rpc_ms = 0;
 			try {
@@ -536,12 +557,13 @@ class ProgramsGridOfftest
 				loop.quit();
 				return;
 			}
-			line("Programs.list test_rpc ms=%lld rows=%d".printf(
-				rpc_ms, rows.size));
+			line("Programs.list agent=%d test_rpc ms=%lld rows=%d".printf(
+				agent_id, rpc_ms, rows.size));
 			prod_worst_frozen_ms = 0;
+			var fold = agent_id < 1;
 			run_repro_suite(rows,
 				"Programs.list via in-test RPC (server SQL + bin wire)",
-				false);
+				agent_id, fold, false);
 			exit_code = finish_repro_batch();
 			server.stop();
 			loop.quit();
@@ -552,10 +574,13 @@ class ProgramsGridOfftest
 		return exit_code;
 	}
 
-	private static int run_batch_rpc(Gee.ArrayList<Argus.Shared.OSQuery.Programs> rows)
+	private static int run_batch_rpc(
+		Gee.ArrayList<Argus.Shared.OSQuery.Programs> rows,
+		int agent_id)
 	{
 		prod_worst_frozen_ms = 0;
-		run_repro_suite(rows, "live Programs.list rows", false);
+		var fold = agent_id < 1;
+		run_repro_suite(rows, "live Programs.list rows", agent_id, fold, false);
 		return finish_repro_batch();
 	}
 
@@ -568,10 +593,21 @@ class ProgramsGridOfftest
 		string rpc_host = "";
 		string rpc_name = "";
 		uint16 rpc_port = 817;
+		int list_agent = 0;
 
 		for (int i = 1; i < args.length; i++) {
 			if (args[i] == "--gui") {
 				gui = true;
+			} else if (args[i] == "--agent") {
+				if (i + 1 >= args.length) {
+					GLib.printerr("--agent needs AGENT_ID\n");
+					return 2;
+				}
+				if (!int.try_parse(args[i + 1], out list_agent)) {
+					GLib.printerr("invalid --agent id\n");
+					return 2;
+				}
+				i++;
 			} else if (args[i] == "--legacy-sql") {
 				line("--legacy-sql ignored: grid repro always uses legacy fleet sql");
 			} else if (args[i] == "--rpc") {
@@ -599,18 +635,20 @@ class ProgramsGridOfftest
 
 		if (!rpc && sqlite_path == null) {
 			GLib.printerr(
-				"usage: %s SQLITE_PATH [--legacy-sql] [--gui]\n"
-				+ "       %s --rpc HOST PORT SERVER_NAME [--gui]\n",
+				"usage: %s SQLITE_PATH [--agent ID] [--gui]\n"
+				+ "       %s --rpc HOST PORT SERVER_NAME [--agent ID] [--gui]\n",
 				args[0], args[0]);
 			return 2;
 		}
+
+		var fold_like_store = list_agent < 1;
 
 		if (rpc) {
 			var loop = new GLib.MainLoop();
 			Gee.ArrayList<Argus.Shared.OSQuery.Programs>? rows = null;
 			int64 rpc_ms = 0;
 			var probe = new ProgramsGridOfftest();
-			probe.load_rpc.begin(rpc_host, rpc_port, rpc_name, (obj, res) => {
+			probe.load_rpc.begin(rpc_host, rpc_port, rpc_name, list_agent, (obj, res) => {
 				try {
 					rows = probe.load_rpc.end(res, out rpc_ms);
 				} catch (GLib.Error e) {
@@ -622,25 +660,57 @@ class ProgramsGridOfftest
 			if (rows == null) {
 				return 1;
 			}
-			line("Programs.list RPC ms=%lld rows=%d".printf(rpc_ms, rows.size));
+			line("Programs.list agent=%d RPC ms=%lld rows=%d".printf(
+				list_agent, rpc_ms, rows.size));
 			if (gui) {
-				run_gui(rows);
+				run_gui(rows, list_agent, fold_like_store);
 				return 0;
 			}
-			return run_batch_rpc(rows);
+			return run_batch_rpc(rows, list_agent);
 		}
 
 		print_source_mix(sqlite_path);
 		if (gui) {
+			if (list_agent > 0) {
+				var server = new ProgramsGridOfftestRpcServer();
+				try {
+					server.start(sqlite_path);
+				} catch (GLib.Error e) {
+					line("test RPC server: " + e.message);
+					return 1;
+				}
+				var loop = new GLib.MainLoop();
+				Gee.ArrayList<Argus.Shared.OSQuery.Programs>? agent_rows = null;
+				ProgramsGridOfftestRpcServer.fetch_list.begin(
+					server.socket_path, list_agent, (obj, res) => {
+					int64 rpc_ms = 0;
+					try {
+						agent_rows = ProgramsGridOfftestRpcServer.fetch_list.end(
+							res, out rpc_ms);
+						line("Programs.list agent=%d ms=%lld rows=%d".printf(
+							list_agent, rpc_ms, agent_rows.size));
+					} catch (GLib.Error e) {
+						line(e.message);
+					}
+					loop.quit();
+				});
+				loop.run();
+				server.stop();
+				if (agent_rows == null || agent_rows.size < 1) {
+					return 1;
+				}
+				run_gui(agent_rows, list_agent, false);
+				return 0;
+			}
 			int64 query_ms = 0;
 			var rows = load_sqlite(sqlite_path, true, out query_ms);
 			if (rows.size < 1) {
 				line("No fleet rows — check path and programs table.");
 				return 1;
 			}
-			run_gui(rows);
+			run_gui(rows, 0, true);
 			return 0;
 		}
-		return run_batch_sqlite(sqlite_path);
+		return run_batch_sqlite(sqlite_path, list_agent);
 	}
 }

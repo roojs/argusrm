@@ -316,7 +316,8 @@ if host_machine.system() == 'linux'
 		c_name: 'argus_programs_offtest_resources',
 		build_by_default: false,
 	)
-	# Real Tab.Base + programs.csv + HoldButton; not a stub ColumnView.
+	# Offline Windows programs grid repro — manual / xvfb; see
+	# docs/bugs/2026-12-22-ISSUE-windows-programs-grid-freeze.md
 	executable(
 		'argus-programs-grid-offtest',
 		files(

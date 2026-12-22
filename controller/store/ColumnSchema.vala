@@ -241,6 +241,42 @@ namespace Argus.Controller.Store
 					}
 					return ret;
 
+				case "rating":
+					var mark = (Argus.Shared.OSQuery.ProgramClass.Rating) value.get_int();
+					if (value.get_int() != 0) {
+						ret.val = mark.label();
+					}
+					return ret;
+
+				case "kind":
+					var source_prop = row.get_class().find_property("source");
+					if (source_prop == null || source_prop.value_type != GLib.Type.STRING) {
+						return ret;
+					}
+					var source_val = GLib.Value(GLib.Type.STRING);
+					row.get_property("source", ref source_val);
+					var source = source_val.get_string();
+					if (source == null) {
+						return ret;
+					}
+					ret.val = source;
+					return ret;
+
+				case "maxver":
+					var max_text = value.get_string();
+					if (max_text == null) {
+						max_text = "";
+					}
+					ret.val = max_text;
+					return ret;
+
+				case "installed-status":
+				case "bin":
+					if (prop.value_type == GLib.Type.INT) {
+						ret.val = value.get_int().to_string();
+					}
+					return ret;
+
 				case "monitor-status":
 					ret.css_class = ((Argus.Shared.Monitoring.CheckStatus) value.get_enum()).css_class();
 					var monitor_tip = row.get_class().find_property("tooltip-" + this.name);

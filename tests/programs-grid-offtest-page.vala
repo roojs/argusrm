@@ -8,9 +8,15 @@ public class ProgramsGridProbePage : Argus.Controller.Tab.Base
 	public ProgramsGridStore fleet_store { get; private set; }
 	private Argus.Controller.Filters.Programs filter;
 
-	public ProgramsGridProbePage(ProgramsGridStore store)
+	public ProgramsGridProbePage(ProgramsGridStore store, int agent_id = 0)
 	{
-		base("programs", "name");
+		var table = "programs";
+		var expand = "name";
+		if (agent_id > 0) {
+			table = "programs_machine";
+			expand = "view-name";
+		}
+		base(table, expand);
 		this.fleet_store = store;
 		this.filter = new Argus.Controller.Filters.Programs();
 		var rows = new Gtk.FilterListModel(store, this.filter) {

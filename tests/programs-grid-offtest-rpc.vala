@@ -61,6 +61,7 @@ public class ProgramsGridOfftestRpcServer : GLib.Object
 
 	public static async Gee.ArrayList<Argus.Shared.OSQuery.Programs>? fetch_list(
 		string socket_path,
+		int agent_id,
 		out int64 rpc_ms) throws GLib.Error
 	{
 		if (!GLib.FileUtils.test(socket_path, GLib.FileTest.EXISTS)) {
@@ -82,7 +83,7 @@ public class ProgramsGridOfftestRpcServer : GLib.Object
 		var start = GLib.get_monotonic_time();
 		var response = yield rpc.call(new OLLMrpc.Request() {
 			method = "Programs.list",
-			args = OLLMrpc.args("ii", 0, 0)
+			args = OLLMrpc.args("ii", agent_id, 0)
 		});
 		rpc_ms = (GLib.get_monotonic_time() - start) / 1000;
 		rpc.disconnect();

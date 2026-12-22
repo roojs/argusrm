@@ -27,7 +27,7 @@ namespace Argus.Controller.Widget
 	 * clicked. Apply is hidden. Several rows show Apply on the
 	 * right. It stays gray unless the active toggle differs from
 	 * the category shared by every selected row.
-	 * {@link category_apply} stores that choice.
+	 * {@link fill} saves that category on the selection.
 	 * {@link show_selection} runs again when the selection
 	 * changes, which discards an unapplied choice.
 	 *
@@ -56,7 +56,7 @@ namespace Argus.Controller.Widget
 		 * Each toggle's label, sentence, and icon come from
 		 * {@link Argus.Shared.OSQuery.ProgramClass.Rating}.
 		 * The toggle name is that rating's number. One selected
-		 * row calls {@link category_apply} from the toggle.
+		 * row calls {@link fill} from the toggle.
 		 * Several rows call it from Apply. Selection changes
 		 * call {@link show_selection}.
 		 *
@@ -89,47 +89,57 @@ namespace Argus.Controller.Widget
 				orientation = Gtk.Orientation.HORIZONTAL
 			};
 			var system = Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM;
-			this.categories.add(new Adw.Toggle() {
+			var system_face = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				halign = Gtk.Align.CENTER
+			};
+			system_face.append(new Gtk.Image.from_icon_name(system.icon()));
+			system_face.append(new Gtk.Label(system.label()));
+			var system_toggle = new Adw.Toggle() {
 				name = ((int) system).to_string(),
-				label = system.label(),
 				tooltip = system.to_string(),
-				icon_name = system.icon()
-			});
+				child = system_face
+			};
+			this.categories.add(system_toggle);
+			system_face.get_parent().add_css_class("category-system");
 			var keep = Argus.Shared.OSQuery.ProgramClass.Rating.INSTALLED;
-			this.categories.add(new Adw.Toggle() {
+			var keep_face = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				halign = Gtk.Align.CENTER
+			};
+			keep_face.append(new Gtk.Image.from_icon_name(keep.icon()));
+			keep_face.append(new Gtk.Label(keep.label()));
+			var keep_toggle = new Adw.Toggle() {
 				name = ((int) keep).to_string(),
-				label = keep.label(),
 				tooltip = keep.to_string(),
-				icon_name = keep.icon()
-			});
+				child = keep_face
+			};
+			this.categories.add(keep_toggle);
+			keep_face.get_parent().add_css_class("category-keep");
 			var unknown = Argus.Shared.OSQuery.ProgramClass.Rating.UNKNOWN;
-			this.categories.add(new Adw.Toggle() {
+			var unknown_face = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				halign = Gtk.Align.CENTER
+			};
+			unknown_face.append(new Gtk.Image.from_icon_name(unknown.icon()));
+			unknown_face.append(new Gtk.Label(unknown.label()));
+			var unknown_toggle = new Adw.Toggle() {
 				name = ((int) unknown).to_string(),
-				label = unknown.label(),
 				tooltip = unknown.to_string(),
-				icon_name = unknown.icon()
-			});
+				child = unknown_face
+			};
+			this.categories.add(unknown_toggle);
+			unknown_face.get_parent().add_css_class("category-unknown");
 			var bad = Argus.Shared.OSQuery.ProgramClass.Rating.BAD;
-			this.categories.add(new Adw.Toggle() {
+			var bad_face = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				halign = Gtk.Align.CENTER
+			};
+			bad_face.append(new Gtk.Image.from_icon_name(bad.icon()));
+			bad_face.append(new Gtk.Label(bad.label()));
+			var bad_toggle = new Adw.Toggle() {
 				name = ((int) bad).to_string(),
-				label = bad.label(),
 				tooltip = bad.to_string(),
-				icon_name = bad.icon()
-			});
-			this.categories.map.connect(() => {
-				string[] paint = {
-					"category-system", "category-keep", "category-unknown", "category-bad"
-				};
-				var n = 0;
-				var child = this.categories.get_first_child();
-				while (child != null && n < paint.length) {
-					if (child.get_css_name() == "toggle") {
-						child.add_css_class(paint[n]);
-						n++;
-					}
-					child = child.get_next_sibling();
-				}
-			});
+				child = bad_face
+			};
+			this.categories.add(bad_toggle);
+			bad_face.get_parent().add_css_class("category-bad");
 			this.apply_button = new Gtk.Button.with_label("Apply") {
 				sensitive = false,
 				visible = false
@@ -139,20 +149,18 @@ namespace Argus.Controller.Widget
 				if (this.painting) {
 					return;
 				}
-				var name = this.categories.active_name;
-				var rating = 0;
-				if (name != null && name != "") {
-					rating = int.parse(name);
-				}
+				var rating = int.parse(this.categories.active_name);
 				var one = this.selection.get_selection().get_size() == 1;
 				this.apply_button.sensitive = !one && rating != 0 && rating != this.shared;
 				if (!one || rating == 0 || rating == this.shared) {
 					return;
 				}
-				this.category_apply();
+				this.fill.begin();
 			});
-			this.apply_button.clicked.connect(this.category_apply);
-			this.selection.selection_changed.connect((position, n_items) => {
+			this.apply_button.clicked.connect(() => {
+				this.fill.begin();
+			});
+			this.selection.selection_changed.connect(() => {
 				var chosen = this.selection.get_selection();
 				int[] ratings = {};
 				uint index = 0;
@@ -164,7 +172,7 @@ namespace Argus.Controller.Widget
 				}
 				this.show_selection(ratings);
 			});
-			this.selection.items_changed.connect((position, removed, added) => {
+			this.selection.items_changed.connect(() => {
 				var chosen = this.selection.get_selection();
 				int[] ratings = {};
 				uint index = 0;
@@ -236,22 +244,18 @@ namespace Argus.Controller.Widget
 		}
 
 		/**
-		 * Store the category chosen on the footer.
+		 * Fill the selection with the category chosen on the footer.
 		 *
 		 * One selected row calls this from the toggle. Several
 		 * rows call it from Apply. A Saving toast shows, then
-		 * ''ProgramClass.classify'' stores the number. Each
-		 * selected flag updates when that returns. Hide system
-		 * drops a row marked system. The footer then matches
-		 * the rows still selected.
+		 * this yields ''ProgramClass.classify''. Each selected
+		 * flag updates when that returns. Hide system drops a
+		 * row marked system. The footer then matches the rows
+		 * still selected.
 		 */
-		private void category_apply()
+		private async void fill()
 		{
-			var name = this.categories.active_name;
-			if (name == null || name == "") {
-				return;
-			}
-			var rating = int.parse(name);
+			var rating = int.parse(this.categories.active_name);
 			if (rating == 0 || rating == this.shared) {
 				return;
 			}
@@ -270,56 +274,54 @@ namespace Argus.Controller.Widget
 				return;
 			}
 			this.toasts.add_toast(new Adw.Toast("Saving"));
-			this.window.app.rpc.call.begin(new OLLMrpc.Request() {
-				method = "ProgramClass.classify",
-				args = OLLMrpc.args("iS", rating, refs, refs.length)
-			}, (obj, res) => {
-				OLLMrpc.Response response;
-				try {
-					response = this.window.app.rpc.call.end(res);
-				} catch (GLib.Error e) {
-					this.toasts.add_toast(new Adw.Toast(e.message));
-					return;
+			var request = new OLLMrpc.Request();
+			request.method = "ProgramClass.classify";
+			request.args = OLLMrpc.args("iS", rating, refs, refs.length); // avoid async vala ctor bug
+			OLLMrpc.Response response;
+			try {
+				response = yield this.window.app.rpc.call(request);
+			} catch (GLib.Error e) {
+				this.toasts.add_toast(new Adw.Toast(e.message));
+				return;
+			}
+			if (response.error != null) {
+				this.toasts.add_toast(new Adw.Toast(response.error.message));
+				return;
+			}
+			var hide = !this.filter.show_system &&
+				rating == Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM;
+			var pending = new Gee.ArrayList<Argus.Shared.OSQuery.Programs>();
+			foreach (var row in picked) {
+				if (hide && rating == Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM) {
+					row.rating = Argus.Shared.OSQuery.ProgramClass.Rating.PENDING_SYSTEM;
+					pending.add(row);
+				} else {
+					row.rating = rating;
 				}
-				if (response.error != null) {
-					this.toasts.add_toast(new Adw.Toast(response.error.message));
-					return;
-				}
-				var hide = !this.filter.show_system &&
-					rating == Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM;
-				var pending = new Gee.ArrayList<Argus.Shared.OSQuery.Programs>();
-				foreach (var row in picked) {
-					if (hide && rating == Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM) {
-						row.rating = Argus.Shared.OSQuery.ProgramClass.Rating.PENDING_SYSTEM;
-						pending.add(row);
-					} else {
-						row.rating = rating;
-					}
-				}
-				if (pending.size > 0) {
-					GLib.Timeout.add_seconds(50, () => {
-						foreach (var row in pending) {
-							if (row.rating !=
-									Argus.Shared.OSQuery.ProgramClass.Rating.PENDING_SYSTEM) {
-								continue;
-							}
-							row.rating = Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM;
+			}
+			if (pending.size > 0) {
+				GLib.Timeout.add_seconds(50, () => {
+					foreach (var row in pending) {
+						if (row.rating !=
+								Argus.Shared.OSQuery.ProgramClass.Rating.PENDING_SYSTEM) {
+							continue;
 						}
-						this.filter.changed(Gtk.FilterChange.DIFFERENT);
-						return false;
-					});
-				}
-				var left = this.selection.get_selection();
-				int[] ratings = {};
-				uint cursor = 0;
-				while (cursor < left.get_size()) {
-					var at = left.get_nth(cursor);
-					var row = (Argus.Shared.OSQuery.Programs) this.selection.get_item(at);
-					ratings += row.rating;
-					cursor++;
-				}
-				this.show_selection(ratings);
-			});
+						row.rating = Argus.Shared.OSQuery.ProgramClass.Rating.SYSTEM;
+					}
+					this.filter.changed(Gtk.FilterChange.DIFFERENT);
+					return false;
+				});
+			}
+			var left = this.selection.get_selection();
+			int[] ratings = {};
+			uint cursor = 0;
+			while (cursor < left.get_size()) {
+				var at = left.get_nth(cursor);
+				var row = (Argus.Shared.OSQuery.Programs) this.selection.get_item(at);
+				ratings += row.rating;
+				cursor++;
+			}
+			this.show_selection(ratings);
 		}
 	}
 }

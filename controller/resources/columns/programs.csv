@@ -16,4 +16,15 @@ Install location,install-location,off,200,text,ON
 Install source,install-source,off,200,text,ON
 Uninstall string,uninstall-string,off,220,text,ON
 Installed,installed,ON,80,installed-status,ON
+Uninstallable,uninstall-count,off,80,bin,ON
+User account,user-account,off,120,text,ON
+System component,system-component,off,80,text,ON
+Extra,extra,off,240,text,ON
+File SHA-256,file-sha256,off,280,text,ON
+Signing result,signing-result,off,120,text,ON
+Certificate SHA-256,signer-cert-sha256,off,280,text,ON
+Subject key ID,signer-subject-key-id,off,200,text,ON
+Signer,signer-publisher,off,200,text,ON
+Issuer,signer-issuer,off,200,text,ON
+Certificate serial,signer-serial,off,160,text,ON
 Status,view-name,ON,48,edit,off

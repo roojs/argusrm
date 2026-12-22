@@ -99,7 +99,7 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 | ------ | ------ |
 | ✔️ Dashboard | **17** |
 | ✔️ Assets | **2.3**, **2.4** |
-| ⏳ Assets | **10.1** |
+| ✔️ Assets | **10.1** |
 | ⏳ Monitoring | **3.1**, **6.1** |
 | ⏳ About / connection | **14**, **15** |
 
@@ -237,7 +237,7 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 - [`docs/bugs/2026-12-18-ISSUE-assets-software-windows-categories-and-status.md`](2026-12-18-ISSUE-assets-software-windows-categories-and-status.md).
 
-#### ⏳ Phase 10.1 — Software fleet columns, categories, and package open (reopened 2026-12-23)
+#### ✔️ Phase 10.1 — Software fleet columns, categories, and package open (closed 2026-12-22)
 
 **Wrong**
 
@@ -256,7 +256,7 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 **Observed**
 
-- [`controller/widget/CategoryBar.vala`](../../controller/widget/CategoryBar.vala) paints `category-system`, `category-keep`, `category-unknown`, and `category-bad` on the ToggleGroup `toggle` widgets. [`controller/resources/style.css`](../../controller/resources/style.css) colours those classes when checked.
+- [`controller/widget/CategoryBar.vala`](../../controller/widget/CategoryBar.vala) builds each toggle in a local, adds it, then paints the face parent with `category-system`, `category-keep`, `category-unknown`, or `category-bad`. [`controller/resources/style.css`](../../controller/resources/style.css) colours those classes when checked.
 - [`controller/resources/columns/programs.narrow.csv`](../../controller/resources/columns/programs.narrow.csv) is Flag and Name. [`controller/resources/columns/deb_packages.narrow.csv`](../../controller/resources/columns/deb_packages.narrow.csv) and [`controller/resources/columns/rpm_packages.narrow.csv`](../../controller/resources/columns/rpm_packages.narrow.csv) are Name.
 - [`controller/tab/Asset/Programs.vala`](../../controller/tab/Asset/Programs.vala), [`controller/tab/Asset/DebPackages.vala`](../../controller/tab/Asset/DebPackages.vala), and [`controller/tab/Asset/RpmPackages.vala`](../../controller/tab/Asset/RpmPackages.vala) open [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) on a double-click and on a touch long press. Those handlers do not test `is_narrow`.
 - [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) builds **Details** then **Machines** only when `window.is_narrow`. A wide window appends the machine list and titles it **Status**.
@@ -264,6 +264,8 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 **Proposed fix**
 
+- Fences live in [`docs/bugs/done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md`](done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md).
+- Programs grid freeze: [`docs/bugs/2026-12-22-ISSUE-windows-programs-grid-freeze.md`](2026-12-22-ISSUE-windows-programs-grid-freeze.md).
 - Keep the fleet-grid open as it is: double-click or long press, at every width.
 - [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) shows **Details** then **Machines** at every width. Open starts on **Details**.
 - Details lists the opened row fields. Machines keeps the current machine grid, search, Upgrade all, and Remove all.
@@ -428,7 +430,13 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 - ✔️ Phase 2.2 shipped **0.1.158**.
 - ✔️ 2026-12-21: Phase **2.4** applied — narrow Users page is the users grid only (`window.is_narrow` in [`controller/tab/Asset/Machine/Users.vala`](../../controller/tab/Asset/Machine/Users.vala)). Wide layout keeps the Groups paned on every build. The old `#if ANDROID` stack was only for showing Groups on a narrow phone.
 - ℹ️ 2026-12-21: Phase **10.1** source edits are in the tree. `ninja -C build` stopped: `Error writing to build log: Permission denied`. `build/.ninja_log` is `root:root` and not writable.
-- ℹ️ Desktop ToggleGroup child order was dumped on libadwaita 1.7: hidden separator, then toggles on even nth-child indexes. Android pixie is 1.10; category paint now uses classes on the `toggle` widgets.
+- ℹ️ Desktop ToggleGroup child order was dumped on libadwaita 1.7: hidden separator, then toggles on even nth-child indexes. Android pixie is 1.10. A default `Adw.Toggle` has a null child, so CategoryBar sets a face widget on each toggle and paints `face.get_parent()`.
 - ℹ️ Live `/var/lib/argusrm` is not readable in this session. Microsoft Status empty list is explained by `source = 'programs'` against a fleet list that includes `appx`.
 - ℹ️ 2026-12-22: a software row opens on a double-click or a long press, at every width. **Details** then **Machines** is that open. `is_narrow` is the fleet columns, the search button, and the shorter machine columns.
 - 🚫 Do not gate the software-row open, or **Details** then **Machines**, on `is_narrow`.
+- ℹ️ 2026-12-22: CategoryBar maps are object properties. Each toggle owns a face. The button is that face’s parent after `add`.
+- ℹ️ 2026-12-22: each `Adw.Toggle` is a local, then `categories.add` of that local. `add` takes owned, so the button is still taken from the face parent.
+- ℹ️ 2026-12-22: the `buttons` and `paint` maps and the paint loop are gone. Each button gets its CSS class as soon as that toggle is added.
+- ℹ️ 2026-12-22: the toggle notify handler parses `active-name` directly. Programmatic unselect runs while `painting` is true, so that handler does not see a null name.
+- ℹ️ 2026-12-22: `CategoryBar.fill` is async and yields `ProgramClass.classify`. The toggle and Apply start it with `.begin()`.
+- ℹ️ 2026-12-22: Phase **10.1** layout closed in [`docs/bugs/done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md`](done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md). Freeze: [`docs/bugs/2026-12-22-ISSUE-windows-programs-grid-freeze.md`](2026-12-22-ISSUE-windows-programs-grid-freeze.md).
