@@ -10,6 +10,9 @@ if [ "$1" = "configure" ]; then
 	mkdir -p /var/lib/argusrm /var/log/argusrm
 	chmod 0700 /var/lib/argusrm
 	chown -R argusrm:argusrm /var/lib/argusrm /var/log/argusrm
+	if command -v osinfo-db-import >/dev/null 2>&1; then
+		osinfo-db-import --local --latest -v || :
+	fi
 fi
 
 exit 0

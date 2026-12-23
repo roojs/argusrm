@@ -201,9 +201,7 @@ namespace Argus.Server.Net
 					} catch (GLib.Error e) {
 						var probe = this.registration &&
 							e.message.contains("non-properly terminated");
-						if (probe) {
-							GLib.debug("registration TCP probe dropped: %s", e.message);
-						} else {
+						if (!probe) {
 							GLib.warning("ssl handshake failed: %s", e.message);
 						}
 						return;

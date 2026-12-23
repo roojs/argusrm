@@ -74,6 +74,12 @@ namespace Argus.Controller.Dialog
 		 */
 		public string prefer = "";
 		/**
+		 * Saved company the current probe pass is trying.
+		 *
+		 * Set in {@link probe} for the row whose address is being dialed.
+		 */
+		private Argus.Controller.SQT.Server? attempting = null;
+		/**
 		 * True when Settings asked to register another server.
 		 *
 		 * The saved rows stay loaded so registration can append one.
@@ -233,6 +239,7 @@ namespace Argus.Controller.Dialog
 			this.answered.clear();
 			this.next = 0;
 			this.address_index = 0;
+			this.attempting = null;
 			if (this.connect_retry_id != 0) {
 				GLib.Source.remove(this.connect_retry_id);
 				this.connect_retry_id = 0;
@@ -349,10 +356,17 @@ namespace Argus.Controller.Dialog
 		 */
 		private void connect_give_up()
 		{
+			if (this.attempting != null) {
+				this.page("Could not connect",
+					"None of the saved management servers answered.",
+					{ "Demo Mode", "Remove saved company", "Retry", "Add new Management server" },
+					{ "demo", "local", "retry", "remote" });
+				return;
+			}
 			this.page("Could not connect",
 				"None of the saved management servers answered.",
-				{ "Demo Mode", "Deregister locally", "Retry", "Add new Management server" },
-				{ "demo", "local", "retry", "remote" });
+				{ "Demo Mode", "Retry", "Add new Management server" },
+				{ "demo", "retry", "remote" });
 		}
 
 		/**
@@ -377,6 +391,7 @@ namespace Argus.Controller.Dialog
 					this.address_index = 0;
 					continue;
 				}
+				this.attempting = row;
 				var hosts = row.address_list();
 				if (row.last_host != "") {
 					var last = row.last_host;
@@ -497,30 +512,30 @@ namespace Argus.Controller.Dialog
 					(response == "local" || response == "remote")) {
 					this.cancel_probe();
 				}
-				if (response == "retry") {
-					this.check();
-					return;
-				}
-				if (response == "register") {
-					this.exe_root("--give-me-a-certificate", "controller",
-						"Registering server", "");
-					return;
-				}
-				if (response == "remote") {
-					this.connect_remote();
-					return;
-				}
-				if (response == "demo") {
-					this.app.setup.open_demo(this);
-					return;
-				}
-				if (response == "local") {
-					this.deregister_local();
-					return;
-				}
-				if (response == "recover") {
-					this.recover_local_registration();
-					return;
+				switch (response) {
+					case "retry":
+						this.check();
+						return;
+					case "register":
+						this.exe_root("--give-me-a-certificate", "controller",
+							"Registering server", "");
+						return;
+					case "remote":
+						this.connect_remote();
+						return;
+					case "demo":
+						this.app.setup.open_demo(this);
+						return;
+					case "local":
+						this.deregister_local();
+						return;
+					case "recover":
+						this.generation++;
+						this.exe_root("--local-reregister", "",
+							"Re-registering", "");
+						return;
+					default:
+						break;
 				}
 				foreach (var connection in this.reached) {
 					if (connection.name != response) {
@@ -676,8 +691,8 @@ namespace Argus.Controller.Dialog
 					if (message == "This machine is already registered.") {
 						this.page(
 							failed,
-							message + "\n\nUse re-register to clear the local save " +
-								"and issue a new certificate on this server.",
+							message + "\n\nUse re-register to deregister on this " +
+								"server and issue a new certificate here.",
 							{ "Re-register this machine" },
 							{ "recover" });
 						return;
@@ -819,68 +834,45 @@ namespace Argus.Controller.Dialog
 		}
 
 		/**
-		 * Drop saved server rows and keyring secrets on this machine.
+		 * Remove one saved company, or deregister on this Linux machine.
 		 *
-		 * @return first local removal error, or empty when all succeeded
-		 */
-		private string clear_local_saved()
-		{
-			var local_error = "";
-			try {
-				var store = new Argus.Controller.Store.Server(this.app);
-				foreach (var row in store.list()) {
-					try {
-						row.remove(this.app.client_db);
-					} catch (GLib.Error e) {
-						if (local_error == "") {
-							local_error = e.message;
-						}
-					}
-				}
-			} catch (GLib.Error e) {
-				if (local_error == "") {
-					local_error = e.message;
-				}
-			}
-			this.servers.clear();
-			this.reached.clear();
-			return local_error;
-		}
-
-		/**
-		 * Deregister this controller.
-		 *
-		 * {@link clear_local_saved} then ''--deregister'' for this username.
-		 * A saved-login failure does not skip that command.
-		 * The empty-list page follows when the command returns no error.
+		 * When {@link attempting} is set, only that company is removed locally.
+		 * With no row, Linux runs ''--deregister'' for this user without
+		 * dropping other saved companies.
 		 */
 		private void deregister_local()
 		{
 			this.generation++;
-#if ANDROID
-			var local_error = this.clear_local_saved();
-			if (local_error != "") {
-				this.page("Could not deregister", local_error,
-					{ "Retry", "Add new Management server" }, { "retry", "remote" });
+			if (this.attempting != null) {
+				var remove_row = this.attempting;
+				var local_error = "";
+				try {
+					remove_row.remove(this.app.client_db);
+					this.app.client_db.backup_real();
+				} catch (GLib.Error e) {
+					local_error = e.message;
+				}
+				if (local_error != "") {
+					this.page("Could not remove", local_error,
+						{ "Retry", "Add new Management server" },
+						{ "retry", "remote" });
+					return;
+				}
+				if (this.follow != null) {
+					this.request_close();
+					return;
+				}
+				this.prefer = "";
+				this.attempting = null;
+				this.check();
 				return;
 			}
+#if ANDROID
 			this.connect_remote();
 #else
-			var local_error = this.clear_local_saved();
 			this.exe_root("--deregister", GLib.Environment.get_user_name(),
-				"Deregistering", local_error);
+				"Deregistering", "");
 #endif
-		}
-
-		/**
-		 * Clear local saved logins and server row, then issue a new certificate.
-		 */
-		private void recover_local_registration()
-		{
-			this.generation++;
-			var local_error = this.clear_local_saved();
-			this.exe_root("--local-reregister", "",
-				"Re-registering", local_error);
 		}
 
 		/**
@@ -908,6 +900,7 @@ namespace Argus.Controller.Dialog
 #endif
 			var window = new Argus.Shared.RegisterWindow() {
 				data_dir = data_dir,
+				client_db = this.app.client_db,
 				is_controller = true,
 				username = GLib.Environment.get_user_name(),
 				hostname = hostname

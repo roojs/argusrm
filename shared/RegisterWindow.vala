@@ -497,7 +497,15 @@ namespace Argus.Shared
 				}
 			});
 			this.tunnel_scan.server_found.connect((host, port) => {
-				this.tunnel_scan.stop();
+				if (this.state.reg.has_server(host)) {
+					if (host != "") {
+						this.tunnel_scan.skip_hosts.add(host);
+					}
+					if (this.listen_heading != "Add a connection") {
+						this.tunnel_scan.start();
+					}
+					return;
+				}
 				this.state.reg.adopt_probed_server(host, port);
 			});
 			this.wire_register_state();
@@ -636,13 +644,16 @@ namespace Argus.Shared
 						halign = Gtk.Align.CENTER
 					};
 					this.register_local_button.clicked.connect(() => {
+						this.tunnel_scan.stop();
+						this.state.reg.stop();
 						this.register_local();
 					});
 					this.offer_box.append(this.register_local_button);
 				}
 				this.register_local_button.visible = true;
 #endif
-				if (this.tunnel_scan.has_tunnel()) {
+				if (this.listen_heading != "Add a connection" &&
+					this.tunnel_scan.has_tunnel()) {
 					this.tunnel_scan.start();
 				}
 				this.state.reg.start_browse();
@@ -674,7 +685,8 @@ namespace Argus.Shared
 				this.state.reg.connect("127.0.0.1", (uint16) Argus.REGISTER_PORT);
 				return;
 			}
-			if (this.tunnel_scan.has_tunnel()) {
+			if (this.listen_heading != "Add a connection" &&
+				this.tunnel_scan.has_tunnel()) {
 				this.tunnel_scan.start();
 			}
 			this.state.reg.start_browse();

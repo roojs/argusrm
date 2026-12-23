@@ -211,15 +211,26 @@ namespace Argus.Controller
 				down.present(this);
 			});
 			this.registration.remove_row_deleted.connect(() => {
-				var done = new Argus.Shared.Notice("Deleted okay", "");
-				done.add_response("ok", "OK");
-				done.closed.connect(() => {
-					this.app.quit();
-				});
-				done.present(this);
+				this.app.running_window = false;
+				var dropped = this.app.rpc as Argus.Controller.Session;
+				if (dropped != null) {
+					dropped.watching = false;
+				}
+#if ANDROID
+				this.unload();
+				new Dialog.Bootstrap(this.app);
+#else
+				this.leaving = true;
+				this.close();
+				new Dialog.Bootstrap(this.app);
+#endif
 			});
 			this.deregister_action.activate.connect(() => {
 				this.deregister_action.set_enabled(false);
+				var old = this.app.rpc as Argus.Controller.Session;
+				if (old != null) {
+					old.watching = false;
+				}
 				this.registration.client_db = this.app.client_db;
 				this.registration.remove(this.server, this.app.rpc);
 			});

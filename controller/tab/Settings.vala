@@ -64,7 +64,6 @@ namespace Argus.Controller.Tab
 				servers.description = "The saved connections could not be read.";
 			}
 			var live_name = this.window.server.name;
-			Argus.Controller.SQT.Server? open_row = null;
 			for (var i = 0; i < saved.size; i++) {
 				var row = saved.get(i);
 				if (row.name == "") {
@@ -109,53 +108,71 @@ namespace Argus.Controller.Tab
 				});
 				server.add_row(name_entry);
 				if (open) {
-					open_row = row;
 					server.expanded = true;
 					server.add_prefix(new Gtk.Label("●") {
 						valign = Gtk.Align.CENTER,
 						css_classes = { "server-current" }
 					});
+					var open_actions = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+						margin_top = 6,
+						margin_bottom = 6,
+						margin_start = 12,
+						margin_end = 12,
+						hexpand = true
+					};
 					var disconnect = new Argus.Controller.Widget.HoldButton() {
 						icon_name = "system-log-out-symbolic",
 						label = "Deregister and disconnect",
 						hexpand = true
 					};
-					disconnect.tooltip_text = "Press and hold to disconnect";
+					disconnect.tooltip_text = "Press and hold to deregister";
 					disconnect.confirmed.connect(() => {
-						this.window.app.running_window = false;
-						var old = this.window.app.rpc as Argus.Controller.Session;
-						if (old != null) {
-							old.watching = false;
-						}
-						this.window.app.rpc.disconnect();
-						try {
-							open_row.remove(this.window.app.client_db);
-						} catch (GLib.Error e) {
-							GLib.warning("%s", e.message);
-						}
-#if ANDROID
-						this.window.unload();
-						new Dialog.Bootstrap(this.window.app, "", this.window);
-#else
-						this.window.leaving = true;
-						this.window.close();
-						new Dialog.Bootstrap(this.window.app);
-#endif
+						this.window.activate_action("win.deregister", null);
 					});
-					server.add_row(disconnect);
+					open_actions.append(disconnect);
+					server.add_row(open_actions);
 					servers.add(server);
 					continue;
 				}
-				var connect = new Adw.ActionRow() {
-					title = "Connect",
-					activatable = true
+				var actions = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+					margin_top = 6,
+					margin_bottom = 6,
+					margin_start = 12,
+					margin_end = 12,
+					hexpand = true
 				};
-				connect.add_prefix(
-					new Gtk.Image.from_icon_name("network-transmit-symbolic"));
-				connect.activated.connect(() => {
-					new Dialog.Bootstrap(this.window.app, server_name, this.window);
+				var remove = new Argus.Controller.Widget.HoldButton() {
+					icon_name = "user-trash-symbolic",
+					label = "Remove",
+					hexpand = true
+				};
+				remove.tooltip_text = "Press and hold to remove";
+				remove.confirmed.connect(() => {
+					try {
+						saved_row.remove(this.window.app.client_db);
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+						return;
+					}
+					this.window.app.client_db.backup_real();
+					var parent = server.parent as Adw.PreferencesGroup;
+					if (parent == null) {
+						return;
+					}
+					parent.remove(server);
 				});
-				server.add_row(connect);
+				var connect = new Gtk.Button() {
+					label = "Connect",
+					hexpand = true,
+					css_classes = { "suggested-action" }
+				};
+				connect.clicked.connect(() => {
+					new Dialog.Bootstrap(
+						this.window.app, server_name, this.window);
+				});
+				actions.append(remove);
+				actions.append(connect);
+				server.add_row(actions);
 				servers.add(server);
 			}
 			var demo_open = live_name == Argus.Controller.Demo.COMPANY;

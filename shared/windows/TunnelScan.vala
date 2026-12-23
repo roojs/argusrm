@@ -43,6 +43,10 @@ namespace Argus.Shared
 
 		public string tunnel_address { get; private set; default = ""; }
 
+		public Gee.HashSet<string> skip_hosts {
+			get; default = new Gee.HashSet<string>();
+		}
+
 		public signal void server_found(string host, uint16 port);
 
 		public bool has_tunnel()

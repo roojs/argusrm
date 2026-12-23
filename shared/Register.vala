@@ -240,7 +240,7 @@ namespace Argus.Shared
 		/**
 		 * Label text for UI (status or last error).
 		 */
-		public string detail { get; private set; default = ""; }
+		public string detail { get; set; default = ""; }
 
 		/**
 		 * True when {@link connect} is polling a typed host instead of browse.
@@ -310,6 +310,32 @@ namespace Argus.Shared
 			this.detail = "Looking for a management server…";
 			this.browse.start();
 			this.browse_source = GLib.Timeout.add(200, this.on_mdns_poll);
+		}
+
+		/**
+		 * True when ''host'' matches a saved server row for controller
+		 * add-connection ({@link is_controller} and {@link client_db}).
+		 *
+		 * @param host name or address from browse or tunnel scan
+		 */
+		public bool has_server(string host)
+		{
+			if (!this.is_controller || this.client_db == null || host == "") {
+				return false;
+			}
+			var known = new Gee.ArrayList<Argus.Shared.SQT.Server>();
+			var int_binds = new Gee.HashMap<string, int>();
+			var text_binds = new Gee.HashMap<string, string>();
+			text_binds.set("host", host);
+			text_binds.set("addr_start", host + ":%");
+			text_binds.set("addr_mid", "%\n" + host + ":%");
+			Argus.Shared.SQT.Server.query(this.client_db).selectWhere("""
+				WHERE deleted_dt = 0 AND (
+					name = $host OR last_host = $host OR hostname = $host
+					OR addresses LIKE $addr_start OR addresses LIKE $addr_mid)
+				LIMIT 1
+				""", int_binds, text_binds, known);
+			return known.size > 0;
 		}
 
 		public new void connect(string host, uint16 port)
@@ -413,15 +439,20 @@ namespace Argus.Shared
 				this.detail = "No server id";
 				return false;
 			}
-			if (this.browse.bulk && this.is_controller) {
+			this.server_id = hit.substring(0, nl);
+			this.hostport = hit.substring(nl + 1);
+			if (this.is_controller && this.browse.bulk) {
+				this.browse.stop();
+				this.browse.start();
+				return true;
+			}
+			if (this.has_server(this.host)) {
 				this.browse.stop();
 				this.browse.start();
 				return true;
 			}
 			this.browse.stop();
 			this.browse_source = 0;
-			this.server_id = hit.substring(0, nl);
-			this.hostport = hit.substring(nl + 1);
 			this.probe_by_address = false;
 			if (this.browse.bulk) {
 				return false;
@@ -499,8 +530,14 @@ namespace Argus.Shared
 				this.poll_source = 0;
 			}
 			this.poll_token++;
-			this.detail = "Management server found at " + this.host +
-				". Enter the six-digit PIN.";
+			if (this.has_server(this.host)) {
+				this.phase = Phase.BROWSING;
+				this.detail = "Looking for a management server…";
+				this.browse.start();
+				this.browse_source = GLib.Timeout.add(200, this.on_mdns_poll);
+				return;
+			}
+			this.detail = "Management server found at " + this.host + ". Enter the six-digit PIN.";
 			this.phase = Phase.AWAITING_PIN;
 		}
 

@@ -660,6 +660,13 @@ namespace Argus.Server
 			var data_dir = opt_data_dir != "" ?
 				opt_data_dir : Argus.SERVER_DATA_DIR;
 			var sock = GLib.Path.build_filename(data_dir, "argus.sock");
+			if (!GLib.FileUtils.test(sock, GLib.FileTest.EXISTS)) {
+				command_line.print("%s\n", Json.gobject_to_data(
+					new Argus.Shared.SQT.Server() {
+						error = "The management server is not running."
+					}, null));
+				return 1;
+			}
 			var loop = new GLib.MainLoop();
 			var exit_code = 1;
 			var rpc = new OLLMrpc.Client.SocketSession("", "", sock) {

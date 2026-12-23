@@ -255,6 +255,27 @@ if host_machine.system() == 'linux'
 		install: false,
 	)
 	test('registration-bootstrap', registration_bootstrap_test, timeout: 30)
+	registration_known_host_test = executable(
+		'argus-registration-known-host',
+		store_server_src,
+		files('registration-known-host.vala'),
+		dependencies: [
+			dependency('glib-2.0'),
+			dependency('gobject-2.0'),
+			dependency('gio-2.0'),
+			dependency('gee-0.8'),
+			dependency('json-glib-1.0'),
+			shared_cli_dep,
+			ocrpc_dep,
+		],
+		vala_args: ocrpc_vala_args + ocsqlite_vala_args + [
+			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'sqlite3',
+		],
+		c_args: ocsqlite_c_args,
+		build_by_default: false,
+		install: false,
+	)
+	test('registration-known-host', registration_known_host_test, timeout: 30)
 	list_probe_server = custom_target(
 		'list-probe-server-vala',
 		input: files('../controller/linux/Server.vala'),

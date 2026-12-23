@@ -265,7 +265,7 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 **Proposed fix**
 
 - Fences live in [`docs/bugs/done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md`](done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md).
-- Programs grid freeze: [`docs/bugs/2026-12-22-ISSUE-windows-programs-grid-freeze.md`](2026-12-22-ISSUE-windows-programs-grid-freeze.md).
+- Programs grid freeze: closed — `docs/bugs/done/2026-12-23-CLOSED-windows-programs-grid-freeze.md` (not reproducible on current build).
 - Keep the fleet-grid open as it is: double-click or long press, at every width.
 - [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) shows **Details** then **Machines** at every width. Open starts on **Details**.
 - Details lists the opened row fields. Machines keeps the current machine grid, search, Upgrade all, and Remove all.
@@ -439,4 +439,4 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 - ℹ️ 2026-12-22: the `buttons` and `paint` maps and the paint loop are gone. Each button gets its CSS class as soon as that toggle is added.
 - ℹ️ 2026-12-22: the toggle notify handler parses `active-name` directly. Programmatic unselect runs while `painting` is true, so that handler does not see a null name.
 - ℹ️ 2026-12-22: `CategoryBar.fill` is async and yields `ProgramClass.classify`. The toggle and Apply start it with `.begin()`.
-- ℹ️ 2026-12-22: Phase **10.1** layout closed in [`docs/bugs/done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md`](done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md). Freeze: [`docs/bugs/2026-12-22-ISSUE-windows-programs-grid-freeze.md`](2026-12-22-ISSUE-windows-programs-grid-freeze.md).
+- ℹ️ 2026-12-22: Phase **10.1** layout closed in [`docs/bugs/done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md`](done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md). Freeze: `docs/bugs/done/2026-12-23-CLOSED-windows-programs-grid-freeze.md`.

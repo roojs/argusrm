@@ -41,6 +41,7 @@ Requires: libocrpc
 Requires: libocsqlite
 Requires: libosinfo
 Requires: osinfo-db
+Requires: osinfo-db-tools
 Requires(pre): shadow-utils
 Recommends: avahi
 
@@ -103,6 +104,9 @@ getent passwd argusrm >/dev/null || \
 mkdir -p /var/lib/argusrm /var/log/argusrm
 chmod 0700 /var/lib/argusrm
 chown -R argusrm:argusrm /var/lib/argusrm /var/log/argusrm
+if command -v osinfo-db-import >/dev/null 2>&1; then
+  osinfo-db-import --local --latest -v || :
+fi
 %systemd_post argusrm-server.service
 if [ "$1" -eq 1 ]; then
   systemctl enable --now argusrm-server.service >/dev/null 2>&1 || :

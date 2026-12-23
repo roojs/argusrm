@@ -1,6 +1,6 @@
 # The OS colour dot stays blank on an older server
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -20,20 +20,13 @@ None.
 
 ### Current behavior
 
-- Desktop controller connected to the Texan company.
-- Machines OS colour dot is blank on Debian hosts.
+- **2026-12-23:** User confirmed the OS colour dot is correct on the current build against Texan (~0.1.156).
 
 ### Codebase observed behavior
 
 - [`controller/tab/column_renderer/Status.vala`](../../controller/tab/column_renderer/Status.vala) hides `.status-dot` unless the flag is `0`, `1`, or `2`. Default `os_status` is `-1`.
 - [`shared/OSQuery/OsVersion.vala`](../../shared/OSQuery/OsVersion.vala) `OsVersion.list` does not send `os_status`. Servers older than 0.1.157 use that call for General.
 - [`shared/OsReleases.vala`](../../shared/OsReleases.vala) `OsReleases.list` returns the matching release, including `eol` and `released`.
-
-### Debugging
-
-#### Current debug output
-
-None yet.
 
 ### Proposed fix
 
@@ -46,7 +39,8 @@ None yet.
 
 ### LLM
 
+- ✅ User verified 2026-12-23 on Texan server against Debian hosts.
 - ℹ️ Orange on the list fallback uses the newest matched release on that platform in the current list. `OsReleases.list` does not return the platform catalog, so a fleet that is all on the same older release stays green unless that release is past EOL.
 - ℹ️ If `OsReleases.list` also finds no row, the dot stays hidden. That is the same unmatched join `SystemInfo.list` uses.
-- ℹ️ 0.1.156 already sends `os_status` on `SystemInfo.list`. `MachineGeneral.detail` starts at 0.1.157, so a 0.1.156 General tab still uses `OsVersion.list`, which has no `os_status`. The 0.1.152 helper is the older `parent_id` fallback and does not run against 0.1.156.
 - ℹ️ Remove both delete-me helpers when no deployed server is older than 0.1.157.
+- ℹ️ Debian OS status circle when catalog does not match host release: `2026-12-23-ISSUE-machines-os-status-circle-debian.md`.

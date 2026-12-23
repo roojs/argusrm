@@ -83,6 +83,12 @@ namespace Argus.Shared
 		private int round_num = 0;
 		private bool running = false;
 		private uint16 registration_port = (uint16) Argus.REGISTER_PORT;
+		/**
+		 * Hosts already saved; registration dialog adds before {@link start}.
+		 */
+		public Gee.HashSet<string> skip_hosts {
+			get; default = new Gee.HashSet<string>();
+		}
 
 		/**
 		 * Registration port answered on ''host''.
@@ -163,6 +169,7 @@ namespace Argus.Shared
 				GLib.Source.remove(this.timeout_id);
 				this.timeout_id = 0;
 			}
+			this.skip_hosts.clear();
 			if (this.step != Step.IDLE) {
 				this.step = Step.IDLE;
 			}
@@ -189,7 +196,7 @@ namespace Argus.Shared
 					return false;
 				}
 				var host = prefix + last.to_string();
-				if (host == this.tunnel_address) {
+				if (host == this.tunnel_address || this.skip_hosts.contains(host)) {
 					continue;
 				}
 				this.connect(host, port, scan_num, round_num);

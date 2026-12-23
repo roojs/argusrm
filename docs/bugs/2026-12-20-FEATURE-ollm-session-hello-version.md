@@ -1,6 +1,6 @@
-# Use OLLMchat session hello for RPC version gates
+# Use OLLMchat session hello for RPC version gates — pending OLLMchat release
 
-**Status:** ⏳
+**Status:** ⏳ Held until **OLLMchat v1.4.28** is tagged (Session.hello); Argus Phase 2 stays out of the current release.
 
 ### User decisions required
 
@@ -25,8 +25,9 @@
 
 - What you said
   - Spin this migration out as its own bug report and phase.
+  - Hold Argus work until **OLLMchat** ships a release that includes `Session.hello` (changelog **1.4.28**; latest tag today **v1.4.27**).
 - Observable outcome
-  - No code change in this turn — report only.
+  - No Argus code change; controller still uses `greeted` and the second management hello.
 
 ### Codebase observed behavior
 
@@ -76,9 +77,9 @@ None.
 
 Separate from Android layout phases. Apply after OLLMchat’s `Session.hello` is in the revision Argus links against.
 
-### Phase 1 — OLLMchat dependency
+### Phase 1 — OLLMchat dependency ⏳ (release gate)
 
-- Land the `hello` property and `finish_hello` assignment in OLLMchat (already staged there).
+- Land the `hello` property and `finish_hello` assignment in OLLMchat (on main; **v1.4.28** tag not cut yet).
 - Bump Argus’s OLLMchat checkout / package path so controller builds see `OLLMrpc.Client.Session.hello`.
 - Extend or run existing RPC client tests that assert `rpc.hello.version` after connect (`OLLMchat/tests/rpc/values-test.vala` already expects this).
 
@@ -125,5 +126,7 @@ No RPC wire change for Phase 2. Phase 3 is refactor-only unless the library chan
 
 - ℹ️ User asked for a **separate phase** from the Android review easy-wins report — monitoring factual wire work can keep using server `heard` until Phase 3.
 - ℹ️ The closed session-connection-check report required `greeted` on `Argus.Controller.Session` while the library dropped the daemon; Phase 2 supersedes that with `OLLMrpc.Client.Session.hello`.
-- ℹ️ OLLMchat change observed on disk at `../OLLMchat` (staged, not necessarily committed); Argus workspace rule **E** applies to editing OLLMchat unless the user allows it in chat.
+- ℹ️ OLLMchat change is on main (`9acb2fcd` onward); Argus CI still resolves **`v1.4.27`** until **v1.4.28** is published.
+- ℹ️ User holds Argus Phase 2 for the current release — title/status flag **pending OLLMchat release**.
+- ℹ️ Argus workspace rule **E** applies to editing OLLMchat unless the user allows it in chat.
 - 🚫 Do not link sibling bug files from this report (`.cursor/rules/bug-logs-no-cross-links.mdc`).
