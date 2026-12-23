@@ -189,7 +189,7 @@ namespace Argus.Controller.Dialog
 					var daemon = new OLLMrpc.Daemon();
 					var live = this.app.rpc as Argus.Controller.Session;
 					if (live != null) {
-						daemon = live.greeted;
+						daemon = live.hello;
 					}
 					if (daemon.compare("0.1.154", 3) < 0) {
 						this.toasts.add_toast(new Adw.Toast(
@@ -358,7 +358,7 @@ namespace Argus.Controller.Dialog
 				var daemon = new OLLMrpc.Daemon();
 				var live = this.app.rpc as Argus.Controller.Session;
 				if (live != null) {
-					daemon = live.greeted;
+					daemon = live.hello;
 				}
 				if (daemon.compare("0.1.154", 3) < 0) {
 					this.toasts.add_toast(new Adw.Toast(

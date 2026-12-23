@@ -356,15 +356,19 @@ namespace Argus.Controller.Dialog
 		 */
 		private void connect_give_up()
 		{
+			var body = "None of the saved management servers answered.";
+			if (this.attempting != null &&
+				(this.prefer != "" || this.servers.size == 1)) {
+				body = this.attempting.title + " did not answer on port " +
+					this.attempting.port.to_string() + ".";
+			}
 			if (this.attempting != null) {
-				this.page("Could not connect",
-					"None of the saved management servers answered.",
+				this.page("Could not connect", body,
 					{ "Demo Mode", "Remove saved company", "Retry", "Add new Management server" },
 					{ "demo", "local", "retry", "remote" });
 				return;
 			}
-			this.page("Could not connect",
-				"None of the saved management servers answered.",
+			this.page("Could not connect", body,
 				{ "Demo Mode", "Retry", "Add new Management server" },
 				{ "demo", "retry", "remote" });
 		}
@@ -530,7 +534,6 @@ namespace Argus.Controller.Dialog
 						this.deregister_local();
 						return;
 					case "recover":
-						this.generation++;
 						this.exe_root("--local-reregister", "",
 							"Re-registering", "");
 						return;
@@ -569,7 +572,7 @@ namespace Argus.Controller.Dialog
 		 */
 		private void exe_root(string option, string value, string waiting, string prior_error)
 		{
-			this.generation++;
+			this.cancel_probe();
 #if LINUX
 			var failed = "Could not register";
 			if (option == "--deregister") {
@@ -708,7 +711,7 @@ namespace Argus.Controller.Dialog
 				var row = new Argus.Controller.SQT.Server() {
 					name = data.name
 				};
-				this.finish_registration(reg, row);
+				this.finish_registration(reg, row, true);
 			});
 #else
 			this.page("Could not request administrator access",
@@ -721,10 +724,12 @@ namespace Argus.Controller.Dialog
 		 *
 		 * @param reg enroll outcome with {@link Argus.Shared.Register.server_row}
 		 * @param row controller row to persist (often name only before {@link Argus.Shared.Register.save})
+		 * @param enroll_local true after pkexec ''--give-me-a-certificate''
 		 */
 		private void finish_registration(
 			Argus.Shared.Register reg,
-			Argus.Controller.SQT.Server row)
+			Argus.Controller.SQT.Server row,
+			bool enroll_local = false)
 		{
 #if LINUX || WINDOWS
 			var ca_pem = "";
@@ -789,8 +794,7 @@ namespace Argus.Controller.Dialog
 			}
 			this.page("Server registered", row.name, {}, {});
 			this.prefer = row.name;
-#if LINUX
-			if (row.name == GLib.Environment.get_host_name()) {
+			if (enroll_local) {
 				this.answered.set(row.name, "127.0.0.1");
 				GLib.Idle.add(() => {
 					if (this.running && !this.opened) {
@@ -800,7 +804,6 @@ namespace Argus.Controller.Dialog
 				});
 				return;
 			}
-#endif
 			GLib.Timeout.add_seconds(2, () => {
 				if (!this.running || this.opened) {
 					return false;
@@ -859,6 +862,10 @@ namespace Argus.Controller.Dialog
 					return;
 				}
 				if (this.follow != null) {
+					var back = this.follow as Argus.Controller.Window;
+					if (back != null) {
+						back.settings_page.drop_company(remove_row.name);
+					}
 					this.request_close();
 					return;
 				}
@@ -1012,7 +1019,7 @@ namespace Argus.Controller.Dialog
 				call_timeout_seconds = 5,
 				force_localhost_tls = true,
 				allow_resume = true,
-				allow_reconnect = false
+				allow_reconnect = true
 			};
 			rpc.debug = false;
 			rpc.configure_tls.connect((tls) => {
@@ -1081,7 +1088,7 @@ namespace Argus.Controller.Dialog
 				app.running_window = true;
 				app.window = window;
 				window.present();
-				this.close();
+				this.request_close();
 				if (replace) {
 					previous.close();
 				}

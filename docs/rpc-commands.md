@@ -38,7 +38,7 @@ The firewall server reads the management port from `/etc/argusrm/socket` and the
 - `Firewall.apply_registration` arguments `as`: address strings. Reply `retval` `b`. Registered as `S` so the handler receives the array length.
 - `Firewall.enable_registration` arguments: none. Reply `retval` `b`.
 - `Firewall.disable_registration` arguments: none. Reply `retval` `b`.
-- `RPC-Daemon.hello` arguments `iss`: protocol, client name, version. Reply `retval` `s` is `Argus.VERSION`. This is the socket handshake only.
+- `RPC-Daemon.hello` arguments `iss`: protocol, client name, version. Reply `retval` `o` is `OLLMrpc.Daemon` with `version` `Argus.VERSION`. This is the socket handshake only.
 
 There is no management disable call. An address that is not an IP string is `invalid address`. Any other uid is `firewall socket owner only`.
 

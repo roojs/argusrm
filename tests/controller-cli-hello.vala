@@ -22,9 +22,12 @@
  * The peer answers ''RPC-Daemon.hello'' the way
  * {@link Argus.Server.Daemon.hello} does: an object for a controller
  * at 0.1.148 or newer, a version string for an agent or an older
- * controller. The client uses the same call as
+ * controller. The current controller uses the same call as
  * ''argusrm-controller-cli'': ''live_handles'' and client name
- * ''argus-controller''. No root and no running server.
+ * ''argus-controller''. After that connect, ''rpc.hello.version''
+ * is the server version. An agent or an older controller still
+ * reads the string reply with a raw hello, the same way the
+ * agent does. No root and no running server.
  *
  * Run: ''meson test -C build controller-cli-hello --print-errorlogs''
  */
@@ -89,6 +92,10 @@ async bool connect_as(string socket_path, string client_name, string version) th
 		rpc.disconnect();
 		throw new GLib.IOError.FAILED(client_name + " " + version + ": " + reason);
 	}
+	if (rpc.hello.version != Argus.VERSION) {
+		rpc.disconnect();
+		throw new GLib.IOError.FAILED(client_name + " hello version " + rpc.hello.version);
+	}
 	rpc.disconnect();
 	return true;
 }
@@ -116,9 +123,81 @@ async int run()
 	try {
 		yield connect_as(sock, "argus-controller", Argus.VERSION);
 		GLib.print("ok controller hello\n");
-		yield connect_as(sock, "argus-agent", Argus.VERSION);
+		var agent_error = "";
+		var agent_done = false;
+		new GLib.Thread<int>("agent-hello", () => {
+			try {
+				var agent_client = new GLib.SocketClient();
+				var agent_conn = agent_client.connect(new GLib.UnixSocketAddress(sock));
+				var agent_bin = new OLLMrpc.Bin.Stream(
+					new GLib.DataInputStream(agent_conn.get_input_stream()),
+					new GLib.DataOutputStream(agent_conn.get_output_stream()),
+					false);
+				var agent_hello = new OLLMrpc.Request() {
+					id = 1,
+					method = "RPC-Daemon.hello",
+					args = OLLMrpc.args("iss", 1, "argus-agent", Argus.VERSION)
+				};
+				agent_bin.write(agent_hello);
+				agent_bin.out_stream.flush();
+				var agent_reply = (OLLMrpc.Response) agent_bin.parse();
+				if (agent_reply.error != null) {
+					agent_error = "argus-agent " + Argus.VERSION + ": " + agent_reply.error.message;
+				}
+				if (agent_error == "" && (!agent_reply.retval.holds(typeof(string)) ||
+					agent_reply.retval.get_string() != Argus.VERSION)) {
+					agent_error = "argus-agent hello was not the server version string";
+				}
+			} catch (GLib.Error e) {
+				agent_error = "argus-agent hello: " + e.message;
+			}
+			agent_done = true;
+			return 0;
+		});
+		while (!agent_done) {
+			GLib.MainContext.default().iteration(true);
+		}
+		if (agent_error != "") {
+			throw new GLib.IOError.FAILED(agent_error);
+		}
 		GLib.print("ok agent hello\n");
-		yield connect_as(sock, "argus-controller", "0.1.147");
+		var older_error = "";
+		var older_done = false;
+		new GLib.Thread<int>("older-hello", () => {
+			try {
+				var older_client = new GLib.SocketClient();
+				var older_conn = older_client.connect(new GLib.UnixSocketAddress(sock));
+				var older_bin = new OLLMrpc.Bin.Stream(
+					new GLib.DataInputStream(older_conn.get_input_stream()),
+					new GLib.DataOutputStream(older_conn.get_output_stream()),
+					false);
+				var older_hello = new OLLMrpc.Request() {
+					id = 1,
+					method = "RPC-Daemon.hello",
+					args = OLLMrpc.args("iss", 1, "argus-controller", "0.1.147")
+				};
+				older_bin.write(older_hello);
+				older_bin.out_stream.flush();
+				var older_reply = (OLLMrpc.Response) older_bin.parse();
+				if (older_reply.error != null) {
+					older_error = "argus-controller 0.1.147: " + older_reply.error.message;
+				}
+				if (older_error == "" && (!older_reply.retval.holds(typeof(string)) ||
+					older_reply.retval.get_string() != Argus.VERSION)) {
+					older_error = "older controller hello was not the server version string";
+				}
+			} catch (GLib.Error e) {
+				older_error = "older controller hello: " + e.message;
+			}
+			older_done = true;
+			return 0;
+		});
+		while (!older_done) {
+			GLib.MainContext.default().iteration(true);
+		}
+		if (older_error != "") {
+			throw new GLib.IOError.FAILED(older_error);
+		}
 		GLib.print("ok older controller hello\n");
 	} catch (GLib.Error e) {
 		GLib.printerr("fail %s\n", e.message);

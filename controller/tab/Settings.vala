@@ -38,6 +38,7 @@ namespace Argus.Controller.Tab
 		 * Controller window this page belongs to.
 		 */
 		public Argus.Controller.Window window;
+		private Adw.PreferencesGroup companies;
 
 		/**
 		 * Build the Companies group for one open window.
@@ -49,9 +50,10 @@ namespace Argus.Controller.Tab
 			this.window = window;
 			this.hexpand = true;
 			this.vexpand = true;
-			var servers = new Adw.PreferencesGroup() {
+			this.companies = new Adw.PreferencesGroup() {
 				title = "Companies"
 			};
+			var servers = this.companies;
 			var saved = new Gee.ArrayList<Argus.Controller.SQT.Server>();
 			var broken = false;
 			try {
@@ -73,7 +75,8 @@ namespace Argus.Controller.Tab
 				var open = server_name != "" && server_name == live_name;
 				var server = new Adw.ExpanderRow() {
 					title = row.title,
-					subtitle_lines = 1
+					subtitle_lines = 1,
+					name = server_name
 				};
 				if (row.addresses_subtitle != "") {
 					server.subtitle = row.addresses_subtitle;
@@ -234,6 +237,27 @@ namespace Argus.Controller.Tab
 			});
 			servers.add(add);
 			this.add(servers);
+		}
+
+		/**
+		 * Drop one saved company row after SQLite and libsecret removal.
+		 *
+		 * @param server_name {@link Argus.Shared.SQT.Server.name} for the row
+		 */
+		public void drop_company(string server_name)
+		{
+			if (server_name == "" || this.companies == null) {
+				return;
+			}
+			var child = this.companies.get_first_child();
+			while (child != null) {
+				var next = child.get_next_sibling();
+				if (child.name == server_name) {
+					this.companies.remove(child);
+					return;
+				}
+				child = next;
+			}
 		}
 	}
 }

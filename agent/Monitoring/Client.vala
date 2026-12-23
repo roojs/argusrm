@@ -99,6 +99,12 @@ namespace Argus.Agent.Monitoring
 		private bool is_probe = false;
 
 		/**
+		 * Forget the saved address and TLS mode so {@link probe}
+		 * scans the local interfaces again.
+		 */
+		internal bool rescan = false;
+
+		/**
 		 * Find a local address and TLS mode the daemon accepts.
 		 *
 		 * Builds a new {@link Client} for 127.0.0.1 and each address
@@ -107,8 +113,8 @@ namespace Argus.Agent.Monitoring
 		 * ''_NRPE_CHECK'' in {@link discovered} and sets
 		 * {@link test_status} to {@link ProbeStatus.FOUND}. When none
 		 * answers, sets {@link ProbeStatus.NOT_FOUND} so later calls
-		 * do not probe again. A failure on one candidate, including a
-		 * timeout, tries the next.
+		 * do not probe again unless {@link rescan} is set. A failure
+		 * on one candidate, including a timeout, tries the next.
 		 *
 		 * @throws GLib.Error when no address accepts the probe
 		 */
@@ -205,6 +211,9 @@ namespace Argus.Agent.Monitoring
 			var timeout_sec = this.timeout_sec;
 			if (timeout_sec == 0) {
 				throw new GLib.IOError.INVALID_ARGUMENT("NRPE check timeout must be greater than zero");
+			}
+			if (this.rescan) {
+				Client.test_status = ProbeStatus.UNTESTED;
 			}
 			if (!this.is_probe) {
 				yield this.probe();

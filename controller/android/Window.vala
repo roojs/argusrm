@@ -109,6 +109,7 @@ namespace Argus.Controller
 		 */
 		public Tab.Assets assets_page;
 		public Tab.Register.Agent register_page;
+		public Tab.Settings settings_page;
 		/**
 		 * Office LAN mDNS relay when this controller opens registration.
 		 */
@@ -404,7 +405,8 @@ namespace Argus.Controller
 			this.register_page = new Tab.Register.Agent(this);
 			this.dashboard.watch_bulk(this.register_page);
 			pages.add_named(this.register_page, "registration");
-			pages.add_named(new Tab.Settings(this), "settings");
+			this.settings_page = new Tab.Settings(this);
+			pages.add_named(this.settings_page, "settings");
 			this.register_page.pending_opened.connect(() => {
 				this.tabs.select_registration();
 				this.register_page.focus_pending();

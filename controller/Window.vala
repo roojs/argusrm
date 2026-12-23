@@ -105,6 +105,10 @@ namespace Argus.Controller
 		public Tab.Assets assets_page;
 		public Tab.Register.Agent register_page;
 		/**
+		 * Settings page listing saved companies.
+		 */
+		public Tab.Settings settings_page;
+		/**
 		 * Office LAN mDNS relay when this controller opens registration.
 		 */
 		public Argus.Shared.RegistrationBroadcast registration_relay {
@@ -342,7 +346,8 @@ namespace Argus.Controller
 			this.register_page = new Tab.Register.Agent(this);
 			this.dashboard.watch_bulk(this.register_page);
 			pages.add_named(this.register_page, "registration");
-			pages.add_named(new Tab.Settings(this), "settings");
+			this.settings_page = new Tab.Settings(this);
+			pages.add_named(this.settings_page, "settings");
 			this.register_page.pending_opened.connect(() => {
 				this.tabs.select_registration();
 				this.register_page.focus_pending();
@@ -505,8 +510,13 @@ namespace Argus.Controller
 					}
 					this.tabs.sensitive = false;
 					this.wait.visible = true;
-					this.wait_label.label = "Reconnecting, attempt " +
-						this.session.try_n.to_string() + " of 3";
+					if (this.session.link == Argus.Controller.Session.Link.WAITING) {
+						this.wait_label.label = "Waiting before reconnect, attempt " +
+							this.session.try_n.to_string() + " of 3";
+					} else {
+						this.wait_label.label = "Reconnecting, attempt " +
+							this.session.try_n.to_string() + " of 3";
+					}
 					if (this.was_connected) {
 						this.registration_relay.stop();
 					}
@@ -525,7 +535,7 @@ namespace Argus.Controller
 
 				case Argus.Controller.Session.Link.DOWN:
 					this.wait.visible = false;
-					this.tabs.sensitive = false;
+					this.tabs.sensitive = true;
 					this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
 					if (!this.told_wait && !this.was_connected) {
 						foreach (var agent_id in this.rdp.screens.keys) {

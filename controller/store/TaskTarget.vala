@@ -186,7 +186,7 @@ namespace Argus.Controller.Store
 				}
 				var listed = (Gee.ArrayList<Argus.Shared.SQT.TaskTarget>) response.retval.get_object();
 				var live = this.app.rpc as Argus.Controller.Session;
-				var speaks = live != null && live.greeted.compare("0.1.158", 3) >= 0;
+				var speaks = live != null && live.hello.compare("0.1.158", 3) >= 0;
 				foreach (var row in listed) {
 					if (!speaks || (row.agent_id_connected && !row.agent_id_connection_status.is_connected())) {
 						row.agent_id_connection_status = Argus.Shared.ConnectionStatus.from_bool(row.agent_id_connected, false);
@@ -327,7 +327,7 @@ namespace Argus.Controller.Store
 			task.peer = new OLLMrpc.Daemon();
 			var live = this.app.rpc as Argus.Controller.Session;
 			if (live != null) {
-				task.peer = live.greeted;
+				task.peer = live.hello;
 			}
 			var request = new OLLMrpc.Request();
 			request.method = "Task.submit";

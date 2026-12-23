@@ -219,7 +219,7 @@ namespace Argus.Controller.Store
 				listed = (Gee.ArrayList<Argus.Shared.OSQuery.SystemInfo>) response.retval.get_object();
 			}
 			var live = this.app.rpc as Argus.Controller.Session;
-			if (live != null && live.greeted.compare("0.1.157", 3) < 0) {
+			if (live != null && live.hello.compare("0.1.157", 3) < 0) {
 				if (!yield this.delete_me_when_no_server_older_than_0_1_157(listed, epoch)) {
 					return;
 				}
@@ -227,7 +227,7 @@ namespace Argus.Controller.Store
 					return;
 				}
 			}
-			if (live != null && live.greeted.compare("0.1.152", 3) < 0) {
+			if (live != null && live.hello.compare("0.1.152", 3) < 0) {
 				this.delete_me_when_no_server_older_than_0_1_152.begin(
 					listed, epoch);
 				return;

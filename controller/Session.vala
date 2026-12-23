@@ -26,8 +26,8 @@ namespace Argus.Controller
 	 * link kept up. {@link attempt} dials up to three times.
 	 * A failed dial waits {@link pause} seconds, then dials
 	 * again. {@link link} is the reconnect state the window
-	 * paints. {@link greeted} is the hello daemon from the
-	 * last {@link connect}.
+	 * paints. {@link OLLMrpc.Client.Session.hello} is the hello
+	 * daemon from the last {@link connect}.
 	 *
 	 * == Example ==
 	 *
@@ -83,13 +83,6 @@ namespace Argus.Controller
 		 * increments it. One run stops after three failed dials.
 		 */
 		public int try_n { get; private set; default = 0; }
-		/**
-		 * Daemon from the hello that followed the last
-		 * successful {@link connect}.
-		 *
-		 * Empty until that hello returns a daemon.
-		 */
-		public OLLMrpc.Daemon greeted { get; set; default = new OLLMrpc.Daemon(); }
 		private uint pause_id = 0;
 
 		/**
@@ -156,52 +149,12 @@ namespace Argus.Controller
 		}
 
 		/**
-		 * Open the link and store the hello daemon.
-		 *
-		 * The library hello does not hand the daemon back.
-		 * This asks again and keeps it on {@link greeted}.
-		 * Bootstrap and both windows drop their own copies
-		 * of that second ask.
-		 *
-		 * @param hello_request the first hello
-		 * @param boot ignored on this TCP session
-		 * @return true when the library hello succeeded
-		 */
-		public override async bool connect(
-			OLLMrpc.Request hello_request,
-			OLLMrpc.ClientBoot? boot = null
-		) {
-			var opened = yield base.connect(hello_request, boot);
-			if (!opened) {
-				return false;
-			}
-			OLLMrpc.Response response;
-			try {
-				response = yield this.call(new OLLMrpc.Request() {
-					method = "RPC-Daemon.hello",
-					args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
-				});
-			} catch (GLib.Error e) {
-				GLib.warning("%s", e.message);
-				return true;
-			}
-			if (response.error != null) {
-				return true;
-			}
-			if (!response.retval.holds(typeof(OLLMrpc.Daemon))) {
-				return true;
-			}
-			this.greeted = (OLLMrpc.Daemon) response.retval.get_object();
-			return true;
-		}
-
-		/**
 		 * Dial the management server again.
 		 *
 		 * The first drop, the Reconnect button, and the Android
 		 * title press all call this. A dial already in flight
 		 * stays in flight. A wait already scheduled is cancelled.
-		 * {@link connect} stores {@link greeted}.
+		 * {@link connect} stores {@link OLLMrpc.Client.Session.hello}.
 		 */
 		public async void attempt()
 		{

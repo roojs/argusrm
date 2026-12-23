@@ -53,7 +53,7 @@ With `join` true, each row gains `name`, the joined `os_version.name`. `operatin
 
 #### `Agent.list` / `Task.all_targets` `connection_status` — 0.1.158
 
-List rows gain optional `connection_status` and `agent_id_connection_status` (`Argus.Shared.ConnectionStatus` on the wire as `int`). A server older than 0.1.158 omits those properties. A controller at 0.1.158 or newer uses `Session.greeted.compare("0.1.158", 3)` and `ConnectionStatus.from_bool(connected, false)` when the server hello is older than 0.1.158, so the default decoded enum is not trusted. `connected` / `agent_id_connected` stay on the wire for older controllers. `event.agent` gains action `flapping`. Agents do not call these lists.
+List rows gain optional `connection_status` and `agent_id_connection_status` (`Argus.Shared.ConnectionStatus` on the wire as `int`). A server older than 0.1.158 omits those properties. A controller at 0.1.158 or newer uses `Session.hello.compare("0.1.158", 3)` and `ConnectionStatus.from_bool(connected, false)` when the server hello is older than 0.1.158, so the default decoded enum is not trusted. `connected` / `agent_id_connected` stay on the wire for older controllers. `event.agent` gains action `flapping`. Agents do not call these lists.
 
 #### `MachineGeneral.detail` — 0.1.157
 

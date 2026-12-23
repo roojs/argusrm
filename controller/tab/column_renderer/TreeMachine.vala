@@ -116,7 +116,7 @@ namespace Argus.Controller.Tab.ColumnRenderer
 				return;
 			}
 			var live = app.rpc as Argus.Controller.Session;
-			if (live == null || live.greeted.compare("0.1.152", 3) >= 0) {
+			if (live == null || live.hello.compare("0.1.152", 3) >= 0) {
 				return;
 			}
 			if (kind_text == "" && machine.parent_id != 0) {

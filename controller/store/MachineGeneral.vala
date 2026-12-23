@@ -151,7 +151,7 @@ namespace Argus.Controller.Store
 			this.built = new Gee.ArrayList<KeyValue>();
 			this.delete_me_after_0_1_157 = new Argus.Shared.OSQuery.SystemInfo();
 			var live = this.app.rpc as Argus.Controller.Session;
-			if (live != null && live.greeted.compare(DETAIL_SINCE, 3) >= 0) {
+			if (live != null && live.hello.compare(DETAIL_SINCE, 3) >= 0) {
 				if (!yield this.load_detail(agent_id)) {
 					return;
 				}

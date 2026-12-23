@@ -289,7 +289,9 @@ namespace Argus.Server.Net
 			}
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok",
-				retval = OLLMrpc.val("s", Argus.VERSION)
+				retval = OLLMrpc.val("o", new OLLMrpc.Daemon() {
+					version = Argus.VERSION
+				})
 			});
 		}
 

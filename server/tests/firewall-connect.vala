@@ -81,9 +81,12 @@ namespace Argus.Server
 				return;
 			}
 			hello_seen = true;
+			var mine = new OLLMrpc.Daemon() {
+				version = "1.0.0"
+			};
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok",
-				retval = OLLMrpc.val("s", "1.0.0")
+				retval = OLLMrpc.val("o", mine)
 			});
 		}
 

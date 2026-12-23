@@ -150,6 +150,9 @@ namespace Argus.Agent.Monitoring
 		/**
 		 * Queue one enabled check ahead of its scheduled time.
 		 *
+		 * The run that takes this request scans the local NRPE
+		 * addresses again.
+		 *
 		 * @param id check ID for this machine from the server
 		 */
 		internal void check(int id)
@@ -222,6 +225,7 @@ namespace Argus.Agent.Monitoring
 			// avoid async vala ctor bug
 			var client = new Client();
 			client.timeout_sec = (uint) service.timeout_sec;
+			client.rescan = requested;
 			var status = Argus.Shared.Monitoring.CheckStatus.UNKNOWN;
 			var failure = "";
 			var started_at = GLib.get_monotonic_time();

@@ -100,6 +100,17 @@ namespace Argus.Controller.Store
 		{
 			Object();
 			this.app = app;
+			var live = app.rpc as Argus.Controller.Session;
+			if (live == null) {
+				return;
+			}
+			live.notify["link"].connect(() => {
+				if (live.link == Argus.Controller.Session.Link.UP || !this.busy) {
+					return;
+				}
+				this.epoch++;
+				this.finish_load();
+			});
 		}
 
 		/**
@@ -194,7 +205,7 @@ namespace Argus.Controller.Store
 					listed = new Gee.ArrayList<Argus.Shared.Agent>();
 				}
 				var live = this.app.rpc as Argus.Controller.Session;
-				var speaks = live != null && live.greeted.compare("0.1.158", 3) >= 0;
+				var speaks = live != null && live.hello.compare("0.1.158", 3) >= 0;
 				foreach (var row in listed) {
 					if (!speaks || (row.connected && !row.connection_status.is_connected())) {
 						row.connection_status = Argus.Shared.ConnectionStatus.from_bool(row.connected, false);

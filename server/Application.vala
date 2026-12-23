@@ -327,6 +327,7 @@ namespace Argus.Server
 				ready_fd = pipe_fds[1]
 			};
 			OLLMrpc.rpc_register();
+			OLLMrpc.Daemon.rpc_register();
 			Net.FirewallServer.rpc_register();
 			OLLMrpc.Request.register("Firewall", firewall);
 			OLLMrpc.Request.register("RPC-Daemon", firewall);
@@ -426,6 +427,7 @@ namespace Argus.Server
 		public override int command_line(GLib.ApplicationCommandLine command_line)
 		{
 			OLLMrpc.rpc_register();
+			OLLMrpc.Daemon.rpc_register();
 			Argus.Shared.SQT.Server.rpc_register();
 			opt_debug = false;
 			opt_debug_critical = false;

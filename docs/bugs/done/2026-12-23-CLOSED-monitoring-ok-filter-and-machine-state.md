@@ -1,10 +1,10 @@
 # Monitoring cannot show OK results, filter by machine, or check state on Edit Monitor Assets
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
-- 💩 Verify Active Issues dots, machine pickers, Refresh, dashboard tiles, and Edit Monitor Assets state icons.
+None.
 
 ### User reported
 
@@ -1559,3 +1559,4 @@ Under **Changed**, after the Monitoring machine labels bullet.
 - ℹ️ `shared/SQV/MonitorAsset.vala`
 - ℹ️ `docs/rpc-commands.md`
 - ℹ️ `docs/rpc-upgrades.md`
+- ✅ User confirmed the whole report done.
