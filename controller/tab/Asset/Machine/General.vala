@@ -60,9 +60,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 				this.on_items_changed();
 			});
 			this.store.failed.connect((heading, message) => {
-				var notice = new Argus.Shared.Notice(heading, message);
-				notice.add_response("ok", "OK");
-				notice.present(this);
+				this.toasts.add_toast(new Adw.Toast(heading + ": " + message));
 			});
 			var spinner = new Adw.Spinner() {
 				halign = Gtk.Align.CENTER,

@@ -30,9 +30,17 @@ namespace Argus.Controller.Filters
 		public string search { get; set; default = ""; }
 
 		/**
-		 * Name of the selected severity filter.
+		 * Pressed severity bits. ''1 << current_state''. Zero keeps every loaded state.
 		 */
-		public string status { get; set; default = "all"; }
+		public int states { get; set; default =
+			(1 << (int) Argus.Shared.Monitoring.CheckStatus.WARNING) |
+			(1 << (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL) |
+			(1 << (int) Argus.Shared.Monitoring.CheckStatus.UNKNOWN); }
+
+		/**
+		 * Machine to keep. Zero keeps every machine.
+		 */
+		public int agent_id { get; set; default = 0; }
 
 		construct
 		{
@@ -50,18 +58,12 @@ namespace Argus.Controller.Filters
 		public override bool match(GLib.Object? item)
 		{
 			var row = (Argus.Shared.SQT.MonitorState) item;
-			switch (this.status) {
-				case "warning":
-					if (row.current_state != (int) Argus.Shared.Monitoring.CheckStatus.WARNING) {
-						return false;
-					}
-					break;
-
-				case "critical":
-					if (row.current_state != (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL) {
-						return false;
-					}
-					break;
+			if (this.agent_id > 0 && row.agent_id != this.agent_id) {
+				return false;
+			}
+			if (this.states != 0 && (row.current_state < 0 ||
+				(this.states & (1 << row.current_state)) == 0)) {
+				return false;
 			}
 			var needle = this.search.strip().casefold();
 			return needle == "" || row.view_machine.casefold().contains(needle) ||

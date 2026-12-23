@@ -361,6 +361,8 @@ namespace Argus.Controller.Tab
 		 *  * Hiding the last visible column does nothing.
 		 *  * An ''edit'' column enables row activation by double click,
 		 *    keyboard, or touch and hold.
+		 *  * The popover custom id is {@link table}, the column name,
+		 *    and the column index. Two columns may share a database name.
 		 *
 		 * @return the group whose actions show and hide columns
 		 */
@@ -379,6 +381,7 @@ namespace Argus.Controller.Tab
 			this.column_actions = new GLib.SimpleActionGroup();
 			var first = true;
 			var editable = false;
+			var menu_index = 0;
 			this.insert_action_group(this.table, this.column_actions);
 			foreach (var col in this.columns) {
 				if (col.format == "edit") {
@@ -437,8 +440,9 @@ namespace Argus.Controller.Tab
 					column.visible = value.get_boolean();
 				});
 				this.column_actions.add_action(action);
+				var menu_id = this.table + "-" + col.name + "-" + menu_index.to_string();
 				var item = new GLib.MenuItem(null, null);
-				item.set_attribute("custom", "s", col.name);
+				item.set_attribute("custom", "s", menu_id);
 				menu.append_item(item);
 				var row = new Gtk.CheckButton.with_label(col.title) {
 					active = col.visible,
@@ -461,7 +465,8 @@ namespace Argus.Controller.Tab
 					tick.set_state(Gtk.EventSequenceState.CLAIMED);
 				});
 				row.add_controller(tick);
-				menu_popup.add_child(row, col.name);
+				menu_popup.add_child(row, menu_id);
+				menu_index++;
 			}
 			var open = new Gtk.GestureClick() {
 				button = Gdk.BUTTON_SECONDARY,

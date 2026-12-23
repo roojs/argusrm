@@ -104,6 +104,13 @@ namespace Argus.Controller.Tab
 		 * Links below the tiles; hidden while offline on a narrow layout.
 		 */
 		public Gtk.Box places;
+		/**
+		 * Tiles and place links.
+		 *
+		 * Opacity 0 while the link is down on this page after
+		 * reconnect has given up.
+		 */
+		public Gtk.Box body;
 
 		/**
 		 * Build the centred dashboard.
@@ -314,7 +321,7 @@ namespace Argus.Controller.Tab
 			};
 			this.critical_tile.clicked.connect(() => {
 				this.window.tabs.select_key("monitoring");
-				this.window.monitoring_page.show_issues("critical");
+				this.window.monitoring_page.show_issues(Argus.Shared.Monitoring.CheckStatus.CRITICAL);
 			});
 			var warnings_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
 				halign = Gtk.Align.CENTER,
@@ -336,7 +343,7 @@ namespace Argus.Controller.Tab
 			};
 			this.warnings_tile.clicked.connect(() => {
 				this.window.tabs.select_key("monitoring");
-				this.window.monitoring_page.show_issues("warning");
+				this.window.monitoring_page.show_issues(Argus.Shared.Monitoring.CheckStatus.WARNING);
 			});
 			if (window.is_narrow) {
 				var issues_pair = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
@@ -353,7 +360,6 @@ namespace Argus.Controller.Tab
 				this.flow.append(this.critical_tile);
 				this.flow.append(this.warnings_tile);
 			}
-			page.append(this.flow);
 			this.places = new Gtk.Box(Gtk.Orientation.VERTICAL, 18) {
 				halign = Gtk.Align.CENTER,
 				margin_top = 18,
@@ -485,7 +491,12 @@ namespace Argus.Controller.Tab
 				this.window.tabs.select_key("registration");
 			});
 			this.places.append(registration);
-			page.append(this.places);
+			this.body = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				hexpand = true
+			};
+			this.body.append(this.flow);
+			this.body.append(this.places);
+			page.append(this.body);
 			this.reconnect = new Gtk.Button.with_label("Reconnect") {
 				halign = Gtk.Align.CENTER,
 				margin_top = 24,
@@ -555,6 +566,49 @@ namespace Argus.Controller.Tab
 		}
 
 		/**
+		 * Attach this page to the controller session.
+		 *
+		 * The window calls this when it attaches the session.
+		 * The first watch paints reconnect and the tile block
+		 * from {@link Session.link}. ''DOWN'' shows
+		 * {@link reconnect} and sets {@link body} opacity 0.
+		 * Any other link restores opacity 1 and hides
+		 * {@link reconnect}. After the watch is attached,
+		 * {@link GLib.Object.notify_property} fires the current
+		 * link once. Later watches can sit here too.
+		 *
+		 * @param session the controller session for this window
+		 */
+		public void connect(Argus.Controller.Session session)
+		{
+			session.notify["link"].connect(() => {
+				switch (session.link) {
+					case Argus.Controller.Session.Link.UP:
+						this.remove_css_class("dashboard-offline");
+						this.body.opacity = 1;
+						this.reconnect.visible = false;
+						break;
+
+					case Argus.Controller.Session.Link.DIALING:
+					case Argus.Controller.Session.Link.WAITING:
+						this.add_css_class("dashboard-offline");
+						this.body.opacity = 1;
+						this.reconnect.visible = false;
+						break;
+
+					case Argus.Controller.Session.Link.DOWN:
+						this.add_css_class("dashboard-offline");
+						this.body.opacity = 0;
+						this.reconnect.visible = true;
+						this.reconnect.sensitive = true;
+						this.reconnect.label = "Reconnect";
+						break;
+				}
+			});
+			session.notify_property("link");
+		}
+
+		/**
 		 * Show the open company and load the four counts.
 		 *
 		 * The company comes from the window. A hint that was
@@ -585,7 +639,9 @@ namespace Argus.Controller.Tab
 				request.args = OLLMrpc.args("i", 0);
 				response = yield this.window.app.rpc.call(request);
 			} catch (GLib.Error e) {
-				this.toasts.add_toast(new Adw.Toast("Could not load assets: " + e.message));
+				if (this.window.app.rpc.connected) {
+					this.toasts.add_toast(new Adw.Toast("Could not load assets: " + e.message));
+				}
 				return;
 			}
 			if (response.error != null) {
@@ -610,7 +666,9 @@ namespace Argus.Controller.Tab
 				request.args = OLLMrpc.args("ib", 0, true);
 				response = yield this.window.app.rpc.call(request);
 			} catch (GLib.Error e) {
-				this.toasts.add_toast(new Adw.Toast("Could not list machines: " + e.message));
+				if (this.window.app.rpc.connected) {
+					this.toasts.add_toast(new Adw.Toast("Could not list machines: " + e.message));
+				}
 				return;
 			}
 			if (response.error != null) {
@@ -663,11 +721,17 @@ namespace Argus.Controller.Tab
 			}
 			try {
 				var request = new OLLMrpc.Request() {
-					method = "MonitorCheck.issues"
+					method = "MonitorCheck.issues",
+					args = OLLMrpc.args("i",
+						(1 << (int) Argus.Shared.Monitoring.CheckStatus.WARNING) |
+						(1 << (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL) |
+						(1 << (int) Argus.Shared.Monitoring.CheckStatus.UNKNOWN))
 				};
 				response = yield this.window.app.rpc.call(request);
 			} catch (GLib.Error e) {
-				this.toasts.add_toast(new Adw.Toast("Could not load active issues: " + e.message));
+				if (this.window.app.rpc.connected) {
+					this.toasts.add_toast(new Adw.Toast("Could not load active issues: " + e.message));
+				}
 				return;
 			}
 			if (response.error != null) {

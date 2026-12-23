@@ -1,6 +1,6 @@
 # Machines grid — Debian OS status circle missing
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
@@ -11,6 +11,7 @@ None.
 - 🔷 On Assets → Machines, **release / OS text is fine**; the problem is the **OS status circle** (blank — no coloured dot).
 - 🔷 Happens on **current** server as well as Texan (~0.1.156). Not a blank text column.
 - 🔷 Prior controller guesses targeted the wrong symptom.
+- 🔷 Close up the OS status one.
 
 ### Success scenario
 
@@ -20,19 +21,20 @@ None.
 
 - OS text columns show the expected string (e.g. `Debian GNU/Linux 13 (trixie)`).
 - **OS** status column shows an empty circle area — no dot.
+- **2026-12-23:** User confirmed this report done.
 
 ### Codebase observed behavior
 
-- [`controller/tab/column_renderer/Status.vala`](../../controller/tab/column_renderer/Status.vala): `os-status` dot is **hidden** unless the flag is `0`, `1`, or `2`. Default `os_status` is `-1`.
-- [`shared/OSQuery/SystemInfo.vala`](../../shared/OSQuery/SystemInfo.vala): `os_status` comes from `os_releases` join on `platform` + `major` + `minor`. No matching catalog row → `-1`.
-- [`shared/OsReleases.vala`](../../shared/OsReleases.vala) `OsReleases.list`: same join; empty list omits `retval` on the wire.
-- [`controller/store/SystemInfo.vala`](../../controller/store/SystemInfo.vala) `delete_me_when_no_server_older_than_0_1_157`: only runs when hello &lt; 0.1.157; calls `OsReleases.list` when `os_status == -1`; skips patching when `retval` is not an `ArrayList` (empty reply).
+- [`controller/tab/column_renderer/Status.vala`](../../../controller/tab/column_renderer/Status.vala): `os-status` dot is **hidden** unless the flag is `0`, `1`, or `2`. Default `os_status` is `-1`.
+- [`shared/OSQuery/SystemInfo.vala`](../../../shared/OSQuery/SystemInfo.vala): `os_status` comes from `os_releases` join on `platform` + `major` + `minor`. No matching catalog row → `-1`.
+- [`shared/OsReleases.vala`](../../../shared/OsReleases.vala) `OsReleases.list`: same join; empty list omits `retval` on the wire.
+- [`controller/store/SystemInfo.vala`](../../../controller/store/SystemInfo.vala) `delete_me_when_no_server_older_than_0_1_157`: only runs when hello &lt; 0.1.157; calls `OsReleases.list` when `os_status == -1`; skips patching when `retval` is not an `ArrayList` (empty reply).
 
 ### Debugging
 
 #### Debug code added
 
-- Temporary `GLib.debug()` in [`controller/store/SystemInfo.vala`](../../controller/store/SystemInfo.vala) `load` / `delete_me_when_no_server_older_than_0_1_157` — remove when closed.
+- Temporary `GLib.debug()` in [`controller/store/SystemInfo.vala`](../../../controller/store/SystemInfo.vala) `load` / `delete_me_when_no_server_older_than_0_1_157` removed when the report closed.
 
 #### Current debug output
 
@@ -58,13 +60,13 @@ id=15 method=SystemInfo.list
 
 ### SQL (same on current and old server)
 
-[`shared/OSQuery/SystemInfo.vala`](../../shared/OSQuery/SystemInfo.vala) `list(join=true)`:
+[`shared/OSQuery/SystemInfo.vala`](../../../shared/OSQuery/SystemInfo.vala) `list(join=true)`:
 
 - `LEFT JOIN os_releases` on **`platform` + `major` + `minor`** (integer match to `os_version` / `os_releases`).
 - `os_status = -1` when **`os_releases.id IS NULL`** (unchecked / unmatched).
 - `os_latest` still comes from latest **`released`** row on that **platform** (hence `12` while host is **13**).
 
-[`shared/OsReleases.vala`](../../shared/OsReleases.vala) `list(agent_id)` uses the **same join** (INNER) — no row ⇒ empty reply, no `retval` `o`.
+[`shared/OsReleases.vala`](../../../shared/OsReleases.vala) `list(agent_id)` uses the **same join** (INNER) — no row ⇒ empty reply, no `retval` `o`.
 
 **Verify on the server database** (company `argus.sqlite`):
 
@@ -87,7 +89,7 @@ WHERE ov.platform = 'debian' AND ov.deleted_dt = 0;
 ```
 
 - **`release_id` NULL** for trixie hosts ⇒ `os_status -1` and hidden dot — **catalog / sync**, not controller column wiring.
-- After [`server/OsUpdate.vala`](../../server/OsUpdate.vala) runs, expect a `os_releases` row with `major=13`, `minor=0` if `osinfo-query` lists Debian 13.
+- After [`server/OsUpdate.vala`](../../../server/OsUpdate.vala) runs, expect a `os_releases` row with `major=13`, `minor=0` if `osinfo-query` lists Debian 13.
 
 ### Proposed fix
 
@@ -105,7 +107,7 @@ debian13 | Debian 13 | 13 | debian | (release date empty) | (eol empty) | trixie
 
 Upstream [libosinfo/osinfo-db `debian-13.xml.in`](https://gitlab.com/libosinfo/osinfo-db) on `main` now has `release-date` **2025-08-09** and `eol-date` **2030-06-30** (post-release updates). Ubuntu plucky’s apt **candidate is still 0.20250606** — no newer package in archive yet.
 
-[`server/OsUpdate.vala`](../../server/OsUpdate.vala) `check_distro` **skips** any row with `rel_date == ""` (intended for unreleased entries when the DB is current):
+[`server/OsUpdate.vala`](../../../server/OsUpdate.vala) `check_distro` **skips** any row with `rel_date == ""` (intended for unreleased entries when the DB is current):
 
 ```vala
 if (short_id == "" || ... || rel_date == "" || seen.has_key(short_id)) {
@@ -126,7 +128,7 @@ Confirm on server DB: no `os_releases` row with `major=13` and `platform='debian
 
 **Scope:** Argus **server host** only. Agents do not need `osinfo`. Do not hand-edit XML under `/usr/share/osinfo` — use the upstream import tool so layout and checksums stay valid.
 
-**Why not only `apt`:** Ubuntu/Debian may ship `osinfo-db` **0.20250606** while libosinfo publishes newer dated snapshots (e.g. **v20251212**, **v20260812**) with Debian 13 `release-date` **2025-08-09**. Argus already depends on `libosinfo-bin` + `osinfo-db` ([`debian/control`](../../debian/control)); that path is “refresh when the distro publishes,” not “always latest.”
+**Why not only `apt`:** Ubuntu/Debian may ship `osinfo-db` **0.20250606** while libosinfo publishes newer dated snapshots (e.g. **v20251212**, **v20260812**) with Debian 13 `release-date` **2025-08-09**. Argus already depends on `libosinfo-bin` + `osinfo-db` ([`debian/control`](../../../debian/control)); that path is “refresh when the distro publishes,” not “always latest.”
 
 **Official source (libosinfo, not Debian):**
 
@@ -185,9 +187,7 @@ Upstream documents three targets:
    ```
    Expect **`debian13 | 2025-08-09 | …`** and exit **0**. Wrong filter `id=debian13` prints the header only and exits **1** (no match).
 
-7. **Force Argus to re-ingest** ([`server/OsUpdate.vala`](../../server/OsUpdate.vala) skips a platform when any `os_releases` row for that platform was updated within **24h**):
-   - Option A: `DELETE FROM os_releases WHERE platform = 'debian' OR distro = 'debian';` on company `argus.sqlite`, then restart `argusrm-server`.
-   - Option B: wait ≥ 24h since last debian catalog sync, then restart or wait for hourly `OsUpdate`.
+7. **Force Argus to re-ingest** — restart `argusrm-server` after osinfo is fixed (first `OsUpdate` run ignores the 24h platform throttle). If the server is older than that behaviour, Option A: `DELETE FROM os_releases WHERE platform = 'debian' OR distro = 'debian';` on company `argus.sqlite`, then restart; Option B: wait ≥ 24h since last debian catalog sync.
 
 8. **Confirm in SQLite**
    ```sql
@@ -202,18 +202,18 @@ Upstream documents three targets:
 - **Automation:** Repeat import when adopting a new upstream `osinfo-db-*.tar.xz` (no Argus-specific updater).
 - **If dates are correct in step 6 but `os_releases` still has no 13:** still a product issue (`rel_date == ""` skip no longer applies once osinfo is fixed); re-check server DB and `OsUpdate` logs.
 
-**Out of scope for this ops plan:** changing Argus to download osinfo over HTTP (rejected in [2026-11-13-FIXED-os-updates.md](done/2026-11-13-FIXED-os-updates.md)); product fallback for empty `released` remains Phase 1 “product” bullet.
+**Out of scope for this ops plan:** changing Argus to download osinfo over HTTP (rejected in [2026-11-13-FIXED-os-updates.md](2026-11-13-FIXED-os-updates.md)); product fallback for empty `released` remains Phase 1 “product” bullet.
 
 #### Phase 1c — Server package runs `osinfo-db-import` (implemented)
 
 On **`argusrm-server`** install and upgrade (`configure`):
 
-- **Debian:** [`debian/control`](../../debian/control) **`Depends: osinfo-db-tools`**; [`debian/argusrm-server.postinst`](../../debian/argusrm-server.postinst) runs **`osinfo-db-import --local --latest -v`**, non-fatal on failure (`|| :`) so offline installs still complete.
-- **RPM:** [`packaging/rpm/argusrm.spec`](../../packaging/rpm/argusrm.spec) **`Requires: osinfo-db-tools`** and the same import in **`%post`**.
+- **Debian:** [`debian/control`](../../../debian/control) **`Depends: osinfo-db-tools`**; [`debian/argusrm-server.postinst`](../../../debian/argusrm-server.postinst) runs **`osinfo-db-import --local --latest -v`**, non-fatal on failure (`|| :`) so offline installs still complete.
+- **RPM:** [`packaging/rpm/argusrm.spec`](../../../packaging/rpm/argusrm.spec) **`Requires: osinfo-db-tools`** and the same import in **`%post`**.
 
 Uses **`--local`** (overlay under `/etc`) so the distro `osinfo-db` package is not modified. Requires network at configure time when libosinfo has a newer release than the installed local overlay; `--latest` skips download when already current.
 
-After upgrade, still **restart `argusrm-server`** and/or clear stale **`os_releases`** debian rows if dots do not appear within one `OsUpdate` cycle (24h platform throttle).
+After upgrade, **restart `argusrm-server`** once host `osinfo-query` shows Debian 13 dates; the startup `OsUpdate` pass should ingest without deleting **`os_releases`** rows.
 
 ### LLM
 
@@ -223,3 +223,4 @@ After upgrade, still **restart `argusrm-server`** and/or clear stale **`os_relea
 - ℹ️ 2026-12-23: Debian 13 release is real; gap is **stale `osinfo-db`** on server + `rel_date == ""` skip, not “trixie unreleased.”
 - ℹ️ 2026-12-23: **Phase 1b** — manual upstream refresh via `osinfo-db-import --local` + GitLab tarball when not using the server package hook.
 - ✔️ 2026-12-23: **Phase 1c** — `argusrm-server` postinst / RPM `%post` runs `osinfo-db-import --local --latest`; `Depends` / `Requires: osinfo-db-tools`.
+- ✅ User confirmed the Debian OS status circle report done on 2026-12-23. Temporary `SystemInfo.vala` debug removed.

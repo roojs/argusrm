@@ -123,11 +123,100 @@ namespace Argus.Server.SQV
 					COALESCE(system_info.computer_name, '') AS view_computer_name,
 					agent.parent_id AS view_parent_id,
 					CASE
-						WHEN parent_agent.id IS NULL THEN ''
-						WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
-						WHEN parent_agent.hostname != '' THEN parent_agent.hostname
-						WHEN parent_agent.requester != '' THEN parent_agent.requester
-						ELSE CAST(parent_agent.id AS TEXT)
+						WHEN agent.parent_id < 1 THEN ''
+						WHEN (
+							SELECT
+								agent.id
+							FROM
+								agent
+							WHERE
+								agent.id = (
+									SELECT
+										agent.parent_id
+									FROM
+										agent
+									WHERE
+										agent.id = monitor_check.agent_id
+								)
+						) IS NULL THEN ''
+						WHEN COALESCE((
+							SELECT
+								system_info.computer_name
+							FROM
+								system_info
+							WHERE
+								system_info.agent_id = agent.parent_id
+							AND
+								system_info.deleted_dt = 0
+						), '') != '' THEN (
+							SELECT
+								system_info.computer_name
+							FROM
+								system_info
+							WHERE
+								system_info.agent_id = agent.parent_id
+							AND
+								system_info.deleted_dt = 0
+						)
+						WHEN COALESCE((
+							SELECT
+								agent.hostname
+							FROM
+								agent
+							WHERE
+								agent.id = (
+									SELECT
+										agent.parent_id
+									FROM
+										agent
+									WHERE
+										agent.id = monitor_check.agent_id
+								)
+						), '') != '' THEN (
+							SELECT
+								agent.hostname
+							FROM
+								agent
+							WHERE
+								agent.id = (
+									SELECT
+										agent.parent_id
+									FROM
+										agent
+									WHERE
+										agent.id = monitor_check.agent_id
+								)
+						)
+						WHEN COALESCE((
+							SELECT
+								agent.requester
+							FROM
+								agent
+							WHERE
+								agent.id = (
+									SELECT
+										agent.parent_id
+									FROM
+										agent
+									WHERE
+										agent.id = monitor_check.agent_id
+								)
+						), '') != '' THEN (
+							SELECT
+								agent.requester
+							FROM
+								agent
+							WHERE
+								agent.id = (
+									SELECT
+										agent.parent_id
+									FROM
+										agent
+									WHERE
+										agent.id = monitor_check.agent_id
+								)
+						)
+						ELSE CAST(agent.parent_id AS TEXT)
 					END AS view_host,
 					agent.hostname AS view_hostname,
 					agent.requester AS view_requester,
@@ -145,25 +234,51 @@ namespace Argus.Server.SQV
 					COALESCE(monitor_service.check_interval_sec, 0) AS override_interval,
 					COALESCE(monitor_service.timeout_sec, 0) AS override_timeout,
 					COALESCE(monitor_service.retry_interval_sec, 0) AS override_retry,
-					COALESCE(monitor_service.max_check_attempts, 0) AS override_attempts
+					COALESCE(monitor_service.max_check_attempts, 0) AS override_attempts,
+					COALESCE(monitor_state.current_state, -1) AS current_state
 				FROM
 					monitor_check
 				JOIN
-					agent ON agent.id = monitor_check.agent_id
+					agent
+				ON
+					agent.id = monitor_check.agent_id
 				LEFT JOIN
-					system_info ON system_info.agent_id = agent.id AND
-						system_info.deleted_dt = 0
+					system_info
+				ON
+					system_info.agent_id = agent.id
+				AND
+					system_info.deleted_dt = 0
 				LEFT JOIN
-					agent AS parent_agent ON parent_agent.id = agent.parent_id
+					monitor_service
+				ON
+					monitor_service.check_id = monitor_check.id
+				AND
+					monitor_service.deleted_dt = 0
 				LEFT JOIN
-					system_info AS parent_system_info ON
-						parent_system_info.agent_id = parent_agent.id AND
-						parent_system_info.deleted_dt = 0
-				LEFT JOIN
-					monitor_service ON monitor_service.check_id = monitor_check.id AND
-						monitor_service.deleted_dt = 0
+					monitor_state
+				ON
+					monitor_state.agent_id = monitor_check.agent_id
+				AND
+					monitor_state.service_id = (
+						SELECT
+							monitor_service.id
+						FROM
+							monitor_service
+						WHERE
+							monitor_service.check_id = 0
+						AND
+							monitor_service.agent_group_id = 0
+						AND
+							monitor_service.check_name = monitor_check.check_name
+						AND
+							monitor_service.deleted_dt = 0
+					)
+				AND
+					monitor_state.deleted_dt = 0
 				WHERE
-					monitor_check.check_name = $name AND monitor_check.deleted_dt = 0
+					monitor_check.check_name = $name
+				AND
+					monitor_check.deleted_dt = 0
 				ORDER BY
 					view_hostname COLLATE NOCASE,
 					view_computer_name COLLATE NOCASE,

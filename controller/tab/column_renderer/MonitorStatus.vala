@@ -84,6 +84,10 @@ namespace Argus.Controller.Tab.ColumnRenderer
 					var flag = (Argus.Shared.Monitoring.CheckStatus) from_value.get_enum();
 					var css_class = flag.css_class();
 					dot.visible = css_class != "";
+					if (row is Argus.Shared.SQV.MonitorAsset) {
+						css_class = flag.asset_class();
+						dot.visible = true;
+					}
 					dot.css_classes = dot.visible ?
 						new string[] { "status-dot", css_class } : new string[] { "status-dot" };
 					var checking = flag == Argus.Shared.Monitoring.CheckStatus.CHECKING;

@@ -201,7 +201,9 @@ namespace Argus.Controller.Store
 					return;
 				}
 				this.busy = false;
-				this.failed("Could not list machines", e.message);
+				if (this.app.rpc.connected) {
+					this.failed("Could not list machines", e.message);
+				}
 				return;
 			}
 			if (epoch != this.epoch) {
@@ -238,10 +240,6 @@ namespace Argus.Controller.Store
 				if (row.agent_id == 0) {
 					continue;
 				}
-				GLib.debug("agent=%d platform=%s operating_system=%s name=%s major=%s minor=%s os_status=%d os_latest=%s",
-					(int) row.agent_id, row.platform, row.operating_system,
-					row.name, row.major, row.minor, row.os_status,
-					row.os_latest);
 				var id = (int) row.agent_id;
 				seen.set(id, true);
 				if (row.parent_id != 0) {
@@ -317,9 +315,6 @@ namespace Argus.Controller.Store
 				if (row.agent_id < 1 || row.os_status != -1) {
 					continue;
 				}
-				GLib.debug("agent=%d platform=%s operating_system=%s name=%s major=%s minor=%s os_status=%d",
-					(int) row.agent_id, row.platform, row.operating_system,
-					row.name, row.major, row.minor, row.os_status);
 				OLLMrpc.Response response;
 				try {
 					response = yield this.app.rpc.call(new OLLMrpc.Request() {
@@ -331,7 +326,9 @@ namespace Argus.Controller.Store
 						return false;
 					}
 					this.busy = false;
-					this.failed("Could not list machines", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not list machines", e.message);
+					}
 					return false;
 				}
 				if (epoch != this.epoch) {
@@ -347,12 +344,8 @@ namespace Argus.Controller.Store
 				}
 				var releases = (Gee.ArrayList<Argus.Shared.OsReleases>) response.retval.get_object();
 				if (releases.size < 1) {
-					GLib.debug("release row agent=%d empty",
-						(int) row.agent_id);
 					continue;
 				}
-				GLib.debug("release row agent=%d version=%s",
-					(int) row.agent_id, releases.get(0).version);
 				matched.set((int) row.agent_id, releases.get(0));
 			}
 			var today_fmt = new GLib.DateTime.now_utc().format("%Y-%m-%d");
@@ -414,7 +407,9 @@ namespace Argus.Controller.Store
 					return;
 				}
 				this.busy = false;
-				this.failed("Could not list machines", e.message);
+				if (this.app.rpc.connected) {
+					this.failed("Could not list machines", e.message);
+				}
 				return;
 			}
 			if (epoch != this.epoch) {

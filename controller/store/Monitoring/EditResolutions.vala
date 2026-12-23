@@ -147,7 +147,9 @@ namespace Argus.Controller.Store.Monitoring
 				response = yield this.app.rpc.call(request);
 			} catch (GLib.Error e) {
 				this.busy = false;
-				this.failed(e.message);
+				if (this.app.rpc.connected) {
+					this.failed(e.message);
+				}
 				return;
 			}
 			if (response.retval.type().is_a(typeof(Gee.ArrayList))) {

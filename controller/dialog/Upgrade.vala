@@ -19,71 +19,14 @@
 namespace Argus.Controller.Dialog
 {
 	/**
-	 * One machine on the update upgrade dialog.
-	 *
-	 * Not a table and not a wire type. The dialog copies these from
-	 * the Machines list. {@link kind} is ''deb'' or ''rpm''.
-	 * {@link picked} is the tick on that row. {@link needs_upgrade}
-	 * is true when that machine already has a package update waiting.
-	 *
-	 * == Example ==
-	 *
-	 * {{{
-	 * var row = new Argus.Controller.Dialog.UpgradeTarget() {
-	 *     machine = "office",
-	 *     kind = "deb",
-	 *     picked = true
-	 * };
-	 * }}}
-	 */
-	public class UpgradeTarget : GLib.Object
-	{
-		/**
-		 * ''agent.id'' of this machine.
-		 */
-		public int64 agent_id { get; set; default = 0; }
-		/**
-		 * Name shown in the grid.
-		 *
-		 * The computer name when that is set. Otherwise the network
-		 * hostname, then the local hostname, then the agent id.
-		 */
-		public string machine { get; set; default = ""; }
-		/**
-		 * Distinct logged-in users, comma separated, or empty.
-		 */
-		public string logged_in_users { get; set; default = ""; }
-		/**
-		 * Platform tab. ''deb'' or ''rpm''.
-		 */
-		public string kind { get; set; default = ""; }
-		/**
-		 * True when the tick on this row is on.
-		 */
-		public bool picked { get; set; default = false; }
-		/**
-		 * True when this machine has a package update waiting.
-		 */
-		public bool needs_upgrade { get; set; default = false; }
-	}
-
-	/**
 	 * Update or upgrade Debian and RPM machines.
 	 *
 	 * Update on the Machines filter bar opens this. The title
-	 * is Update Upgrade. Debian packages and RPM packages share one
-	 * full-width switcher, with the same icons as the Software page.
-	 * The list is every machine of that platform. Search filters the
-	 * current tab. Select all ticks the machines currently listed,
-	 * and the same button becomes Select none once they are all
-	 * ticked. Update selected queues the update script for the ticked
-	 * machines. Upgrade selected queues the upgrade script for the
-	 * ticked machines that already have an update waiting, and stays
-	 * hidden when the current tab has none. Close sits on the left of
-	 * the bottom bar and dismisses the dialog. Update selected and
-	 * Upgrade selected sit on the right. After either queues a task,
-	 * the dialog closes and Tasks opens. One target is selected.
-	 * Several targets leave the Tasks list unselected.
+	 * is Package management. The body is
+	 * {@link Argus.Controller.Tab.UpgradeMachines}. The header
+	 * shows Update selected and Upgrade selected on the left, and
+	 * the standard close on the right. After either queues a task,
+	 * the dialog closes and Tasks opens.
 	 *
 	 * == Example ==
 	 *
@@ -95,20 +38,12 @@ namespace Argus.Controller.Dialog
 	public class Upgrade : Adw.Dialog
 	{
 		public Argus.Controller.Application app;
-		private GLib.ListStore rows;
-		private Argus.Controller.Filters.Upgrade filter;
+		private Argus.Controller.Tab.UpgradeMachines page;
 		private Argus.Controller.Store.TaskTarget tasks;
-		private Gtk.FilterListModel listed;
-		private Gtk.SearchEntry search;
-		private Gtk.Button select;
-		private Adw.ToggleGroup platforms;
 		private Gtk.Button update;
 		private Gtk.Button upgrade;
-		private Gtk.Label empty_label;
-		private Gtk.Stack body;
 		private Adw.ToastOverlay toasts;
 		private Argus.Controller.Window host;
-		private bool filling = false;
 		/**
 		 * True while this dialog is on screen.
 		 */
@@ -119,325 +54,128 @@ namespace Argus.Controller.Dialog
 		 */
 		public Upgrade(Argus.Controller.Application app)
 		{
-			Object(title: "Update Upgrade", content_width: 880, content_height: 520);
+			Object(
+				title: "Package management",
+				content_width: 880,
+				content_height: 520,
+				can_close: true
+			);
 			this.app = app;
-			this.rows = new GLib.ListStore(typeof(Argus.Controller.Dialog.UpgradeTarget));
-			this.filter = new Argus.Controller.Filters.Upgrade();
+			this.page = new Argus.Controller.Tab.UpgradeMachines();
 			this.tasks = new Argus.Controller.Store.TaskTarget(app);
-			this.listed = new Gtk.FilterListModel(this.rows, this.filter) {
-				incremental = false
-			};
-			var sorted = new Gtk.SortListModel(this.listed, null) {
-				incremental = false
-			};
-			var grid = new Gtk.ColumnView(new Gtk.SingleSelection(sorted)) {
-				hexpand = true,
-				vexpand = true,
-				show_row_separators = true
-			};
-			sorted.sorter = grid.sorter;
-			var checks = new Gtk.SignalListItemFactory();
-			checks.setup.connect((obj) => {
-				var item = (Gtk.ListItem) obj;
-				item.child = new Gtk.CheckButton() {
-					halign = Gtk.Align.CENTER,
-					valign = Gtk.Align.CENTER
-				};
-			});
-			checks.bind.connect((obj) => {
-				var item = (Gtk.ListItem) obj;
-				var row = (Argus.Controller.Dialog.UpgradeTarget) item.item;
-				var check = (Gtk.CheckButton) item.child;
-				check.set_data("argus-column-binding", row.bind_property(
-					"picked", check, "active",
-					GLib.BindingFlags.BIDIRECTIONAL | GLib.BindingFlags.SYNC_CREATE));
-			});
-			checks.unbind.connect((obj) => {
-				var item = (Gtk.ListItem) obj;
-				if (item.child == null) {
-					return;
-				}
-				var binding = item.child.get_data<GLib.Binding>("argus-column-binding");
-				if (binding != null) {
-					binding.unbind();
-				}
-				item.child.set_data<GLib.Binding>("argus-column-binding", null);
-			});
-			grid.append_column(new Gtk.ColumnViewColumn("", checks) {
-				fixed_width = 48,
-				resizable = false
-			});
-			var machines = new Gtk.SignalListItemFactory();
-			machines.setup.connect((obj) => {
-				var item = (Gtk.ListItem) obj;
-				item.child = new Gtk.Label("") {
-					xalign = 0,
-					hexpand = true,
-					ellipsize = Pango.EllipsizeMode.END
-				};
-			});
-			machines.bind.connect((obj) => {
-				var item = (Gtk.ListItem) obj;
-				var row = (Argus.Controller.Dialog.UpgradeTarget) item.item;
-				var label = (Gtk.Label) item.child;
-				label.label = row.machine;
-				label.tooltip_text = row.machine;
-			});
-			var machine_expr = new Gtk.PropertyExpression(
-				typeof(Argus.Controller.Dialog.UpgradeTarget), null, "machine");
-			grid.append_column(new Gtk.ColumnViewColumn("Machine", machines) {
-				expand = true,
-				resizable = true,
-				sorter = new Gtk.StringSorter(machine_expr) {
-					ignore_case = true
-				}
-			});
-			var users = new Gtk.SignalListItemFactory();
-			users.setup.connect((obj) => {
-				var item = (Gtk.ListItem) obj;
-				item.child = new Gtk.Label("") {
-					xalign = 0,
-					hexpand = true,
-					ellipsize = Pango.EllipsizeMode.END
-				};
-			});
-			users.bind.connect((obj) => {
-				var item = (Gtk.ListItem) obj;
-				var row = (Argus.Controller.Dialog.UpgradeTarget) item.item;
-				var label = (Gtk.Label) item.child;
-				label.label = row.logged_in_users;
-				label.tooltip_text = row.logged_in_users;
-			});
-			var users_expr = new Gtk.PropertyExpression(
-				typeof(Argus.Controller.Dialog.UpgradeTarget), null, "logged-in-users");
-			grid.append_column(new Gtk.ColumnViewColumn("Logged in users", users) {
-				fixed_width = 160,
-				resizable = true,
-				sorter = new Gtk.StringSorter(users_expr) {
-					ignore_case = true
-				}
-			});
-			this.platforms = new Adw.ToggleGroup() {
-				orientation = Gtk.Orientation.HORIZONTAL,
-				homogeneous = true,
-				hexpand = true
-			};
-			this.platforms.add_css_class("both");
-			var debian_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
-				halign = Gtk.Align.CENTER,
-				valign = Gtk.Align.CENTER
-			};
-			debian_row.append(new Gtk.Image.from_icon_name("emblem-debian-symbolic"));
-			debian_row.append(new Gtk.Label("Debian packages"));
-			this.platforms.add(new Adw.Toggle() {
-				name = "deb",
-				child = new Gtk.CenterBox() {
-					center_widget = debian_row,
-					hexpand = true
-				}
-			});
-			var rpm_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
-				halign = Gtk.Align.CENTER,
-				valign = Gtk.Align.CENTER
-			};
-			rpm_row.append(new Gtk.Image.from_icon_name("application-x-rpm-symbolic"));
-			rpm_row.append(new Gtk.Label("RPM packages"));
-			this.platforms.add(new Adw.Toggle() {
-				name = "rpm",
-				child = new Gtk.CenterBox() {
-					center_widget = rpm_row,
-					hexpand = true
-				}
-			});
-			var tabs = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-				margin_start = 12,
-				margin_end = 12,
-				margin_top = 12,
-				margin_bottom = 4
-			};
-			tabs.append(this.platforms);
-			this.search = new Gtk.SearchEntry() {
-				placeholder_text = "Search machines or users",
-				hexpand = true
-			};
-			this.select = new Gtk.Button.with_label("Select all") {
-				halign = Gtk.Align.END
-			};
-			this.empty_label = new Gtk.Label("No Debian machines") {
-				halign = Gtk.Align.CENTER,
-				valign = Gtk.Align.CENTER,
-				wrap = true
-			};
-			this.body = new Gtk.Stack() {
-				hexpand = true,
-				vexpand = true,
-				transition_type = Gtk.StackTransitionType.NONE,
-				margin_start = 16,
-				margin_end = 16
-			};
-			this.body.add_named(new Gtk.ScrolledWindow() {
-				child = grid,
-				hexpand = true,
-				vexpand = true,
-				min_content_height = 240
-			}, "list");
-			this.body.add_named(this.empty_label, "empty");
-			this.body.visible_child_name = "empty";
-			var close = new Gtk.Button.with_label("Close");
 			this.update = new Gtk.Button.with_label("Update selected") {
 				sensitive = false
 			};
 			this.upgrade = new Gtk.Button.with_label("Upgrade selected") {
-				css_classes = { "suggested-action" },
 				sensitive = false,
 				visible = false
 			};
-			var actions = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
-				margin_start = 16,
-				margin_end = 16,
-				margin_bottom = 16
+			var header = new Adw.HeaderBar() {
+				show_start_title_buttons = false,
+				show_end_title_buttons = true,
+				title_widget = new Adw.WindowTitle("Package management", "")
 			};
-			actions.append(close);
-			actions.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-				hexpand = true
-			});
-			actions.append(this.update);
-			actions.append(this.upgrade);
-			var bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
-				margin_start = 16,
-				margin_end = 16
-			};
-			bar.append(this.search);
-			bar.append(this.select);
-			var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 12);
-			box.append(tabs);
-			box.append(bar);
-			box.append(this.body);
-			box.append(actions);
+			header.pack_start(this.update);
+			header.pack_start(this.upgrade);
+			var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
+			box.append(header);
+			box.append(this.page);
 			this.toasts = new Adw.ToastOverlay() {
 				child = box
 			};
 			this.child = this.toasts;
-			close.clicked.connect(() => {
-				this.close();
-			});
-			this.search.search_changed.connect(() => {
-				this.filter.search = this.search.text;
-			});
-			this.select.clicked.connect(() => {
-				var total = this.listed.get_n_items();
-				var all = total > 0;
-				for (var i = (uint) 0; i < total; i++) {
-					var row = (Argus.Controller.Dialog.UpgradeTarget) this.listed.get_item(i);
-					if (!row.picked) {
-						all = false;
-						break;
-					}
-				}
-				for (var i = (uint) 0; i < total; i++) {
-					var row = (Argus.Controller.Dialog.UpgradeTarget) this.listed.get_item(i);
-					row.picked = !all;
-				}
-			});
-			this.platforms.notify["active-name"].connect(() => {
-				if (this.filling) {
-					return;
-				}
-				var name = this.platforms.active_name;
-				if (name == null || name == "") {
-					return;
-				}
-				this.filter.kind = name;
-			});
-			this.listed.items_changed.connect((position, removed, added) => {
-				if (this.filter.search.strip() != "") {
-					this.empty_label.label = "No machines";
-				} else if (this.filter.kind == "rpm") {
-					this.empty_label.label = "No RPM machines";
-				} else {
-					this.empty_label.label = "No Debian machines";
-				}
-				var listed_total = this.listed.get_n_items();
-				var all = listed_total > 0;
-				for (var i = (uint) 0; i < listed_total; i++) {
-					var row = (Argus.Controller.Dialog.UpgradeTarget) this.listed.get_item(i);
-					if (!row.picked) {
-						all = false;
-						break;
-					}
-				}
-				if (all) {
-					this.select.label = "Select none";
-				} else {
-					this.select.label = "Select all";
-				}
-				if (listed_total < 1) {
-					this.body.visible_child_name = "empty";
-					return;
-				}
-				this.body.visible_child_name = "list";
-			});
-			this.filter.notify["kind"].connect(() => {
+			this.page.store.notify["picked"].connect(() => {
 				var picked_any = false;
-				var upgrade_any = false;
 				var upgrade_picked = false;
-				var total = this.rows.get_n_items();
-				for (var i = (uint) 0; i < total; i++) {
-					var row = (Argus.Controller.Dialog.UpgradeTarget) this.rows.get_item(i);
-					if (row.kind != this.filter.kind) {
-						continue;
-					}
-					if (row.needs_upgrade) {
-						upgrade_any = true;
-					}
-					if (!row.picked) {
+				foreach (var row in this.page.store.picked.values) {
+					if (!this.page.filter.match(row)) {
 						continue;
 					}
 					picked_any = true;
-					if (row.needs_upgrade) {
+					if (row.pkgs_status == 0) {
 						upgrade_picked = true;
 					}
 				}
 				this.update.sensitive = picked_any;
+				this.upgrade.sensitive = upgrade_picked;
+			});
+			this.page.listed.items_changed.connect((position, removed, added) => {
+				var upgrade_any = false;
+				foreach (var row in this.page.store.items) {
+					if (!this.page.filter.match(row)) {
+						continue;
+					}
+					if (row.pkgs_status != 0) {
+						continue;
+					}
+					upgrade_any = true;
+					break;
+				}
 				this.upgrade.visible = upgrade_any;
+				this.update.add_css_class("suggested-action");
+				this.upgrade.remove_css_class("suggested-action");
+				if (upgrade_any) {
+					this.update.remove_css_class("suggested-action");
+					this.upgrade.add_css_class("suggested-action");
+				}
+				var picked_any = false;
+				var upgrade_picked = false;
+				foreach (var row in this.page.store.picked.values) {
+					if (!this.page.filter.match(row)) {
+						continue;
+					}
+					picked_any = true;
+					if (row.pkgs_status == 0) {
+						upgrade_picked = true;
+					}
+				}
+				this.update.sensitive = picked_any;
 				this.upgrade.sensitive = upgrade_picked;
 			});
 			this.update.clicked.connect(() => {
 				var ids = new Gee.ArrayList<int>();
-				var total = this.rows.get_n_items();
-				for (var i = (uint) 0; i < total; i++) {
-					var row = (Argus.Controller.Dialog.UpgradeTarget) this.rows.get_item(i);
-					if (!row.picked || row.kind != this.filter.kind) {
+				foreach (var row in this.page.store.picked.values) {
+					if (!this.page.filter.match(row)) {
 						continue;
 					}
 					ids.add((int) row.agent_id);
 					row.picked = false;
 				}
-				if (this.filter.kind == "deb") {
-					this.tasks.run_script("linux", "apt", "update", ids);
-					return;
+				foreach (var id in ids) {
+					this.page.store.picked.unset(id);
 				}
-				if (this.filter.kind == "rpm") {
-					this.tasks.run_script("linux", "dnf", "update", ids);
+				this.page.store.notify_property("picked");
+				switch (this.page.filter.kind) {
+					case "deb":
+						this.tasks.run_script("linux", "apt", "update", ids);
+						break;
+
+					case "rpm":
+						this.tasks.run_script("linux", "dnf", "update", ids);
+						break;
 				}
 			});
 			this.upgrade.clicked.connect(() => {
 				var ids = new Gee.ArrayList<int>();
-				var total = this.rows.get_n_items();
-				for (var i = (uint) 0; i < total; i++) {
-					var row = (Argus.Controller.Dialog.UpgradeTarget) this.rows.get_item(i);
-					if (!row.picked || !row.needs_upgrade || row.kind != this.filter.kind) {
+				foreach (var row in this.page.store.picked.values) {
+					if (!this.page.filter.match(row) || row.pkgs_status != 0) {
 						continue;
 					}
 					ids.add((int) row.agent_id);
 					row.picked = false;
 				}
-				if (this.filter.kind == "deb") {
-					this.tasks.run_script("linux", "apt", "upgrade", ids);
-					return;
+				foreach (var id in ids) {
+					this.page.store.picked.unset(id);
 				}
-				if (this.filter.kind == "rpm") {
-					this.tasks.run_script("linux", "dnf", "upgrade", ids);
+				this.page.store.notify_property("picked");
+				switch (this.page.filter.kind) {
+					case "deb":
+						this.tasks.run_script("linux", "apt", "upgrade", ids);
+						break;
+
+					case "rpm":
+						this.tasks.run_script("linux", "dnf", "upgrade", ids);
+						break;
 				}
 			});
 			this.tasks.failed.connect((heading, message) => {
@@ -474,10 +212,6 @@ namespace Argus.Controller.Dialog
 		/**
 		 * Show every Debian and RPM machine from ''machines''.
 		 *
-		 * The Machine column uses the computer name. An empty computer
-		 * name uses the hostname, then the local hostname, then the
-		 * agent id.
-		 *
 		 * @param parent controller window the dialog is attached to
 		 * @param machines rows already loaded on the Machines list
 		 */
@@ -489,107 +223,38 @@ namespace Argus.Controller.Dialog
 				return;
 			}
 			this.host = parent;
-			this.rows.remove_all();
+			this.page.store.fill(machines);
+			var first = "deb";
 			var deb_count = 0;
 			var rpm_count = 0;
-			var upgrade_count = 0;
-			foreach (var machine in machines) {
-				if (machine.agent_id < 1) {
-					continue;
+			var total = this.page.store.get_n_items();
+			for (var i = (uint) 0; i < total; i++) {
+				var row = (Argus.Shared.OSQuery.SystemInfo) this.page.store.get_item(i);
+				switch (row.package_manager()) {
+					case Argus.Shared.OSQuery.PackageManager.APT:
+						deb_count++;
+						break;
+
+					case Argus.Shared.OSQuery.PackageManager.DNF:
+						rpm_count++;
+						break;
 				}
-				var kind = "";
-				var pm = machine.package_manager();
-				if (pm == Argus.Shared.OSQuery.PackageManager.APT) {
-					kind = "deb";
-					deb_count++;
-				} else if (pm == Argus.Shared.OSQuery.PackageManager.DNF) {
-					kind = "rpm";
-					rpm_count++;
-				}
-				if (kind == "") {
-					continue;
-				}
-				var target = new Argus.Controller.Dialog.UpgradeTarget();
-				target.agent_id = machine.agent_id;
-				target.kind = kind;
-				target.needs_upgrade = machine.pkgs_status == 0;
-				target.logged_in_users = machine.logged_in_users;
-				target.machine = machine.computer_name.strip();
-				if (target.machine == "") {
-					target.machine = machine.hostname.strip();
-				}
-				if (target.machine == "") {
-					target.machine = machine.local_hostname.strip();
-				}
-				if (target.machine == "") {
-					target.machine = machine.agent_id.to_string();
-				}
-				if (target.needs_upgrade && kind == "deb") {
-					upgrade_count++;
-				}
-				target.notify["picked"].connect(() => {
-					var picked_any = false;
-					var upgrade_any = false;
-					var upgrade_picked = false;
-					var total = this.rows.get_n_items();
-					for (var i = (uint) 0; i < total; i++) {
-						var row = (Argus.Controller.Dialog.UpgradeTarget) this.rows.get_item(i);
-						if (row.kind != this.filter.kind) {
-							continue;
-						}
-						if (row.needs_upgrade) {
-							upgrade_any = true;
-						}
-						if (!row.picked) {
-							continue;
-						}
-						picked_any = true;
-						if (row.needs_upgrade) {
-							upgrade_picked = true;
-						}
-					}
-					this.update.sensitive = picked_any;
-					this.upgrade.visible = upgrade_any;
-					this.upgrade.sensitive = upgrade_picked;
-					var listed_total = this.listed.get_n_items();
-					var all = listed_total > 0;
-					for (var i = (uint) 0; i < listed_total; i++) {
-						var row = (Argus.Controller.Dialog.UpgradeTarget) this.listed.get_item(i);
-						if (!row.picked) {
-							all = false;
-							break;
-						}
-					}
-					if (all) {
-						this.select.label = "Select none";
-					} else {
-						this.select.label = "Select all";
-					}
-				});
-				this.rows.append(target);
 			}
-			var first = "deb";
 			if (deb_count < 1 && rpm_count > 0) {
 				first = "rpm";
-				upgrade_count = 0;
-				var total = this.rows.get_n_items();
-				for (var i = (uint) 0; i < total; i++) {
-					var row = (Argus.Controller.Dialog.UpgradeTarget) this.rows.get_item(i);
-					if (row.kind == "rpm" && row.needs_upgrade) {
-						upgrade_count++;
-					}
-				}
 			}
-			this.search.text = "";
-			this.select.label = "Select all";
-			this.filling = true;
-			this.platforms.active_name = first;
-			this.filling = false;
-			this.filter.search = "";
-			this.filter.kind = first;
-			this.update.sensitive = false;
-			this.upgrade.visible = upgrade_count > 0;
-			this.upgrade.sensitive = false;
+			this.page.kinds.visible = deb_count > 0 && rpm_count > 0;
+			this.page.bar.margin_top = 12;
+			if (this.page.kinds.visible) {
+				this.page.bar.margin_top = 0;
+			}
+			this.page.search.text = "";
+			this.page.select_all.label = "Select all";
+			this.page.filling = true;
+			this.page.platforms.active_name = first;
+			this.page.filling = false;
+			this.page.filter.search = "";
+			this.page.filter.kind = first;
 			this.showing = true;
 			this.present(parent);
 		}

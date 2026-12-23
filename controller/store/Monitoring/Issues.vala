@@ -168,16 +168,17 @@ namespace Argus.Controller.Store.Monitoring
 				return;
 			}
 			this.busy = true;
-			// Avoid object initializers in async Vala methods.
-			var request = new OLLMrpc.Request();
-			request.method = "MonitorCheck.issues";
+			var request = new OLLMrpc.Request() {
+				method = "MonitorCheck.issues"
+			};
+			request.args = OLLMrpc.args("i", 0);
 			var revision = this.check_revision;
 			OLLMrpc.Response response;
 			try {
 				response = yield this.app.rpc.call(request);
 			} catch (GLib.Error e) {
 				this.busy = false;
-				if (!quiet) {
+				if (!quiet && this.app.rpc.connected) {
 					this.failed(e.message);
 				}
 				return;

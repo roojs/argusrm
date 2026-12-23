@@ -138,9 +138,7 @@ namespace Argus.Controller.Tab
 				if (this.distribute.showing) {
 					return;
 				}
-				var notice = new Argus.Shared.Notice(heading, message);
-				notice.add_response("ok", "OK");
-				notice.present(this);
+				this.toasts.add_toast(new Adw.Toast(heading + ": " + message));
 			});
 			this.store.archived.connect(() => {
 				this.toasts.add_toast(new Adw.Toast("Archived"));

@@ -122,11 +122,14 @@ namespace Argus.Controller.Store.Monitoring
 				response = yield this.app.rpc.call(request);
 			} catch (GLib.Error e) {
 				this.busy = false;
-				this.failed(e.message);
+				if (this.app.rpc.connected) {
+					this.failed(e.message);
+				}
 				return;
 			}
 			this.rows = (Gee.ArrayList<Argus.Shared.SQV.MonitorAsset>) response.retval.get_object();
 			foreach (var row in this.rows) {
+				row.display_status = (Argus.Shared.Monitoring.CheckStatus) row.current_state;
 				row.use_default = row.enabled == 0;
 				row.edit_visible = this.global_enabled && row.use_default &&
 					row.check_id != this.editing_check_id;

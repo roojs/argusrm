@@ -168,7 +168,9 @@ namespace Argus.Controller.Store
 					response = this.app.rpc.call.end(res);
 				} catch (GLib.Error e) {
 					this.finish_load();
-					this.failed("Could not list tasks", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not list tasks", e.message);
+					}
 					return;
 				}
 				if (response.error != null) {
@@ -240,7 +242,9 @@ namespace Argus.Controller.Store
 				try {
 					response = this.app.rpc.call.end(res);
 				} catch (GLib.Error e) {
-					this.failed("Could not find script", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not find script", e.message);
+					}
 					return;
 				}
 				if (response.error != null) {
@@ -367,7 +371,9 @@ namespace Argus.Controller.Store
 				try {
 					response = this.app.rpc.call.end(res);
 				} catch (GLib.Error e) {
-					this.failed("Could not load logs", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not load logs", e.message);
+					}
 					return;
 				}
 				if (response.error != null) {

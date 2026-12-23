@@ -42,6 +42,7 @@ namespace Argus.Server
 
 		private uint source_id = 0;
 		private bool checking = false;
+		private bool force_due = false;
 		private Gee.HashMap<string, int> checked_at = new Gee.HashMap<string, int>();
 
 		/**
@@ -57,12 +58,17 @@ namespace Argus.Server
 
 		/**
 		 * Run the first check and repeat hourly for due platforms.
+		 *
+		 * The first {@link check} after each {@link start} ignores the
+		 * 24-hour ''os_releases'' throttle so a server restart picks up
+		 * a refreshed ''osinfo-db'' without deleting catalog rows.
 		 */
 		public void start()
 		{
 			if (this.source_id != 0) {
 				return;
 			}
+			this.force_due = true;
 			this.check.begin();
 			this.source_id = GLib.Timeout.add_seconds(60 * 60, () => {
 				this.check.begin();
@@ -164,6 +170,10 @@ namespace Argus.Server
 
 		/**
 		 * Query ''osinfo-query'' for due active platforms.
+		 *
+		 * When {@link force_due} is set (once per {@link start}), every
+		 * active platform is synced. Later runs skip platforms updated
+		 * within the last 24 hours.
 		 */
 		public async void check()
 		{
@@ -171,6 +181,8 @@ namespace Argus.Server
 				return;
 			}
 			this.checking = true;
+			var ignore_cutoff = this.force_due;
+			this.force_due = false;
 			var bin = GLib.Environment.find_program_in_path("osinfo-query");
 			if (bin == null || bin == "") {
 				GLib.debug("osinfo-query not found; skipping os_releases update");
@@ -199,13 +211,15 @@ namespace Argus.Server
 				if (distro == "") {
 					continue;
 				}
-				if (updated_by_platform.has_key(plat) &&
-					updated_by_platform.get(plat) > cutoff) {
-					continue;
-				}
-				if (this.checked_at.has_key(distro) &&
-					this.checked_at.get(distro) > cutoff) {
-					continue;
+				if (!ignore_cutoff) {
+					if (updated_by_platform.has_key(plat) &&
+						updated_by_platform.get(plat) > cutoff) {
+						continue;
+					}
+					if (this.checked_at.has_key(distro) &&
+						this.checked_at.get(distro) > cutoff) {
+						continue;
+					}
 				}
 				due.set(distro, plat);
 			}

@@ -161,7 +161,9 @@ namespace Argus.Controller.Store
 					this.busy = false;
 				} catch (GLib.Error e) {
 					this.busy = false;
-					this.failed("Could not list packages", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not list packages", e.message);
+					}
 				}
 			});
 		}

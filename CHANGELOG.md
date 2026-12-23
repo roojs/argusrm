@@ -18,6 +18,7 @@ package changelogs.
 
 ### Changed
 
+- A drop on the controller locks the current page and retries up to three times. List loads keep the previous rows. Give-up opens the Dashboard with Reconnect or Switch company. A successful reconnect restores the held place.
 - A narrow software fleet list shows the application name, and the Windows flag. Long-press opens Details, then Machines. A selected Windows category keeps its colour on that layout.
 - ``PackageMachine.machines`` takes ``source`` so Windows Status lists the machines for that row, including Store apps.
 - Fleet software lists open Status from an edit icon. The rubbish-bin column is gone. On a wide window the Installed count also opens that dialog. Search stays behind its button until pressed. Upgrade all and Remove all sit on a second row when they apply. A narrow window uses the bottom sheet.
@@ -29,12 +30,16 @@ package changelogs.
 - The current controller's kind is a circle with the letter in the middle. Agent / Controller registration is titled Argus RM. A narrow registration list leaves Connected and Remove without headers.
 - About describes Argus as a remote management suite, with shorter feature bullets.
 - Monitoring machine labels use the same Assets name, including `parent · container` for an LXC guest. Controllers older than 0.1.158 still receive the hostname string.
+- ``MonitorCheck.issues`` takes a bitwise ``states`` flag. Active Issues has independent OK, untested, Warning, and Critical dots, plus a machine picker. Monitors has its own machine picker. A wide Active Issues toolbar button is Refresh. Dashboard Warnings presses Warning and untested. Edit Monitor Assets shows that check's state icon left of the machine name.
 
 ### Fixed
 
+- The first ``OsUpdate`` check after ``argusrm-server`` starts re-syncs ``os_releases`` from ``osinfo-query`` even when catalog rows were updated within 24 hours, so a restart after refreshing osinfo does not need a manual ``DELETE``.
 - The Machines OS colour dot and the General OS status row fill from ``OsReleases.list`` when the server is older than 0.1.157.
 - The controller no longer aborts when Tasks or Register builds a Connected column whose row property is ``ConnectionStatus``.
 - After a drop, the controller session dials again. Library reconnect is off so the two retries do not fight.
+- The controller no longer logs `Duplicate custom ID: view-name` when the Windows Software grid builds its column menu.
+- Package management shows the machine tick column. A CSV row with an empty header and a database name is kept.
 
 ## [0.1.156] - 2026-12-17
 

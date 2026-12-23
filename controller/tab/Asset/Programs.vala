@@ -102,9 +102,7 @@ namespace Argus.Controller.Tab.Asset
 			};
 			this.column_grid(rows, true);
 			this.store.failed.connect((heading, message) => {
-				var notice = new Argus.Shared.Notice(heading, message);
-				notice.add_response("ok", "OK");
-				notice.present(this);
+				this.toasts.add_toast(new Adw.Toast(heading + ": " + message));
 			});
 			this.map.connect(() => {
 				this.store.load(0);
@@ -318,10 +316,12 @@ namespace Argus.Controller.Tab.Asset
 					} catch (GLib.Error e) {
 						this.exporting = false;
 						save.sensitive = true;
-						var notice = new Argus.Shared.Notice(
-							"Could not list Windows programs", e.message);
-						notice.add_response("ok", "OK");
-						notice.present(this);
+						if (this.window.app.rpc.connected) {
+							var notice = new Argus.Shared.Notice(
+								"Could not list Windows programs", e.message);
+							notice.add_response("ok", "OK");
+							notice.present(this);
+						}
 						return;
 					}
 					if (matrix_reply.error != null) {

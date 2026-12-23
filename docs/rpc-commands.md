@@ -285,8 +285,8 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 
 - Socket: Unix socket or controller TLS connection. Agents cannot call it.
 - Direction: controller calls the server.
-- Arguments: none (empty signature).
-- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorState` rows, omitted when no enabled check has a current non-OK result.
+- Arguments `i`: bitwise `states`. Bit `1 << current_state` selects that state. OK is `1`, Warning is `2`, Critical is `4`, Unknown is `8`. `0` returns every current state, including OK.
+- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorState` rows, omitted when no enabled check matches `states`.
   - The displayed severity comes from `current_state`. `hard_state` remains the separately confirmed status and does not gate the list.
   - The rows include the issue start, last report time, and plugin output. The list fills `view_check_name` and `view_service_description` from the related tables. Timestamps are Unix seconds.
   - Controllers at **0.1.158** or newer receive factual machine fields (`view_computer_name`, `view_parent_id`, `view_host`, `view_hostname`, `view_requester`) and derive `view_name` and `view_machine` on the row. Older controllers still receive `view_machine` as a single string (hostname, otherwise requester, otherwise the agent id).
@@ -367,7 +367,8 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 
 - Socket: Unix socket or controller TLS connection. Agents cannot call it.
 - Argument `s`: exact check name.
-- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorAsset` rows, empty when no machine offers the check. Controllers at **0.1.158** or newer receive `check_id`, `agent_id`, factual `view_*` machine fields, `enabled`, and the override columns; `view_name` and `view_machine` are derived on the row. Older controllers still receive `check_id`, `machine` (hostname fallback), `enabled`, and the override columns.
+- Reply `msg`: `ok`. `retval` `o`: an array of `Argus.MonitorAsset` rows, empty when no machine offers the check. Controllers at **0.1.158** or newer receive `check_id`, `agent_id`, factual `view_*` machine fields, `enabled`, `current_state`, and the override columns; `view_name` and `view_machine` are derived on the row. Older controllers still receive `check_id`, `machine` (hostname fallback), `enabled`, and the override columns.
+  - `current_state` is that machine’s latest result for this check. `-1` means unchecked.
   - `enabled`: `0` follows the global setting and `-1` disables the check on that machine.
   - `overriding` is true when that machine stores a description or timing that is not a plain disable.
   - `override_description`, `override_interval`, `override_timeout`, `override_retry`, and `override_attempts` are that stored row. They are empty and zero when `overriding` is false.

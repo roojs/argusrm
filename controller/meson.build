@@ -115,6 +115,7 @@ sources = files(
 	'widget/HoldButton.vala',
 	'widget/HeaderBar.vala',
 	'widget/CategoryBar.vala',
+	'widget/MachineDrop.vala',
 	'store/ColumnSchema.vala',
 	'store/Base.vala',
 	'store/KeyValue.vala',
@@ -130,6 +131,7 @@ sources = files(
 	'store/Script.vala',
 	'store/Distributable.vala',
 	'store/Distribute.vala',
+	'store/UpgradeMachines.vala',
 	'store/PackageMachines.vala',
 	'store/AptDepends.vala',
 	'store/MachineGeneral.vala',
@@ -209,6 +211,7 @@ sources = files(
 	'tab/Monitoring/Page.vala',
 	'tab/Settings.vala',
 	'tab/Tasks.vala',
+	'tab/UpgradeMachines.vala',
 	'TabList.vala',
 )
 if host_machine.system() == 'windows'

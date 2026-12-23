@@ -166,7 +166,9 @@ namespace Argus.Controller.Store
 					response = this.app.rpc.call.end(res);
 				} catch (GLib.Error e) {
 					this.busy = false;
-					this.failed("Could not list Windows programs", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not list Windows programs", e.message);
+					}
 					return;
 				}
 				if (response.error != null) {
@@ -259,7 +261,9 @@ namespace Argus.Controller.Store
 				try {
 					response = this.app.rpc.call.end(res);
 				} catch (GLib.Error e) {
-					this.failed("Could not list machines for " + name, e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not list machines for " + name, e.message);
+					}
 					return;
 				}
 				if (response.error != null) {

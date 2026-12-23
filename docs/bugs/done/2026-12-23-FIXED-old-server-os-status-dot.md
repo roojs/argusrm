@@ -43,4 +43,4 @@ None.
 - ℹ️ Orange on the list fallback uses the newest matched release on that platform in the current list. `OsReleases.list` does not return the platform catalog, so a fleet that is all on the same older release stays green unless that release is past EOL.
 - ℹ️ If `OsReleases.list` also finds no row, the dot stays hidden. That is the same unmatched join `SystemInfo.list` uses.
 - ℹ️ Remove both delete-me helpers when no deployed server is older than 0.1.157.
-- ℹ️ Debian OS status circle when catalog does not match host release: `2026-12-23-ISSUE-machines-os-status-circle-debian.md`.
+- ℹ️ Debian OS status circle when catalog does not match host release: [`2026-12-23-FIXED-machines-os-status-circle-debian.md`](2026-12-23-FIXED-machines-os-status-circle-debian.md).

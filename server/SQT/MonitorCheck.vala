@@ -40,7 +40,7 @@ namespace Argus.Server.SQT
 				"sync", "S",
 				"schedule", "x",
 				"report", "o",
-				"issues", "",
+				"issues", "i",
 				"check", "ai",
 				"list", "i",
 				"enable", "aii"
@@ -486,15 +486,19 @@ namespace Argus.Server.SQT
 		}
 
 		/**
-		 * List current non-OK results for checks that are still enabled.
+		 * List current results for checks that are still enabled.
 		 *
 		 * @param request inbound RPC from a controller
+		 * @param states bits of ''1 << current_state''. ''0'' returns every current state
 		 */
-		public void issues(OLLMrpc.Request request)
+		public void issues(OLLMrpc.Request request, int states)
 		{
 			if (!Argus.Shared.Agent.is_a_controller(request)) {
 				return;
 			}
+			var state_where = @"monitor_state.current_state >= $((int) Argus.Shared.Monitoring.CheckStatus.OK) AND
+				($(states) = 0 OR
+					($(states) & (1 << monitor_state.current_state)) != 0)";
 			var rows = new Gee.ArrayList<Argus.Shared.SQT.MonitorState>();
 			Argus.Shared.SQT.MonitorState.query(this.app.db).selectQuery(@"
 				SELECT
@@ -583,7 +587,7 @@ namespace Argus.Server.SQT
 					task_target ON task_target.task_id = task.id AND
 						task_target.agent_id = monitor_state.agent_id
 				WHERE
-					monitor_state.current_state > $((int) Argus.Shared.Monitoring.CheckStatus.OK) AND
+					$(state_where) AND
 					monitor_state.deleted_dt = 0 AND
 					agent.status = 1 AND monitor_check.deleted_dt = 0 AND
 					monitor_service.check_id = 0 AND monitor_service.agent_group_id = 0 AND

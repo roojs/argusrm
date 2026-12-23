@@ -56,12 +56,12 @@ namespace Argus.Controller.Tab.Monitoring
 		/**
 		 * Open Active Issues with one status selected.
 		 *
-		 * @param name ''warning'' or ''critical''
+		 * @param status ''WARNING'' or ''CRITICAL''
 		 */
-		public void show_issues(string name)
+		public void show_issues(Argus.Shared.Monitoring.CheckStatus status)
 		{
 			this.stack.visible_child_name = "issues";
-			this.issues.show_status(name);
+			this.issues.show_status(status);
 		}
 	}
 }

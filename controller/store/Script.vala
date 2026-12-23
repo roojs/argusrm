@@ -147,7 +147,9 @@ namespace Argus.Controller.Store
 				} catch (GLib.Error e) {
 					this.epoch++;
 					this.busy = false;
-					this.failed("Could not list libraries", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not list libraries", e.message);
+					}
 					return;
 				}
 				if (response.error != null) {
@@ -190,7 +192,9 @@ namespace Argus.Controller.Store
 				} catch (GLib.Error e) {
 					this.epoch++;
 					this.busy = false;
-					this.failed("Could not list scripts", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not list scripts", e.message);
+					}
 					return;
 				}
 				if (response.error != null) {

@@ -1,0 +1,7 @@
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+,picked,ON,48,check,off
+S/W,pkgs-status,ON,48,status,off
+OS,os-status,ON,48,status,off
+Machine,view-computer-name,ON,0,text,ON
+Logged in users,logged-in-users,ON,160,text,ON

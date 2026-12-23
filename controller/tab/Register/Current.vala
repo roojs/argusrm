@@ -245,9 +245,7 @@ namespace Argus.Controller.Tab.Register
 			this.store.failed.connect((heading, message) => {
 				remove_queue.clear();
 				removing_label.visible = false;
-				var notice = new Argus.Shared.Notice(heading, message);
-				notice.add_response("ok", "OK");
-				notice.present(this);
+				this.toasts.add_toast(new Adw.Toast(heading + ": " + message));
 			});
 			this.store.removed.connect(() => {
 				if (remove_queue.size < 1) {

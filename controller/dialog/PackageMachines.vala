@@ -520,9 +520,7 @@ namespace Argus.Controller.Dialog
 				if (!this.showing) {
 					return;
 				}
-				var notice = new Argus.Shared.Notice(heading, message);
-				notice.add_response("ok", "OK");
-				notice.present(this);
+				this.toasts.add_toast(new Adw.Toast(heading + ": " + message));
 			});
 			this.tasks.failed.connect((heading, message) => {
 				if (!this.showing) {

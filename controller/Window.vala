@@ -22,12 +22,11 @@ namespace Argus.Controller
 	 * Main controller window for one server.
 	 *
 	 * The sidebar title is ''Argus RM Controller'' plus the version.
-	 * While the server connection is down that title is ''Offline''
-	 * in red, the right-hand page is the Dashboard, and
-	 * {@link Tab.Dashboard.reconnect} opens the connection again
-	 * without waiting out the pause. A failed open still retries
-	 * every thirty seconds. While that attempt runs the title is
-	 * ''Reconnecting...''. The page on the right is
+	 * A drop locks the current page and shows a reconnect overlay.
+	 * After three failed dials the Dashboard offers
+	 * {@link Tab.Dashboard.reconnect} or Switch company.
+	 * A successful reconnect restores the held place.
+	 * The page on the right is
 	 * ''Argus RM Controller'', a dash, and the place in front.
 	 * {@link TabList}
 	 * lists places. {@link Tab.Register.Agent} lists registered
@@ -144,6 +143,11 @@ namespace Argus.Controller
 		private bool told_offline = false;
 		private bool told_wait = false;
 		private bool closed = false;
+		private string held_place = "";
+		private Gtk.Overlay hold;
+		private Gtk.Box wait;
+		private Gtk.Label wait_label;
+		private Adw.Spinner wait_spin;
 
 		/**
 		 * Create the window for one server.
@@ -267,7 +271,28 @@ namespace Argus.Controller
 				transition_type = Gtk.StackTransitionType.CROSSFADE
 			};
 			var pages = this.pages;
-			this.content_bar.content = pages;
+			this.hold = new Gtk.Overlay() {
+				hexpand = true,
+				vexpand = true,
+				child = pages
+			};
+			this.wait_spin = new Adw.Spinner() {
+				width_request = 48,
+				height_request = 48,
+				halign = Gtk.Align.CENTER
+			};
+			this.wait_label = new Gtk.Label("") {
+				halign = Gtk.Align.CENTER
+			};
+			this.wait = new Gtk.Box(Gtk.Orientation.VERTICAL, 12) {
+				halign = Gtk.Align.CENTER,
+				valign = Gtk.Align.CENTER,
+				visible = false
+			};
+			this.wait.append(this.wait_spin);
+			this.wait.append(this.wait_label);
+			this.hold.add_overlay(this.wait);
+			this.content_bar.content = this.hold;
 			var repository = new Tab.Repository(this);
 			this.dashboard = new Tab.Dashboard(this);
 			this.dashboard.reconnect.clicked.connect(() => {
@@ -350,7 +375,6 @@ namespace Argus.Controller
 			this.close_request.connect(() => {
 				this.closed = true;
 				if (this.session != null) {
-					this.session.state.disconnect(this.show_link);
 					this.session.watching = false;
 				}
 				if (this.leaving) {
@@ -362,10 +386,13 @@ namespace Argus.Controller
 			var session = this.app.rpc as Argus.Controller.Session;
 			if (session != null) {
 				this.session = session;
-				session.state.connect(this.show_link);
+				session.notify["link"].connect(() => {
+					this.show_link();
+				});
+				this.dashboard.connect(session);
 				session.pause = 30;
 				session.watching = true;
-				this.show_link(session.connected, session.dialing);
+				this.show_link();
 			}
 			this.app.rpc.notification.connect((notification) => {
 				if (notification.method != "event.osquery") {
@@ -437,80 +464,77 @@ namespace Argus.Controller
 		}
 
 		/**
-		 * Paint the title and the Reconnect button for this link.
+		 * Lock the current page while the link retries.
 		 *
-		 * {@link Argus.Controller.Session.state} calls this. A drop
-		 * selects the dashboard, stops the registration relay, and
-		 * toasts an open remote desktop.
-		 *
-		 * @param connected true while the session is up
-		 * @param dialing true while a retry dial is in flight
+		 * {@link Session.link} notify calls this. A retry keeps
+		 * the current place and shows the overlay. Give-up
+		 * selects the dashboard. Success restores the held place
+		 * and toasts an open remote desktop.
 		 */
-		private void show_link(bool connected, bool dialing)
+		private void show_link()
 		{
-			if (connected) {
-				this.dashboard.remove_css_class("dashboard-offline");
-			} else {
-				this.dashboard.add_css_class("dashboard-offline");
+			if (this.session == null) {
+				return;
 			}
-			this.dashboard.reconnect.visible = !connected;
-			this.dashboard.reconnect.sensitive = !dialing;
-			if (dialing) {
-				this.dashboard.reconnect.label = "Reconnecting...";
-			}
-			if (!dialing) {
-				this.dashboard.reconnect.label = "Reconnect";
-			}
-			if (!connected && this.was_connected &&
-				this.pages.visible_child_name != "dashboard") {
-				this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
-			}
-			if (!connected && this.was_connected) {
-				this.registration_relay.stop();
-			}
-			if (!connected && this.was_connected && !this.told_offline) {
-				foreach (var agent_id in this.rdp.screens.keys) {
-					this.rdp.toast(agent_id,
-						Argus.Rdp.State.RETRY_SERVER_DISCONNECTED, 1);
-				}
-				this.told_offline = true;
-			}
-			if (!connected && this.was_connected) {
-				this.was_connected = false;
-			}
-			if (connected) {
-				this.title_label.label = "Argus RM Controller " + Argus.VERSION;
-				this.title_label.css_classes = { "title" };
-			}
-			if (connected && this.told_offline) {
-				foreach (var agent_id in this.rdp.screens.keys) {
-					this.rdp.toast(agent_id,
-						Argus.Rdp.State.SUCCESS_SERVER_RECONNECTED, 0);
-				}
-				this.told_offline = false;
-				this.told_wait = false;
-			}
-			if (connected && !this.was_connected) {
-				this.check_bulk_open.begin();
-			}
-			if (connected) {
-				this.was_connected = true;
-			}
-			if (!connected && dialing) {
-				this.title_label.label = "Reconnecting...";
-				this.title_label.css_classes = { "title", "offline-title" };
-				this.told_wait = false;
-			}
-			if (!connected && !dialing) {
-				this.title_label.label = "Offline";
-				this.title_label.css_classes = { "title", "offline-title" };
-			}
-			if (!connected && !dialing && !this.told_wait && !this.was_connected) {
-				foreach (var agent_id in this.rdp.screens.keys) {
-					this.rdp.toast(agent_id,
-						Argus.Rdp.State.RETRY_SERVER_CONNECT_REFUSED, 1);
-				}
-				this.told_wait = true;
+			switch (this.session.link) {
+				case Argus.Controller.Session.Link.UP:
+					this.wait.visible = false;
+					this.tabs.sensitive = true;
+					if (this.told_offline) {
+						foreach (var agent_id in this.rdp.screens.keys) {
+							this.rdp.toast(agent_id,
+								Argus.Rdp.State.SUCCESS_SERVER_RECONNECTED, 0);
+						}
+						this.told_offline = false;
+						this.told_wait = false;
+					}
+					if (!this.was_connected) {
+						this.check_bulk_open.begin();
+					}
+					if (this.held_place != "") {
+						this.tabs.select_key(this.held_place);
+						this.held_place = "";
+					}
+					this.was_connected = true;
+					break;
+
+				case Argus.Controller.Session.Link.DIALING:
+				case Argus.Controller.Session.Link.WAITING:
+					if (this.was_connected && this.held_place == "") {
+						this.held_place = this.pages.visible_child_name;
+					}
+					this.tabs.sensitive = false;
+					this.wait.visible = true;
+					this.wait_label.label = "Reconnecting, attempt " +
+						this.session.try_n.to_string() + " of 3";
+					if (this.was_connected) {
+						this.registration_relay.stop();
+					}
+					if (this.was_connected && !this.told_offline) {
+						foreach (var agent_id in this.rdp.screens.keys) {
+							this.rdp.toast(agent_id,
+								Argus.Rdp.State.RETRY_SERVER_DISCONNECTED, 1);
+						}
+						this.told_offline = true;
+					}
+					if (this.was_connected) {
+						this.was_connected = false;
+					}
+					this.told_wait = false;
+					break;
+
+				case Argus.Controller.Session.Link.DOWN:
+					this.wait.visible = false;
+					this.tabs.sensitive = false;
+					this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
+					if (!this.told_wait && !this.was_connected) {
+						foreach (var agent_id in this.rdp.screens.keys) {
+							this.rdp.toast(agent_id,
+								Argus.Rdp.State.RETRY_SERVER_CONNECT_REFUSED, 1);
+						}
+						this.told_wait = true;
+					}
+					break;
 			}
 		}
 

@@ -170,7 +170,9 @@ namespace Argus.Controller.Store
 					response = this.app.rpc.call.end(res);
 				} catch (GLib.Error e) {
 					this.finish_load();
-					this.failed("Could not list machines", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not list machines", e.message);
+					}
 					return;
 				}
 				if (response.error != null) {
@@ -280,7 +282,9 @@ namespace Argus.Controller.Store
 					response = this.app.rpc.call.end(res);
 				} catch (GLib.Error e) {
 					this.busy = false;
-					this.failed("Could not remove", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not remove", e.message);
+					}
 					return;
 				}
 				if (response.error != null) {

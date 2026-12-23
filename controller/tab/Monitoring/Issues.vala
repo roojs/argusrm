@@ -35,7 +35,11 @@ namespace Argus.Controller.Tab.Monitoring
 		 * on the desktop.
 		 */
 		private Gtk.Widget split;
-		private Adw.ToggleGroup status_group;
+		private Gtk.ToggleButton ok_dot;
+		private Gtk.ToggleButton untested_dot;
+		private Gtk.ToggleButton warning_dot;
+		private Gtk.ToggleButton critical_dot;
+		private Argus.Controller.Widget.MachineDrop machine_drop;
 
 		/**
 		 * Build the Active Issues grid, the Output page, and History.
@@ -65,39 +69,70 @@ namespace Argus.Controller.Tab.Monitoring
 			search.search_changed.connect(() => {
 				this.filter.search = search.text;
 			});
-			var status = new Adw.ToggleGroup() {
-				orientation = Gtk.Orientation.HORIZONTAL
+			var status = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 4);
+			this.ok_dot = new Gtk.ToggleButton() {
+				tooltip_text = "OK",
+				child = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					css_classes = { "status-dot", "status-ok" },
+					halign = Gtk.Align.CENTER,
+					valign = Gtk.Align.CENTER
+				}
 			};
-			this.status_group = status;
-			status.add(new Adw.Toggle() {
-				name = "all",
-				tooltip = "All",
+			this.untested_dot = new Gtk.ToggleButton() {
+				tooltip_text = "Untested",
+				active = true,
 				child = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 					css_classes = { "status-dot", "status-all" },
 					halign = Gtk.Align.CENTER,
 					valign = Gtk.Align.CENTER
 				}
-			});
-			status.add(new Adw.Toggle() {
-				name = "warning",
-				tooltip = "Warning",
+			};
+			this.warning_dot = new Gtk.ToggleButton() {
+				tooltip_text = "Warning",
+				active = true,
 				child = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 					css_classes = { "status-dot", "status-warn" },
 					halign = Gtk.Align.CENTER,
 					valign = Gtk.Align.CENTER
 				}
-			});
-			status.add(new Adw.Toggle() {
-				name = "critical",
-				tooltip = "Critical",
+			};
+			this.critical_dot = new Gtk.ToggleButton() {
+				tooltip_text = "Critical",
+				active = true,
 				child = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 					css_classes = { "status-dot", "status-bad" },
 					halign = Gtk.Align.CENTER,
 					valign = Gtk.Align.CENTER
 				}
+			};
+			status.append(this.ok_dot);
+			status.append(this.untested_dot);
+			status.append(this.warning_dot);
+			status.append(this.critical_dot);
+			Gtk.ToggleButton[] dots = {
+				this.ok_dot, this.untested_dot, this.warning_dot, this.critical_dot
+			};
+			foreach (var dot in dots) {
+				dot.notify["active"].connect(() => {
+					this.filter.states = 0;
+					if (this.ok_dot.active) {
+						this.filter.states |= 1 << (int) Argus.Shared.Monitoring.CheckStatus.OK;
+					}
+					if (this.untested_dot.active) {
+						this.filter.states |= 1 << (int) Argus.Shared.Monitoring.CheckStatus.UNKNOWN;
+					}
+					if (this.warning_dot.active) {
+						this.filter.states |= 1 << (int) Argus.Shared.Monitoring.CheckStatus.WARNING;
+					}
+					if (this.critical_dot.active) {
+						this.filter.states |= 1 << (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL;
+					}
+				});
+			}
+			this.machine_drop = new Argus.Controller.Widget.MachineDrop(this.window.app, this.toasts);
+			this.machine_drop.notify["agent-id"].connect(() => {
+				this.filter.agent_id = this.machine_drop.agent_id;
 			});
-			status.active_name = "all";
-			status.bind_property("active-name", this.filter, "status", GLib.BindingFlags.SYNC_CREATE);
 
 			var toolbar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
 				margin_top = 8,
@@ -105,9 +140,19 @@ namespace Argus.Controller.Tab.Monitoring
 				margin_start = 12,
 				margin_end = 12
 			};
+			toolbar.append(this.machine_drop);
 			toolbar.append(search);
 			toolbar.append(status);
-			var update = new Gtk.Button.with_label("Update") { visible = false };
+			var update = new Gtk.Button() {
+				visible = false
+			};
+			if (this.window.is_narrow) {
+				update.icon_name = "view-refresh-symbolic";
+				update.tooltip_text = "Refresh";
+			} else {
+				update.label = "Refresh";
+				update.icon_name = "view-refresh-symbolic";
+			}
 			toolbar.append(update);
 			this.store.bind_property("checking", update, "sensitive",
 				GLib.BindingFlags.SYNC_CREATE | GLib.BindingFlags.INVERT_BOOLEAN);
@@ -267,6 +312,7 @@ namespace Argus.Controller.Tab.Monitoring
 			});
 			this.map.connect(() => {
 				this.store.load.begin();
+				this.machine_drop.fill.begin();
 				this.refresh_id = GLib.Timeout.add_seconds(30, () => {
 					this.store.load.begin(true);
 					return GLib.Source.CONTINUE;
@@ -425,13 +471,31 @@ namespace Argus.Controller.Tab.Monitoring
 		}
 
 		/**
-		 * Select All, Warning, or Critical on Active Issues.
+		 * Set the Active Issues dots from the dashboard.
 		 *
-		 * @param name ''all'', ''warning'', or ''critical''
+		 * @param status dashboard tile. ''WARNING'' also presses untested
 		 */
-		public void show_status(string name)
+		public void show_status(Argus.Shared.Monitoring.CheckStatus status)
 		{
-			this.status_group.active_name = name;
+			this.ok_dot.active = false;
+			this.untested_dot.active = false;
+			this.warning_dot.active = false;
+			this.critical_dot.active = false;
+			switch (status) {
+				case Argus.Shared.Monitoring.CheckStatus.WARNING:
+					this.untested_dot.active = true;
+					this.warning_dot.active = true;
+					this.filter.states = (1 << (int) Argus.Shared.Monitoring.CheckStatus.WARNING) |
+						(1 << (int) Argus.Shared.Monitoring.CheckStatus.UNKNOWN);
+					break;
+
+				case Argus.Shared.Monitoring.CheckStatus.CRITICAL:
+					this.critical_dot.active = true;
+					this.filter.states = 1 << (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL;
+					break;
+			}
+			this.machine_drop.selected = 0;
+			this.filter.agent_id = 0;
 		}
 	}
 }

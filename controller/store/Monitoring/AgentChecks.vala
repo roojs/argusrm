@@ -96,7 +96,9 @@ namespace Argus.Controller.Store.Monitoring
 					response = this.app.rpc.call.end(res);
 				} catch (GLib.Error e) {
 					this.busy = false;
-					this.failed("Could not load monitors: " + e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not load monitors: " + e.message);
+					}
 					return;
 				}
 				if (response.error != null) {

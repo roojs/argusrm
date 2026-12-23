@@ -78,7 +78,7 @@ namespace Argus.Controller.Store
 				if (parts.length < offset + 4) {
 					continue;
 				}
-				if (parts[offset].strip() == "" || parts[offset + 1].strip() == "") {
+				if (parts[offset + 1].strip() == "") {
 					continue;
 				}
 				var indent = 0;

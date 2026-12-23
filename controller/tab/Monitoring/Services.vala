@@ -26,6 +26,8 @@ namespace Argus.Controller.Tab.Monitoring
 		private Argus.Controller.Store.Monitoring.Services store;
 		private Argus.Controller.Filters.MonitorServices filter;
 		private Argus.Controller.Dialog.EditMonitor dialog;
+		private Argus.Controller.Window window;
+		private Argus.Controller.Widget.MachineDrop machine_drop;
 
 		/**
 		 * Build the Monitors grid over the summary store.
@@ -38,6 +40,7 @@ namespace Argus.Controller.Tab.Monitoring
 			this.store = new Argus.Controller.Store.Monitoring.Services(window.app);
 			this.filter = new Argus.Controller.Filters.MonitorServices();
 			this.dialog = new Argus.Controller.Dialog.EditMonitor(window.app);
+			this.window = window;
 			this.dialog.saved.connect(() => {
 				this.store.load.begin();
 			});
@@ -106,6 +109,39 @@ namespace Argus.Controller.Tab.Monitoring
 			} else {
 				toolbar.append(search);
 			}
+			this.machine_drop = new Argus.Controller.Widget.MachineDrop(this.window.app, this.toasts);
+			this.machine_drop.notify["agent-id"].connect(() => {
+				this.filter.names.clear();
+				if (this.machine_drop.agent_id < 1) {
+					this.filter.agent_id = 0;
+					return;
+				}
+				this.window.app.rpc.call.begin(new OLLMrpc.Request() {
+					method = "MonitorCheck.list",
+					args = OLLMrpc.args("i", this.machine_drop.agent_id)
+				}, (obj, res) => {
+					OLLMrpc.Response response;
+					try {
+						response = this.window.app.rpc.call.end(res);
+					} catch (GLib.Error e) {
+						if (this.window.app.rpc.connected) {
+							this.toasts.add_toast(new Adw.Toast("Could not list monitors: " + e.message));
+						}
+						return;
+					}
+					if (response.error != null) {
+						this.toasts.add_toast(new Adw.Toast("Could not list monitors: " + response.error.message));
+						return;
+					}
+					if (response.retval.type() != GLib.Type.INVALID) {
+						foreach (var row in (Gee.ArrayList<Argus.Shared.SQT.MonitorState>) response.retval.get_object()) {
+							this.filter.names.add(row.view_check_name);
+						}
+					}
+					this.filter.agent_id = this.machine_drop.agent_id;
+				});
+			});
+			toolbar.append(this.machine_drop);
 			toolbar.append(status);
 			this.content.append(toolbar);
 			if (search_bar != null) {
@@ -240,6 +276,7 @@ namespace Argus.Controller.Tab.Monitoring
 			});
 			this.map.connect(() => {
 				this.store.load.begin();
+				this.machine_drop.fill.begin();
 			});
 		}
 	}

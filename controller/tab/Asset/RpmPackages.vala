@@ -71,9 +71,7 @@ namespace Argus.Controller.Tab.Asset
 			};
 			this.column_grid(rows);
 			this.store.failed.connect((heading, message) => {
-				var notice = new Argus.Shared.Notice(heading, message);
-				notice.add_response("ok", "OK");
-				notice.present(this);
+				this.toasts.add_toast(new Adw.Toast(heading + ": " + message));
 			});
 			this.map.connect(() => {
 				this.store.load(0);

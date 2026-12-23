@@ -19,10 +19,11 @@
 namespace Argus.Controller.Filters
 {
 	/**
-	 * Local filter for the upgrade-all grid.
+	 * Local filter for the package management grid.
 	 *
-	 * One tab is one kind. Search matches the machine name or a
-	 * logged-in user inside that tab.
+	 * {@link kind} and {@link search} are filter properties on one
+	 * list. The Debian and RPM buttons write {@link kind}. Search
+	 * matches the machine name or a logged-in user.
 	 *
 	 * == Example ==
 	 *
@@ -38,12 +39,12 @@ namespace Argus.Controller.Filters
 		 */
 		public string search { get; set; default = ""; }
 		/**
-		 * Tab to show. ''deb'', ''rpm'', or ''programs''.
+		 * Package kind to keep. ''deb'' or ''rpm''.
 		 */
 		public string kind { get; set; default = "deb"; }
 
 		/**
-		 * Refilter when the search text or the tab changes.
+		 * Refilter when the search text or the kind changes.
 		 */
 		construct
 		{
@@ -53,23 +54,36 @@ namespace Argus.Controller.Filters
 		}
 
 		/**
-		 * Whether this machine stays on the current tab.
+		 * Whether this machine stays on the filtered list.
 		 *
-		 * @param item an {@link Argus.Controller.Dialog.UpgradeTarget}
+		 * @param item an {@link Argus.Shared.OSQuery.SystemInfo}
 		 * @return true when the kind matches and search is empty or
 		 * matches the machine name or a logged-in user
 		 */
 		public override bool match(GLib.Object? item)
 		{
-			var row = (Argus.Controller.Dialog.UpgradeTarget) item;
-			if (row.kind != this.kind) {
-				return false;
+			var row = (Argus.Shared.OSQuery.SystemInfo) item;
+			switch (row.package_manager()) {
+				case Argus.Shared.OSQuery.PackageManager.APT:
+					if (this.kind != "deb") {
+						return false;
+					}
+					break;
+
+				case Argus.Shared.OSQuery.PackageManager.DNF:
+					if (this.kind != "rpm") {
+						return false;
+					}
+					break;
+
+				default:
+					return false;
 			}
 			var needle = this.search.strip().down();
 			if (needle == "") {
 				return true;
 			}
-			return row.machine.down().contains(needle) ||
+			return row.view_computer_name.down().contains(needle) ||
 				row.logged_in_users.down().contains(needle);
 		}
 	}

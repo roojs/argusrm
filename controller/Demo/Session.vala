@@ -92,7 +92,7 @@ namespace Argus.Controller.Demo
 					return rows.programs(request);
 
 				case "MonitorCheck.issues":
-					return rows.issues();
+					return rows.issues(request);
 
 				case "MonitorCheck.list":
 					return rows.checks(request);

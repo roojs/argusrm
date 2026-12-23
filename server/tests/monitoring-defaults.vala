@@ -225,6 +225,7 @@ namespace Argus.Server
 					}
 					assert(assets.size == 2 && assets.get(0).view_machine == "branch");
 					assert(assets.get(0).enabled == (i == 13 || i == 18 ? -1 : 0));
+					assert(assets.get(0).current_state == -1 && assets.get(1).current_state == -1);
 					assert(assets.get(1).view_machine == "office" && assets.get(1).check_id == first_disk);
 					assert(assets.get(1).enabled == (i == 13 ? -1 : 0));
 					continue;

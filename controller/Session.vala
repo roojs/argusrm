@@ -23,9 +23,11 @@ namespace Argus.Controller
 	 *
 	 * Startup still constructs this with the same TLS flags as
 	 * today. The window sets {@link watching} while it wants the
-	 * link kept up. {@link attempt} dials. A failed dial waits
-	 * {@link pause} seconds, then dials again. {@link greeted}
-	 * is the hello daemon from the last {@link connect}.
+	 * link kept up. {@link attempt} dials up to three times.
+	 * A failed dial waits {@link pause} seconds, then dials
+	 * again. {@link link} is the reconnect state the window
+	 * paints. {@link greeted} is the hello daemon from the
+	 * last {@link connect}.
 	 *
 	 * == Example ==
 	 *
@@ -38,6 +40,21 @@ namespace Argus.Controller
 	 */
 	public class Session : OLLMrpc.Client.TlsSession
 	{
+		/**
+		 * Controller view of the management link.
+		 *
+		 * ''UP'' follows library {@link OLLMrpc.Client.Session.connected}.
+		 * ''DIALING'' is one {@link Session.attempt} in flight.
+		 * ''WAITING'' is the pause between those attempts.
+		 * ''DOWN'' is give-up after three failed dials.
+		 */
+		public enum Link {
+			UP,
+			DIALING,
+			WAITING,
+			DOWN
+		}
+
 		/**
 		 * True while the open window wants this session kept up.
 		 *
@@ -52,16 +69,20 @@ namespace Argus.Controller
 		 */
 		public int pause { get; set; default = 30; }
 		/**
-		 * True while {@link attempt} is in flight.
-		 */
-		public bool dialing { get; private set; default = false; }
-		/**
-		 * The link painted by the window.
+		 * Link painted by the window.
 		 *
-		 * ''connected'' follows {@link OLLMrpc.Client.Session.connected}.
-		 * ''dialing'' is true only while a retry dial is in flight.
+		 * Starts ''UP'' after a successful open. {@link attempt}
+		 * moves it through ''DIALING'' and ''WAITING'', then
+		 * ''DOWN'' after three failed dials.
 		 */
-		public signal void state(bool connected, bool dialing);
+		public Link link { get; private set; default = Link.UP; }
+		/**
+		 * Attempt number in the current run.
+		 *
+		 * Zero while {@link link} is ''UP''. {@link attempt}
+		 * increments it. One run stops after three failed dials.
+		 */
+		public int try_n { get; private set; default = 0; }
 		/**
 		 * Daemon from the hello that followed the last
 		 * successful {@link connect}.
@@ -95,17 +116,43 @@ namespace Argus.Controller
 		 * A finished library redial gives up here.
 		 *
 		 * The first drop dials at once. {@link attempt} sets
-		 * {@link dialing} before it disconnects, so that call
-		 * does not dial a second time.
+		 * {@link link} to ''DIALING'' before it disconnects, so
+		 * that call does not dial a second time.
 		 */
 		public override void disconnect()
 		{
-			var retry = this.watching && !this.dialing;
+			var retry = this.watching && this.link != Link.DIALING &&
+				this.link != Link.DOWN;
 			base.disconnect();
 			if (!retry) {
 				return;
 			}
 			this.attempt.begin();
+		}
+
+		/**
+		 * Send one management call.
+		 *
+		 * A throw while the link is down sets {@link link} so
+		 * notify can put the window in reconnect mode. The throw
+		 * still reaches the store.
+		 *
+		 * @param request the controller call
+		 * @return the server reply
+		 */
+		public override async OLLMrpc.Response call(
+			OLLMrpc.Request request
+		) throws GLib.Error {
+			try {
+				return yield base.call(request);
+			} catch (GLib.Error e) {
+				if (!this.connected) {
+					if (this.link == Link.UP) {
+						this.link = Link.WAITING;
+					}
+				}
+				throw e;
+			}
 		}
 
 		/**
@@ -158,15 +205,18 @@ namespace Argus.Controller
 		 */
 		public async void attempt()
 		{
-			if (this.dialing || !this.watching || this.connected) {
+			if (this.link == Link.DIALING || !this.watching || this.connected) {
 				return;
 			}
 			if (this.pause_id != 0) {
 				GLib.Source.remove(this.pause_id);
 				this.pause_id = 0;
 			}
-			this.dialing = true;
-			this.state(false, true);
+			if (this.link == Link.DOWN) {
+				this.try_n = 0;
+			}
+			this.try_n++;
+			this.link = Link.DIALING;
 			this.disconnect();
 			var opened = false;
 			try {
@@ -183,15 +233,19 @@ namespace Argus.Controller
 				GLib.debug("%s", e.message);
 #endif
 			}
-			this.dialing = false;
 			if (!this.watching) {
 				return;
 			}
 			if (opened) {
-				this.state(true, false);
+				this.try_n = 0;
+				this.link = Link.UP;
 				return;
 			}
-			this.state(false, false);
+			if (this.try_n >= 3) {
+				this.link = Link.DOWN;
+				return;
+			}
+			this.link = Link.WAITING;
 			this.pause_id = GLib.Timeout.add_seconds((uint) this.pause, () => {
 				this.pause_id = 0;
 				this.attempt.begin();

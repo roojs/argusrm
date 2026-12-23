@@ -197,7 +197,11 @@ namespace Argus.Server
 	private int issues_size(MonitoringAgentTestConnection controller) throws GLib.Error
 	{
 		var request = new OLLMrpc.Request() {
-			id = 11, method = "MonitorCheck.issues", connection = controller
+			id = 11, method = "MonitorCheck.issues", connection = controller,
+			args = OLLMrpc.args("i",
+				(1 << (int) Argus.Shared.Monitoring.CheckStatus.WARNING) |
+				(1 << (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL) |
+				(1 << (int) Argus.Shared.Monitoring.CheckStatus.UNKNOWN))
 		};
 		assert(request.dispatch());
 		var response = (OLLMrpc.Response) round_trip(controller.response);

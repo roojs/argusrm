@@ -66,5 +66,26 @@ namespace Argus.Shared.Monitoring
 					return "";
 			}
 		}
+
+		/**
+		 * CSS class for a machine row on Edit Monitor Assets.
+		 *
+		 * Unknown and unchecked are black. The dot stays visible.
+		 *
+		 * @return the class name
+		 */
+		public unowned string asset_class()
+		{
+			switch (this) {
+				case OK:
+					return "status-ok";
+				case WARNING:
+					return "status-warn";
+				case CRITICAL:
+					return "status-bad";
+				default:
+					return "status-all";
+			}
+		}
 	}
 }

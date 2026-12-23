@@ -250,9 +250,7 @@ namespace Argus.Controller.Tab.Asset
 			bar.append(save);
 #endif
 			this.store.failed.connect((heading, message) => {
-				var notice = new Argus.Shared.Notice(heading, message);
-				notice.add_response("ok", "OK");
-				notice.present(this);
+				this.toasts.add_toast(new Adw.Toast(heading + ": " + message));
 			});
 			this.map.connect(() => {
 				this.store.load();
@@ -407,10 +405,12 @@ namespace Argus.Controller.Tab.Asset
 					} catch (GLib.Error e) {
 						this.exporting = false;
 						save.sensitive = true;
-						var notice = new Argus.Shared.Notice(
-							"Could not list machines", e.message);
-						notice.add_response("ok", "OK");
-						notice.present(this);
+						if (this.window.app.rpc.connected) {
+							var notice = new Argus.Shared.Notice(
+								"Could not list machines", e.message);
+							notice.add_response("ok", "OK");
+							notice.present(this);
+						}
 						return;
 					}
 					if (reply.error != null) {

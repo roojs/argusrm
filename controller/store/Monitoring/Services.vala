@@ -82,8 +82,10 @@ namespace Argus.Controller.Store.Monitoring
 			try {
 				response = yield this.app.rpc.call(request);
 			} catch (GLib.Error e) {
-				this.failed(e.message);
 				this.busy = false;
+				if (this.app.rpc.connected) {
+					this.failed(e.message);
+				}
 				return;
 			}
 			var snapshot = new Gee.ArrayList<Argus.Shared.SQV.MonitorSummary>();

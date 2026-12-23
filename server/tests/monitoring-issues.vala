@@ -64,7 +64,11 @@ namespace Argus.Server
 			agent.set_data("argus-user", machine);
 			var controller = new MonitoringIssuesTestConnection(app);
 			var denied = new OLLMrpc.Request() {
-				id = 1, method = "MonitorCheck.issues", connection = agent
+				id = 1, method = "MonitorCheck.issues", connection = agent,
+				args = OLLMrpc.args("i",
+					(1 << (int) Argus.Shared.Monitoring.CheckStatus.WARNING) |
+					(1 << (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL) |
+					(1 << (int) Argus.Shared.Monitoring.CheckStatus.UNKNOWN))
 			};
 			assert(denied.dispatch());
 			assert(agent.response.error != null);
@@ -85,6 +89,12 @@ namespace Argus.Server
 			assert(Argus.Shared.Monitoring.CheckStatus.UNCHECKED.css_class() == "");
 			assert(Argus.Shared.Monitoring.CheckStatus.CHECKING.label() == "Checking…");
 			assert(Argus.Shared.Monitoring.CheckStatus.CHECKING.css_class() == "");
+			assert(Argus.Shared.Monitoring.CheckStatus.OK.asset_class() == "status-ok");
+			assert(Argus.Shared.Monitoring.CheckStatus.WARNING.asset_class() == "status-warn");
+			assert(Argus.Shared.Monitoring.CheckStatus.CRITICAL.asset_class() == "status-bad");
+			assert(Argus.Shared.Monitoring.CheckStatus.UNKNOWN.asset_class() == "status-all");
+			assert(Argus.Shared.Monitoring.CheckStatus.UNCHECKED.asset_class() == "status-all");
+			assert(Argus.Shared.Monitoring.CheckStatus.CHECKING.asset_class() == "status-all");
 			for (var pass = 0; pass < hard_states.length; pass++) {
 				switch (pass) {
 					case 4:
@@ -125,7 +135,11 @@ namespace Argus.Server
 					assert(agent.response.error == null && agent.response.msg == "ok");
 				}
 				var list = new OLLMrpc.Request() {
-					id = pass + 2, method = "MonitorCheck.issues", connection = controller
+					id = pass + 2, method = "MonitorCheck.issues", connection = controller,
+					args = OLLMrpc.args("i",
+						(1 << (int) Argus.Shared.Monitoring.CheckStatus.WARNING) |
+						(1 << (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL) |
+						(1 << (int) Argus.Shared.Monitoring.CheckStatus.UNKNOWN))
 				};
 				assert(list.dispatch());
 				assert(controller.response.error == null && controller.response.msg == "ok");
@@ -333,11 +347,23 @@ namespace Argus.Server
 			controller.notifications.get(2).args.get(0).get_object();
 		assert(recovered.check_id == state.check_id && recovered.current_state == state.current_state);
 		var remaining = new OLLMrpc.Request() {
-			id = 109, connection = controller, method = "MonitorCheck.issues"
+			id = 109, connection = controller, method = "MonitorCheck.issues",
+			args = OLLMrpc.args("i",
+				(1 << (int) Argus.Shared.Monitoring.CheckStatus.WARNING) |
+				(1 << (int) Argus.Shared.Monitoring.CheckStatus.CRITICAL) |
+				(1 << (int) Argus.Shared.Monitoring.CheckStatus.UNKNOWN))
 		};
 		assert(remaining.dispatch());
 		var rows = (Gee.ArrayList<Argus.Shared.SQT.MonitorState>) controller.response.retval.get_object();
 		assert(rows.size == 2 && rows.get(0).check_id == ids[2] && rows.get(1).check_id == ids[0]);
+		var all_list = new OLLMrpc.Request() {
+			id = 110, connection = controller, method = "MonitorCheck.issues",
+			args = OLLMrpc.args("i", 0)
+		};
+		assert(all_list.dispatch());
+		assert(controller.response.error == null && controller.response.msg == "ok");
+		var all_rows = (Gee.ArrayList<Argus.Shared.SQT.MonitorState>) controller.response.retval.get_object();
+		assert(all_rows.size == 3);
 	}
 
 	private OLLMrpc.Bin.Serializable round_trip(OLLMrpc.Bin.Serializable message) throws GLib.Error

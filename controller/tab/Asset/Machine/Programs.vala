@@ -84,9 +84,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			};
 			this.column_grid(rows, true);
 			this.store.failed.connect((heading, message) => {
-				var notice = new Argus.Shared.Notice(heading, message);
-				notice.add_response("ok", "OK");
-				notice.present(this);
+				this.toasts.add_toast(new Adw.Toast(heading + ": " + message));
 			});
 			window.app.db_changed.connect((table, changed_id) => {
 				if (table != "Programs") {

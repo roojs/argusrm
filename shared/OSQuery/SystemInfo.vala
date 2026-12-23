@@ -501,6 +501,14 @@ namespace Argus.Shared.OSQuery
 		public string host { get; set; default = ""; }
 
 		/**
+		 * True when the package management grid has this machine ticked.
+		 *
+		 * Not stored on ''system_info''. The Machines grid does not
+		 * show this tick.
+		 */
+		public bool picked { get; set; default = false; }
+
+		/**
 		 * Package command for this operating system.
 		 *
 		 * Delegates to {@link OsVersion.package_manager} using

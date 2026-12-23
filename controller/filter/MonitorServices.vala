@@ -35,6 +35,18 @@ namespace Argus.Controller.Filters
 		public string status { get; set; default = "all"; }
 
 		/**
+		 * Machine to keep. Zero keeps every check.
+		 */
+		public int agent_id { get; set; default = 0; }
+
+		/**
+		 * Check names on the chosen machine.
+		 */
+		public Gee.HashSet<string> names {
+			get; set; default = new Gee.HashSet<string>();
+		}
+
+		/**
 		 * Refilter when the search text or status changes.
 		 */
 		construct
@@ -53,6 +65,9 @@ namespace Argus.Controller.Filters
 		public override bool match(GLib.Object? item)
 		{
 			var row = (Argus.Shared.SQV.MonitorSummary) item;
+			if (this.agent_id > 0 && !this.names.contains(row.check_name)) {
+				return false;
+			}
 			switch (this.status) {
 				case "enabled":
 					if (row.enabled_count == 0) {

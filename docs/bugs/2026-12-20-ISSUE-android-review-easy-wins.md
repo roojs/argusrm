@@ -48,7 +48,7 @@ Light split so wrong vs intent is obvious. Wording is still your review notes, n
 - 🔷 Machine detail does not show the orange OS status circle beside a label when the list does (Windows example).
 - 🔷 Take Control’s icon is broken on the Android controller build.
 - 🔷 Selected software category buttons are white text on white (e.g. WeChat → Bad).
-- 🔷 Enable all and Disable all on Monitors fire on single tap.
+- 🔷 Enable All and Disable All on Edit Monitor → Assets fire on single tap.
 - 🔷 Microsoft + Status on software shows no machines when you expect installs listed.
 - 🔷 Machine monitors split on phone is roughly 30/70 list vs detail.
 - 🔷 Edit Monitors forces horizontal scroll because the Check column is too wide.
@@ -65,8 +65,26 @@ Light split so wrong vs intent is obvious. Wording is still your review notes, n
 - 🔷 That open shows **Details** (full fields, like machine detail) then **Machines** (where installed).
 - 🔷 On narrow machine monitors: no **Status** column header; narrower status glyph; check name visible; ellipsize status output.
 - 🔷 List vs detail split nearer **50/50** or **60/40**.
-- 🔷 Enable all / Disable all are long-press when `is_narrow` only.
+- 🔷 When `is_narrow`, Enable All / Disable All on Edit Monitor → Assets are long-press only.
 - 🔷 With search toggled on, only content height shrinks when the keyboard opens; header and window chrome stay fixed.
+
+**2026-12-17 — Monitoring review (restored 2026-12-23)** — these notes were written into the working copy and never carried into this checklist.
+
+**Wrong**
+
+- 🔷 Active Issues search is always on the bar. Opening the page can put the keyboard up.
+- 🔷 The Active Issues grid still shows a **Status** header on the phone. That header is unreadable.
+- 🔷 When one Active Issue is selected, the lower pane keeps a large blank area under the detail rows.
+- 🔷 On mobile, **Update** sits on the top Active Issues bar.
+- 🔷 In Edit Monitor, scrolling the Assets list moves the dialog instead of the list.
+
+**Desired**
+
+- 🔷 When `is_narrow`, Active Issues uses a search button and a second row, like Monitors already does. The keyboard opens only after that button is pressed.
+- 🔷 When `is_narrow`, drop the **Status** header on the Active Issues grid. Selecting a row still shows the details.
+- 🔷 The Active Issues lower pane height follows the detail rows, with a maximum at today’s size, so the list above gets more room.
+- 🔷 When `is_narrow`, **Update** sits beside **Edit** on the Output / History bar. Only one issue updates at a time.
+- 🔷 In Edit Monitor, a swipe scrolls the Assets list. It does not move the dialog.
 
 ### Success scenario
 
@@ -78,9 +96,10 @@ Plain **desired** outcomes for **⏳** phases only. Applied phases: closed repor
 - **Android build:** Take Control icon draws.
 - When `is_narrow`, fleet software: readable category selection; flag + name columns; Microsoft + Status lists expected machines.
 - Double-click or long-press on a software row opens **Details** then **Machines**, at every width.
-- When `is_narrow`, machine monitors: ~50/50 or 60/40 split; column layout as in **Desired** above; Edit Monitors fits without horizontal scroll; Enable/Disable all on long-press; search + IME does not scroll chrome away.
+- When `is_narrow`, machine monitors: ~50/50 or 60/40 split; column layout as in **Desired** above; Edit Monitors fits without horizontal scroll; Edit Monitor Assets Enable All / Disable All on long-press; search + IME does not scroll chrome away.
+- When `is_narrow`, Active Issues search is behind a button; the Status header is gone; the detail pane follows content up to today’s cap; **Update** sits beside **Edit**.
+- Edit Monitor Assets scrolls inside the dialog.
 - **Android build:** empty scripts page uses an icon that draws.
-- No **Could not list machines** spam while Offline / Reconnecting / dialing.
 
 ### Current behavior
 
@@ -90,6 +109,12 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 - Phase 2.2 monitoring labels: **Desired** for LXC-style names is in tree at **0.1.158**; narrow Machines list issues in Phase 2.3 are separate.
 - Software fleet grids already open [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) on a double-click or a long press, at every width.
 - That dialog shows **Details** then **Machines** only when `is_narrow`. A wide window still shows the machine list titled **Status**.
+- [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) always shows the search entry.
+- [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) already hides search behind a button and a second row when `is_narrow`. Active Issues does not.
+- [`controller/resources/columns/monitor_issues.narrow.csv`](../../controller/resources/columns/monitor_issues.narrow.csv) still has a **Status** column.
+- On Android, selecting one issue still sets the list `height_request` to **160**.
+- When `is_narrow`, Active Issues **Update** is still on the top toolbar. The detail bar has **Edit** only.
+- [`controller/tab/Monitoring/EditAssets.vala`](../../controller/tab/Monitoring/EditAssets.vala) and [`controller/tab/Asset/Machine/Monitors.vala`](../../controller/tab/Asset/Machine/Monitors.vala) both have **Enable All** and **Disable All**. Those buttons fire on a single tap.
 
 ### Proposed fix
 
@@ -100,8 +125,9 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 | ✔️ Dashboard | **17** |
 | ✔️ Assets | **2.3**, **2.4** |
 | ✔️ Assets | **10.1** |
-| ⏳ Monitoring | **3.1**, **6.1** |
-| ⏳ About / connection | **14**, **15** |
+| ⏳ Monitoring | **3.1** |
+| ⏳ About / connection | **14** |
+| ✅ About / connection | **15** |
 
 ---
 
@@ -344,31 +370,38 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 - ℹ️ Closed report — Phase 7.2.
 
-#### ⏳ Phase 3.1 — Narrow machine monitors layout (reopened 2026-12-23)
+#### ⏳ Phase 3.1 — Narrow issues for monitoring
 
 **Wrong**
 
 - When `is_narrow`, machine monitors list/detail split is ~30/70.
-- When `is_narrow`, Status column header and glyph width waste space; status text layout is awkward.
+- When `is_narrow`, machine monitors Status column header and glyph width waste space; status text layout is awkward.
 - When `is_narrow`, Edit Monitors Check column forces horizontal scroll.
-- When `is_narrow`, Enable all and Disable all activate on single tap.
+- When `is_narrow`, **Enable All** and **Disable All** on Edit Monitor → Assets fire on single tap. The machine Monitors tab has the same two buttons.
+- When `is_narrow`, [`controller/resources/columns/monitor_issues.narrow.csv`](../../controller/resources/columns/monitor_issues.narrow.csv) still shows a **Status** header.
+- On Android, selecting one Active Issue still pins the list at **160** px, and the detail pane keeps unused space under the rows.
+- When `is_narrow`, **Update** is still on the top Active Issues toolbar. The Output / History bar has **Edit** only.
+- When `is_narrow`, [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) always shows `Gtk.SearchEntry` on the toolbar. Monitors already uses a search button and a second row.
+- When `is_narrow`, focusing Monitors search after the Phase 6 toggle moves the whole app up and scrolls the header off screen.
+- In Edit Monitor, scrolling the Assets list moves the dialog instead of the list.
 
 **Desired**
 
-- When `is_narrow`, split ~50/50 or 60/40 (separate from ✔️ Phase 3 Active Issues pane, which is `#if ANDROID`).
-- When `is_narrow`, no **Status** header; narrower status glyph; check name visible; ellipsize status output.
+- When `is_narrow`, machine monitors split ~50/50 or 60/40 (separate from ✔️ Phase 3 Active Issues pane, which is `#if ANDROID`).
+- When `is_narrow`, machine monitors have no **Status** header; narrower status glyph; check name visible; ellipsize status output.
 - When `is_narrow`, Edit Monitors fits without horizontal scroll.
-- When `is_narrow`, Enable all and Disable all on long-press only.
-
-#### ⏳ Phase 6.1 — Monitors search and IME chrome when `is_narrow` (reopened 2026-12-23)
-
-**Wrong**
-
-- When `is_narrow`, focusing search after the Phase 6 toggle moves the whole app up and scrolls the header off screen (often seen on Android; fix by narrow layout, not only `#if ANDROID`).
-
-**Desired**
-
+- When `is_narrow`, **Enable All** and **Disable All** on Edit Monitor → Assets, and on the machine Monitors tab, are long-press only.
+- When `is_narrow`, drop the **Status** header on the Active Issues grid. Selecting a row still shows the details.
+- The Active Issues lower pane height follows the detail rows, with a maximum at today’s size, so the list above gets more room.
+- When `is_narrow`, **Update** sits beside **Edit** on the Output / History bar. Only one issue updates at a time.
+- When `is_narrow`, Active Issues uses the same search button and second row as Monitors. The keyboard opens only after that button is pressed.
 - When `is_narrow`, header and window chrome stay fixed; only the content area gives height to the IME.
+- In Edit Monitor, a swipe scrolls the Assets list. It does not move the dialog.
+
+#### Phase 3.2 — Moved
+
+- General Monitoring work is 2026-12-23-FEATURE-monitoring-ok-filter-and-machine-state.md.
+- That report holds the green OK control, the machine filter, desktop **Refresh**, the Warnings tile, and the Edit Monitor Assets state icon.
 
 #### Moved — Phases 8–9, 11–12
 
@@ -399,17 +432,14 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 - **Android build:** empty scripts page uses `text-x-generic-symbolic` (or another icon that draws).
 
-#### ⏳ Phase 15 — No list-error spam while offline
-
-**Wrong**
-
-- List loads keep raising **Could not list machines** while the session is already down or reconnecting.
+#### ✅ Phase 15 — No list-error spam while offline
 
 **Desired**
 
-- While disconnected or dialing, the dashboard Offline / Reconnecting state is enough; no stacked modals for the same episode.
+- A drop locks the menu, shows reconnect attempts, then either **Reconnect** or the previous place.
+- List and load failures do not stack as dialogs while the link is down.
 
-- ℹ️ [`done/2026-12-13-FIXED-android-controller-drops-connection-on-task.md`](done/2026-12-13-FIXED-android-controller-drops-connection-on-task.md); closed report Phase 15 for intent detail.
+- ℹ️ [`done/2026-12-23-FIXED-controller-reconnect-lockdown.md`](done/2026-12-23-FIXED-controller-reconnect-lockdown.md).
 
 #### ✔️ Phase 16 — About copy
 
@@ -424,7 +454,7 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 - ℹ️ 2026-12-23: **Wrong** / **Desired** labels on all agent-written phase bullets; **User reported** split the same way.
 - ℹ️ **Narrow vs Android build:** default layout scope is **`window.is_narrow`**; exceptions called out (**Phase 3** applied as `#if ANDROID`, **7.1**, **13**–**14**, Take Control).
 - ℹ️ Thinned report — no proposal fences here; closed archive holds detail.
-- ℹ️ Reopen map: **17**, **2.3–2.4**, **10.1**, **3.1**, **6.1** (not Phase 17–28).
+- ℹ️ Reopen map: **17**, **2.3–2.4**, **10.1**, **3.1**. **3.1** is narrow Monitoring layout. Phase **3.2** moved to 2026-12-23-FEATURE-monitoring-ok-filter-and-machine-state.md.
 - ℹ️ 2026-12-21: Phase **17** is all **`is_narrow`** dashboard work — half tiles plus hide below Switch company while offline (`show_link` on shared Dashboard).
 - ✔️ 2026-12-21: Phase **17** applied — [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala) `refresh_layout` / `set_link_connected`; [`controller/resources/style.css`](../../controller/resources/style.css) `dashboard-tile-half`; wired from desktop and Android `show_link`.
 - ✔️ Phase 2.2 shipped **0.1.158**.
@@ -440,3 +470,10 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 - ℹ️ 2026-12-22: the toggle notify handler parses `active-name` directly. Programmatic unselect runs while `painting` is true, so that handler does not see a null name.
 - ℹ️ 2026-12-22: `CategoryBar.fill` is async and yields `ProgramClass.classify`. The toggle and Apply start it with `.begin()`.
 - ℹ️ 2026-12-22: Phase **10.1** layout closed in [`docs/bugs/done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md`](done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md). Freeze: `docs/bugs/done/2026-12-23-CLOSED-windows-programs-grid-freeze.md`.
+- ℹ️ 2026-12-23: Phase **15** continued in the reconnect-lockdown report. List errors toast. A drop locks the menu and reconnects on the current page.
+- ✅ 2026-12-23: User confirmed Phase **15** done. Title stays **No list-error spam while offline**. Closed report: [`done/2026-12-23-FIXED-controller-reconnect-lockdown.md`](done/2026-12-23-FIXED-controller-reconnect-lockdown.md).
+- ℹ️ 2026-12-23: Restored the 2026-12-17 monitoring notes that never landed in git. Narrow layout, search, pane, **Update**, and Edit Monitor scroll sit in Phase **3.1**. Green OK, machine filter, desktop **Refresh**, Warnings tile, and Edit Monitor Assets state icon moved to 2026-12-23-FEATURE-monitoring-ok-filter-and-machine-state.md.
+- ℹ️ 2026-12-17 also asked for LXC names, container expanders, disconnect handling, and OS flags. Those later landed or stayed on this checklist under other phases.
+- ℹ️ 2026-12-23: **Enable All** / **Disable All** live on Edit Monitor → Assets and on Assets → machine → Monitors. Phase **3.1** names both.
+- ℹ️ 2026-12-23: When `is_narrow`, Monitors search is already a button with a second row. Active Issues search is not.
+- ⏳ 2026-12-16 larger items still only in the closed report: long-press multi-select on monitors, and the colored circle plus output summary when editing one machine’s monitor.

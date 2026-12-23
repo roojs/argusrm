@@ -371,10 +371,15 @@ AND
 		/**
 		 * ''MonitorCheck.issues''.
 		 *
-		 * @return the non-OK enabled checks
+		 * @param request argument ''i'' is the bitwise ''states'' mask
+		 * @return enabled checks matching ''states''
 		 */
-		public OLLMrpc.Response issues()
+		public OLLMrpc.Response issues(OLLMrpc.Request request)
 		{
+			var states = request.args.get(0).get_int();
+			var state_where = @"monitor_state.current_state >= $((int) Argus.Shared.Monitoring.CheckStatus.OK) AND
+				($(states) = 0 OR
+					($(states) & (1 << monitor_state.current_state)) != 0)";
 			var rows = new Gee.ArrayList<Argus.Shared.SQT.MonitorState>();
 			Argus.Shared.SQT.MonitorState.query(this.database).selectQuery(@"
 
@@ -440,7 +445,7 @@ AND
 	monitor_check.check_name = monitor_service.check_name
 
 WHERE
-	monitor_state.current_state > $((int) Argus.Shared.Monitoring.CheckStatus.OK)
+	$(state_where)
 AND
 	monitor_check.id NOT IN (
 		SELECT
@@ -1970,11 +1975,100 @@ SELECT
 	COALESCE(system_info.computer_name, '') AS view_computer_name,
 	agent.parent_id AS view_parent_id,
 	CASE
-		WHEN parent_agent.id IS NULL THEN ''
-		WHEN parent_system_info.computer_name != '' THEN parent_system_info.computer_name
-		WHEN parent_agent.hostname != '' THEN parent_agent.hostname
-		WHEN parent_agent.requester != '' THEN parent_agent.requester
-		ELSE CAST(parent_agent.id AS TEXT)
+		WHEN agent.parent_id < 1 THEN ''
+		WHEN (
+			SELECT
+				agent.id
+			FROM
+				agent
+			WHERE
+				agent.id = (
+					SELECT
+						agent.parent_id
+					FROM
+						agent
+					WHERE
+						agent.id = monitor_check.agent_id
+				)
+		) IS NULL THEN ''
+		WHEN COALESCE((
+			SELECT
+				system_info.computer_name
+			FROM
+				system_info
+			WHERE
+				system_info.agent_id = agent.parent_id
+			AND
+				system_info.deleted_dt = 0
+		), '') != '' THEN (
+			SELECT
+				system_info.computer_name
+			FROM
+				system_info
+			WHERE
+				system_info.agent_id = agent.parent_id
+			AND
+				system_info.deleted_dt = 0
+		)
+		WHEN COALESCE((
+			SELECT
+				agent.hostname
+			FROM
+				agent
+			WHERE
+				agent.id = (
+					SELECT
+						agent.parent_id
+					FROM
+						agent
+					WHERE
+						agent.id = monitor_check.agent_id
+				)
+		), '') != '' THEN (
+			SELECT
+				agent.hostname
+			FROM
+				agent
+			WHERE
+				agent.id = (
+					SELECT
+						agent.parent_id
+					FROM
+						agent
+					WHERE
+						agent.id = monitor_check.agent_id
+				)
+		)
+		WHEN COALESCE((
+			SELECT
+				agent.requester
+			FROM
+				agent
+			WHERE
+				agent.id = (
+					SELECT
+						agent.parent_id
+					FROM
+						agent
+					WHERE
+						agent.id = monitor_check.agent_id
+				)
+		), '') != '' THEN (
+			SELECT
+				agent.requester
+			FROM
+				agent
+			WHERE
+				agent.id = (
+					SELECT
+						agent.parent_id
+					FROM
+						agent
+					WHERE
+						agent.id = monitor_check.agent_id
+				)
+		)
+		ELSE CAST(agent.parent_id AS TEXT)
 	END AS view_host,
 	agent.hostname AS view_hostname,
 	agent.requester AS view_requester,
@@ -1990,7 +2084,8 @@ SELECT
 				monitor_service.deleted_dt = 0
 		) THEN -1
 		ELSE 0
-	END AS enabled
+	END AS enabled,
+	COALESCE(monitor_state.current_state, -1) AS current_state
 
 FROM
 	monitor_check
@@ -2008,16 +2103,26 @@ AND
 	system_info.deleted_dt = 0
 
 LEFT JOIN
-	agent AS parent_agent
+	monitor_state
 ON
-	parent_agent.id = agent.parent_id
-
-LEFT JOIN
-	system_info AS parent_system_info
-ON
-	parent_system_info.agent_id = parent_agent.id
+	monitor_state.agent_id = monitor_check.agent_id
 AND
-	parent_system_info.deleted_dt = 0
+	monitor_state.service_id = (
+		SELECT
+			monitor_service.id
+		FROM
+			monitor_service
+		WHERE
+			monitor_service.check_id = 0
+		AND
+			monitor_service.agent_group_id = 0
+		AND
+			monitor_service.check_name = monitor_check.check_name
+		AND
+			monitor_service.deleted_dt = 0
+	)
+AND
+	monitor_state.deleted_dt = 0
 
 WHERE
 	monitor_check.check_name = '$(name)'

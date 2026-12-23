@@ -124,6 +124,26 @@ namespace Argus.Shared.SQV
 		public int64 override_attempts { get; set; default = 0; }
 
 		/**
+		 * Latest {@link Monitoring.CheckStatus} as an integer.
+		 * Minus one when this machine has no result yet.
+		 */
+		public int current_state { get; set; default = -1; }
+
+		/**
+		 * Controller-only severity for the Status column.
+		 */
+		public Monitoring.CheckStatus display_status {
+			get; set; default = Monitoring.CheckStatus.UNCHECKED;
+		}
+
+		/**
+		 * Tooltip for the value shown by the Status renderer.
+		 */
+		public string tooltip_display_status {
+			get { return this.display_status.label(); }
+		}
+
+		/**
 		 * Serialize the asset without its dialog state.
 		 *
 		 * @param ctx active binary RPC stream
@@ -138,7 +158,15 @@ namespace Argus.Shared.SQV
 				case "view-name":
 				case "view-machine":
 				case "peer":
+				case "display-status":
+				case "tooltip-display-status":
 					return;
+
+				case "current-state":
+					if (this.peer.compare("0.1.158", 3) < 0) {
+						return;
+					}
+					break;
 
 				case "machine":
 					if (this.peer.compare("0.1.158", 3) >= 0) {

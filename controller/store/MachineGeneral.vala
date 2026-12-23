@@ -182,7 +182,9 @@ namespace Argus.Controller.Store
 			} catch (GLib.Error e) {
 				if (epoch == this.epoch) {
 					this.busy = false;
-					this.failed("Could not load MachineGeneral.detail", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not load MachineGeneral.detail", e.message);
+					}
 				}
 				return false;
 			}
@@ -321,7 +323,9 @@ namespace Argus.Controller.Store
 			} catch (GLib.Error e) {
 				if (epoch == this.epoch) {
 					this.busy = false;
-					this.failed("Could not load CpuInfo.list", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not load CpuInfo.list", e.message);
+					}
 				}
 				return false;
 			}
@@ -361,7 +365,9 @@ namespace Argus.Controller.Store
 			} catch (GLib.Error e) {
 				if (epoch == this.epoch) {
 					this.busy = false;
-					this.failed("Could not load OsVersion.list", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not load OsVersion.list", e.message);
+					}
 				}
 				return false;
 			}
@@ -382,7 +388,9 @@ namespace Argus.Controller.Store
 			} catch (GLib.Error e) {
 				if (epoch == this.epoch) {
 					this.busy = false;
-					this.failed("Could not load OsReleases.list", e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not load OsReleases.list", e.message);
+					}
 				}
 				return false;
 			}
@@ -463,7 +471,9 @@ namespace Argus.Controller.Store
 			} catch (GLib.Error e) {
 				if (epoch == this.epoch) {
 					this.busy = false;
-					this.failed("Could not load " + method, e.message);
+					if (this.app.rpc.connected) {
+						this.failed("Could not load " + method, e.message);
+					}
 				}
 				return false;
 			}

@@ -19,6 +19,14 @@ Each entry names:
 
 ### Changes
 
+#### `MonitorCheck.issues` `states` — 0.1.158
+
+Arguments change from none to `i` (`states`). Bit `1 << current_state` selects that state. `0` returns every current state, including OK. Controllers move with the server. An older controller still sending no arguments does not match this server. Agents do not call this list.
+
+#### `MonitorSummary.assets` `current_state` — 0.1.158
+
+Each `MonitorAsset` row gains `current_state`. A controller at **0.1.158** or newer receives it. A controller older than **0.1.158** does not. `bin_write_prop` omits `current-state` on that older path. `display_status` stays controller-only. Agents do not call this list.
+
 #### `PackageMachine.machines` `source` — 0.1.158
 
 Arguments change from `ss` (`name`, `kind`) to `sss` (`name`, `kind`, `source`). A Windows Status call sends `programs.source` so an `appx`, `service`, or `chocolatey` row lists the machines that have that row. Debian and RPM send an empty `source`. Controllers move with the server. An older controller still sending `ss` does not match this server.

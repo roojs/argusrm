@@ -29,10 +29,11 @@ namespace Argus.Controller
 	 * this window. Selecting a place switches the content stack
 	 * and hides the drawer. A top-left menu button in
 	 * {@link content_header} opens the slide-out menu from any
-	 * screen. While the server connection
-	 * is down the content page is the Dashboard and
-	 * {@link Tab.Dashboard.reconnect} retries immediately. The
-	 * title is ''Offline'', or ''Reconnecting...'' during that try.
+	 * screen. A drop locks the current page and shows a
+	 * reconnect overlay. After three failed dials the
+	 * Dashboard offers {@link Tab.Dashboard.reconnect} or
+	 * Switch company. A successful reconnect restores the
+	 * held place.
 	 *
 	 * == Example ==
 	 *
@@ -141,6 +142,12 @@ namespace Argus.Controller
 		 */
 		public int bulk_stamp { get; set; default = 0; }
 		private bool closed = false;
+		private string held_place = "";
+		private Gtk.Overlay hold;
+		private Gtk.Box wait;
+		private Gtk.Label wait_label;
+		private Adw.Spinner wait_spin;
+		private Gtk.ToggleButton menu_button;
 
 		/**
 		 * Create the single Android controller window with its startup backdrop.
@@ -157,7 +164,6 @@ namespace Argus.Controller
 			this.close_request.connect(() => {
 				this.closed = true;
 				if (this.session != null) {
-					this.session.state.disconnect(this.show_link);
 					this.session.watching = false;
 				}
 				if (this.leaving) {
@@ -174,7 +180,6 @@ namespace Argus.Controller
 		public void unload()
 		{
 			if (this.session != null) {
-				this.session.state.disconnect(this.show_link);
 				this.session.watching = false;
 				this.session = null;
 			}
@@ -306,11 +311,11 @@ namespace Argus.Controller
 			var tabs = this.tabs;
 			sidebar_bar.content = tabs;
 			this.content_header = new Adw.HeaderBar();
-			var menu_button = new Gtk.ToggleButton() {
+			this.menu_button = new Gtk.ToggleButton() {
 				icon_name = "open-menu-symbolic",
 				tooltip_text = "Menu"
 			};
-			this.content_header.pack_start(menu_button);
+			this.content_header.pack_start(this.menu_button);
 			this.place_title = tabs.titles[0];
 			this.content_title_label = new Gtk.Label(
 				"Argus RM Controller - " + this.place_title) {
@@ -328,7 +333,28 @@ namespace Argus.Controller
 				transition_type = Gtk.StackTransitionType.CROSSFADE
 			};
 			var pages = this.pages;
-			this.content_bar.content = pages;
+			this.hold = new Gtk.Overlay() {
+				hexpand = true,
+				vexpand = true,
+				child = pages
+			};
+			this.wait_spin = new Adw.Spinner() {
+				width_request = 48,
+				height_request = 48,
+				halign = Gtk.Align.CENTER
+			};
+			this.wait_label = new Gtk.Label("") {
+				halign = Gtk.Align.CENTER
+			};
+			this.wait = new Gtk.Box(Gtk.Orientation.VERTICAL, 12) {
+				halign = Gtk.Align.CENTER,
+				valign = Gtk.Align.CENTER,
+				visible = false
+			};
+			this.wait.append(this.wait_spin);
+			this.wait.append(this.wait_label);
+			this.hold.add_overlay(this.wait);
+			this.content_bar.content = this.hold;
 			var repository = new Tab.Repository(this);
 			this.dashboard = new Tab.Dashboard(this);
 			this.dashboard.reconnect.clicked.connect(() => {
@@ -396,7 +422,7 @@ namespace Argus.Controller
 				hexpand = true,
 				vexpand = true
 			};
-			split.bind_property("show-sidebar", menu_button, "active",
+			split.bind_property("show-sidebar", this.menu_button, "active",
 				GLib.BindingFlags.BIDIRECTIONAL | GLib.BindingFlags.SYNC_CREATE);
 			var ready = false;
 			tabs.chosen.connect((key, title) => {
@@ -415,17 +441,19 @@ namespace Argus.Controller
 			});
 			this.content = split;
 			if (this.session != null) {
-				this.session.state.disconnect(this.show_link);
 				this.session.watching = false;
 				this.session = null;
 			}
 			var session = this.app.rpc as Argus.Controller.Session;
 			if (session != null) {
 				this.session = session;
-				session.state.connect(this.show_link);
+				session.notify["link"].connect(() => {
+					this.show_link();
+				});
+				this.dashboard.connect(session);
 				session.pause = 5;
 				session.watching = true;
-				this.show_link(session.connected, session.dialing);
+				this.show_link();
 			}
 			this.app.rpc.notification.connect((notification) => {
 				if (notification.method != "event.osquery") {
@@ -475,53 +503,53 @@ namespace Argus.Controller
 		}
 
 		/**
-		 * Paint the title and the Reconnect button for this link.
+		 * Lock the current page while the link retries.
 		 *
-		 * {@link Argus.Controller.Session.state} calls this. A drop
-		 * selects the dashboard.
-		 *
-		 * @param connected true while the session is up
-		 * @param dialing true while a retry dial is in flight
+		 * {@link Session.link} notify calls this. A retry keeps
+		 * the current place and shows the overlay. Give-up
+		 * selects the dashboard. Success restores the held place.
 		 */
-		private void show_link(bool connected, bool dialing)
+		private void show_link()
 		{
-			if (connected) {
-				this.dashboard.remove_css_class("dashboard-offline");
-			} else {
-				this.dashboard.add_css_class("dashboard-offline");
+			if (this.session == null) {
+				return;
 			}
-			this.dashboard.reconnect.visible = !connected;
-			this.dashboard.reconnect.sensitive = !dialing;
-			if (dialing) {
-				this.dashboard.reconnect.label = "Reconnecting...";
-			}
-			if (!dialing) {
-				this.dashboard.reconnect.label = "Reconnect";
-			}
-			if (!connected && this.was_connected &&
-				this.pages.visible_child_name != "dashboard") {
-				this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
-			}
-			if (!connected && this.was_connected) {
-				this.was_connected = false;
-			}
-			if (connected) {
-				this.title_label.label = "Argus RM Controller " + Argus.VERSION;
-				this.title_label.css_classes = { "title" };
-			}
-			if (connected && !this.was_connected) {
-				this.check_bulk_open.begin();
-			}
-			if (connected) {
-				this.was_connected = true;
-			}
-			if (!connected && dialing) {
-				this.title_label.label = "Reconnecting...";
-				this.title_label.css_classes = { "title", "offline-title" };
-			}
-			if (!connected && !dialing) {
-				this.title_label.label = "Offline";
-				this.title_label.css_classes = { "title", "offline-title" };
+			switch (this.session.link) {
+				case Argus.Controller.Session.Link.UP:
+					this.wait.visible = false;
+					this.tabs.sensitive = true;
+					this.menu_button.sensitive = true;
+					if (!this.was_connected) {
+						this.check_bulk_open.begin();
+					}
+					if (this.held_place != "") {
+						this.tabs.select_key(this.held_place);
+						this.held_place = "";
+					}
+					this.was_connected = true;
+					break;
+
+				case Argus.Controller.Session.Link.DIALING:
+				case Argus.Controller.Session.Link.WAITING:
+					if (this.was_connected && this.held_place == "") {
+						this.held_place = this.pages.visible_child_name;
+					}
+					this.tabs.sensitive = false;
+					this.menu_button.sensitive = false;
+					this.wait.visible = true;
+					this.wait_label.label = "Reconnecting, attempt " +
+						this.session.try_n.to_string() + " of 3";
+					if (this.was_connected) {
+						this.was_connected = false;
+					}
+					break;
+
+				case Argus.Controller.Session.Link.DOWN:
+					this.wait.visible = false;
+					this.tabs.sensitive = false;
+					this.menu_button.sensitive = false;
+					this.tabs.places.select_row(this.tabs.places.get_row_at_index(0));
+					break;
 			}
 		}
 
