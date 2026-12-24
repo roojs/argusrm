@@ -58,7 +58,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 		{
 			base("deb_packages_machine", "name");
 			this.window = window;
-			this.core_columns = { "name", "version" };
+			this.core_columns = { "update-status", "name", "version" };
 			this.store = new Argus.Controller.Store.DebPackages(window.app);
 			this.tasks = new Argus.Controller.Store.TaskTarget(window.app);
 			this.filter = new Argus.Controller.Filters.DebPackages();

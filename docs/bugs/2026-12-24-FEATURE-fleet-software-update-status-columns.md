@@ -20,6 +20,7 @@ None.
 - 🔷 On the fleet list the left mark is whether any machine has an update waiting. The install count is the number of machines that have the package. That count is wide. Max version belongs on the list.
 - 🔷 The CSV column is update status. Using since there infers a date and other facts.
 - 🔷 The server returns that update status. An older server leaves the controller to calculate it.
+- 🔷 The Debian package list on a single machine should show that same coloured update icon.
 
 ### Success scenario
 
@@ -30,7 +31,9 @@ None.
 - A controller talking to a server older than 0.1.159 sets `update_status` from `update_since`.
 - A wide fleet Debian or RPM list starts with that same status column, then the columns it already shows.
 - The Installed count stays on the wide list. The narrow list leaves it off.
-- Per-machine Debian and RPM lists stay as they are.
+- A machine Debian package list starts with that same status circle.
+- A narrow machine Debian list shows the circle, the package name, and version.
+- The machine **Update waiting** date column stays on the wide list.
 
 ### Current behavior
 
@@ -45,6 +48,7 @@ None.
   - Left: any update waiting. Then the install count, which is not narrow. Then max version.
 - Observable outcome
   - [`/tmp/argus-review/emu-101-v3-fleet.png`](/tmp/argus-review/emu-101-v3-fleet.png): narrow fleet Debian shows **Name**, `nginx`, and `openssl`.
+  - [`/tmp/argus-review/emu-machine-deb-stock2.png`](/tmp/argus-review/emu-machine-deb-stock2.png): `npb-stock` Debian packages show **Name**, **Leaf**, and **Version**. `nginx` and `openssl` have no update circle.
 
 ### Codebase observed behavior
 
@@ -52,7 +56,8 @@ None.
 - [`controller/tab/Asset/RpmPackages.vala`](../../controller/tab/Asset/RpmPackages.vala) uses the same pair.
 - [`controller/resources/columns/deb_packages.narrow.csv`](../../controller/resources/columns/deb_packages.narrow.csv) and [`controller/resources/columns/rpm_packages.narrow.csv`](../../controller/resources/columns/rpm_packages.narrow.csv) are Name only.
 - [`controller/resources/columns/deb_packages.csv`](../../controller/resources/columns/deb_packages.csv) starts with Name. It has Installed and the edit Status column. It has no `update_since` column.
-- [`controller/resources/columns/deb_packages_machine.csv`](../../controller/resources/columns/deb_packages_machine.csv) has **Update waiting** as a date on `update-since`. That is the per-machine list.
+- [`controller/resources/columns/deb_packages_machine.csv`](../../controller/resources/columns/deb_packages_machine.csv) starts with Name. **Update waiting** is a date on `update-since`. There is no `update-status` column.
+- [`controller/tab/Asset/Machine/DebPackages.vala`](../../controller/tab/Asset/Machine/DebPackages.vala) sets `core_columns` to `{ "name", "version" }`. A narrow machine list can also fit Leaf.
 - [`shared/OSQuery/DebPackages.vala`](../../shared/OSQuery/DebPackages.vala) `update_since` is the earliest waiting update for that name. Zero means none. Fleet `list` fills it for any machine.
 - [`controller/tab/column_renderer/Status.vala`](../../controller/tab/column_renderer/Status.vala) draws the Assets circle. Flag `0` is red, `1` is green, `2` is orange. A unix `update_since` does not match those flags.
 - [`docs/bugs/done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md`](done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md) set the narrow Debian and RPM lists to Name.
@@ -238,6 +243,28 @@ RPM uses `RpmPackages` in that signature.
 
 Drop the remap from `update-status` to `update_since`. CSV `update-status` is the `update_status` property.
 
+### Phase 4 — Machine Debian status circle
+
+**Why:** opening a machine lists that host's Debian packages. Those rows already carry `update_status`. The list has no circle.
+
+**Where:** [`controller/resources/columns/deb_packages_machine.csv`](../../controller/resources/columns/deb_packages_machine.csv), [`controller/tab/Asset/Machine/DebPackages.vala`](../../controller/tab/Asset/Machine/DebPackages.vala).
+
+**Depends on:** Phase 3.
+
+#### Add — first data row of `deb_packages_machine.csv`
+
+```
+,update-status,ON,36,update-status,off
+```
+
+Leave **Update waiting** as the date column.
+
+#### Replace with — machine Debian `core_columns`
+
+```vala
+			this.core_columns = { "update-status", "name", "version" };
+```
+
 ### LLM
 
 - ℹ️ 2026-12-24: user asked why fleet Debian shows one column, then named the fleet columns. Per-machine lists stay out of this report.
@@ -254,3 +281,7 @@ Drop the remap from `update-status` to `update_since`. CSV `update-status` is th
 - ℹ️ 2026-12-24: user asked the server to return update status, and the controller to calculate it when the server is old.
 - ✔️ 2026-12-24: Phase 3 applied. `list` fills `update_status`. A hello older than 0.1.159 sets it from `update_since`. The Status renderer reads the CSV name `update-status`.
 - ✔️ 2026-12-24: user asked the old-server fill to be a helper titled for deletion after 0.1.159. Both stores use `delete_me_when_no_server_older_than_0_1_159`.
+- ✔️ 2026-12-24 emulator: Demo Mode hello is 0.1.159, so the helper did not run. Narrow fleet Debian still showed a red circle for `nginx` and `openssl` from Demo `update_status`. [`/tmp/argus-review/emu-update-status-software.png`](/tmp/argus-review/emu-update-status-software.png).
+- ℹ️ 2026-12-24: user asked for that circle on the Debian package list of one machine. RPM machine list was not named.
+- ℹ️ [`/tmp/argus-review/emu-machine-deb-stock2.png`](/tmp/argus-review/emu-machine-deb-stock2.png): `npb-stock` packages showed Name, Leaf, and Version, with no circle.
+- ✔️ 2026-12-24: Phase 4 applied. Machine Debian CSV starts with `update-status`. `core_columns` is `update-status`, `name`, `version`.
