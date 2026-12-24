@@ -84,6 +84,16 @@ namespace Argus.Controller
 		 */
 		public int try_n { get; private set; default = 0; }
 		private uint pause_id = 0;
+		/**
+		 * Pool that runs the TLS send and blocking reply parse.
+		 *
+		 * The window thread starts ''send_head''. The wait itself runs here.
+		 */
+		private Dex.ThreadPoolScheduler pool;
+		/**
+		 * Serializes pool callbacks so two pool threads cannot parse the same socket.
+		 */
+		private GLib.Mutex rpc_mutex;
 
 		/**
 		 * @param endpoint host and port for the management server
@@ -91,18 +101,40 @@ namespace Argus.Controller
 		public Session(string endpoint)
 		{
 			base(endpoint);
+			Dex.init();
+			this.pool = new Dex.ThreadPoolScheduler();
+			this.rpc_mutex = GLib.Mutex();
 			// DEBUG: remove when docs/bugs/2026-12-19-ISSUE-controller-agent-list-rpc-timeout.md is closed.
-			this.notification.connect((notif) => {
-				if (notif.method != "event.agent") {
-					return;
-				}
-				if (notif.args.size >= 1 && notif.args.get(0).holds(typeof(string))) {
-					GLib.debug("action=%s fingerprint=%s",
-						notif.action, notif.args.get(0).get_string());
-					return;
-				}
-				GLib.debug("action=%s", notif.action);
-			});
+			this.notification.connect(this.on_agent_notification);
+		}
+
+		/**
+		 * Log one ''event.agent'' notification.
+		 *
+		 * A pool delivery is relayed onto the window thread first.
+		 *
+		 * @param notif server notification
+		 */
+		private void on_agent_notification(OLLMrpc.Notification notif)
+		{
+			if (!GLib.MainContext.default().is_owner()) {
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					this.on_agent_notification(notif);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+				return;
+			}
+			if (notif.method != "event.agent") {
+				return;
+			}
+			if (notif.args.size >= 1 && notif.args.get(0).holds(typeof(string))) {
+				GLib.debug("action=%s fingerprint=%s",
+					notif.action, notif.args.get(0).get_string());
+				return;
+			}
+			GLib.debug("action=%s", notif.action);
 		}
 
 		/**
@@ -114,10 +146,25 @@ namespace Argus.Controller
 		 */
 		public override void disconnect()
 		{
+			if (!this.pool.get_main_context().is_owner() &&
+				GLib.MainContext.default().is_owner()) {
+				this.pool.get_main_context().invoke(() => {
+					this.disconnect();
+					return false;
+				});
+				return;
+			}
 			var retry = this.watching && this.link != Link.DIALING &&
 				this.link != Link.DOWN;
 			base.disconnect();
 			if (!retry) {
+				return;
+			}
+			if (!GLib.MainContext.default().is_owner()) {
+				GLib.MainContext.default().invoke(() => {
+					this.attempt.begin();
+					return false;
+				});
 				return;
 			}
 			this.attempt.begin();
@@ -146,6 +193,40 @@ namespace Argus.Controller
 				}
 				throw e;
 			}
+		}
+
+		/**
+		 * Send the next queued management request.
+		 *
+		 * The TLS wait runs on {@link pool}.
+		 * The window thread returns to the main loop until the reply promise completes.
+		 */
+		protected override async void send_head()
+		{
+			var on_pool = GLib.MainContext.get_thread_default() == this.pool.get_main_context();
+			GLib.debug("on_pool=%s pending=%u sending=%s",
+				on_pool.to_string(), this.pending.size, this.sending.to_string());
+			if (on_pool) {
+				yield base.send_head();
+				GLib.debug("pool send_head returned pending=%u", this.pending.size);
+				return;
+			}
+			this.pool.push(() => {
+				GLib.debug("pool wait start pending=%u", this.pending.size);
+				this.rpc_mutex.lock();
+				this.pool.get_main_context().push_thread_default();
+				var finished = false;
+				this.send_head.begin((obj, res) => {
+					this.send_head.end(res);
+					finished = true;
+				});
+				while (!finished) {
+					this.pool.get_main_context().iteration(true);
+				}
+				this.pool.get_main_context().pop_thread_default();
+				this.rpc_mutex.unlock();
+				GLib.debug("pool wait finished pending=%u", this.pending.size);
+			});
 		}
 
 		/**

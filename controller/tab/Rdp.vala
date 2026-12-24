@@ -109,56 +109,76 @@ namespace Argus.Controller.Tab
 				timeout = 5
 			};
 			this.append(this.toasts);
-			this.window.app.rpc.notification.connect((notification) => {
-				if (notification.method == "relay.status" && notification.args.size >= 3) {
-					var agent_id = notification.args.get(0).get_int();
-					var state = (Argus.Rdp.State) notification.args.get(1).get_int();
-					var attempt = notification.args.get(2).get_int();
-					this.toast(agent_id, state, attempt);
+			this.window.app.rpc.notification.connect(this.on_relay_notification);
+		}
+
+		/**
+		 * Apply one relay status, ticket, or ready notification.
+		 *
+		 * A pool delivery is relayed onto the window thread first.
+		 *
+		 * @param notification server notification
+		 */
+		private void on_relay_notification(OLLMrpc.Notification notification)
+		{
+			var live = this.window.app.rpc as Argus.Controller.Session;
+			if (live != null && !GLib.MainContext.default().is_owner()) {
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					this.on_relay_notification(notification);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+				return;
+			}
+			if (notification.method == "relay.status" && notification.args.size >= 3) {
+				var agent_id = notification.args.get(0).get_int();
+				var state = (Argus.Rdp.State) notification.args.get(1).get_int();
+				var attempt = notification.args.get(2).get_int();
+				this.toast(agent_id, state, attempt);
+				return;
+			}
+			if (notification.method == "relay.ticket" && notification.args.size >= 3) {
+				var ticket_id = notification.args.get(0).get_int();
+				var invite = notification.args.get(1).get_string();
+				var password = notification.args.get(2).get_string();
+				if (this.screens.has_key(ticket_id)) {
+					var target = this.screens.get(ticket_id);
+					target.invite = invite;
+					target.ticket_pass = password;
+				}
+				if (this.armed.contains(ticket_id) || this.screens.has_key(ticket_id)) {
+					this.ticket_invites.set(ticket_id, invite);
+					this.ticket_passwords.set(ticket_id, password);
+				}
+				return;
+			}
+			if (notification.method != "relay.ready" || notification.args.size < 1) {
+				return;
+			}
+			var id = notification.args.get(0).get_int();
+			if (!this.screens.has_key(id)) {
+				if (!this.armed.contains(id)) {
 					return;
 				}
-				if (notification.method == "relay.ticket" && notification.args.size >= 3) {
-					var ticket_id = notification.args.get(0).get_int();
-					var invite = notification.args.get(1).get_string();
-					var password = notification.args.get(2).get_string();
-					if (this.screens.has_key(ticket_id)) {
-						var target = this.screens.get(ticket_id);
-						target.invite = invite;
-						target.ticket_pass = password;
-					}
-					if (this.armed.contains(ticket_id) || this.screens.has_key(ticket_id)) {
-						this.ticket_invites.set(ticket_id, invite);
-						this.ticket_passwords.set(ticket_id, password);
-					}
-					return;
-				}
-				if (notification.method != "relay.ready" || notification.args.size < 1) {
-					return;
-				}
-				var id = notification.args.get(0).get_int();
-				if (!this.screens.has_key(id)) {
-					if (!this.armed.contains(id)) {
-						return;
-					}
-					this.ready.add(id);
-					return;
-				}
-				var screen = this.screens.get(id);
-				if (screen.started) {
-					return;
-				}
-				if (this.ticket_invites.has_key(id)) {
-					screen.invite = this.ticket_invites.get(id);
-					screen.ticket_pass = this.ticket_passwords.get(id);
-				}
-				screen.started = true;
-				screen.begin();
-				var label = this.status.get(id);
-				if (label != null && screen.problem != "") {
-					label.label = screen.problem;
-					label.visible = true;
-				}
-			});
+				this.ready.add(id);
+				return;
+			}
+			var screen = this.screens.get(id);
+			if (screen.started) {
+				return;
+			}
+			if (this.ticket_invites.has_key(id)) {
+				screen.invite = this.ticket_invites.get(id);
+				screen.ticket_pass = this.ticket_passwords.get(id);
+			}
+			screen.started = true;
+			screen.begin();
+			var label = this.status.get(id);
+			if (label != null && screen.problem != "") {
+				label.label = screen.problem;
+				label.visible = true;
+			}
 		}
 
 		/**

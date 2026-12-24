@@ -176,6 +176,36 @@ namespace Argus.Controller
 		}
 
 		/**
+		 * Reload open pages from one ''event.osquery'' notification.
+		 *
+		 * A pool delivery is relayed onto the window thread first.
+		 *
+		 * @param notification server notification
+		 */
+		private void on_osquery_notification(OLLMrpc.Notification notification)
+		{
+			var live = this.app.rpc as Argus.Controller.Session;
+			if (live != null && !GLib.MainContext.default().is_owner()) {
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					this.on_osquery_notification(notification);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+				return;
+			}
+			if (notification.method != "event.osquery") {
+				return;
+			}
+			if (notification.args.size < 1 || notification.action == "") {
+				return;
+			}
+			this.app.db_changed(
+				notification.action,
+				notification.args.get(0).get_int());
+		}
+
+		/**
 		 * Show the startup backdrop and stop any active server polling.
 		 */
 		public void unload()
@@ -457,17 +487,7 @@ namespace Argus.Controller
 				session.watching = true;
 				this.show_link();
 			}
-			this.app.rpc.notification.connect((notification) => {
-				if (notification.method != "event.osquery") {
-					return;
-				}
-				if (notification.args.size < 1 || notification.action == "") {
-					return;
-				}
-				this.app.db_changed(
-					notification.action,
-					notification.args.get(0).get_int());
-			});
+			this.app.rpc.notification.connect(this.on_osquery_notification);
 			this.check_bulk_open.begin();
 		}
 

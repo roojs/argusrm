@@ -157,91 +157,111 @@ namespace Argus.Controller.Tab.Register
 				this.queue.select_all.visible = show;
 				this.queue.tools.visible = show && !this.window.is_narrow;
 			});
-			this.window.app.rpc.notification.connect((notification) => {
-				if (notification.method == "event.pair" &&
-					notification.action == "closed") {
-					if (!this.window.register_page.bulk_on) {
-						return;
+			this.window.app.rpc.notification.connect(this.on_pair_notification);
+		}
+
+		/**
+		 * Apply one pair or agent notification to the pending queue.
+		 *
+		 * A pool delivery is relayed onto the window thread first.
+		 *
+		 * @param notification server notification
+		 */
+		private void on_pair_notification(OLLMrpc.Notification notification)
+		{
+			var live = this.window.app.rpc as Argus.Controller.Session;
+			if (live != null && !GLib.MainContext.default().is_owner()) {
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					this.on_pair_notification(notification);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+				return;
+			}
+			if (notification.method == "event.pair" &&
+				notification.action == "closed") {
+				if (!this.window.register_page.bulk_on) {
+					return;
+				}
+				this.window.registration_relay.stop();
+				this.window.bulk_stamp++;
+				this.queue.store.completion.clear();
+				this.queue.clear();
+				this.window.register_page.bulk_on = false;
+				return;
+			}
+			if (notification.method == "event.agent" &&
+				notification.action == "connected" &&
+				notification.args.size >= 1) {
+				var fp = notification.args.get(0).get_string();
+				var row_at = 0;
+				while (row_at < this.queue.store.items.size) {
+					if (this.queue.store.items.get(row_at).fingerprint != fp) {
+						row_at++;
+						continue;
 					}
-					this.window.registration_relay.stop();
-					this.window.bulk_stamp++;
-					this.queue.store.completion.clear();
-					this.queue.clear();
-					this.window.register_page.bulk_on = false;
-					return;
+					var pending_id = (int) this.queue.store.items.get(row_at).id;
+					this.queue.store.completion.unset(pending_id);
+					this.queue.store.drop(pending_id);
 				}
-				if (notification.method == "event.agent" &&
-					notification.action == "connected" &&
-					notification.args.size >= 1) {
-					var fp = notification.args.get(0).get_string();
-					var row_at = 0;
-					while (row_at < this.queue.store.items.size) {
-						if (this.queue.store.items.get(row_at).fingerprint != fp) {
-							row_at++;
-							continue;
-						}
-						var pending_id = (int) this.queue.store.items.get(row_at).id;
-						this.queue.store.completion.unset(pending_id);
-						this.queue.store.drop(pending_id);
+				return;
+			}
+			if (notification.method != "event.pair") {
+				return;
+			}
+			if ((notification.action == "stalled" ||
+				notification.action == "resumed") &&
+				notification.args.size >= 1) {
+				var fp = notification.args.get(0).get_string();
+				var status = "failed";
+				if (notification.action == "resumed") {
+					status = "pending agent completion";
+				}
+				for (var row_at = 0; row_at < this.queue.store.items.size; row_at++) {
+					if (this.queue.store.items.get(row_at).fingerprint != fp) {
+						continue;
 					}
+					var pending_id = (int) this.queue.store.items.get(row_at).id;
+					this.queue.store.completion.set(pending_id, status);
+					this.queue.store.picked.unset(pending_id);
+					this.queue.store.items_changed((uint) row_at, 1, 1);
+				}
+				return;
+			}
+			if (notification.action == "auto") {
+				if (notification.args.size < 1) {
 					return;
 				}
-				if (notification.method != "event.pair") {
-					return;
-				}
-				if ((notification.action == "stalled" ||
-					notification.action == "resumed") &&
-					notification.args.size >= 1) {
-					var fp = notification.args.get(0).get_string();
-					var status = "failed";
-					if (notification.action == "resumed") {
-						status = "pending agent completion";
-					}
-					for (var row_at = 0; row_at < this.queue.store.items.size; row_at++) {
-						if (this.queue.store.items.get(row_at).fingerprint != fp) {
-							continue;
-						}
-						var pending_id = (int) this.queue.store.items.get(row_at).id;
-						this.queue.store.completion.set(pending_id, status);
-						this.queue.store.picked.unset(pending_id);
-						this.queue.store.items_changed((uint) row_at, 1, 1);
-					}
-					return;
-				}
-				if (notification.action == "auto") {
-					if (notification.args.size < 1) {
-						return;
-					}
-					this.show_auto(notification.args.get(0).get_boolean());
-					return;
-				}
-				if (notification.action != "pending" &&
-					notification.action != "completing") {
-					return;
-				}
-				if (notification.args.size < 2) {
-					return;
-				}
-				var id = (int64) notification.args.get(0).get_int();
-				var ip = notification.args.get(1).get_string();
-				var name = "";
-				if (notification.args.size > 2) {
-					name = notification.args.get(2).get_string();
-				}
-				if (notification.action == "completing") {
-					this.queue.store.completion.set((int) id,
-						"pending agent completion");
-				}
-				this.queue.add_machine(id, ip, name);
-				if (notification.args.size > 3 && this.queue.store.items.size > 0) {
-					this.queue.store.items.get(this.queue.store.items.size - 1).fingerprint =
-							notification.args.get(3).get_string();
-				}
-				if (notification.args.size > 4 && this.queue.store.items.size > 0) {
-					this.queue.store.items.get(this.queue.store.items.size - 1).again = 
-							notification.args.get(4).get_boolean();
-				}
-			});
+				this.show_auto(notification.args.get(0).get_boolean());
+				return;
+			}
+			if (notification.action != "pending" &&
+				notification.action != "completing") {
+				return;
+			}
+			if (notification.args.size < 2) {
+				return;
+			}
+			var id = (int64) notification.args.get(0).get_int();
+			var ip = notification.args.get(1).get_string();
+			var name = "";
+			if (notification.args.size > 2) {
+				name = notification.args.get(2).get_string();
+			}
+			if (notification.action == "completing") {
+				this.queue.store.completion.set((int) id,
+					"pending agent completion");
+			}
+			this.queue.add_machine(id, ip, name);
+			if (notification.args.size > 3 && this.queue.store.items.size > 0) {
+				this.queue.store.items.get(this.queue.store.items.size - 1).fingerprint =
+						notification.args.get(3).get_string();
+			}
+			if (notification.args.size > 4 && this.queue.store.items.size > 0) {
+				this.queue.store.items.get(this.queue.store.items.size - 1).again = 
+						notification.args.get(4).get_boolean();
+			}
 		}
 
 		/**

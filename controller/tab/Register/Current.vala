@@ -260,25 +260,7 @@ namespace Argus.Controller.Tab.Register
 				this.toasts.add_toast(new Adw.Toast("Removed"));
 				this.store.load();
 			});
-			this.window.app.rpc.notification.connect((notification) => {
-				var refresh = notification.method == "event.agent";
-				if (notification.method == "event.pair" && notification.action == "done") {
-					refresh = true;
-				}
-				if (!refresh) {
-					return;
-				}
-				if (!this.get_mapped()) {
-					this.dirty = true;
-					return;
-				}
-				if (this.store.busy) {
-					this.dirty = true;
-					return;
-				}
-				this.dirty = false;
-				this.store.load();
-			});
+			this.window.app.rpc.notification.connect(this.on_agent_notification);
 			this.map.connect(() => {
 				if (this.store.busy) {
 					return;
@@ -289,6 +271,44 @@ namespace Argus.Controller.Tab.Register
 				this.dirty = false;
 				this.store.load();
 			});
+		}
+
+		/**
+		 * Reload current agents after ''event.agent'' or pair done.
+		 *
+		 * A pool delivery is relayed onto the window thread first.
+		 *
+		 * @param notification server notification
+		 */
+		private void on_agent_notification(OLLMrpc.Notification notification)
+		{
+			var live = this.window.app.rpc as Argus.Controller.Session;
+			if (live != null && !GLib.MainContext.default().is_owner()) {
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					this.on_agent_notification(notification);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+				return;
+			}
+			var refresh = notification.method == "event.agent";
+			if (notification.method == "event.pair" && notification.action == "done") {
+				refresh = true;
+			}
+			if (!refresh) {
+				return;
+			}
+			if (!this.get_mapped()) {
+				this.dirty = true;
+				return;
+			}
+			if (this.store.busy) {
+				this.dirty = true;
+				return;
+			}
+			this.dirty = false;
+			this.store.load();
 		}
 
 		/**

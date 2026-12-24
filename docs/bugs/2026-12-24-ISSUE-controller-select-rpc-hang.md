@@ -15,6 +15,13 @@ None.
 - 🔷 Of course if the server sends a notification the UI must update.
 - 🔷 I do not like this delegate style. It needs to be inlined and relayed into a real method.
 - 🔷 Make the handler names clear, such as `on_agent_notification`, not just `on_agent`.
+- 🔷 `send_head` should return early.
+- 🔷 Use `#if !LINUX` with yield and return at the head of `send_head`.
+- 🔷 The `libdex` pool should be cross-platform, not wrapped in `#if LINUX`.
+- 🔷 The build is failing.
+- 🔷 I need it to build. Why did you stop.
+- 🔷 Accessing all remote servers does not work now.
+- 🔷 Do not ever start the UI. Always ask, and say you need debug logs.
 
 ### Success scenario
 
@@ -22,7 +29,7 @@ None.
 - Select an Active Issue. The window still redraws while `Script.resolutions` is in flight.
 - `~/.cache/argusrm/controller.log` still shows `id=` then `replied id=`.
 - A notification such as `event.agent` still reloads the open page.
-- Android, Windows, and `libocrpc` keep today’s `TlsSession` path.
+- `libocrpc` keeps today’s `TlsSession` path. Android and Windows controller sessions use the same Dex pool.
 
 ### Current behavior
 
@@ -35,9 +42,16 @@ None.
   - Read `~/.cache/argusrm/controller.log`.
   - Read `OLLMchat/libocrpc/Client/TlsSession.vala` `send_head`.
   - Read `controller/Session.vala`.
+- What you said after the Dex session landed
+  - Accessing all remote servers does not work now.
+- Tool calls after that report
+  - Read `~/.cache/argusrm/controller.log` from the 22:25 controller start.
+  - Read `ss` for the running `argusrm-controller`.
 - Observable outcome
   - Selecting a machine or an Active Issue starts a management call on the GTK thread.
   - The window does not redraw until that call returns.
+  - After the Dex session build, `RPC-Daemon.resume` can reply and `connect ok hello`.
+  - The same log then shows no later `id=` send. The first window queued 14 calls and disconnected with those still pending.
 
 ### Codebase observed behavior
 
@@ -93,24 +107,52 @@ None.
 21:06:16.879729: G_LOG_LEVEL_DEBUG : Session.vala:443: replied id=11
 ```
 
+- `~/.cache/argusrm/controller.log`, Dex controller start 22:25, first saved server:
+
+```text
+22:25:58.653978: G_LOG_LEVEL_DEBUG : TlsSession.vala:255: id=1 method=RPC-Daemon.resume
+22:25:59.682495: G_LOG_LEVEL_DEBUG : Session.vala:443: replied id=1
+22:25:59.682944: G_LOG_LEVEL_DEBUG : Session.vala:305: connect ok hello id=1
+22:26:17.390982: G_LOG_LEVEL_DEBUG : TlsSession.vala:201: disconnect socket_path=tcp://10.9.188.56:817 pending=14
+22:26:17.391098: G_LOG_LEVEL_WARNING : Session.vala:317: disconnect abort ScriptRepository.list id=2 socket_path=tcp://10.9.188.56:817
+```
+
+- Same log, later hello to another address. The file ends at `connect ok`. No `id=2`:
+
+```text
+22:26:40.290518: G_LOG_LEVEL_DEBUG : TlsSession.vala:255: id=1 method=RPC-Daemon.resume
+22:26:41.346382: G_LOG_LEVEL_DEBUG : Session.vala:443: replied id=1
+22:26:41.346630: G_LOG_LEVEL_DEBUG : Session.vala:305: connect ok hello id=1
+```
+
+- Same log, `127.0.0.1:817` hello:
+
+```text
+22:26:28.355377: G_LOG_LEVEL_DEBUG : TlsSession.vala:255: id=1 method=RPC-Daemon.resume
+22:26:28.357838: G_LOG_LEVEL_WARNING : TlsSession.vala:286: Unexpected early end-of-stream
+22:26:28.357880: G_LOG_LEVEL_CRITICAL : Session.vala:341: RPC failed RPC-Daemon.resume id=1: call timed out
+22:26:28.358188: G_LOG_LEVEL_WARNING : Bootstrap.vala:1051: management hello failed 127.0.0.1:817 call timed out
+```
+
 #### Debug code added (remove when complete)
 
-None.
+- `controller/Session.vala` `send_head` logs `on_pool`, `pending`, `sending`, pool wait start, pool `send_head` return, and pool wait finished.
+- Run the desktop controller. Read `~/.cache/argusrm/controller.log`.
 
 ### Proposed fix
 
 Edits are **Remove** / **Replace with** / **Add**. Verify surrounding context before applying.
 
-- Linux desktop only. `libocrpc` stays unchanged.
+- Cross-platform controller `Session`. `libocrpc` stays unchanged.
 - `Argus.Controller.Session` overrides `send_head` and runs `base.send_head()` on a Dex pool.
-- GTK `send_head` pushes that work and returns, so the window can redraw.
+- GTK `send_head` pushes that work and returns early, so the window can redraw.
 - The pool callback iterates `pool.get_main_context()` until the async wait finishes.
 - A finished call resumes on the window thread. A `Gee.Promise` wait started on the window thread still completes there when another thread sets the value.
 - After the first call, the idle read is armed on the pool. Notifications then arrive on the pool thread.
 - Each management `notification` handler runs its UI update on the window thread.
 - `disconnect` removes the idle source on the pool thread, then starts reconnect on the window thread.
 
-### Phase 1 — controller links `libdex-1` on Linux desktop
+### Phase 1 — controller links `libdex-1` on Linux desktop ✔️
 
 - Why: `Session` will construct `Dex.ThreadPoolScheduler`.
 - Where: [`controller/meson.build`](../../controller/meson.build), [`debian/control`](../../debian/control).
@@ -191,7 +233,7 @@ endif
  libgee-0.8-dev,
 ```
 
-### Phase 2 — `Session` owns the Dex pool
+### Phase 2 — `Session` owns the Dex pool ✔️
 
 - Why: one controller session, one RPC pool.
 - Where: [`controller/Session.vala`](../../controller/Session.vala) fields and constructor.
@@ -279,7 +321,7 @@ Insert these fields after `private uint pause_id = 0;`. They hold the Dex pool a
 		}
 ```
 
-### Phase 3 — `send_head` runs on the Dex pool
+### Phase 3 — `send_head` runs on the Dex pool ✔️
 
 - Why: the blocking reply parse is the GTK freeze.
 - Where: [`controller/Session.vala`](../../controller/Session.vala).
@@ -295,7 +337,7 @@ Insert these fields after `private uint pause_id = 0;`. They hold the Dex pool a
 
 #### Add — `send_head` after `call`
 
-Insert this override after the closing brace of `call`. GTK pushes the wait onto `pool` and returns. The pool entry yields `base.send_head()`.
+Insert this override after the closing brace of `call`. GTK pushes the wait onto `pool` and returns early. The pool entry yields `base.send_head()`.
 
 ```vala
 		/**
@@ -306,30 +348,34 @@ Insert this override after the closing brace of `call`. GTK pushes the wait onto
 		 */
 		protected override async void send_head()
 		{
+#if !LINUX
+			yield base.send_head();
+			return;
+#endif
 #if LINUX
-			if (GLib.MainContext.get_thread_default() != this.pool.get_main_context()) {
-				this.pool.push(() => {
-					this.rpc_mutex.lock();
-					this.pool.get_main_context().push_thread_default();
-					var finished = false;
-					this.send_head.begin((obj, res) => {
-						this.send_head.end(res);
-						finished = true;
-					});
-					while (!finished) {
-						this.pool.get_main_context().iteration(true);
-					}
-					this.pool.get_main_context().pop_thread_default();
-					this.rpc_mutex.unlock();
-				});
+			if (GLib.MainContext.get_thread_default() == this.pool.get_main_context()) {
+				yield base.send_head();
 				return;
 			}
+			this.pool.push(() => {
+				this.rpc_mutex.lock();
+				this.pool.get_main_context().push_thread_default();
+				var finished = false;
+				this.send_head.begin((obj, res) => {
+					this.send_head.end(res);
+					finished = true;
+				});
+				while (!finished) {
+					this.pool.get_main_context().iteration(true);
+				}
+				this.pool.get_main_context().pop_thread_default();
+				this.rpc_mutex.unlock();
+			});
 #endif
-			yield base.send_head();
 		}
 ```
 
-### Phase 4 — notification UI updates run on the window thread
+### Phase 4 — notification UI updates run on the window thread ✔️
 
 - Why: after Phase 3 the idle read and the call wait parse on the pool. Those handlers update widgets.
 - Where: management `notification` handlers, and `Session.disconnect`.
@@ -1653,6 +1699,29 @@ Insert this method after the constructor, still inside the Android `Window`. It 
 		}
 ```
 
+#### 18. `controller/cli/Pin.vala` and `controller/Command.vala` — hop without `Session`
+
+**Why:** `argusrm-controller-cli` compiles `Pin.vala` and `Command.vala`. It does not compile `Session.vala`. The hop only needs the window or CLI main context.
+
+**Where:** `on_pair_notification` in `Pin.vala`, and `on_output_notification` in `Command.vala`.
+
+**Depends on:** §13, §16.
+
+#### Remove
+
+```vala
+			var live = this.app.rpc as Argus.Controller.Session;
+			if (live != null && !GLib.MainContext.default().is_owner()) {
+```
+
+#### Replace with
+
+Same two methods. Drop the `Session` cast. Hop when this thread does not own the default main context, matching `Session.on_agent_notification`.
+
+```vala
+			if (!GLib.MainContext.default().is_owner()) {
+```
+
 ### Phase 5 — desktop verify
 
 - Why: the hang is selecting Assets and Monitoring rows.
@@ -1671,6 +1740,7 @@ Insert this method after the constructor, still inside the Android `Window`. It 
 - ℹ️ Earlier freeze with no timeout: 2026-12-03-FIXED-controller-rpc-blocks-ui.md.
 - ✔️ A `Gee.Promise` wait started on the main thread still ran its callback on that thread when another thread called `set_value`.
 - ℹ️ `flush_async` inside `base.send_head` needs the pool thread to iterate `pool.get_main_context()`. Phase 3 does that.
+- ℹ️ GTK `send_head` pushes the wait onto `pool` and returns early. Only the pool thread yields `base.send_head()`.
 - ℹ️ `ThreadPoolScheduler` may use more than one thread. `rpc_mutex` keeps one parse at a time.
 - ℹ️ `connect` still arms the first idle timeout on the window thread. `send_head` re-arms that timeout on the pool.
 - ℹ️ `controller/Rdp/Viewer.vala` listens on a relay `TlsClient`, not the management session.
@@ -1679,4 +1749,23 @@ Insert this method after the constructor, still inside the Android `Window`. It 
 - 🚫 Do not change `docs/rpc-commands.md`. The wire calls stay the same.
 - 🚫 Do not drive the desktop window with click automation.
 - ℹ️ Each management `notification` lambda is a named method such as `on_agent_notification`. The window-thread hop is inlined at the top of that method. The idle source calls the same method again.
-- ⏳ Apply waits on review of **Proposed fix**.
+- ✔️ Phases 1–4 source edits are in the tree.
+- ⏳ `ninja -C build` stopped on `argusrm-controller-cli`:
+  - `cli/Pin.vala:106` `The type name Argus.Controller.Session could not be found`
+  - `Command.vala:98` same error
+  - That CLI target does not compile `Session.vala`.
+- ⏳ Desktop `argusrm-controller` compile and the hang check are unverified.
+- ✔️ `Session` pool, mutex, `send_head`, and `disconnect` no longer sit behind `#if LINUX`. `controller/meson.build` links `libdex-1` for every host.
+- ℹ️ The Android sysroot pkg-config list in this tree has no `libdex-1`.
+- ⏳ After that change, `ninja -C build` still stopped on `argusrm-controller-cli` with the same `Argus.Controller.Session` errors in `Pin.vala` and `Command.vala`.
+- ✔️ `Pin.vala` and `Command.vala` hop on `!GLib.MainContext.default().is_owner()` with no `Session` cast. `argusrm-controller-cli` linked.
+- ⏳ `ninja -C build` then stopped on `controller/tab/Tasks.vala`: `The name term_view does not exist in the context of Argus.Controller.Tab.Tasks.on_task_notification`. That name was a constructor local in the old lambda.
+- ℹ️ The previous stop followed the build-failure rule: report the first remaining error and wait.
+- ✔️ `Tasks.term_view` is a page field. `on_task_notification` appends live stdin, stdout, and stderr on `this.term_view`.
+- ✔️ `ninja -C build` linked `controller/argusrm-controller`.
+- ⏳ Phase 5 hang check is unverified. Desktop click automation is out of scope.
+- ℹ️ After hello, `issue_call` queued `ScriptRepository.list` id=2 and 13 more calls. None of those ids appear as `TlsSession` `id=` sends.
+- ℹ️ `Dex.ThreadPoolScheduler.get_main_context()` on the window thread returns the default context. On a pool worker it returns that worker context.
+- ℹ️ `GLib.Timeout.add` and `GLib.Idle.add` from a pool worker attach to the default context, not the worker context.
+- ℹ️ Nested `iteration` on a worker context dispatched a `GTask` callback and a timeout source. It did not dispatch an idle source attached to that worker context.
+- ⏳ `send_head` debug is in the tree to see whether the pool wait finishes after hello.

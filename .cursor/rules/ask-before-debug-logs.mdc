@@ -1,0 +1,18 @@
+---
+description: Ask the user before starting the UI or collecting debug logs.
+alwaysApply: true
+---
+
+# Ask before debug logs
+
+Do not start the desktop controller, the agent window, or any other Argus UI to collect logs or reproduce a bug.
+
+Read the code and the logs already on disk. If a new run is needed, stop and ask. Say that you need debug logs.
+
+```
+# Wrong. This opens the controller window.
+timeout 12 build/controller/argusrm-controller
+
+# Right. Ask first.
+I need debug logs from a controller start. Can you run it and leave ~/.cache/argusrm/controller.log in place?
+```

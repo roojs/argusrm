@@ -71,23 +71,7 @@ namespace Argus.Controller
 				return;
 			}
 			this.command = Application.command;
-			this.app.rpc.notification.connect((notification) => {
-				if (notification.method == "controller.ended") {
-					this.ended();
-					return;
-				}
-				if (notification.args.size < 2) {
-					return;
-				}
-				var text = notification.args.get(1).get_string();
-				if (notification.method == "controller.stdout") {
-					this.stdout(text);
-					return;
-				}
-				if (notification.method == "controller.stderr") {
-					this.stderr(text);
-				}
-			});
+			this.app.rpc.notification.connect(this.on_output_notification);
 			var row = new Argus.Shared.SQT.Task() {
 				command = this.command,
 				is_script = false,
@@ -100,6 +84,41 @@ namespace Argus.Controller
 			}, (obj, res) => {
 				this.on_created(id, res);
 			});
+		}
+
+		/**
+		 * Apply one command stdout, stderr, or ended notification.
+		 *
+		 * A pool delivery is relayed onto the window thread first.
+		 *
+		 * @param notification server notification
+		 */
+		private void on_output_notification(OLLMrpc.Notification notification)
+		{
+			if (!GLib.MainContext.default().is_owner()) {
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					this.on_output_notification(notification);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+				return;
+			}
+			if (notification.method == "controller.ended") {
+				this.ended();
+				return;
+			}
+			if (notification.args.size < 2) {
+				return;
+			}
+			var text = notification.args.get(1).get_string();
+			if (notification.method == "controller.stdout") {
+				this.stdout(text);
+				return;
+			}
+			if (notification.method == "controller.stderr") {
+				this.stderr(text);
+			}
 		}
 
 		/**

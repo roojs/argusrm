@@ -64,29 +64,49 @@ namespace Argus.Controller.Store.Monitoring
 		public Issues(Application app)
 		{
 			this.app = app;
-			this.app.rpc.notification.connect((notification) => {
-				if (notification.method != "controller.monitor_checked") {
-					return;
-				}
-				var result = (Argus.Shared.SQT.MonitorState) notification.args.get(0).get_object();
-				int id = (int) result.check_id;
-				if (!this.pending.contains(id) || this.arrived.contains(id)) {
-					return;
-				}
-				this.arrived.add(id);
-				this.check_revision++;
-				int64 left = 2 * GLib.TimeSpan.SECOND -
-					(GLib.get_monotonic_time() - this.spin_from);
-				// Keep the status spinner up for at least two seconds.
-				if (left >= 1000) {
-					GLib.Timeout.add((uint) (left / 1000), () => {
-						this.apply(result);
-						return GLib.Source.REMOVE;
-					});
-					return;
-				}
-				this.apply(result);
-			});
+			this.app.rpc.notification.connect(this.on_checked_notification);
+		}
+
+		/**
+		 * Apply one finished check from ''controller.monitor_checked''.
+		 *
+		 * A pool delivery is relayed onto the window thread first.
+		 *
+		 * @param notification server notification
+		 */
+		private void on_checked_notification(OLLMrpc.Notification notification)
+		{
+			var live = this.app.rpc as Argus.Controller.Session;
+			if (live != null && !GLib.MainContext.default().is_owner()) {
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					this.on_checked_notification(notification);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+				return;
+			}
+			if (notification.method != "controller.monitor_checked") {
+				return;
+			}
+			var result = (Argus.Shared.SQT.MonitorState) notification.args.get(0).get_object();
+			int id = (int) result.check_id;
+			if (!this.pending.contains(id) || this.arrived.contains(id)) {
+				return;
+			}
+			this.arrived.add(id);
+			this.check_revision++;
+			int64 left = 2 * GLib.TimeSpan.SECOND -
+				(GLib.get_monotonic_time() - this.spin_from);
+			// Keep the status spinner up for at least two seconds.
+			if (left >= 1000) {
+				GLib.Timeout.add((uint) (left / 1000), () => {
+					this.apply(result);
+					return GLib.Source.REMOVE;
+				});
+				return;
+			}
+			this.apply(result);
 		}
 
 		/**

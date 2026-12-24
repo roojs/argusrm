@@ -248,47 +248,67 @@ namespace Argus.Controller.Dialog
 				return;
 			}
 			this.wired = true;
-			rpc.notification.connect((notification) => {
-				if (this.finished) {
-					return;
-				}
-				if (notification.method != "event.pair") {
-					return;
-				}
-				if (notification.action == "rejected") {
-					this.note.label = "number rejected";
-					return;
-				}
-				if (notification.action == "done") {
-					this.finished = true;
-					this.close();
-					return;
-				}
-				if (notification.action != "pending") {
-					return;
-				}
-				if (notification.args.size < 2 || !this.pairing) {
-					return;
-				}
-				var id = (int64) notification.args.get(0).get_int();
-				var ip = notification.args.get(1).get_string();
-				var name = "";
-				if (notification.args.size > 2) {
-					name = notification.args.get(2).get_string();
-				}
-				if (this.listing) {
-					this.queue.add_machine(id, ip, name);
-					return;
-				}
-				this.listing = true;
-				if (this.tick_id != 0) {
-					GLib.Source.remove(this.tick_id);
-					this.tick_id = 0;
-				}
-				this.generation++;
-				this.pages.visible_child_name = "queue";
+			rpc.notification.connect(this.on_pair_notification);
+		}
+
+		/**
+		 * Apply one ''event.pair'' notification to the pairing dialog.
+		 *
+		 * A pool delivery is relayed onto the window thread first.
+		 *
+		 * @param notification server notification
+		 */
+		private void on_pair_notification(OLLMrpc.Notification notification)
+		{
+			var live = this.window.app.rpc as Argus.Controller.Session;
+			if (live != null && !GLib.MainContext.default().is_owner()) {
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					this.on_pair_notification(notification);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+				return;
+			}
+			if (this.finished) {
+				return;
+			}
+			if (notification.method != "event.pair") {
+				return;
+			}
+			if (notification.action == "rejected") {
+				this.note.label = "number rejected";
+				return;
+			}
+			if (notification.action == "done") {
+				this.finished = true;
+				this.close();
+				return;
+			}
+			if (notification.action != "pending") {
+				return;
+			}
+			if (notification.args.size < 2 || !this.pairing) {
+				return;
+			}
+			var id = (int64) notification.args.get(0).get_int();
+			var ip = notification.args.get(1).get_string();
+			var name = "";
+			if (notification.args.size > 2) {
+				name = notification.args.get(2).get_string();
+			}
+			if (this.listing) {
 				this.queue.add_machine(id, ip, name);
-			});
+				return;
+			}
+			this.listing = true;
+			if (this.tick_id != 0) {
+				GLib.Source.remove(this.tick_id);
+				this.tick_id = 0;
+			}
+			this.generation++;
+			this.pages.visible_child_name = "queue";
+			this.queue.add_machine(id, ip, name);
 		}
 
 		/**

@@ -511,19 +511,7 @@ namespace Argus.Controller.Tab
 			this.map.connect(() => {
 				this.fill.begin();
 			});
-			this.window.app.rpc.notification.connect((notification) => {
-				if (!this.get_mapped()) {
-					return;
-				}
-				if (notification.method != "event.agent") {
-					return;
-				}
-				if (notification.action != "accepted" &&
-					notification.action != "removed") {
-					return;
-				}
-				this.fill.begin();
-			});
+			this.window.app.rpc.notification.connect(this.on_agent_notification);
 			this.window.app.db_changed.connect((table, agent_id) => {
 				if (agent_id < 1 || !this.get_mapped()) {
 					return;
@@ -539,6 +527,38 @@ namespace Argus.Controller.Tab
 						break;
 				}
 			});
+		}
+
+		/**
+		 * Refill the dashboard after an agent is accepted or removed.
+		 *
+		 * A pool delivery is relayed onto the window thread first.
+		 *
+		 * @param notification server notification
+		 */
+		private void on_agent_notification(OLLMrpc.Notification notification)
+		{
+			var live = this.window.app.rpc as Argus.Controller.Session;
+			if (live != null && !GLib.MainContext.default().is_owner()) {
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					this.on_agent_notification(notification);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+				return;
+			}
+			if (!this.get_mapped()) {
+				return;
+			}
+			if (notification.method != "event.agent") {
+				return;
+			}
+			if (notification.action != "accepted" &&
+				notification.action != "removed") {
+				return;
+			}
+			this.fill.begin();
 		}
 
 		/**

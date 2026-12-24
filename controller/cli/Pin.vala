@@ -47,14 +47,7 @@ namespace Argus.Controller
 		 */
 		public void run()
 		{
-			this.app.rpc.notification.connect((notification) => {
-				if (notification.method != "event.pair" || notification.action != "done") {
-					return;
-				}
-				this.app.cli.print("Registration PIN has been used.\n");
-				this.app.code = 0;
-				this.app.loop.quit();
-			});
+			this.app.rpc.notification.connect(this.on_pair_notification);
 			this.app.rpc.call.begin(new OLLMrpc.Request() {
 				method = "Offering.open",
 				args = OLLMrpc.args("b", false)
@@ -99,6 +92,32 @@ sudo argusrm-agent --server $(reply[1]) --pin $(pin)
 				this.app.loop.quit();
 				return false;
 			});
+		}
+
+		/**
+		 * Finish the PIN wait when pairing is done.
+		 *
+		 * A pool delivery is relayed onto the main thread first.
+		 *
+		 * @param notification server notification
+		 */
+		private void on_pair_notification(OLLMrpc.Notification notification)
+		{
+			if (!GLib.MainContext.default().is_owner()) {
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					this.on_pair_notification(notification);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+				return;
+			}
+			if (notification.method != "event.pair" || notification.action != "done") {
+				return;
+			}
+			this.app.cli.print("Registration PIN has been used.\n");
+			this.app.code = 0;
+			this.app.loop.quit();
 		}
 	}
 }

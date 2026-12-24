@@ -61,6 +61,12 @@ namespace Argus.Controller.Tab
 		private bool trimming = false;
 		private uint trim_idle = 0;
 		private uint scroll_idle = 0;
+		/**
+		 * Log text for the selected task target.
+		 *
+		 * Selection fills this view. Live stdin, stdout, and stderr append here.
+		 */
+		private Gtk.TextView term_view;
 
 		/**
 		 * Build the filter bar, task target grid, and terminal log pane.
@@ -308,7 +314,7 @@ namespace Argus.Controller.Tab
 			term_header.append(copy_button);
 			term_header.append(close_button);
 
-			var term_view = new Gtk.TextView() {
+			this.term_view = new Gtk.TextView() {
 				editable = false,
 				cursor_visible = false,
 				wrap_mode = Gtk.WrapMode.NONE,
@@ -321,18 +327,18 @@ namespace Argus.Controller.Tab
 				bottom_margin = 8,
 				css_classes = { "tool-output" }
 			};
-			term_view.buffer.create_tag("stderr", "foreground", "#ff7b72", null);
-			term_view.buffer.create_tag("stdin", "foreground", "#79c0ff", null);
-			term_view.buffer.create_tag("status-ok", "foreground", "#3fb950", null);
+			this.term_view.buffer.create_tag("stderr", "foreground", "#ff7b72", null);
+			this.term_view.buffer.create_tag("stdin", "foreground", "#79c0ff", null);
+			this.term_view.buffer.create_tag("status-ok", "foreground", "#3fb950", null);
 			var term_scroll = new Gtk.ScrolledWindow() {
-				child = term_view,
+				child = this.term_view,
 				hscrollbar_policy = Gtk.PolicyType.AUTOMATIC,
 				vscrollbar_policy = Gtk.PolicyType.AUTOMATIC,
 				hexpand = true,
 				vexpand = true,
 				css_classes = { "tool-output" }
 			};
-			term_view.buffer.changed.connect(() => {
+			this.term_view.buffer.changed.connect(() => {
 				if (this.trimming) {
 					return;
 				}
@@ -341,18 +347,18 @@ namespace Argus.Controller.Tab
 					this.trim_idle = GLib.Idle.add(() => {
 						this.trim_idle = 0;
 						Gtk.TextIter buf_end;
-						term_view.buffer.get_end_iter(out buf_end);
-						var line_count = term_view.buffer.get_line_count();
+						this.term_view.buffer.get_end_iter(out buf_end);
+						var line_count = this.term_view.buffer.get_line_count();
 						if (buf_end.get_line_offset() == 0 && line_count > 1) {
 							line_count--;
 						}
 						if (line_count > 200) {
 							Gtk.TextIter buf_start;
 							Gtk.TextIter cut;
-							term_view.buffer.get_start_iter(out buf_start);
-							term_view.buffer.get_iter_at_line(out cut, line_count - 200);
+							this.term_view.buffer.get_start_iter(out buf_start);
+							this.term_view.buffer.get_iter_at_line(out cut, line_count - 200);
 							this.trimming = true;
-							term_view.buffer.delete(ref buf_start, ref cut);
+							this.term_view.buffer.delete(ref buf_start, ref cut);
 							this.trimming = false;
 						}
 						return false;
@@ -414,8 +420,8 @@ namespace Argus.Controller.Tab
 			copy_button.clicked.connect(() => {
 				Gtk.TextIter start;
 				Gtk.TextIter end;
-				term_view.buffer.get_bounds(out start, out end);
-				var content = term_view.buffer.get_text(start, end, false);
+				this.term_view.buffer.get_bounds(out start, out end);
+				var content = this.term_view.buffer.get_text(start, end, false);
 				if (content == "") {
 					return;
 				}
@@ -460,52 +466,52 @@ namespace Argus.Controller.Tab
 				if ((int64) target_id != this.watched_id) {
 					return;
 				}
-				term_view.buffer.text = "";
+				this.term_view.buffer.text = "";
 				Gtk.TextIter end;
 				if (stdin_text != "") {
-					term_view.buffer.get_end_iter(out end);
-					term_view.buffer.insert_with_tags_by_name(ref end, stdin_text, -1, "stdin");
+					this.term_view.buffer.get_end_iter(out end);
+					this.term_view.buffer.insert_with_tags_by_name(ref end, stdin_text, -1, "stdin");
 				}
 				if (stdout_text != "") {
-					term_view.buffer.get_end_iter(out end);
-					term_view.buffer.insert(ref end, stdout_text, -1);
+					this.term_view.buffer.get_end_iter(out end);
+					this.term_view.buffer.insert(ref end, stdout_text, -1);
 				}
 				if (stderr_text != "") {
-					term_view.buffer.get_end_iter(out end);
-					term_view.buffer.insert_with_tags_by_name(ref end, stderr_text, -1, "stderr");
+					this.term_view.buffer.get_end_iter(out end);
+					this.term_view.buffer.insert_with_tags_by_name(ref end, stderr_text, -1, "stderr");
 				}
 				foreach (var item in this.store.items) {
 					if (item.id != this.watched_id) {
 						continue;
 					}
 					if (item.ended == 0 && !item.is_cancelled) {
-						if (term_view.buffer.get_char_count() == 0) {
-							term_view.buffer.get_end_iter(out end);
-							term_view.buffer.insert(ref end, "Waiting for the agent.\n", -1);
+						if (this.term_view.buffer.get_char_count() == 0) {
+							this.term_view.buffer.get_end_iter(out end);
+							this.term_view.buffer.insert(ref end, "Waiting for the agent.\n", -1);
 						}
 						break;
 					}
 					var prefix = "";
-					if (term_view.buffer.get_char_count() > 0) {
-						term_view.buffer.get_end_iter(out end);
+					if (this.term_view.buffer.get_char_count() > 0) {
+						this.term_view.buffer.get_end_iter(out end);
 						var tail = end;
 						tail.backward_char();
 						prefix = tail.get_char() == '\n' ? "\n" : "\n\n";
 					}
 					if (item.is_cancelled) {
-						term_view.buffer.get_end_iter(out end);
-						term_view.buffer.insert_with_tags_by_name(
+						this.term_view.buffer.get_end_iter(out end);
+						this.term_view.buffer.insert_with_tags_by_name(
 							ref end, prefix + "Command cancelled\n", -1, "stderr");
 						break;
 					}
 					if (item.success == 0) {
-						term_view.buffer.get_end_iter(out end);
-						term_view.buffer.insert_with_tags_by_name(
+						this.term_view.buffer.get_end_iter(out end);
+						this.term_view.buffer.insert_with_tags_by_name(
 							ref end, prefix + "Command succeeded (exit 0)\n", -1, "status-ok");
 						break;
 					}
-					term_view.buffer.get_end_iter(out end);
-					term_view.buffer.insert_with_tags_by_name(
+					this.term_view.buffer.get_end_iter(out end);
+					this.term_view.buffer.insert_with_tags_by_name(
 						ref end,
 						prefix + "Command failed (exit " + item.success.to_string() + ")\n",
 						-1, "stderr");
@@ -639,7 +645,7 @@ namespace Argus.Controller.Tab
 #endif
 					term_title.label = "";
 					term_meta.label = "";
-					term_view.buffer.text = "";
+					this.term_view.buffer.text = "";
 					return;
 				}
 				if (row.id == this.watched_id) {
@@ -663,91 +669,13 @@ namespace Argus.Controller.Tab
 				term_title.label = host + " — " + row.display_task;
 				var exit_text = row.display_exit != "" ? " · exit " + row.display_exit : "";
 				term_meta.label = row.display_state + exit_text;
-				term_view.buffer.text = "";
+				this.term_view.buffer.text = "";
 				this.store.fetch_logs((int) row.id);
 				if (row.ended == 0 && !row.is_cancelled) {
 					this.store.watch((int) row.id);
 				}
 			});
-			this.window.app.rpc.notification.connect((notification) => {
-				switch (notification.method) {
-					case "event.task":
-					case "event.agent":
-						if (!this.get_mapped()) {
-							this.dirty = true;
-							break;
-						}
-						if (this.store.busy) {
-							this.dirty = true;
-							break;
-						}
-						this.dirty = false;
-						this.store.load();
-						break;
-
-					case "controller.stdin":
-						if (this.watched_identifier < 1 || notification.args.size < 2 ||
-							notification.args.get(0).get_int() != this.watched_identifier) {
-							break;
-						}
-						var command_text = notification.args.get(1).get_string();
-						if (command_text == "") {
-							break;
-						}
-						Gtk.TextIter in_start;
-						Gtk.TextIter in_end;
-						term_view.buffer.get_bounds(out in_start, out in_end);
-						if (term_view.buffer.get_text(in_start, in_end, false).has_prefix(command_text)) {
-							break;
-						}
-						term_view.buffer.get_start_iter(out in_start);
-						term_view.buffer.insert_with_tags_by_name(
-							ref in_start, command_text, -1, "stdin");
-						break;
-
-					case "controller.stdout":
-						if (this.watched_identifier < 1 || notification.args.size < 2 ||
-							notification.args.get(0).get_int() != this.watched_identifier) {
-							break;
-						}
-						Gtk.TextIter out_end;
-						term_view.buffer.get_end_iter(out out_end);
-						term_view.buffer.insert(
-							ref out_end, notification.args.get(1).get_string(), -1);
-						break;
-
-					case "controller.stderr":
-						if (this.watched_identifier < 1 || notification.args.size < 2 ||
-							notification.args.get(0).get_int() != this.watched_identifier) {
-							break;
-						}
-						Gtk.TextIter err_end;
-						term_view.buffer.get_end_iter(out err_end);
-						term_view.buffer.insert_with_tags_by_name(
-							ref err_end, notification.args.get(1).get_string(), -1, "stderr");
-						break;
-
-					case "controller.ended":
-						if (this.watched_identifier < 1 || notification.args.size < 1 ||
-							notification.args.get(0).get_int() != this.watched_identifier) {
-							break;
-						}
-						if (!this.get_mapped()) {
-							this.dirty = true;
-							break;
-						}
-						if (this.store.busy) {
-							this.dirty = true;
-							break;
-						}
-						this.dirty = false;
-						this.store.load();
-						break;
-
-					default:
-						break;
-				}
-			});
+			this.window.app.rpc.notification.connect(this.on_task_notification);
 			this.map.connect(() => {
 				if (!this.store.busy) {
 					if (this.dirty || this.store.items.size < 1) {
@@ -784,6 +712,104 @@ namespace Argus.Controller.Tab
 			this.content.append(search_bar);
 #endif
 			this.content.append(paned);
+		}
+
+		/**
+		 * Apply one task or agent notification to the Tasks page.
+		 *
+		 * A pool delivery is relayed onto the window thread first.
+		 *
+		 * @param notification server notification
+		 */
+		private void on_task_notification(OLLMrpc.Notification notification)
+		{
+			var live = this.window.app.rpc as Argus.Controller.Session;
+			if (live != null && !GLib.MainContext.default().is_owner()) {
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					this.on_task_notification(notification);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+				return;
+			}
+			switch (notification.method) {
+				case "event.task":
+				case "event.agent":
+					if (!this.get_mapped()) {
+						this.dirty = true;
+						break;
+					}
+					if (this.store.busy) {
+						this.dirty = true;
+						break;
+					}
+					this.dirty = false;
+					this.store.load();
+					break;
+
+				case "controller.stdin":
+					if (this.watched_identifier < 1 || notification.args.size < 2 ||
+						notification.args.get(0).get_int() != this.watched_identifier) {
+						break;
+					}
+					var command_text = notification.args.get(1).get_string();
+					if (command_text == "") {
+						break;
+					}
+					Gtk.TextIter in_start;
+					Gtk.TextIter in_end;
+					this.term_view.buffer.get_bounds(out in_start, out in_end);
+					if (this.term_view.buffer.get_text(in_start, in_end, false).has_prefix(command_text)) {
+						break;
+					}
+					this.term_view.buffer.get_start_iter(out in_start);
+					this.term_view.buffer.insert_with_tags_by_name(
+						ref in_start, command_text, -1, "stdin");
+					break;
+
+				case "controller.stdout":
+					if (this.watched_identifier < 1 || notification.args.size < 2 ||
+						notification.args.get(0).get_int() != this.watched_identifier) {
+						break;
+					}
+					Gtk.TextIter out_end;
+					this.term_view.buffer.get_end_iter(out out_end);
+					this.term_view.buffer.insert(
+						ref out_end, notification.args.get(1).get_string(), -1);
+					break;
+
+				case "controller.stderr":
+					if (this.watched_identifier < 1 || notification.args.size < 2 ||
+						notification.args.get(0).get_int() != this.watched_identifier) {
+						break;
+					}
+					Gtk.TextIter err_end;
+					this.term_view.buffer.get_end_iter(out err_end);
+					this.term_view.buffer.insert_with_tags_by_name(
+						ref err_end, notification.args.get(1).get_string(), -1, "stderr");
+					break;
+
+				case "controller.ended":
+					if (this.watched_identifier < 1 || notification.args.size < 1 ||
+						notification.args.get(0).get_int() != this.watched_identifier) {
+						break;
+					}
+					if (!this.get_mapped()) {
+						this.dirty = true;
+						break;
+					}
+					if (this.store.busy) {
+						this.dirty = true;
+						break;
+					}
+					this.dirty = false;
+					this.store.load();
+					break;
+
+				default:
+					break;
+			}
 		}
 	}
 }

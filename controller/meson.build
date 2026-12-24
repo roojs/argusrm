@@ -27,10 +27,12 @@ deps = [
 	ocrpc_dep,
 ]
 deps += shared_dep
+deps += dependency('libdex-1')
 controller_vala_args = ocrpc_vala_args + ocsqlite_vala_args + [
 	'--pkg', 'json-glib-1.0', '--pkg', 'libsoup-3.0',
 	'--pkg', 'sqlite3',
 	'--pkg', 'gtk4', '--pkg', 'libadwaita-1',
+	'--pkg', 'libdex-1',
 ]
 # FreeRDP is the desktop picture. The Windows controller does not link it.
 if host_machine.system() != 'windows'

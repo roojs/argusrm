@@ -9,6 +9,7 @@ Build-Depends:
  pkg-config,
  valac,
  libglib2.0-dev,
+ libdex-dev,
  libgee-0.8-dev,
  libjson-glib-dev,
  libsoup-3.0-dev,
