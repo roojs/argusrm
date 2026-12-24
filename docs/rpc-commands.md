@@ -203,6 +203,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Direction: a controller or an agent calls the server. The first call on that socket.
 - Arguments `isss`: the protocol number, the client name, the client version, and the session UUID from the previous resume, or empty.
 - An empty UUID allocates a new one. A UUID this server still holds reuses its wire-name table, so the reconnect does not rebuild it.
+- An accepted resume on the management socket stores that client version on the `agent` row, the same way hello does. A blank version is left unchanged. When the stored value changes, controllers are told with `event.agent` action `version`.
 - Reply `msg`: `ok`, or the version warning sentence.
 - Reply `retval` `o`: an `OLLMrpc.Daemon` carrying the server version and the session UUID to send next time.
 - The method is `server/Daemon.vala`.

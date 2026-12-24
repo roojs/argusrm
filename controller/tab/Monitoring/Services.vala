@@ -12,8 +12,8 @@ namespace Argus.Controller.Tab.Monitoring
 	/**
 	 * Grid of checks, availability, and global defaults.
 	 *
-	 * The check cell shows the name. A narrow screen adds the
-	 * description on a second line.
+	 * The check cell shows the name without a leading ''check_''.
+	 * A narrow screen adds the description on a second line.
 	 * Defaults show only the interval, as 5m, 1h, or 1D, right
 	 * aligned. An unconfigured check shows a dash.
 	 * Enabled is blank when the count is zero.
@@ -180,19 +180,23 @@ namespace Argus.Controller.Tab.Monitoring
 				var item = (Gtk.ListItem) obj;
 				var row = (Argus.Shared.SQV.MonitorSummary) item.item;
 				var text = row.service_description.strip();
+				var shown = row.check_name;
+				if (shown.has_prefix("check_")) {
+					shown = shown.substring(6);
+				}
 				if (!window.is_narrow) {
 					var wide = (Gtk.Label) item.child;
-					wide.label = row.check_name;
+					wide.label = shown;
 					wide.tooltip_text = text != "" ? text : null;
-					if (text == "" && row.check_name != "") {
-						wide.tooltip_text = row.check_name;
+					if (text == "" && shown != "") {
+						wide.tooltip_text = shown;
 					}
 					return;
 				}
 				var name = (Gtk.Label) ((Gtk.Box) item.child).get_first_child();
 				var description = (Gtk.Label) name.get_next_sibling();
-				name.label = row.check_name;
-				name.tooltip_text = row.check_name != "" ? row.check_name : null;
+				name.label = shown;
+				name.tooltip_text = shown != "" ? shown : null;
 				description.label = text;
 				description.visible = text != "";
 				description.tooltip_text = text != "" ? text : null;

@@ -301,6 +301,7 @@ valadoc_sources += files(
   '../controller/tab/column_renderer/Status.vala',
   '../controller/tab/column_renderer/InstalledStatus.vala',
   '../controller/tab/column_renderer/MonitorStatus.vala',
+  '../controller/tab/column_renderer/MachineName.vala',
   '../controller/tab/column_renderer/ControllerKind.vala',
   '../controller/tab/Dashboard.vala',
   '../controller/tab/Repository.vala',

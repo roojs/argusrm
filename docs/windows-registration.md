@@ -404,6 +404,22 @@ On **Agent / Controller registration**, the current list has three buttons on th
 └──────────────────────────────────────────────────────────┘
 ```
 
+On the desktop, a filled **Current** list starts with the machine name. An LXC guest shows the parent name, the jigsaw, then the container name. On mobile the same guest is the parent name, a dot, then the container name. A machine that is not a guest shows its own name. There is no Address column. The name column takes that extra width.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ Agent / Controller registration                          │
+│                                                          │
+│  Current                                                 │
+│                                                          │
+│  sg2                          Agent   …                  │
+│  sg2  [jigsaw]  web           Agent   …                  │
+│                                                          │
+│                        [ Agent ] [ Controller ]          │
+│                        [ Bulk registration ]             │
+└──────────────────────────────────────────────────────────┘
+```
+
 **Bulk registration** opens provisional registration and switches to **Pending**. **Agent** and **Controller** go inactive. **Bulk registration** itself is hidden while this is open. **Stop bulk registration** is the way back.
 
 **6.2**

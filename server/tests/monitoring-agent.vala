@@ -106,7 +106,7 @@ namespace Argus.Server
 			assert(listed.get(0).view_status_output == "Disk OK");
 			assert(((Argus.Shared.Monitoring.CheckStatus) listed.get(0).current_state).css_class() == "status-ok");
 			assert(listed.get(1).check_id == load.id);
-			assert(listed.get(1).view_check_label == "check_load");
+			assert(listed.get(1).view_check_label == "load");
 			assert(listed.get(1).current_state == (int) Argus.Shared.Monitoring.CheckStatus.UNCHECKED);
 			assert(!listed.get(1).view_enabled && !listed.get(1).view_global_enabled);
 			assert(!listed.get(1).view_forced_off);

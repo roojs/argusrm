@@ -39,8 +39,6 @@
  */
 namespace Argus.Shared
 {
-	internal class NamespaceDoc {}
-
 	/**
 	 * Registration outcomes.
 	 *

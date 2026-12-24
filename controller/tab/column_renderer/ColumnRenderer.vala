@@ -36,6 +36,7 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			InstalledStatus.register();
 			MonitorStatus.register();
 			ControllerKind.register();
+			MachineName.register();
 		}
 
 		public Gtk.SignalListItemFactory factory { get; private set; }

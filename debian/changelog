@@ -1,11 +1,7 @@
-argusrm (0.1.161-1) unstable; urgency=medium
+argusrm (0.1.162-1) unstable; urgency=medium
 
-  * `argusrm-agent --clear-cert` clears the management certificate and leaves `registration.pem` and `registration.cer`.
-  * `argusrm-agent --request` recognizes an already-registered enroll reply by `RegistrationError.ALREADY_REGISTERED`.
-  * `argusrm-agent --request` leaves the management certificate when the server says it is not registered. It tells the operator to run `--clear-cert` and register again.
-  * `argusrm-agent --request` says when this machine is already registered and connected. If the management certificate cannot talk to the server, it tells the operator to run `--clear-cert` and register again. If the server still has the machine registered after that, it says to delete the machine on the server, then run the command again.
-  * `argusrm-agent --request --server` with a domain name resolves that name to IPv4 and continues registration.
-  * An SSL handshake failure on the server log now includes the peer address.
-  * Bulk registration treats the registration request as the same machine. Two containers with the same host name can both stay registered. Accept replaces an older row only when that request matches.
+  * Monitoring → Monitors and Active Issues drop the `check_` prefix from the Check label. Search, Edit, and Resolve still use the stored name.
+  * On a wide desktop window, Monitoring and Edit Monitor → Assets show an LXC guest as parent, jigsaw, then container.
+  * `RPC-Daemon.resume` stores the controller version. Edit Monitor Assets then receives each machine's check state and machine facts. The dialog is wider.
 
- -- Alan Knowles <alan@roojs.com>  Thu, 24 Dec 2026 06:21:04 +0000
+ -- Alan Knowles <alan@roojs.com>  Thu, 24 Dec 2026 07:56:46 +0000

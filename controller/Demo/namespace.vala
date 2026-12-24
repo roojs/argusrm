@@ -54,6 +54,4 @@ namespace Argus.Controller.Demo
 			hostname = "Demo Mode"
 		};
 	}
-
-	internal class NamespaceDoc {}
 }

@@ -24,8 +24,6 @@
  */
 namespace Argus.Controller.Windows
 {
-	internal class NamespaceDoc {}
-
 	/**
 	 * Point GIO at ''gio\\modules'' beside the installed executable.
 	 *

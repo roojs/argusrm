@@ -19,6 +19,10 @@ Each entry names:
 
 ### Changes
 
+#### `RPC-Daemon.resume` stores the controller version — 0.1.162
+
+An accepted resume on the management socket stores that client version on the `agent` row, the same way hello does. A blank version is left unchanged. When the stored value changes, controllers are told with `event.agent` action `version`. A controller that still sends resume keeps the same arguments and reply. `MonitorCheck.issues`, `MonitorCheck.list`, and `MonitorSummary.assets` then read that stored version for the **0.1.158** machine-field rules.
+
 #### `Offering.enroll` already registered — 0.1.161
 
 The already-registered refusal changes from `INVALID_REQUEST` to `Argus.Shared.RegistrationError.ALREADY_REGISTERED` (`-32004`). The message stays `This machine is already registered.` An agent older than **0.1.161** still matches that sentence. An agent at **0.1.161** or newer talking to a server older than **0.1.161** still receives `INVALID_REQUEST` and that same sentence.
@@ -43,7 +47,7 @@ Arguments change from `ss` (`name`, `kind`) to `sss` (`name`, `kind`, `source`).
 
 `MonitorState` gains factual machine properties: `view_computer_name`, `view_parent_id`, `view_host`, `view_hostname`, `view_requester`. `MonitorAsset` gains `agent_id` and the same factual fields.
 
-`MonitorState` and `MonitorAsset` gain `peer` (not on the wire). Before a list reply or `controller.monitor_checked`, the server sets `peer.version` from the TLS controller hello. A Unix-socket controller is on the same machine as the server, so that path uses `Argus.VERSION`. `bin_write_prop` uses `peer.compare("0.1.158", 3)` to omit properties the peer does not know — same pattern as `Task.args`.
+`MonitorState` and `MonitorAsset` gain `peer` (not on the wire). Before a list reply or `controller.monitor_checked`, the server sets `peer.version` from the TLS controller hello or resume. A Unix-socket controller is on the same machine as the server, so that path uses `Argus.VERSION`. `bin_write_prop` uses `peer.compare("0.1.158", 3)` to omit properties the peer does not know — same pattern as `Task.args`.
 
 A controller at **0.1.158** or newer receives the factual machine properties. Legacy `view-machine` / `machine` strings are omitted on that path; the row type derives `view_name` and `view_machine` for the UI.
 

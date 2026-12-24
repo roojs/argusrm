@@ -127,7 +127,7 @@ namespace Argus.Controller.Dialog
 		public EditMonitor(Application app) {
 			Object(
 				title: "Edit Monitor",
-				content_width: 720,
+				content_width: 864,
 				content_height: 520,
 				width_request: 360,
 				height_request: 480

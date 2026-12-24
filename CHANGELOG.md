@@ -8,7 +8,18 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.161] - Unreleased
+## [0.1.162] - Unreleased
+
+### Changed
+
+- Monitoring → Monitors and Active Issues drop the `check_` prefix from the Check label. Search, Edit, and Resolve still use the stored name.
+- On a wide desktop window, Monitoring and Edit Monitor → Assets show an LXC guest as parent, jigsaw, then container.
+
+### Fixed
+
+- `RPC-Daemon.resume` stores the controller version. Edit Monitor Assets then receives each machine's check state and machine facts. The dialog is wider.
+
+## [0.1.161] - 2026-12-24
 
 ### Added
 

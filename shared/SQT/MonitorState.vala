@@ -198,11 +198,19 @@ namespace Argus.Shared.SQT
 
 		/**
 		 * Prefer the description, with the check name as a fallback.
+		 *
+		 * A fallback that starts with ''check_'' drops that prefix.
 		 */
 		public string view_check_label {
 			owned get {
 				var description = this.view_service_description.strip();
-				return description == "" ? this.view_check_name : description;
+				if (description != "") {
+					return description;
+				}
+				if (this.view_check_name.has_prefix("check_")) {
+					return this.view_check_name.substring(6);
+				}
+				return this.view_check_name;
 			}
 		}
 

@@ -14,7 +14,7 @@ In **Proposed fix**, each phase uses **Wrong** (what you see or what breaks toda
 
 ### User decisions required
 
-None.
+- 💩 Active Issues height: say whether Monitoring → Active Issues should also be 60/40 with the issues list on top. Assets → Machines is now named.
 
 ### User reported
 
@@ -145,6 +145,46 @@ Light split so wrong vs intent is obvious. Wording is still your review notes, n
 - 🔷 When `is_narrow`, the Check column shrinks so the Monitors list fits without horizontal scroll.
 - 🔷 A long press on a Monitors row opens Edit Monitor, matching the edit button.
 
+**2026-12-24 — Narrow Active Issues and Monitors bars** — wording says Android; layout maps to **`is_narrow`**.
+
+**Wrong**
+
+- 🔷 Active Issues has a search box on the header field. On Android it should have a search button.
+- 🔷 The machine filter pull-down is not wide enough to show the server name and the container name.
+- 🔷 The search button should sit to the left of that filter.
+- 🔷 On Monitors the search-button layout is otherwise right. The filter should be left-aligned with the search button and expand to fill the space.
+- 🔷 Monitors has the same pull-down width problem.
+- 🔷 This is all on `is_narrow`.
+- 🔷 The height is still wrong. It should be 60/40 favouring the top.
+- 🔷 This also applies to the machine Assets tab. It should be 60/40, not 30/70 or whatever it is now.
+
+**Desired**
+
+- 🔷 When `is_narrow`, Active Issues uses a search button, like Monitors. The search button sits to the left of the machine filter.
+- 🔷 When `is_narrow`, the machine filter on Active Issues and on Monitors is left-aligned with the search button and expands to fill the remaining bar.
+- 🔷 The machine filter pull-down is wide enough to show the server name and the container name.
+- 🔷 On Assets → Machines, after a machine is selected, the machine list on top takes 60% of the height and the machine page under it takes 40%.
+
+**2026-12-24 — Desktop Monitoring labels and Edit Monitor** — UI refinement on this same review. Desktop LXC labels are wide-window drawing, not `is_narrow`.
+
+**Wrong**
+
+- 🔷 On the desktop, Monitoring machine cells show the container or hostname alone. There is no parent name and no jigsaw.
+- 🔷 On mobile, an LXC guest is the parent, a dot, then the container.
+- 🔷 Edit Monitor is too narrow.
+- 🔷 Edit Monitor → Assets Status is black even when many of those machines are okay.
+- 🔷 Edit Monitor → Assets machine names are not correct. That was already on this review.
+- 🔷 Edit Monitor → Assets has no Resolve button when a resolution is flagged for that check type.
+
+**Desired**
+
+- 🔷 On the desktop, show the parent, then the jigsaw, then the container.
+- 🔷 On mobile, keep the parent, a dot, then the container.
+- 🔷 Make the Edit Monitor dialog about twenty percent wider.
+- 🔷 Edit Monitor → Assets Status shows the live check colour, including green for OK.
+- 🔷 Edit Monitor → Assets uses the same machine label as Monitoring.
+- 🔷 Edit Monitor → Assets shows Resolve when a resolution is flagged for that check type.
+
 ### Success scenario
 
 Plain **desired** outcomes for **⏳** phases only. Applied phases: closed report **Success scenario**.
@@ -155,10 +195,15 @@ Plain **desired** outcomes for **⏳** phases only. Applied phases: closed repor
 - **Android build:** Take Control icon draws.
 - When `is_narrow`, fleet software: readable category selection; flag + name columns; Microsoft + Status lists expected machines.
 - Double-click or long-press on a software row opens **Details** then **Machines**, at every width.
-- When `is_narrow`, machine monitors: ~50/50 or 60/40 split; column layout as in **Desired** above; Edit Monitors fits without horizontal scroll; Edit Monitor Assets Enable All / Disable All on long-press; search + IME does not scroll chrome away.
+- When `is_narrow`, the machine Monitors columns match **Desired** above. Edit Monitors fits without horizontal scroll. Edit Monitor Assets Enable All / Disable All on long-press. Search + IME does not scroll chrome away.
+- On Assets → Machines, after a machine is selected, the machine list takes 60% of the height and the machine page under it takes 40%.
 - When `is_narrow`, the Monitors list Check column shrinks so the list fits without horizontal scroll. A long press on a Monitors row opens Edit Monitor.
-- When `is_narrow`, Active Issues search is behind a button; the Status header is gone; the detail pane follows content up to today’s cap; **Update** sits beside **Edit**.
+- When `is_narrow`, Active Issues search is behind a button to the left of the machine filter; the Status header is gone; the detail pane follows content up to today’s cap; **Update** sits beside **Edit**.
+- When `is_narrow`, the machine filter on Active Issues and Monitors expands to fill the bar beside the search button. The pull-down shows the server name and the container name.
 - Edit Monitor Assets scrolls inside the dialog.
+- On a wide desktop window, Monitoring and Edit Monitor → Assets show an LXC guest as parent, jigsaw, then container. On `is_narrow`, that guest stays `parent · container`.
+- Edit Monitor is about twenty percent wider than today.
+- Edit Monitor → Assets Status shows OK, Warning, Critical, and unchecked. Resolve is there when that check type has a resolution flagged.
 - **Android build:** empty scripts page uses an icon that draws.
 
 ### Current behavior
@@ -209,6 +254,33 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
       - [`/tmp/argus-review/emu-31-monitors.png`](/tmp/argus-review/emu-31-monitors.png): Check stays wide. Edit is cut to **E**.
       - A swipe shows the horizontal scrollbar and the edit icons.
       - A hold on the Check name does not open Edit Monitor. The edit icon does.
+  - 2026-12-24 afternoon review, narrow Active Issues and Monitors
+    - What you said
+      - Active Issues has a search box on the header field. It should have a search button on Android.
+      - The machine filter pull-down is not wide enough to show the server name and the container name.
+      - The search button should be to the left of the filter.
+      - Monitors already has the search-button layout, except the filter should be left-aligned with the search button and expand to fill the space.
+      - Monitors has the same pull-down width problem.
+      - This is all on `is_narrow`.
+      - The height is still wrong. It should be 60/40 favouring the top.
+      - This also applies to the machine Assets tab. It should be 60/40, not 30/70 or whatever it is now.
+    - Observable outcome
+      - The 23 December note said “Machine monitors split on phone is roughly 30/70 list vs detail.” That note did not name the screen.
+      - Assets → machine → Monitors is one list. It has no second pane under it.
+      - Assets → Machines, after a machine is selected, keeps the machine list on top and the machine page under it.
+  - 2026-12-24 desktop review, Monitoring and Edit Monitor
+    - What you said
+      - Desktop only: on mobile the machine, a dot, then the container. On the desktop, the machine, the jigsaw, then the container.
+      - This LXC label is part of this UI review.
+      - Edit Monitor should be about twenty percent wider.
+      - Assets Status is black even though a large number are okay.
+      - The machine name on Assets is not correct, and that was already reported.
+      - Assets wants a Resolve button if a resolve is flagged for that type.
+      - These Edit Monitor Assets items are UI refinements on this same review.
+    - Observable outcome
+      - Desktop controller **0.1.159**, Active Issues Machine for `check_apache` reads **bee**. There is no jigsaw in that cell.
+      - Edit Monitor → Assets for `check_apt`: Status dots are black. Machine cells read **bee** or **jp3**.
+      - Active Issues behind that dialog shows yellow and green `check_apt` on **bee**, and **Resolve** on the issue bar.
 
 ### Codebase observed behavior
 
@@ -223,6 +295,12 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 - [`controller/tab/Base.vala`](../../controller/tab/Base.vala) long-press activate skips a `Gtk.CheckButton` child. Resolutions has no `edit` column, so that hold path is off. A tap still selects the row.
 - [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) sets no `core_columns`. [`controller/resources/columns/monitor_services.csv`](../../controller/resources/columns/monitor_services.csv) Check width is 220. There is no `monitor_services.narrow.csv`. [`controller/tab/Base.vala`](../../controller/tab/Base.vala) `fit_columns` returns when `core_columns` is empty.
 - Services replaces the Check and Enabled factories. Those setup handlers do not call `item.child.set_data("argus-grid-row", item)`. The Defaults factory does. Base `pick` walks that data. A hold on Check does not find the row. A hold on Defaults opens Edit Monitor. The edit icon still opens it.
+- [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) always packs `Gtk.SearchEntry` on the toolbar. The machine drop is first, then search, then the status dots. There is no `is_narrow` search button.
+- [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) puts the search toggle first when `is_narrow`, then a hexpand spacer, then `MachineDrop`, then the All / Enabled / Disabled group. The spacer pushes the filter to the right.
+- [`controller/widget/MachineDrop.vala`](../../controller/widget/MachineDrop.vala) builds a `Gtk.DropDown` with no `hexpand`. An LXC row shows host, jigsaw, then container name. The closed list uses the same factory as the button.
+- [`controller/tab/Asset/Machine/Monitors.vala`](../../controller/tab/Asset/Machine/Monitors.vala) is the Monitors tab inside a selected machine. It is one grid. It has no list-over-detail split.
+- [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala) on Android sets the Machines list `height_request` to **160** once one machine is selected. The machine page under that list, including the Monitors tab, takes the rest of the height.
+- [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) on Android sets the Active Issues list `height_request` to **160** once one issue is selected. Output / History takes the rest.
 
 ### Debugging
 
@@ -456,7 +534,13 @@ None.
 
 **Wrong**
 
-- When `is_narrow`, machine monitors list/detail split is ~30/70.
+- The 23 December review said the machine monitors split on the phone is roughly 30/70, list vs detail. That note did not name the screen.
+- Assets → machine → Monitors is one list. There is no second pane on that tab.
+- On Android, Assets → Machines keeps the machine list at **160** px after a machine is selected. The machine page under it, including Monitors, takes the rest. That is the current split on the machine Assets tab, about 30/70 with the list as the smaller share.
+- On Android, Monitoring → Active Issues keeps the issues list at **160** px after an issue is selected. Output / History takes the rest.
+- When `is_narrow`, Active Issues still shows the search entry. The machine filter sits to the left of that entry.
+- When `is_narrow`, Monitors already has the search button. A hexpand spacer then pushes the machine filter to the right of the bar.
+- The machine filter pull-down on Active Issues and Monitors is too narrow to show an LXC parent name and container name.
 - When `is_narrow`, machine monitors Status column header and glyph width waste space; status text layout is awkward.
 - When `is_narrow`, Edit Monitors Check column forces horizontal scroll.
 - When `is_narrow`, the Monitors list scrolls horizontally. The Check column stays wide. Edit sits off the right edge.
@@ -472,10 +556,18 @@ None.
 - When `is_narrow`, [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) always shows `Gtk.SearchEntry` on the toolbar. Monitors already uses a search button and a second row.
 - When `is_narrow`, focusing Monitors search after the Phase 6 toggle moves the whole app up and scrolls the header off screen.
 - In Edit Monitor, scrolling the Assets list moves the dialog instead of the list.
+- On a wide desktop window, Monitoring Machine cells are plain text. An LXC guest reads as the container or hostname alone. There is no parent name and no jigsaw.
+- Edit Monitor is `content_width` 720.
+- Edit Monitor → Assets Status dots stay black while Active Issues shows OK and Warning for the same check.
+- Edit Monitor → Assets Machine cells use the same plain `view-machine` text.
+- Edit Monitor → Assets has Enable All, Disable All, and Edit. It has no Resolve control.
 
 **Desired**
 
-- When `is_narrow`, machine monitors split ~50/50 or 60/40 (separate from ✔️ Phase 3 Active Issues pane, which is `#if ANDROID`).
+- On Assets → Machines, after a machine is selected, the machine list on top takes 60% of the height. The machine page under it takes 40%.
+- When `is_narrow`, Active Issues uses a search button to the left of the machine filter. The keyboard opens only after that button is pressed.
+- When `is_narrow`, the machine filter on Active Issues and on Monitors sits immediately after the search button and expands to fill the remaining bar.
+- The machine filter pull-down is wide enough to show the server name and the container name.
 - When `is_narrow`, machine monitors have no **Status** header; narrower status glyph; check name visible; ellipsize status output.
 - When `is_narrow`, Edit Monitors fits without horizontal scroll.
 - When `is_narrow`, the Monitors list Check column shrinks so Available, Enabled, Defaults, and Edit fit without horizontal scroll.
@@ -488,9 +580,14 @@ None.
 - When `is_narrow`, drop the **Status** header on the Active Issues grid. Selecting a row still shows the details.
 - The Active Issues lower pane height follows the detail rows, with a maximum at today’s size, so the list above gets more room.
 - When `is_narrow`, **Update** sits beside **Edit** on the Output / History bar. Only one issue updates at a time.
-- When `is_narrow`, Active Issues uses the same search button and second row as Monitors. The keyboard opens only after that button is pressed.
+- When `is_narrow`, Active Issues uses the same search button and second row as Monitors, with that button to the left of the machine filter. The keyboard opens only after that button is pressed.
 - When `is_narrow`, header and window chrome stay fixed; only the content area gives height to the IME.
 - In Edit Monitor, a swipe scrolls the Assets list. It does not move the dialog.
+- On a wide desktop window, Monitoring and Edit Monitor → Assets show an LXC guest as parent, jigsaw, then container. A machine that is not a guest still shows its own name.
+- When `is_narrow`, that guest stays `parent · container`.
+- Edit Monitor is about twenty percent wider than 720.
+- Edit Monitor → Assets Status is green for OK, yellow for Warning, red for Critical, and black for Unknown or unchecked.
+- Edit Monitor → Assets shows Resolve when a resolution is flagged for that check type.
 
 #### Phase 3.2 — Moved
 
@@ -592,3 +689,13 @@ None.
 - ℹ️ 2026-12-24: user asked to add the Monitors list notes to the monitoring phase. That is Phase **3.1**. No new phase.
 - ℹ️ 2026-12-24 emulator, `emulator-5554`, controller **0.1.159**: [`/tmp/argus-review/emu-31-monitors.png`](/tmp/argus-review/emu-31-monitors.png) cuts Edit to **E**. [`/tmp/argus-review/emu-31-monitors-scroll.png`](/tmp/argus-review/emu-31-monitors-scroll.png) shows the horizontal scrollbar and the edit icons. A 1.5 s hold on `check_load` Check did not open Edit Monitor. The edit icon did. A hold on Defaults **5m** opened Edit Monitor.
 - 🚫 Phone is not a test target. This Monitors pass used `emulator-5554` only.
+- ℹ️ 2026-12-24 afternoon: Active Issues search-as-entry was already in Phase **3.1**. The machine-filter pull-down width, search-left-of-filter, and Monitors filter left-align / expand notes were not. They sit in Phase **3.1**. No new phase.
+- ℹ️ 2026-12-24 afternoon: the 30/70 note was already logged. Desired was **50/50 or 60/40**. User now says **60/40 favouring the top**.
+- ℹ️ 2026-12-24 afternoon: `adb devices` listed none. Emulator `Medium_Phone` was not running. Desktop `is_narrow` is always false, so this pass did not screenshot the bars.
+- ℹ️ 2026-12-24: the Phase **3.1** line “machine monitors split 60/40 … separate from Phase 3 Active Issues pane, `#if ANDROID`” did not name a screen or say what is on top. User could not judge it.
+- 💩 The 23 December “machine monitors split” may have meant Assets → Machines with the Monitors tab open in the lower pane. That is a guess until the user names the screen.
+- ℹ️ 2026-12-24: user said the 60/40 height also applies to the machine Assets tab, and that it should be 60/40 rather than 30/70 or whatever it is now. Speech-to-text wrote “sixty fourteen”; that is read as 60/40, matching the earlier “sixty forty favouring the top”.
+- ⏳ Active Issues 60/40 is still unnamed.
+- ℹ️ 2026-12-24: desktop LXC labels and Edit Monitor Assets width, Status, machine name, and Resolve sit on this review as UI refinement. They are in Phase **3.1**. No new phase.
+- ℹ️ Desktop LXC drawing is wide-window UI. Narrow keeps `parent · container`.
+- ℹ️ 2026-12-24-FEATURE-desktop-lxc-machine-jigsaw.md and 2026-12-24-ISSUE-edit-monitor-assets-status.md now point here.

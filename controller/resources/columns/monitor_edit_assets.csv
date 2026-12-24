@@ -1,6 +1,6 @@
 Column header | Database name [JSON] | Visible | Width | Format | Sort
 
 Status,display-status,ON,66,monitor-status,off
-Machine,view-machine,ON,220,text,ON
+Machine,view-machine,ON,220,machine-name,ON
 Use Default,use-default,ON,110,check,off
 Edit,edit-visible,ON,64,edit-preview,off

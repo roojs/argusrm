@@ -149,6 +149,16 @@ namespace Argus.Server
 				notice = "This client is " + theirs + ". The server is " + mine.version + ".";
 				GLib.warning("%s", notice);
 			}
+			var ssl = request.connection as Argus.Server.Net.SslConnection;
+			if (ssl != null && ssl.user.id > 0 && version != "" &&
+				ssl.user.version != version) {
+				ssl.user.version = version;
+				Argus.Shared.Agent.query(ssl.app.db).updateById(ssl.user);
+				ssl.app.broadcast(new OLLMrpc.Notification() {
+					method = "event.agent",
+					action = "version"
+				});
+			}
 			var parked = (OLLMrpc.Bin.Stream) null;
 			var bins = OLLMrpc.Transport.Connection.resume_bins;
 			if (request.connection.allow_resume && session_uuid != ""
