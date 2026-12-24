@@ -1,10 +1,10 @@
 # Bulk registration leaves some agents failing the management TLS handshake
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
-- 💩 The existing `build/` directory refused a ninja deps-log write. Rebuild needs that directory writable.
+None.
 
 ### User reported
 
@@ -23,6 +23,7 @@
 - 🔷 If we do this, will it solve agents that have not been able to register, and that get connection reset by peer even when bulk registration is available?
 - 🔷 The identification work was supposed to deal with agents failing the management TLS handshake.
 - 🔷 The other reports from this round should be in `done/`. The fleet update-status work has been done.
+- 🔷 Close this report. The bulk registration TLS handshake work has been cleaned up.
 
 ### Success scenario
 
@@ -57,22 +58,22 @@
 
 ### Codebase observed behavior
 
-- [`server/Net/SslListen.vala`](../../server/Net/SslListen.vala) reads the incoming remote address, then logs `ssl handshake failed: %s from %s`.
+- [`server/Net/SslListen.vala`](../../../server/Net/SslListen.vala) reads the incoming remote address, then logs `ssl handshake failed: %s from %s`.
 - After a successful handshake, the same file looks up `agent` by certificate fingerprint and `status = 1`. The management socket identity is that fingerprint.
-- [`server/Offering/Certificate.vala`](../../server/Offering/Certificate.vala) signs the CSR and hashes the issued certificate. Each sign uses a new random serial, so a new enroll of the same CSR gets a new fingerprint.
+- [`server/Offering/Certificate.vala`](../../../server/Offering/Certificate.vala) signs the CSR and hashes the issued certificate. Each sign uses a new random serial, so a new enroll of the same CSR gets a new fingerprint.
 - The same file hashes the CSR PEM as `request_hash` after a successful import.
-- [`docs/registration-protocol.md`](../../docs/registration-protocol.md): the agent creates `registration.pem` and `registration.cer` once. Reset does not delete them. Enroll sends that same request.
-- [`shared/Register.vala`](../../shared/Register.vala) `try_connection` reads `registration.cer` and sends it as the enroll CSR.
-- [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) bulk `enroll` refuses `This machine is already registered.` when an accepted row has that `request_hash`.
+- [`docs/registration-protocol.md`](../../../docs/registration-protocol.md): the agent creates `registration.pem` and `registration.cer` once. Reset does not delete them. Enroll sends that same request.
+- [`shared/Register.vala`](../../../shared/Register.vala) `try_connection` reads `registration.cer` and sends it as the enroll CSR.
+- [`server/Offering/Rpc.vala`](../../../server/Offering/Rpc.vala) bulk `enroll` refuses `This machine is already registered.` when an accepted row has that `request_hash`.
 ```vala
 "WHERE request_hash = $request_hash AND status = $status",
 ```
 - The same file `enroll_success` sets `again` when an accepted row has that `request_hash` and a different fingerprint. That lookup runs only after a pending row is inserted.
 - The same file `accept_single` deletes an older accepted row with the same `request_hash` and a different fingerprint.
 - PIN `enroll` stores `signed.request_hash` on the live `agent` row. It does not look that hash up. A controller PIN enroll still replaces by username and hostname.
-- [`server/Registration.vala`](../../server/Registration.vala) `certificate` for a local agent still refuses and later deletes by hostname. That path mints a new key and certificate. It does not read `registration.cer`.
-- [`server/Registration.vala`](../../server/Registration.vala) `deregister` with `agent` still deletes accepted local agent rows by this host's hostname.
-- [`docs/registration-protocol.md`](../../docs/registration-protocol.md): if that request is already an accepted agent, the server replies `This machine is already registered.` and does not enroll it again.
+- [`server/Registration.vala`](../../../server/Registration.vala) `certificate` for a local agent still refuses and later deletes by hostname. That path mints a new key and certificate. It does not read `registration.cer`.
+- [`server/Registration.vala`](../../../server/Registration.vala) `deregister` with `agent` still deletes accepted local agent rows by this host's hostname.
+- [`docs/registration-protocol.md`](../../../docs/registration-protocol.md): if that request is already an accepted agent, the server replies `This machine is already registered.` and does not enroll it again.
 - The agent treats `This machine is already registered.` as success when `client.pem` still exists.
 
 ### Debugging
@@ -120,11 +121,11 @@ Edits are **Remove** / **Replace with** / **Add**. Verify surrounding context be
 - Still open
   - Local enroll on the server host, PIN enroll, and controller replace still use host name in places.
 
-#### ✔️ Phase 1 — handshake warning names the peer
+#### ✅ Phase 1 — handshake warning names the peer
 
 **Why:** the failure line did not say which machine failed.
 
-**Where:** [`server/Net/SslListen.vala`](../../server/Net/SslListen.vala) `listen` incoming handler, after the registration timeout, before `TlsServerConnection`.
+**Where:** [`server/Net/SslListen.vala`](../../../server/Net/SslListen.vala) `listen` incoming handler, after the registration timeout, before `TlsServerConnection`.
 
 **Depends on:** none.
 
@@ -158,7 +159,7 @@ Read the remote address the same way registration enroll reads it. Keep the loca
 							GLib.warning("ssl handshake failed: %s from %s", e.message, address);
 ```
 
-#### ✔️ Phase 2 — registration request as the bulk same-machine id
+#### ✅ Phase 2 — registration request as the bulk same-machine id
 
 **Why:** hostname can change and can match another machine. `registration.cer` stays.
 
@@ -409,7 +410,7 @@ Keep the catch and the already-registered reply. Only the lookup key changes.
 
 ##### Docs and test
 
-###### Remove — [`docs/registration-protocol.md`](../../docs/registration-protocol.md), the already-registered step, first sentence
+###### Remove — [`docs/registration-protocol.md`](../../../docs/registration-protocol.md), the already-registered step, first sentence
 
 ```
 That fingerprint is already an agent with `status = 1`. Registration was completed and accepted. The server replies that the machine is already registered. It does not enroll it again.
@@ -433,7 +434,7 @@ The agent has lost its signed certificate. Reset clears that saved certificate a
 The agent has lost its signed certificate. Reset clears that saved certificate and listens again, **11.1**. It does not delete `registration.pem` or `registration.cer`. The next enroll sends the same request, **8.1**. The server still has the old row for that request. The controller shows a re-registration, highlighted in red. The admin decides. Accept deletes the old registration and replaces it.
 ```
 
-###### Remove — [`docs/rpc-commands.md`](../../docs/rpc-commands.md) `event.pair` `again` and already-registered lines
+###### Remove — [`docs/rpc-commands.md`](../../../docs/rpc-commands.md) `event.pair` `again` and already-registered lines
 
 ```
 - Arguments `isssb` for action `done`, `rejected`, or `pending`: the `agent_pending` id, the peer address, the machine name, the certificate fingerprint, and true when this request replaces an accepted agent with the same hostname.
@@ -453,7 +454,7 @@ The agent has lost its signed certificate. Reset clears that saved certificate a
 - An already stored registration request is not enrolled again. The enroll reply is `This machine is already registered.`
 ```
 
-###### Add — [`server/tests/offering-registration.vala`](../../server/tests/offering-registration.vala), after `csr_bulk_d`
+###### Add — [`server/tests/offering-registration.vala`](../../../server/tests/offering-registration.vala), after `csr_bulk_d`
 
 ```vala
 			var csr_bulk_e = make_csr(tls_dir, "bulk-e");
@@ -509,5 +510,5 @@ These are outside the bulk container case. Leave them unless they show up as a r
 - ⏳ `ninja -C build server/argusrm-server server/argus-offering-registration` stopped: `Error writing to deps log: Permission denied`. Shared Vala compiled. The server binary and `offering-registration` test were not rebuilt.
 - 🔷 User: the identification work was supposed to deal with agents failing the management TLS handshake.
 - ℹ️ Request hash is the bulk same-machine key. The handshake on port 817 checks `client.pem` and does not read that hash.
-- ⏳ The management TLS handshake failure is still open. This report stays out of `done/`.
+- ✅ 2026-12-24: User said this report can close. The bulk registration TLS handshake work has been cleaned up.
 - Coding standards read: `temporary-variables`, `this-prefix`, `reducing-nesting`, `defensive-code-null-checks`, `method-names-new-methods`, `line-length-breaking`, `sql-table-aliases`, `property-initialization`, `docblocks`, `agent-compliance-gate`
