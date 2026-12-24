@@ -1,6 +1,6 @@
 # Bulk registration hangs when the gateway has no argusrm-server.lan
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -39,12 +39,12 @@ None.
 
 ### Codebase observed behavior
 
-- [`controller/tab/Register/Current.vala`](../../controller/tab/Register/Current.vala) `on_bulk_registration_clicked` yields `Offering.has_argusrm_dns`. A thrown call shows **The server connection dropped** and returns. A false reply shows the blind-registration warning, then yields `Offering.open` with pending true.
-- [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) sets `call_timeout_seconds = 5`.
-- [`server/Offering/Rpc.vala`](../../server/Offering/Rpc.vala) `has_argusrm_dns` calls `Route.dns_lookup("argusrm-server.lan", addr)` once for each [`broadcast_addresses()`](../../server/Offering/Network.vala) entry, and replies only after that loop.
+- [`controller/tab/Register/Current.vala`](../../../controller/tab/Register/Current.vala) `on_bulk_registration_clicked` yields `Offering.has_argusrm_dns`. A thrown call shows **The server connection dropped** and returns. A false reply shows the blind-registration warning, then yields `Offering.open` with pending true.
+- [`controller/dialog/Bootstrap.vala`](../../../controller/dialog/Bootstrap.vala) sets `call_timeout_seconds = 5`.
+- [`server/Offering/Rpc.vala`](../../../server/Offering/Rpc.vala) `has_argusrm_dns` calls `Route.dns_lookup("argusrm-server.lan", addr)` once for each [`broadcast_addresses()`](../../../server/Offering/Network.vala) entry, and replies only after that loop.
 - `open` with pending true calls `update_bulk(DeskState.OPEN)` and does not look up the name.
-- [`server/Offering/Network.vala`](../../server/Offering/Network.vala) `update_bulk` `OPEN` binds the registration socket, then always calls `pair_publish.start`. `update_pin` `OPEN` also publishes mDNS.
-- [`shared/linux/Net/Route.vala`](../../shared/linux/Net/Route.vala) `dns_lookup` asks the default gateway through ldns. The resolver sets `retrans = 2` and `retry = 1`. ldns `retry` is the number of tries. The socket timeout stays at the ldns default of 5 seconds. [`shared/windows/Net/Route.vala`](../../shared/windows/Net/Route.vala) uses the same resolver settings.
+- [`server/Offering/Network.vala`](../../../server/Offering/Network.vala) `update_bulk` `OPEN` binds the registration socket, then always calls `pair_publish.start`. `update_pin` `OPEN` also publishes mDNS.
+- [`shared/linux/Net/Route.vala`](../../../shared/linux/Net/Route.vala) `dns_lookup` asks the default gateway through ldns. The resolver sets `retrans = 2` and `retry = 1`. ldns `retry` is the number of tries. The socket timeout stays at the ldns default of 5 seconds. [`shared/windows/Net/Route.vala`](../../../shared/windows/Net/Route.vala) uses the same resolver settings.
 - A Vala setter for `ldns_resolver_set_timeout` passes `struct timeval` by pointer. The C function takes that struct by value.
 
 ### Debugging

@@ -37,6 +37,12 @@ namespace Argus.Shared
 		public int64 id { get; set; default = 0; }
 		public string ip { get; set; default = ""; }
 		public string hostname { get; set; default = ""; }
+		/**
+		 * SHA256 of the registration request PEM.
+		 *
+		 * The same request is the same machine.
+		 */
+		public string request_hash { get; set; default = ""; }
 		public string fingerprint { get; set; default = ""; }
 		public string certificate { get; set; default = ""; }
 		public string requester { get; set; default = ""; }
@@ -81,12 +87,14 @@ namespace Argus.Shared
 					fingerprint TEXT NOT NULL UNIQUE,
 					certificate TEXT NOT NULL DEFAULT '',
 					requester   TEXT NOT NULL DEFAULT '',
-					created     INT64 NOT NULL DEFAULT 0
+					created     INT64 NOT NULL DEFAULT 0,
+					request_hash TEXT NOT NULL DEFAULT ''
 				);
 				""";
 			if (Sqlite.OK != db.db.exec(ddl, null, out errmsg)) {
 				GLib.warning("agent_pending create failed: %s", db.db.errmsg());
 			}
+			db.db.exec("ALTER TABLE agent_pending ADD COLUMN request_hash TEXT NOT NULL DEFAULT '';", null, out errmsg);
 		}
 	}
 }

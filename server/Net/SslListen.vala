@@ -170,6 +170,15 @@ namespace Argus.Server.Net
 				if (!this.registration) {
 					conn.socket.timeout = 15; // 15s
 				}
+				var address = "";
+				try {
+					var remote = conn.get_remote_address() as GLib.InetSocketAddress;
+					if (remote != null) {
+						address = remote.get_address().to_string();
+					}
+				} catch (GLib.Error addr_error) {
+					GLib.warning("%s", addr_error.message);
+				}
 				GLib.TlsServerConnection tls;
 				try {
 					tls = GLib.TlsServerConnection.@new(conn, server_cert);
@@ -202,7 +211,7 @@ namespace Argus.Server.Net
 						var probe = this.registration &&
 							e.message.contains("non-properly terminated");
 						if (!probe) {
-							GLib.warning("ssl handshake failed: %s", e.message);
+							GLib.warning("ssl handshake failed: %s from %s", e.message, address);
 						}
 						return;
 					}

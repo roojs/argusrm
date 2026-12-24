@@ -28,6 +28,14 @@ namespace Argus.Server.Offering
 
 		public string fingerprint { get; private set; default = ""; }
 
+		/**
+		 * SHA256 of the registration request PEM.
+		 *
+		 * The same request is the same machine. Reset does not
+		 * change that request.
+		 */
+		public string request_hash { get; private set; default = ""; }
+
 		public string ca_pem { get; private set; default = ""; }
 
 		public bool bad_csr { get; private set; default = false; }
@@ -57,6 +65,7 @@ namespace Argus.Server.Offering
 				this.bad_csr = true;
 				return;
 			}
+			this.request_hash = GLib.Checksum.compute_for_string(GLib.ChecksumType.SHA256, csr);
 			var crt = GnuTLS.X509.Certificate.create();
 			if (gnutls_x509_crt_set_crq(crt, crq) < 0 || crt.set_version(3) < 0) {
 				GLib.warning("bad csr");

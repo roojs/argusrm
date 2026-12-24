@@ -305,6 +305,7 @@ namespace Argus.Server
 			var csr_bulk_b = make_csr(tls_dir, "bulk-b");
 			var csr_bulk_c = make_csr(tls_dir, "bulk-c");
 			var csr_bulk_d = make_csr(tls_dir, "bulk-d");
+			var csr_bulk_e = make_csr(tls_dir, "bulk-e");
 			note(csr_pin.length > 0 &&
 				csr_pin.index_of("REQUEST") >= 0, "pin CSR");
 
@@ -649,6 +650,17 @@ namespace Argus.Server
 				"auto_accept turns the flag off");
 			note(auto_notice.size == 2 && auto_notice.get(1) == "0",
 				"event.pair auto reports off");
+
+			var same_request = enroll_tls(reg_port, "0000", csr_bulk_d,
+				"auto-agent", true, false, "debian", "", "auto-desk");
+			note(same_request != null && same_request.error != null &&
+				same_request.error.message == "This machine is already registered.",
+				"accepted registration request is already registered");
+			var same_host = enroll_tls(reg_port, "0000", csr_bulk_e,
+				"other-agent", true, false, "debian", "", "auto-desk");
+			note(same_host != null && same_host.error == null &&
+				same_host.msg == "pending",
+				"same hostname with a different request still queues");
 
 			var ctrl_pin = yield open_pin(client, false);
 			var ctrl_batch = enroll_tls(reg_port, "0000", csr_pin,

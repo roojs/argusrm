@@ -24,7 +24,7 @@ namespace Argus.Agent
 	 * A {@link GLib.Application} with no window. Arguments are the same
 	 * shape as ''ollmfilesd'': {@link command_line} parses
 	 * {@link app_options}, including ''--debug''. ''--server'' is
-	 * the management IP. {@link host},
+	 * the management address. A domain is resolved to IPv4. {@link host},
 	 * {@link port}, and {@link pin} are the registration properties.
 	 * {@link hold} keeps the process up. With no address,
 	 * {@link Argus.Shared.Browse} looks for the broadcast. On
@@ -193,7 +193,7 @@ namespace Argus.Agent
 			{ "debug-critical", 0, 0, GLib.OptionArg.NONE, ref opt_debug_critical, "Treat critical warnings as errors", null },
 			{ "host", 0, 0, GLib.OptionArg.STRING, ref opt_host, "Argus Remote Manager address", "HOST" },
 			{ "port", 0, 0, GLib.OptionArg.INT, ref opt_port, "Argus Remote Manager port", "PORT" },
-			{ "server", 0, 0, GLib.OptionArg.STRING, ref opt_server, "Argus Remote Manager server IP address", "IP" },
+			{ "server", 0, 0, GLib.OptionArg.STRING, ref opt_server, "Argus Remote Manager server address", "ADDRESS" },
 			{ "pin", 0, 0, GLib.OptionArg.STRING, ref opt_pin, "Number from the registration window", "PIN" },
 			{ "service", 0, 0, GLib.OptionArg.NONE, ref opt_service, "Run as managed service", null },
 			{ null }
@@ -420,7 +420,8 @@ namespace Argus.Agent
 		 * Parse arguments, register when asked, and stay up.
 		 *
 		 * ''--debug'' shows log lines on stderr. ''--server'' is the
-		 * management IP. ''--port'' overrides {@link Argus.REGISTER_PORT}.
+		 * management address. A domain is resolved to IPv4.
+		 * ''--port'' overrides {@link Argus.REGISTER_PORT}.
 		 * ''--server'' or ''--host'' with ''--port'' and ''--pin'' call
 		 * {@link Argus.Shared.Register}
 		 * immediately. ''--pin'' alone waits for the broadcast, then
@@ -483,7 +484,20 @@ namespace Argus.Agent
 				return 1;
 			}
 			if (opt_server != "") {
-				var inet = new GLib.InetAddress.from_string(opt_server.strip());
+				var text = opt_server.strip();
+				var inet = new GLib.InetAddress.from_string(text);
+				if (inet == null) {
+					try {
+						var resolved = GLib.Resolver.get_default().lookup_by_name_with_flags(
+							text, GLib.ResolverNameLookupFlags.IPV4_ONLY, null);
+						if (resolved.length() > 0) {
+							inet = resolved.nth_data(0);
+						}
+					} catch (GLib.Error e) {
+						command_line.printerr("%s\n", e.message);
+						return 1;
+					}
+				}
 				if (inet == null || inet.is_any || inet.is_multicast) {
 					command_line.printerr("registration needs an IP address\n");
 					return 1;

@@ -19,6 +19,10 @@ Each entry names:
 
 ### Changes
 
+#### `Offering.enroll` already registered — 0.1.161
+
+The already-registered refusal changes from `INVALID_REQUEST` to `Argus.Shared.RegistrationError.ALREADY_REGISTERED` (`-32004`). The message stays `This machine is already registered.` An agent older than **0.1.161** still matches that sentence. An agent at **0.1.161** or newer talking to a server older than **0.1.161** still receives `INVALID_REQUEST` and that same sentence.
+
 #### `DebPackages.list` / `RpmPackages.list` `update_status` — 0.1.159
 
 When `since` is zero, each row gains `update_status` (`1` when an update is waiting, `0` otherwise). `update_since` stays on the row. A controller at **0.1.159** or newer reads `update_status`. A controller older than **0.1.159** ignores the extra property. A controller at **0.1.159** or newer talking to a server older than **0.1.159** sets `update_status` from `update_since` greater than zero, because that older reply omits the property and the decoded default is `0`. Agents do not call these lists.

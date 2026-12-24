@@ -548,7 +548,7 @@ msg = pending
 
 **8.4 Server replies the machine is already registered**
 
-That fingerprint is already an agent with `status = 1`. Registration was completed and accepted. The server replies that the machine is already registered. It does not enroll it again.
+That registration request is already an agent with `status = 1`. Registration was completed and accepted. The server replies that the machine is already registered. It does not enroll it again. A different request with the same host name is a different machine.
 
 ```
 error = "This machine is already registered."
@@ -565,7 +565,7 @@ continues at 10.1
 
 **8.6 Agent registers again without its certificate**
 
-The agent has lost its signed certificate. Reset clears that saved certificate and listens again, **11.1**. It does not delete `registration.pem` or `registration.cer`. The next enroll sends the same request, **8.1**. The server still has the old row. The controller shows a re-registration, highlighted in red. The admin decides. Accept deletes the old registration and replaces it.
+The agent has lost its signed certificate. Reset clears that saved certificate and listens again, **11.1**. It does not delete `registration.pem` or `registration.cer`. The next enroll sends the same request, **8.1**. The server still has the old row for that request. The controller shows a re-registration, highlighted in red. The admin decides. Accept deletes the old registration and replaces it.
 
 ```
 reset → 11.1

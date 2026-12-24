@@ -614,20 +614,22 @@ namespace Argus.Server.Offering
 				}
 				if (prior.size > 0) {
 					request.reply(new OLLMrpc.Response() {
-						error = new OLLMrpc.Error.INVALID_REQUEST("This machine is already registered.")
+						error = new OLLMrpc.Error(
+							(int) Argus.Shared.RegistrationError.ALREADY_REGISTERED,
+							"This machine is already registered.")
 					});
 					return;
 				}
-				if (hostname != "") {
-					var same_host = new Gee.ArrayList<Argus.Shared.Agent>();
-					var host_int = new Gee.HashMap<string, int>();
-					var host_text = new Gee.HashMap<string, string>();
-					host_int.set("status", 1);
-					host_text.set("hostname", hostname);
+				if (signed.request_hash != "") {
+					var same_request = new Gee.ArrayList<Argus.Shared.Agent>();
+					var request_int = new Gee.HashMap<string, int>();
+					var request_text = new Gee.HashMap<string, string>();
+					request_int.set("status", 1);
+					request_text.set("request_hash", signed.request_hash);
 					try {
 						Argus.Shared.Agent.query(this.app.db).selectWhere(
-							"WHERE hostname = $hostname AND status = $status",
-							host_int, host_text, same_host);
+							"WHERE request_hash = $request_hash AND status = $status",
+							request_int, request_text, same_request);
 					} catch (GLib.Error e) {
 						GLib.warning("%s", e.message);
 						request.reply(new OLLMrpc.Response() {
@@ -636,9 +638,10 @@ namespace Argus.Server.Offering
 						});
 						return;
 					}
-					if (same_host.size > 0) {
+					if (same_request.size > 0) {
 						request.reply(new OLLMrpc.Response() {
-							error = new OLLMrpc.Error.INVALID_REQUEST(
+							error = new OLLMrpc.Error(
+								(int) Argus.Shared.RegistrationError.ALREADY_REGISTERED,
 								"This machine is already registered.")
 						});
 						return;
@@ -663,6 +666,7 @@ namespace Argus.Server.Offering
 					created = new GLib.DateTime.now_utc().to_unix(),
 					requester = requester,
 					hostname = hostname,
+					request_hash = signed.request_hash,
 					certificate = signed.crt_pem
 				};
 				pending_row.id = Argus.Shared.AgentPending.query(this.app.db)
@@ -708,6 +712,7 @@ namespace Argus.Server.Offering
 				requester = requester,
 				username = username,
 				hostname = hostname,
+				request_hash = signed.request_hash,
 				is_controller = is_controller
 			};
 			Argus.Shared.Agent.query(this.app.db).insert(agent_row);
@@ -810,16 +815,16 @@ namespace Argus.Server.Offering
 					name = pending_row.requester;
 				}
 				var again = false;
-				if (pending_row.hostname != "") {
+				if (pending_row.request_hash != "") {
 					var old_rows = new Gee.ArrayList<Argus.Shared.Agent>();
 					var old_int = new Gee.HashMap<string, int>();
 					var old_text = new Gee.HashMap<string, string>();
 					old_int.set("status", 1);
-					old_text.set("hostname", pending_row.hostname);
+					old_text.set("request_hash", pending_row.request_hash);
 					old_text.set("fingerprint", pending_row.fingerprint);
 					try {
 						Argus.Shared.Agent.query(this.app.db).selectWhere(
-							"WHERE hostname = $hostname AND status = $status AND fingerprint != $fingerprint",
+							"WHERE request_hash = $request_hash AND status = $status AND fingerprint != $fingerprint",
 							old_int, old_text, old_rows);
 						again = old_rows.size > 0;
 					} catch (GLib.Error e) {
@@ -942,7 +947,7 @@ namespace Argus.Server.Offering
 		/**
 		 * Turn one pending row into an agent.
 		 *
-		 * Deletes an older accepted row with the same hostname.
+		 * Deletes an older accepted row with the same registration request.
 		 * Drops this pending row. An empty fingerprint returns
 		 * after that. A fingerprint arms the stalled timer.
 		 *
@@ -950,15 +955,15 @@ namespace Argus.Server.Offering
 		 */
 		private void accept_single(Argus.Shared.AgentPending row)
 		{
-			if (row.hostname != "") {
+			if (row.request_hash != "") {
 				var old_rows = new Gee.ArrayList<Argus.Shared.Agent>();
 				var old_int = new Gee.HashMap<string, int>();
 				var old_text = new Gee.HashMap<string, string>();
 				old_int.set("status", 1);
-				old_text.set("hostname", row.hostname);
+				old_text.set("request_hash", row.request_hash);
 				old_text.set("fingerprint", row.fingerprint);
 				Argus.Shared.Agent.query(this.app.db).selectWhere(
-					"WHERE hostname = $hostname AND status = $status AND fingerprint != $fingerprint",
+					"WHERE request_hash = $request_hash AND status = $status AND fingerprint != $fingerprint",
 					old_int, old_text, old_rows);
 				foreach (var old in old_rows) {
 					var old_live = this.app.ssl_listen.by_id.get((int) old.id);
@@ -985,7 +990,8 @@ namespace Argus.Server.Offering
 					ip = row.ip,
 					created = new GLib.DateTime.now_utc().to_unix(),
 					requester = row.requester,
-					hostname = row.hostname
+					hostname = row.hostname,
+					request_hash = row.request_hash
 				});
 			}
 			Argus.Shared.AgentPending.query(this.app.db).deleteId(row.id);

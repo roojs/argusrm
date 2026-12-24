@@ -390,7 +390,7 @@ None.
 
 #### Phase 10.1 — Moved
 
-- [`docs/bugs/2026-12-24-ISSUE-software-package-open-and-remove.md`](2026-12-24-ISSUE-software-package-open-and-remove.md).
+- [`docs/bugs/done/2026-12-24-FIXED-software-package-open-and-remove.md`](done/2026-12-24-FIXED-software-package-open-and-remove.md).
 
 ---
 
@@ -578,7 +578,7 @@ None.
 - ℹ️ `PackageMachine.machines` is `sss` since 0.1.158. An older server does not match that call. Empty Machines on this pass may be that mismatch.
 - ℹ️ AptDepends **Start the task now** is still `sensitive = false` in the constructor. Empty **No packages** matches `AptDepends.removed` returning no dependents.
 - 🚫 Do not add new phases for this review. Fill **17**, **10.1**, and **3.1**. The Monitors list notes sit in **3.1**.
-- ℹ️ 2026-12-24: Phase **10.1** moved to [`2026-12-24-ISSUE-software-package-open-and-remove.md`](2026-12-24-ISSUE-software-package-open-and-remove.md). User asked to split that phase out and apply the fixes.
+- ℹ️ 2026-12-24: Phase **10.1** moved to [`2026-12-24-FIXED-software-package-open-and-remove.md`](done/2026-12-24-FIXED-software-package-open-and-remove.md). User asked to split that phase out and apply the fixes.
 - ✔️ 2026-12-24: that split report is applied and verified on `emulator-5554`. User has not confirmed it done.
 - ℹ️ 2026-12-24: first `Medium_Phone` launch segfaulted (`exit 139`). A later `emulator-5554` came up, `boot_completed=1`, ABI list `x86_64,arm64-v8a`. Installed controller is **0.1.154** from 2026-12-17.
 - ℹ️ 2026-12-24: user asked to download latest Pixie. Moved `.pixiewood/pixie` to `.pixiewood/pixie-1.4.26`. `packaging/android/fetch-pixie-deps.sh` activated `ocrpc` and `ocsqlite` 1.4.28.

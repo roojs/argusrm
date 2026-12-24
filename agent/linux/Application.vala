@@ -36,6 +36,7 @@ namespace Argus.Agent.Linux
 	{
 		private uint bus_owner = 0;
 		private static bool opt_request;
+		private static bool opt_clear_cert;
 
 		private bool is_desktop = false;
 
@@ -63,12 +64,14 @@ namespace Argus.Agent.Linux
 			opt_server = "";
 			opt_pin = "";
 			opt_request = false;
+			opt_clear_cert = false;
 			opt_service = false;
 			var opt_context = new GLib.OptionContext(this.application_id);
 			opt_context.set_help_enabled(true);
 			opt_context.add_main_entries(app_options, null);
 			GLib.OptionEntry[] request_option = {
 				{ "request", 0, 0, GLib.OptionArg.NONE, ref opt_request, "Register with server approval", null },
+				{ "clear-cert", 0, 0, GLib.OptionArg.NONE, ref opt_clear_cert, "Clear the management certificate", null },
 				{ null }
 			};
 			opt_context.add_main_entries(request_option, null);
@@ -526,15 +529,18 @@ namespace Argus.Agent.Linux
 		/**
 		 * Register this machine from the command line.
 		 *
-		 * ''--server'' is the management IP. ''--pin'' uses that
+		 * ''--server'' is the management address. A domain is
+		 * resolved to IPv4. ''--pin'' uses that
 		 * number instead of asking. Both together register in one
 		 * step. ''--request'' calls
 		 * {@link Argus.Shared.Register.try_batch}. No address
 		 * browses, then asks for the PIN.
 		 * An existing certificate is checked with
 		 * ''RPC-Daemon.hello''. A certificate the server rejects
-		 * is removed and registration continues. A server that
-		 * cannot be reached leaves the certificate.
+		 * stays until ''--clear-cert''. A server that cannot be
+		 * reached also leaves the certificate.
+		 * ''--clear-cert'' deletes the management certificate.
+		 * `registration.pem` and `registration.cer` stay.
 		 *
 		 * @param command_line arguments for this launch
 		 * @return zero when registration finished, otherwise the
@@ -562,7 +568,20 @@ namespace Argus.Agent.Linux
 				port = opt_port;
 			}
 			if (opt_server != "") {
-				var inet = new GLib.InetAddress.from_string(opt_server.strip());
+				var text = opt_server.strip();
+				var inet = new GLib.InetAddress.from_string(text);
+				if (inet == null) {
+					try {
+						var resolved = GLib.Resolver.get_default().lookup_by_name_with_flags(
+							text, GLib.ResolverNameLookupFlags.IPV4_ONLY, null);
+						if (resolved.length() > 0) {
+							inet = resolved.nth_data(0);
+						}
+					} catch (GLib.Error e) {
+						command_line.printerr("%s\n", e.message);
+						return 1;
+					}
+				}
 				if (inet == null || inet.is_any || inet.is_multicast) {
 					command_line.printerr("registration needs an IP address\n");
 					return 1;
@@ -571,6 +590,18 @@ namespace Argus.Agent.Linux
 			}
 			if (opt_host != "") {
 				var named = new GLib.InetAddress.from_string(opt_host);
+				if (named == null) {
+					try {
+						var resolved = GLib.Resolver.get_default().lookup_by_name_with_flags(
+							opt_host, GLib.ResolverNameLookupFlags.IPV4_ONLY, null);
+						if (resolved.length() > 0) {
+							named = resolved.nth_data(0);
+						}
+					} catch (GLib.Error e) {
+						command_line.printerr("%s\n", e.message);
+						return 1;
+					}
+				}
 				if (named == null || named.is_any || named.is_multicast) {
 					command_line.printerr("registration needs an IP address\n");
 					return 1;
@@ -622,11 +653,30 @@ namespace Argus.Agent.Linux
 					GLib.warning("%s", e.message);
 				}
 			}
+			if (opt_clear_cert) {
+				if (saved_server == null) {
+					command_line.printerr("There is no management certificate to clear.\n");
+					return 1;
+				}
+				try {
+					saved_server.remove(this.client_db);
+					this.client_db.backup_real();
+				} catch (GLib.Error e) {
+					command_line.printerr("Could not clear the management certificate: %s\n", e.message);
+					return 1;
+				}
+				command_line.print(@"Management certificate cleared.
+Register again.
+");
+				return 0;
+			}
 			if (saved_server != null) {
 				OLLMrpc.rpc_register();
 				var opened = this.open_connection();
 				if (opened == null) {
-					command_line.printerr("Could not reach the management server.\n");
+					command_line.printerr(@"This machine is already registered, but the management certificate cannot talk to the management server.
+Run argusrm-agent --clear-cert to clear the management certificate, then register again.
+");
 					return 1;
 				}
 				OLLMrpc.Response response;
@@ -636,7 +686,9 @@ namespace Argus.Agent.Linux
 						args = OLLMrpc.args("iss", 1, "argus-agent", Argus.VERSION)
 					});
 				} catch (GLib.Error e) {
-					command_line.printerr("%s\n", e.message);
+					command_line.printerr(@"This machine is already registered, but the management certificate cannot talk to the management server.
+Run argusrm-agent --clear-cert to clear the management certificate, then register again.
+");
 					return 1;
 				}
 				if (response.error == null) {
@@ -650,20 +702,17 @@ namespace Argus.Agent.Linux
 					if (order > 0) {
 						GLib.warning("This client is %s. The server is %s.", Argus.VERSION, daemon.version);
 					}
-					command_line.print("Argus agent is already registered.\n");
+					command_line.print("This machine is already registered and connected.\n");
 					return 0;
 				}
 				if (response.error.code != (int) OLLMrpc.RpcErrorCode.CERT_NOT_REGISTERED) {
 					command_line.printerr("%s\n", response.error.message);
 					return 1;
 				}
-				try {
-					saved_server.remove(this.client_db);
-					this.client_db.backup_real();
-				} catch (GLib.Error e) {
-					GLib.warning("%s", e.message);
-				}
-				GLib.debug("certificate rejected");
+				command_line.printerr(@"This machine's management certificate is not registered.
+Run argusrm-agent --clear-cert to clear the management certificate, then register again.
+");
+				return 1;
 			}
 			var bulk_broadcast = false;
 			if (host == "" && opt_request) {
@@ -767,6 +816,13 @@ namespace Argus.Agent.Linux
 					code = registration.try_batch(host, (uint16) port);
 				}
 				if (code != 0) {
+					if (code == (int) Argus.Shared.RegistrationError.ALREADY_REGISTERED) {
+						command_line.printerr(@"This machine has no management certificate, and the server still has this machine registered.
+The server will not issue a new management certificate while that record is there.
+Delete this machine on the server, then run this command again.
+");
+						return 1;
+					}
 					if (registration.detail != "") {
 						command_line.printerr("%s\n", registration.detail);
 					} else {

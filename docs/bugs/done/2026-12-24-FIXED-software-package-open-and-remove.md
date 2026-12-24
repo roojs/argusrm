@@ -1,8 +1,8 @@
 # Software package open, Machines list, and Debian remove still fail on a narrow window
 
-**Status:** ✔️
+**Status:** ✅
 
-Split from Phase 10.1 of [`2026-12-20-ISSUE-android-review-easy-wins.md`](2026-12-20-ISSUE-android-review-easy-wins.md). Layout below maps to **`is_narrow`**. Phone is not a test target.
+Split from Phase 10.1 of [`2026-12-20-ISSUE-android-review-easy-wins.md`](../2026-12-20-ISSUE-android-review-easy-wins.md). Layout below maps to **`is_narrow`**. Phone is not a test target.
 
 ### User decisions required
 
@@ -64,15 +64,15 @@ None.
 
 ### Codebase observed behavior
 
-- [`controller/tab/Asset/DebPackages.vala`](../../controller/tab/Asset/DebPackages.vala) opens [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) on double-click and long press. [`controller/resources/columns/deb_packages.csv`](../../controller/resources/columns/deb_packages.csv) has an `edit` column, so [`controller/tab/Base.vala`](../../controller/tab/Base.vala) also installs a capture long press that activates the row.
-- [`controller/tab/Asset/Machine/DebPackages.vala`](../../controller/tab/Asset/Machine/DebPackages.vala) adds a bubble-phase `Gtk.GestureLongPress`. [`controller/resources/columns/deb_packages_machine.csv`](../../controller/resources/columns/deb_packages_machine.csv) has no `edit` column, so Base does not install its capture hold. The grid uses `Gtk.SingleSelection`.
-- [`controller/tab/Asset/Machine/Programs.vala`](../../controller/tab/Asset/Machine/Programs.vala) builds a `Gtk.MultiSelection` grid and has no double-click or long-press open.
-- [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) `machines_filter_bar` uses CSS class `machines-filter` plus start, end, top, and bottom margins of 16, 16, 8, and 8. [`controller/resources/style.css`](../../controller/resources/style.css) `.machines-filter` paints a filled bar with padding.
+- [`controller/tab/Asset/DebPackages.vala`](../../../controller/tab/Asset/DebPackages.vala) opens [`controller/dialog/PackageMachines.vala`](../../../controller/dialog/PackageMachines.vala) on double-click and long press. [`controller/resources/columns/deb_packages.csv`](../../../controller/resources/columns/deb_packages.csv) has an `edit` column, so [`controller/tab/Base.vala`](../../../controller/tab/Base.vala) also installs a capture long press that activates the row.
+- [`controller/tab/Asset/Machine/DebPackages.vala`](../../../controller/tab/Asset/Machine/DebPackages.vala) adds a bubble-phase `Gtk.GestureLongPress`. [`controller/resources/columns/deb_packages_machine.csv`](../../../controller/resources/columns/deb_packages_machine.csv) has no `edit` column, so Base does not install its capture hold. The grid uses `Gtk.SingleSelection`.
+- [`controller/tab/Asset/Machine/Programs.vala`](../../../controller/tab/Asset/Machine/Programs.vala) builds a `Gtk.MultiSelection` grid and has no double-click or long-press open.
+- [`controller/dialog/PackageMachines.vala`](../../../controller/dialog/PackageMachines.vala) `machines_filter_bar` uses CSS class `machines-filter` plus start, end, top, and bottom margins of 16, 16, 8, and 8. [`controller/resources/style.css`](../../../controller/resources/style.css) `.machines-filter` paints a filled bar with padding.
 - Debian Remove in that dialog calls `this.depends.open(this, this.package_name)`. Remove all calls `this.depends.open(this.parent_window, this.package_name)`.
-- [`controller/dialog/AptDepends.vala`](../../controller/dialog/AptDepends.vala) placeholder is **Search packages**. Empty body is **No packages**. **Start the task now** is created `sensitive = false` and is never enabled.
-- [`server/resources/scripts/linux.json`](../../server/resources/scripts/linux.json) has apt and dnf `update` and `upgrade`. It has no `remove`.
+- [`controller/dialog/AptDepends.vala`](../../../controller/dialog/AptDepends.vala) placeholder is **Search packages**. Empty body is **No packages**. **Start the task now** is created `sensitive = false` and is never enabled.
+- [`server/resources/scripts/linux.json`](../../../server/resources/scripts/linux.json) has apt and dnf `update` and `upgrade`. It has no `remove`.
 - Upgrade in PackageMachines toasts when the server hello is older than `0.1.154`.
-- [`controller/store/PackageMachines.vala`](../../controller/store/PackageMachines.vala) calls `PackageMachine.machines` with `sss`. Demo Mode answers that call.
+- [`controller/store/PackageMachines.vala`](../../../controller/store/PackageMachines.vala) calls `PackageMachine.machines` with `sss`. Demo Mode answers that call.
 
 ### Debugging
 
@@ -109,7 +109,7 @@ Edits are **Remove** / **Replace with** / **Add** from the tree.
 
 **Why:** machine Debian long press is bubble-phase, so selection keeps the hold. Machine Windows has no open gesture.
 
-**Where:** [`controller/tab/Asset/Machine/DebPackages.vala`](../../controller/tab/Asset/Machine/DebPackages.vala) hold gesture; [`controller/tab/Asset/Machine/Programs.vala`](../../controller/tab/Asset/Machine/Programs.vala) constructor, matching fleet [`controller/tab/Asset/Programs.vala`](../../controller/tab/Asset/Programs.vala).
+**Where:** [`controller/tab/Asset/Machine/DebPackages.vala`](../../../controller/tab/Asset/Machine/DebPackages.vala) hold gesture; [`controller/tab/Asset/Machine/Programs.vala`](../../../controller/tab/Asset/Machine/Programs.vala) constructor, matching fleet [`controller/tab/Asset/Programs.vala`](../../../controller/tab/Asset/Programs.vala).
 
 **Depends on:** none.
 
@@ -182,7 +182,7 @@ Edits are **Remove** / **Replace with** / **Add** from the tree.
 
 **Why:** start, end, top, and bottom margins inset the filled bar and leave a white gap above the machine list.
 
-**Where:** [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) `machines_filter_bar` and `machines_search_row` constructors.
+**Where:** [`controller/dialog/PackageMachines.vala`](../../../controller/dialog/PackageMachines.vala) `machines_filter_bar` and `machines_search_row` constructors.
 
 **Depends on:** none.
 
@@ -211,7 +211,7 @@ from `machines_search_row`.
 
 **Why:** the Machines row already has a machine and a package. Opening AptDepends presents a second sheet, lists dependents, and never starts a task. Nested bottom sheets match the phone `dialog_closing_cb` close.
 
-**Where:** PackageMachines remove hold and `remove_all`; [`server/resources/scripts/linux.json`](../../server/resources/scripts/linux.json); [`controller/resources/demo-company.sql`](../../controller/resources/demo-company.sql) so Demo Mode can find `apt` `remove`.
+**Where:** PackageMachines remove hold and `remove_all`; [`server/resources/scripts/linux.json`](../../../server/resources/scripts/linux.json); [`controller/resources/demo-company.sql`](../../../controller/resources/demo-company.sql) so Demo Mode can find `apt` `remove`.
 
 **Depends on:** none.
 
@@ -294,7 +294,7 @@ in place of `this.depends.open(this, this.package_name);`.
 
 **Why:** holding trash toasted **The server is not new enough to remove one package**. Demo `connect` leaves `hello` at `0.0.0`. PackageMachines also reads `hello` only when `app.rpc` is `Argus.Controller.Session`. Demo Mode uses `Argus.Controller.Demo.Session`, so the check sees an empty daemon.
 
-**Where:** [`controller/Demo/Session.vala`](../../controller/Demo/Session.vala) `connect`; [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) upgrade and remove hello reads.
+**Where:** [`controller/Demo/Session.vala`](../../../controller/Demo/Session.vala) `connect`; [`controller/dialog/PackageMachines.vala`](../../../controller/dialog/PackageMachines.vala) upgrade and remove hello reads.
 
 **Depends on:** Phase 3.
 
@@ -324,9 +324,9 @@ in place of the empty daemon, the `Argus.Controller.Session` cast, and the `if (
 
 ### ✔️ Phase 5 — Remove task keeps the package name
 
-**Why:** after Phase 4, holding trash killed the controller. Tombstone: `SIGSEGV` in `g_variant_print_string`. `addr2line` is [`controller/store/TaskTarget.vala`](../../controller/store/TaskTarget.vala) line 271, `new GLib.Variant.strv(args).print(false)` inside the `Script.search` callback. The caller passed `{ this.package_name }`. That array is gone when the reply arrives. `submit` also sets `task.peer` only from `Argus.Controller.Session`, so Demo Mode would leave `args` off the wire.
+**Why:** after Phase 4, holding trash killed the controller. Tombstone: `SIGSEGV` in `g_variant_print_string`. `addr2line` is [`controller/store/TaskTarget.vala`](../../../controller/store/TaskTarget.vala) line 271, `new GLib.Variant.strv(args).print(false)` inside the `Script.search` callback. The caller passed `{ this.package_name }`. That array is gone when the reply arrives. `submit` also sets `task.peer` only from `Argus.Controller.Session`, so Demo Mode would leave `args` off the wire.
 
-**Where:** [`controller/store/TaskTarget.vala`](../../controller/store/TaskTarget.vala) `run_script` and `submit`.
+**Where:** [`controller/store/TaskTarget.vala`](../../../controller/store/TaskTarget.vala) `run_script` and `submit`.
 
 **Depends on:** Phase 4.
 
@@ -352,7 +352,7 @@ in place of the empty daemon and the `Argus.Controller.Session` cast.
 
 ### LLM
 
-- ℹ️ Split from Phase **10.1** of [`2026-12-20-ISSUE-android-review-easy-wins.md`](2026-12-20-ISSUE-android-review-easy-wins.md) on 2026-12-24. User asked to move that phase into its own bug and apply fixes.
+- ℹ️ Split from Phase **10.1** of [`2026-12-20-ISSUE-android-review-easy-wins.md`](../2026-12-20-ISSUE-android-review-easy-wins.md) on 2026-12-24. User asked to move that phase into its own bug and apply fixes.
 - 🚫 Phone is not a test target. Reproduce and verify on `emulator-5554` only.
 - ℹ️ Fleet Debian long press works because Base installs a capture hold for the `edit` column. Machine Debian has no `edit` column, so only the bubble hold runs, and selection keeps that hold.
 - ℹ️ Demo Mode `PackageMachine.machines` `sss` lists `npb-stock` for nginx. Empty Machines on the phone pass may still be an older server. That call was not retried on the phone.
@@ -372,4 +372,4 @@ in place of the empty daemon and the `Argus.Controller.Session` cast.
   - [`/tmp/argus-review/emu-101-v3-deb-hold.png`](/tmp/argus-review/emu-101-v3-deb-hold.png), [`/tmp/argus-review/emu-101-v3-machines2.png`](/tmp/argus-review/emu-101-v3-machines2.png), [`/tmp/argus-review/emu-101-v3-trash2.png`](/tmp/argus-review/emu-101-v3-trash2.png), [`/tmp/argus-review/emu-101-v3-win-hold.png`](/tmp/argus-review/emu-101-v3-win-hold.png), [`/tmp/argus-review/emu-101-v3-win-machines.png`](/tmp/argus-review/emu-101-v3-win-machines.png), [`/tmp/argus-review/emu-101-v3-fleet-deb-hold4.png`](/tmp/argus-review/emu-101-v3-fleet-deb-hold4.png), [`/tmp/argus-review/emu-101-v3-fleet-machines.png`](/tmp/argus-review/emu-101-v3-fleet-machines.png), [`/tmp/argus-review/emu-101-v3-tasks-refresh.png`](/tmp/argus-review/emu-101-v3-tasks-refresh.png).
 - ℹ️ Tasks `map` reloads only when the store is empty or dirty. The first Active view after the toast was empty until Refresh. That is the existing Tasks load, not a failed submit.
 - ℹ️ Upgrade toast on a server older than `0.1.154` was not retried. Demo Mode hello is this controller version.
-- ⏳ User has not confirmed the whole fix.
+- ✔️ User asked for this report to move to `done/`.

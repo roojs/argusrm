@@ -19,10 +19,13 @@
 namespace Argus.Shared
 {
 	/**
-	 * Local enroll and related Gtk flows (not RPC numeric codes).
+	 * Registration outcomes.
+	 *
+	 * Enroll sends ''ALREADY_REGISTERED'' as the reply error code.
+	 * Local enroll throws the same value.
 	 */
 	public errordomain RegistrationError {
-		ALREADY_REGISTERED
+		ALREADY_REGISTERED = -32004
 	}
 
 	/**

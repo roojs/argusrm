@@ -72,6 +72,13 @@ namespace Argus.Shared
 		public string username { get; set; default = ""; }
 		public string hostname { get; set; default = ""; }
 		/**
+		 * SHA256 of the registration request PEM.
+		 *
+		 * Empty on a row accepted before that hash was stored.
+		 * The same request is the same machine.
+		 */
+		public string request_hash { get; set; default = ""; }
+		/**
 		 * Release from the last app-socket hello.
 		 *
 		 * Empty until that machine connects with a version.
@@ -229,6 +236,9 @@ namespace Argus.Shared
 				return;
 			}
 			if (prop.name == "defer-source") {
+				return;
+			}
+			if (prop.name == "request-hash") {
 				return;
 			}
 			this.bin_default_write_prop(ctx, prop);
@@ -424,7 +434,8 @@ namespace Argus.Shared
 					is_controller INTEGER NOT NULL DEFAULT 0,
 					last_connected INT64 NOT NULL DEFAULT 0,
 					version       TEXT NOT NULL DEFAULT '',
-					parent_id     INTEGER NOT NULL DEFAULT 0
+					parent_id     INTEGER NOT NULL DEFAULT 0,
+					request_hash  TEXT NOT NULL DEFAULT ''
 				);
 				""";
 			if (Sqlite.OK != db.db.exec(ddl, null, out errmsg)) {
@@ -437,6 +448,7 @@ namespace Argus.Shared
 			db.db.exec("ALTER TABLE agent ADD COLUMN last_connected INT64 NOT NULL DEFAULT 0;", null, out errmsg);
 			db.db.exec("ALTER TABLE agent ADD COLUMN version TEXT NOT NULL DEFAULT '';", null, out errmsg);
 			db.db.exec("ALTER TABLE agent ADD COLUMN parent_id INTEGER NOT NULL DEFAULT 0;", null, out errmsg);
+			db.db.exec("ALTER TABLE agent ADD COLUMN request_hash TEXT NOT NULL DEFAULT '';", null, out errmsg);
 			var q = Agent.query(db);
 			var now = new GLib.DateTime.now_utc().to_unix();
 			var int_binds = new Gee.HashMap<string, int>();

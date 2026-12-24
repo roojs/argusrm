@@ -8,7 +8,22 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.160] - Unreleased
+## [0.1.161] - Unreleased
+
+### Added
+
+- `argusrm-agent --clear-cert` clears the management certificate and leaves `registration.pem` and `registration.cer`.
+
+### Fixed
+
+- `argusrm-agent --request` recognizes an already-registered enroll reply by `RegistrationError.ALREADY_REGISTERED`.
+- `argusrm-agent --request` leaves the management certificate when the server says it is not registered. It tells the operator to run `--clear-cert` and register again.
+- `argusrm-agent --request` says when this machine is already registered and connected. If the management certificate cannot talk to the server, it tells the operator to run `--clear-cert` and register again. If the server still has the machine registered after that, it says to delete the machine on the server, then run the command again.
+- `argusrm-agent --request --server` with a domain name resolves that name to IPv4 and continues registration.
+- An SSL handshake failure on the server log now includes the peer address.
+- Bulk registration treats the registration request as the same machine. Two containers with the same host name can both stay registered. Accept replaces an older row only when that request matches.
+
+## [0.1.160] - 2026-12-24
 
 ### Changed
 
