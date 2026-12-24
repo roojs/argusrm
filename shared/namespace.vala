@@ -42,6 +42,16 @@ namespace Argus.Shared
 	internal class NamespaceDoc {}
 
 	/**
+	 * Registration outcomes.
+	 *
+	 * Enroll sends ''ALREADY_REGISTERED'' as the reply error code.
+	 * Local enroll throws the same value.
+	 */
+	public errordomain RegistrationError {
+		ALREADY_REGISTERED = -32004
+	}
+
+	/**
 	 * Add ''added_dt'', ''updated_dt'', and ''deleted_dt''.
 	 *
 	 * Call this after CREATE TABLE. A table that already has

@@ -19,16 +19,6 @@
 namespace Argus.Shared
 {
 	/**
-	 * Registration outcomes.
-	 *
-	 * Enroll sends ''ALREADY_REGISTERED'' as the reply error code.
-	 * Local enroll throws the same value.
-	 */
-	public errordomain RegistrationError {
-		ALREADY_REGISTERED = -32004
-	}
-
-	/**
 	 * Certificate registration and deregistration with Argus.
 	 *
 	 * {@link try_connection} and {@link try_batch} enroll a machine;
