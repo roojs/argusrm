@@ -177,21 +177,105 @@ namespace Argus.Controller
 		 * notify can put the window in reconnect mode. The throw
 		 * still reaches the store.
 		 *
+		 * The window thread starts this. The library wait runs on {@link pool}.
+		 *
 		 * @param request the controller call
 		 * @return the server reply
 		 */
 		public override async OLLMrpc.Response call(
 			OLLMrpc.Request request
 		) throws GLib.Error {
-			try {
-				return yield base.call(request);
-			} catch (GLib.Error e) {
-				if (!this.connected) {
-					if (this.link == Link.UP) {
-						this.link = Link.WAITING;
+			var on_pool = GLib.MainContext.get_thread_default() == this.pool.get_main_context();
+			if (on_pool) {
+				try {
+					return yield base.call(request);
+				} catch (GLib.Error e) {
+					if (!this.connected) {
+						if (this.link == Link.UP) {
+							this.link = Link.WAITING;
+						}
 					}
+					throw e;
 				}
-				throw e;
+			}
+			var done = new Gee.Promise<bool>();
+			var reply = new OLLMrpc.Response();
+			GLib.Error? fail = null;
+			this.pool.push(() => {
+				this.rpc_mutex.lock();
+				this.pool.get_main_context().push_thread_default();
+				var finished = false;
+				this.call.begin(request, (obj, res) => {
+					try {
+						reply = this.call.end(res);
+					} catch (GLib.Error e) {
+						fail = e;
+					}
+					finished = true;
+				});
+				while (!finished) {
+					this.pool.get_main_context().iteration(true);
+				}
+				this.pool.get_main_context().pop_thread_default();
+				this.rpc_mutex.unlock();
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					done.set_value(true);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+			});
+			yield done.future.wait_async();
+			if (fail != null) {
+				throw fail;
+			}
+			return reply;
+		}
+
+		/**
+		 * Open the management TLS session.
+		 *
+		 * The window thread starts this. The hello wait runs on {@link pool}.
+		 *
+		 * @param hello_request first call after the socket opens
+		 * @param boot optional local daemon boot, unused for the management TCP session
+		 * @return true when hello succeeds
+		 */
+		public override async bool connect(
+			OLLMrpc.Request hello_request,
+			OLLMrpc.ClientBoot? boot = null
+		) {
+			var on_pool = GLib.MainContext.get_thread_default() == this.pool.get_main_context();
+			if (on_pool) {
+				return yield base.connect(hello_request, boot);
+			}
+			var done = new Gee.Promise<bool>();
+			var opened = false;
+			this.pool.push(() => {
+				this.rpc_mutex.lock();
+				this.pool.get_main_context().push_thread_default();
+				var finished = false;
+				this.connect.begin(hello_request, boot, (obj, res) => {
+					opened = this.connect.end(res);
+					finished = true;
+				});
+				while (!finished) {
+					this.pool.get_main_context().iteration(true);
+				}
+				this.pool.get_main_context().pop_thread_default();
+				this.rpc_mutex.unlock();
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					done.set_value(opened);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+			});
+			try {
+				return yield done.future.wait_async();
+			} catch (GLib.Error e) {
+				this.connect_error = e.message;
+				return false;
 			}
 		}
 

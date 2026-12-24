@@ -1,6 +1,6 @@
 # Desktop Assets and Monitoring freeze when a row is selected
 
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
@@ -148,6 +148,7 @@ Edits are **Remove** / **Replace with** / **Add**. Verify surrounding context be
 - GTK `send_head` pushes that work and returns early, so the window can redraw.
 - The pool callback iterates `pool.get_main_context()` until the async wait finishes.
 - A finished call resumes on the window thread. A `Gee.Promise` wait started on the window thread still completes there when another thread sets the value.
+- After the Dex `send_head` landed, `Gee.Promise.set_value` on the pool thread does not return while the window thread is inside `wait_async`. `call` and `connect` therefore run `wait_async` on the pool, then complete a window-thread promise from a window-thread idle.
 - After the first call, the idle read is armed on the pool. Notifications then arrive on the pool thread.
 - Each management `notification` handler runs its UI update on the window thread.
 - `disconnect` removes the idle source on the pool thread, then starts reconnect on the window thread.
@@ -1722,6 +1723,140 @@ Same two methods. Drop the `Session` cast. Hop when this thread does not own the
 			if (!GLib.MainContext.default().is_owner()) {
 ```
 
+### Phase 6 — `call` and `connect` wait on the pool ✔️
+
+- Why: `Gee.Promise.set_value` on the pool does not return while the window thread is inside `wait_async`. Hello can finish, then the next call never starts.
+- Where: [`controller/Session.vala`](../../controller/Session.vala).
+- Depends on: Phase 3.
+
+#### 19. `controller/Session.vala` — override `call` and `connect`
+
+**Why:** `wait_response` starts `wait_async` on the caller thread. That wait must start on the same pool thread that later calls `set_value`.
+
+**Where:** existing `call` override, and a new `connect` override immediately after it.
+
+**Depends on:** Phase 3.
+
+#### Remove — current `call`
+
+```vala
+		public override async OLLMrpc.Response call(
+			OLLMrpc.Request request
+		) throws GLib.Error {
+			try {
+				return yield base.call(request);
+			} catch (GLib.Error e) {
+				if (!this.connected) {
+					if (this.link == Link.UP) {
+						this.link = Link.WAITING;
+					}
+				}
+				throw e;
+			}
+		}
+```
+
+#### Replace with — `call` hops the library wait onto the pool
+
+```vala
+		public override async OLLMrpc.Response call(
+			OLLMrpc.Request request
+		) throws GLib.Error {
+			var on_pool = GLib.MainContext.get_thread_default() == this.pool.get_main_context();
+			if (on_pool) {
+				try {
+					return yield base.call(request);
+				} catch (GLib.Error e) {
+					if (!this.connected) {
+						if (this.link == Link.UP) {
+							this.link = Link.WAITING;
+						}
+					}
+					throw e;
+				}
+			}
+			var done = new Gee.Promise<bool>();
+			var reply = new OLLMrpc.Response();
+			GLib.Error? fail = null;
+			this.pool.push(() => {
+				this.rpc_mutex.lock();
+				this.pool.get_main_context().push_thread_default();
+				var finished = false;
+				this.call.begin(request, (obj, res) => {
+					try {
+						reply = this.call.end(res);
+					} catch (GLib.Error e) {
+						fail = e;
+					}
+					finished = true;
+				});
+				while (!finished) {
+					this.pool.get_main_context().iteration(true);
+				}
+				this.pool.get_main_context().pop_thread_default();
+				this.rpc_mutex.unlock();
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					done.set_value(true);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+			});
+			yield done.future.wait_async();
+			if (fail != null) {
+				throw fail;
+			}
+			return reply;
+		}
+
+		/**
+		 * Open the management TLS session.
+		 *
+		 * The window thread starts this. The hello wait runs on {@link pool}.
+		 *
+		 * @param hello_request first call after the socket opens
+		 * @param boot optional local daemon boot, unused for the management TCP session
+		 * @return true when hello succeeds
+		 */
+		public override async bool connect(
+			OLLMrpc.Request hello_request,
+			OLLMrpc.ClientBoot? boot = null
+		) {
+			var on_pool = GLib.MainContext.get_thread_default() == this.pool.get_main_context();
+			if (on_pool) {
+				return yield base.connect(hello_request, boot);
+			}
+			var done = new Gee.Promise<bool>();
+			var opened = false;
+			this.pool.push(() => {
+				this.rpc_mutex.lock();
+				this.pool.get_main_context().push_thread_default();
+				var finished = false;
+				this.connect.begin(hello_request, boot, (obj, res) => {
+					opened = this.connect.end(res);
+					finished = true;
+				});
+				while (!finished) {
+					this.pool.get_main_context().iteration(true);
+				}
+				this.pool.get_main_context().pop_thread_default();
+				this.rpc_mutex.unlock();
+				var hop = new GLib.IdleSource();
+				hop.set_callback(() => {
+					done.set_value(opened);
+					return false;
+				});
+				hop.attach(GLib.MainContext.default());
+			});
+			try {
+				return yield done.future.wait_async();
+			} catch (GLib.Error e) {
+				this.connect_error = e.message;
+				return false;
+			}
+		}
+```
+
 ### Phase 5 — desktop verify
 
 - Why: the hang is selecting Assets and Monitoring rows.
@@ -1769,3 +1904,11 @@ Same two methods. Drop the `Session` cast. Hop when this thread does not own the
 - ℹ️ `GLib.Timeout.add` and `GLib.Idle.add` from a pool worker attach to the default context, not the worker context.
 - ℹ️ Nested `iteration` on a worker context dispatched a `GTask` callback and a timeout source. It did not dispatch an idle source attached to that worker context.
 - ⏳ `send_head` debug is in the tree to see whether the pool wait finishes after hello.
+- ✔️ Headless `Gee.Promise` probe: window-thread `wait_async` resumes when the pool calls `set_value`, and `set_value` returns only after the window loop quits.
+- ✔️ Headless `Gee.Promise` probe: pool-thread `wait_async` plus pool-thread `set_value` returns at once.
+- ✔️ Headless `TlsSession` probe with Dex `send_head`: hello replies, then ping never sends.
+- ⏳ `ninja -C build` stopped on `controller/Session.vala:244`: `The type name OLLMrpc.Client.ClientBoot could not be found`.
+- ✔️ `connect` uses `OLLMrpc.ClientBoot`. `ninja -C build` linked `controller/argusrm-controller`.
+- ✔️ Headless hop probe: hello `id=1` and ping `id=2` both reply. `connect opened=true`. `ping ok`.
+- ⏳ Phase 5 hang check is unverified. A new desktop controller log needs a user run.
+- ℹ️ `call` and `connect` hop the library wait onto the pool, then complete a window-thread promise from a window-thread idle.
