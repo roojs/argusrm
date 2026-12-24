@@ -411,6 +411,8 @@ namespace Argus.Server
 			note(bulk_desk.error == null &&
 				bulk_desk.retval.get_boolean() == true,
 				"is_bulk_open is true while bulk registration is open");
+			note(registration_tls_handshake(reg_port),
+				"bulk open without the gateway name still listens");
 
 			var prov_a = enroll_tls(reg_port, "0000", csr_bulk_a,
 				"provisional-a", true);

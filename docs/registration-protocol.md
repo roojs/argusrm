@@ -211,7 +211,7 @@ error = "registration socket did not bind"
 
 **3.3 Server broadcasts bulk registration**
 
-The record is the same one as **2.3**, with the kind set to bulk. The registration firewall is then opened.
+When `argusrm-server.lan` on the default gateway is an address this server would publish, the record is the same one as **2.3**, with the kind set to bulk. When that name is missing, or it points somewhere else, mDNS is not started. The registration socket stays listening. The registration firewall is then opened.
 
 ```
 pair_publish.start(addresses, 819)

@@ -76,7 +76,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
 - Arguments `b`: `pending` false opens the six-digit PIN window; `pending` true opens the bulk provisional window.
-- Opens the registration socket and publishes that port when not already polling. The app socket stays as it is.
+- Opens the registration socket. PIN open publishes that port. Bulk open publishes that port only when `argusrm-server.lan` on the default gateway is an address this server would publish. The app socket stays as it is.
 - Reply `retval` `as` when `pending` is false: index 0 is the six digits. Index 1 is the public IPv4 address, or empty when that lookup fails. Middle indices, if any, are `interface address` lines from the server broadcast, same as today. The last four strings are always the office-rebroadcast tail: pairing UUID, registration port as decimal text, IPv4 to advertise in the office, then `1` or `0` for whether the initiator should publish that record on its LAN.
 - Reply `retval` `as` when `pending` is true: the four-string tail only, in the same order, plus `msg` `ok`.
 - The PIN lasts sixty seconds, until `Offering.enroll` accepts it, until `Offering.close`, or until this connection closes.
@@ -91,7 +91,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Arguments: none.
 - The server asks its default IPv4 gateway whether `argusrm-server.lan` is an address this server would publish.
 - Reply `retval` `b`: true when one published address is that name, false when it is not. A miss is not an error. The registration desk is unchanged.
-- **Bulk registration** calls it from `controller/tab/Register/Current.vala`, then calls `Offering.open` either way. A false reply is a warning that blind registration will not be accepted. `Offering.open` does not look up the name. PIN open does not call this.
+- **Bulk registration** calls it from `controller/tab/Register/Current.vala`, then calls `Offering.open` either way. A false reply is a warning that blind registration will not be accepted. Bulk `Offering.open` looks up the same name and skips mDNS when it is missing. PIN open does not call this and still publishes mDNS.
 - A caller that is not a controller is `controller only`.
 - The method is `server/Offering/Rpc.vala`.
 

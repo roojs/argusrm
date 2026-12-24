@@ -8,15 +8,25 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.159] - Unreleased
+## [0.1.160] - Unreleased
+
+### Changed
+
+- A fleet Debian or RPM list starts with a small update circle: red when any machine has an update waiting, blank otherwise. A narrow list then shows the package name and max version. A wide list keeps its other columns after that circle. `DebPackages.list` and `RpmPackages.list` send `update_status`. A controller talking to a server older than 0.1.159 sets that flag from `update_since`.
+- A machine Debian package list starts with that same update circle. A narrow list then shows the package name and version.
+
+### Fixed
+
+- A long press on a machine Debian package or a machine Windows program opens Details, then Machines. Holding Remove on a Debian Machines row queues apt remove for that package. Demo Mode hello is this controller version, so that remove is not refused as an old server. The remove task keeps the package name, and that hold no longer kills the controller.
+- Bulk registration on a server whose gateway has no `argusrm-server.lan` record no longer stalls `Offering.has_argusrm_dns`. The registration socket still listens. mDNS is published for bulk only when that name matches. PIN registration still publishes mDNS.
+
+## [0.1.159] - 2026-12-23
 
 ### Changed
 
 - Builds take `libocrpc` from OLLMchat 1.4.28. The management link reads the server version from `OLLMrpc.Client.Session.hello`. Connect no longer sends a second `RPC-Daemon.hello` to fill `greeted`.
 - A drop on the controller locks the current page and retries up to three times. List loads keep the previous rows. Give-up opens the Dashboard with Reconnect or Switch company. A successful reconnect restores the held place.
 - A narrow software fleet list shows the application name, and the Windows flag. Long-press opens Details, then Machines. A selected Windows category keeps its colour on that layout.
-- A fleet Debian or RPM list starts with a small update circle: red when any machine has an update waiting, blank otherwise. A narrow list then shows the package name and max version. A wide list keeps its other columns after that circle. `DebPackages.list` and `RpmPackages.list` send `update_status`. A controller talking to a server older than 0.1.159 sets that flag from `update_since`.
-- A machine Debian package list starts with that same update circle. A narrow list then shows the package name and version.
 - ``PackageMachine.machines`` takes ``source`` so Windows Status lists the machines for that row, including Store apps.
 - Monitoring machine labels use the same Assets name, including `parent · container` for an LXC guest. Controllers older than 0.1.158 still receive the hostname string.
 - ``MonitorCheck.issues`` takes a bitwise ``states`` flag. Active Issues has independent OK, untested, Warning, and Critical dots, plus a machine picker. Monitors has its own machine picker. A wide Active Issues toolbar button is Refresh. Dashboard Warnings presses Warning and untested. Edit Monitor Assets shows that check's state icon left of the machine name.
@@ -27,7 +37,6 @@ package changelogs.
 - The Machines OS colour dot and the General OS status row fill from ``OsReleases.list`` when the server is older than 0.1.157.
 - The controller no longer logs `Duplicate custom ID: view-name` when the Windows Software grid builds its column menu.
 - Package management shows the machine tick column. A CSV row with an empty header and a database name is kept.
-- A long press on a machine Debian package or a machine Windows program opens Details, then Machines. Holding Remove on a Debian Machines row queues apt remove for that package. Demo Mode hello is this controller version, so that remove is not refused as an old server. The remove task keeps the package name, and that hold no longer kills the controller.
 
 ## [0.1.158] - 2026-12-20
 

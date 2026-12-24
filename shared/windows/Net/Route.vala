@@ -12,6 +12,11 @@ namespace Argus.Shared.Net {
 	 * Route lookups on Windows.
 	 */
 	public class Route : Object {
+		private string dns_name = "";
+		private string dns_gateway = "";
+		private string[] dns_answers = {};
+		private int64 dns_when = 0;
+
 		/**
 		 * @param host destination hostname or IP
 		 * @return true
@@ -57,7 +62,9 @@ namespace Argus.Shared.Net {
 		 *
 		 * Asks that gateway, through ldns, for an A record.
 		 * True when one answer is ''address''. The caller
-		 * passes both strings.
+		 * passes both strings. A gateway that does not
+		 * answer returns false. The same name on the same
+		 * gateway reuses that answer list for one second.
 		 *
 		 * @param name DNS name to ask the gateway for
 		 * @param address IPv4 that record must be
@@ -73,10 +80,28 @@ namespace Argus.Shared.Net {
 				GLib.warning("no default gateway");
 				return false;
 			}
+			var now = GLib.get_monotonic_time();
+			if (name == this.dns_name && gateway == this.dns_gateway &&
+				now - this.dns_when < 1000000) {
+				foreach (var got in this.dns_answers) {
+					if (got == address) {
+						return true;
+					}
+				}
+				return false;
+			}
+			this.dns_name = name;
+			this.dns_gateway = gateway;
+			this.dns_answers = {};
+			this.dns_when = now;
 			var res = new Ldns.Resolver() {
 				retrans = 2,
 				retry = 1
 			};
+			var timeout = Ldns.TimeVal() {
+				tv_sec = 1
+			};
+			res.set_timeout(timeout);
 			var ns = Ldns.Rdf.from_str(Ldns.RDF_TYPE_A, gateway);
 			if (ns == null) {
 				return false;
@@ -88,11 +113,7 @@ namespace Argus.Shared.Net {
 			if (qname == null) {
 				return false;
 			}
-			var pkt = res.query(
-				qname,
-				Ldns.RR_TYPE_A,
-				Ldns.RR_CLASS_IN,
-				Ldns.RD);
+			var pkt = res.query(qname, Ldns.RR_TYPE_A, Ldns.RR_CLASS_IN, Ldns.RD);
 			if (pkt == null) {
 				return false;
 			}
@@ -100,17 +121,23 @@ namespace Argus.Shared.Net {
 			if (answers == null) {
 				return false;
 			}
-			var want = Ldns.Rdf.from_str(Ldns.RDF_TYPE_A, address);
-			if (want == null) {
-				return false;
-			}
 			size_t i = 0;
 			while (i < answers.count()) {
 				unowned Ldns.Rdf? got = answers.rr(i).a_address();
-				if (got != null && Ldns.Rdf.compare(got, want) == 0) {
+				i++;
+				if (got == null) {
+					continue;
+				}
+				var text = Ldns.Rdf.rdf2str(got);
+				if (text == null || text == "") {
+					continue;
+				}
+				this.dns_answers += text;
+			}
+			foreach (var got in this.dns_answers) {
+				if (got == address) {
 					return true;
 				}
-				i++;
 			}
 			return false;
 		}

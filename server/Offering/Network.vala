@@ -343,11 +343,6 @@ namespace Argus.Server.Offering
 						this.pending = false;
 						return false;
 					}
-					var addrs = this.broadcast_addresses();
-					GLib.debug("publishing %s port %d",
-						string.joinv(" ", addrs), Argus.REGISTER_PORT);
-					this.pair_publish.txt.set("is-bulk", "1");
-					this.pair_publish.start(addrs, (uint16) Argus.REGISTER_PORT);
 					this.app.firewall_send.begin("Firewall.disable_registration", OLLMrpc.args(""));
 					return true;
 

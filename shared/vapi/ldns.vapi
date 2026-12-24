@@ -15,6 +15,13 @@ namespace Ldns {
 	[CCode (cname = "LDNS_SECTION_ANSWER")]
 	public const int SECTION_ANSWER;
 
+	[SimpleType]
+	[CCode (cname = "struct timeval", cheader_filename = "ldns/ldns.h", has_type_id = false)]
+	public struct TimeVal {
+		public time_t tv_sec;
+		public long tv_usec;
+	}
+
 	[Compact]
 	[CCode (cname = "ldns_resolver", free_function = "ldns_resolver_deep_free")]
 	public class Resolver {
@@ -30,6 +37,8 @@ namespace Ldns {
 			[CCode (cname = "ldns_resolver_set_retry")]
 			set;
 		}
+		[CCode (cname = "ldns_resolver_set_timeout")]
+		public void set_timeout(TimeVal timeout);
 		[CCode (cname = "ldns_resolver_query")]
 		public Pkt? query(Rdf name, int type, int klass, uint16 flags);
 	}
@@ -41,6 +50,8 @@ namespace Ldns {
 		public static Rdf? from_str(int type, string str);
 		[CCode (cname = "ldns_rdf_compare")]
 		public static int compare(Rdf a, Rdf b);
+		[CCode (cname = "ldns_rdf2str")]
+		public static string? rdf2str(Rdf rdf);
 	}
 
 	[Compact]

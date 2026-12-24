@@ -276,8 +276,11 @@ namespace Argus.Server.Offering
 		 * Open the registration desk.
 		 *
 		 * ''pending'' false opens the six-digit PIN window.
-		 * ''pending'' true opens bulk registration. Neither
-		 * path looks up argusrm-server.lan.
+		 * ''pending'' true opens bulk registration. Bulk
+		 * publishes mDNS only when ''argusrm-server.lan''
+		 * on the default gateway is an address this server
+		 * would publish. The registration socket still
+		 * listens when that name is missing.
 		 *
 		 * @param request controller RPC
 		 * @param pending true for bulk registration
@@ -296,6 +299,19 @@ namespace Argus.Server.Offering
 							"registration socket did not bind")
 					});
 					return;
+				}
+				var ready = false;
+				var addrs = net.broadcast_addresses();
+				foreach (var addr in addrs) {
+					if (this.route.dns_lookup("argusrm-server.lan", addr)) {
+						ready = true;
+						break;
+					}
+				}
+				if (ready) {
+					GLib.debug("publishing %s port %d", string.joinv(" ", addrs), Argus.REGISTER_PORT);
+					net.pair_publish.txt.set("is-bulk", "1");
+					net.pair_publish.start(addrs, (uint16) Argus.REGISTER_PORT);
 				}
 				net.supervising_connection = request.connection;
 				net.update_bulk(DeskState.ARM);
