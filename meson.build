@@ -2,7 +2,7 @@ project(
 	'argus',
 	'vala',
 	'c',
-	version: '0.1.162',
+	version: '0.1.163',
 	license: 'LGPL-3.0-or-later',
 	meson_version: '>= 1.0.0',
 	default_options: [
@@ -41,6 +41,8 @@ if host_machine.system() == 'android'
 		'freerdp3',
 		'freerdp-client3',
 		'winpr3',
+		'libucontext',
+		'libdex-1',
 	]
 	foreach dep_name : pixie_deps
 		dep = dependency(dep_name, allow_fallback: false, required: false)
@@ -60,6 +62,14 @@ if host_machine.system() == 'android'
 			'Pixie sysroot is missing libadwaita-1.vapi (' + adw_vapi + '). ' +
 			'Refresh Pixie packages (see packaging/android/fetch-pixie-deps.sh); ' +
 			'do not vendor libadwaita VAPI in this repository.'
+		)
+	endif
+	dex_vapi = pixie_vapi_dir / 'libdex-1.vapi'
+	if not fs.exists(dex_vapi)
+		error(
+			'Pixie sysroot is missing libdex-1.vapi (' + dex_vapi + '). ' +
+			'Refresh Pixie packages (see packaging/android/fetch-pixie-deps.sh); ' +
+			'do not vendor libdex VAPI in this repository.'
 		)
 	endif
 	pixie_pkgconfig = find_program('pkg-config', native: false)

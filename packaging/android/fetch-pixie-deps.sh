@@ -91,7 +91,7 @@ jq -s '
     }
 ' "$work/release.pins" "$work/gtk.pins" "$work/ollmchat.pins" > "$work/merged.pins"
 
-for req in ocrpc ocsqlite freerdp; do
+for req in ocrpc ocsqlite freerdp libdex libucontext; do
   if ! jq -e --arg name "$req" '[.packages[] | select(.name == $name)] | length > 0' "$work/merged.pins" >/dev/null; then
     echo "Required Pixie package '$req' is missing from merged pins" >&2
     exit 1
@@ -141,6 +141,9 @@ if [ -f "$DEST/share/pixiewood/pixie.cross" ] &&
    [ -f "$PKG_DIR/freerdp3.pc" ] &&
    [ -f "$PKG_DIR/freerdp-client3.pc" ] &&
    [ -f "$PKG_DIR/winpr3.pc" ] &&
+   [ -f "$PKG_DIR/libdex-1.pc" ] &&
+   [ -f "$PKG_DIR/libucontext.pc" ] &&
+   [ -f "$DEST/share/vala/vapi/libdex-1.vapi" ] &&
    [ -f "$PINS_STAMP" ] &&
    cmp -s "$PINS_STAMP" "$work/merged.pins" &&
    [ "$ocrpc_version" = "$want_version" ] &&
@@ -171,7 +174,7 @@ if [ ! -f "$DEST/share/pixiewood/gtk-android-java/org/gtk/android/ImContext.java
   echo "Pixie GTK is missing the IME Java glue: $DEST" >&2
   exit 1
 fi
-for pc in ocrpc.pc ocsqlite.pc freerdp3.pc freerdp-client3.pc winpr3.pc; do
+for pc in ocrpc.pc ocsqlite.pc freerdp3.pc freerdp-client3.pc winpr3.pc libdex-1.pc libucontext.pc; do
   if [ ! -f "$PKG_DIR/$pc" ]; then
     echo "Pixie sysroot is missing $pc: $PKG_DIR/$pc" >&2
     exit 1
@@ -186,6 +189,12 @@ adw_vapi="$DEST/share/vala/vapi/libadwaita-1.vapi"
 if [ ! -f "$adw_vapi" ]; then
   echo "Pixie sysroot is missing libadwaita-1.vapi ($adw_vapi)." >&2
   echo "Republish the libadwaita pixie with share/vala/vapi and bump release.pins." >&2
+  exit 1
+fi
+dex_vapi="$DEST/share/vala/vapi/libdex-1.vapi"
+if [ ! -f "$dex_vapi" ]; then
+  echo "Pixie sysroot is missing libdex-1.vapi ($dex_vapi)." >&2
+  echo "Republish the libdex pixie with share/vala/vapi and bump release.pins." >&2
   exit 1
 fi
 cp "$work/merged.pins" "$PINS_STAMP"

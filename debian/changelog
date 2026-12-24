@@ -1,7 +1,7 @@
-argusrm (0.1.162-1) unstable; urgency=medium
+argusrm (0.1.163-1) unstable; urgency=medium
 
-  * Monitoring → Monitors and Active Issues drop the `check_` prefix from the Check label. Search, Edit, and Resolve still use the stored name.
-  * On a wide desktop window, Monitoring and Edit Monitor → Assets show an LXC guest as parent, jigsaw, then container.
-  * `RPC-Daemon.resume` stores the controller version. Edit Monitor Assets then receives each machine's check state and machine facts. The dialog is wider.
+  * The controller management session runs the TLS wait on a Dex pool. Selecting a machine on Assets, or an Active Issue, leaves the window able to redraw while that load is in flight.
+  * Android builds take `libdex` and `libucontext` from Pixie. The controller uses the same Dex pool on Android.
+  * After the Dex session opens a remote server, later management calls send. Hello is no longer the last `id=` on that link.
 
- -- Alan Knowles <alan@roojs.com>  Thu, 24 Dec 2026 07:56:46 +0000
+ -- Alan Knowles <alan@roojs.com>  Thu, 24 Dec 2026 16:15:12 +0000

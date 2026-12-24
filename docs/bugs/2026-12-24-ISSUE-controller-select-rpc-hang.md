@@ -136,8 +136,7 @@ None.
 
 #### Debug code added (remove when complete)
 
-- `controller/Session.vala` `send_head` logs `on_pool`, `pending`, `sending`, pool wait start, pool `send_head` return, and pool wait finished.
-- Run the desktop controller. Read `~/.cache/argusrm/controller.log`.
+- Temporary `send_head` logs are removed for 0.1.163.
 
 ### Proposed fix
 
@@ -1892,6 +1891,10 @@ Same two methods. Drop the `Session` cast. Hop when this thread does not own the
 - ⏳ Desktop `argusrm-controller` compile and the hang check are unverified.
 - ✔️ `Session` pool, mutex, `send_head`, and `disconnect` no longer sit behind `#if LINUX`. `controller/meson.build` links `libdex-1` for every host.
 - ℹ️ The Android sysroot pkg-config list in this tree has no `libdex-1`.
+- 🔷 Libdex Pixie packages are published. The Android build should include those.
+- ℹ️ `release.pins` `1.261224` now lists `libdex` `1.2.1` and `libucontext` `1.5.2`. `libdex-1.so` needs `libucontext.so`.
+- ✔️ Android Pixie files now name `libdex` and `libucontext`. `fetch-pixie-deps.sh` unpacked `libdex` `1.2.1` and `libucontext` `1.5.2`.
+- ⏳ `fetch-pixie-deps.sh` stopped: Pixie sysroot is missing `libdex-1.vapi`. The published `libdex-arm-v31-1.2.1.pixie` has headers, `libdex-1.pc`, and `libdex-1.so`. It has no `share/vala/vapi`.
 - ⏳ After that change, `ninja -C build` still stopped on `argusrm-controller-cli` with the same `Argus.Controller.Session` errors in `Pin.vala` and `Command.vala`.
 - ✔️ `Pin.vala` and `Command.vala` hop on `!GLib.MainContext.default().is_owner()` with no `Session` cast. `argusrm-controller-cli` linked.
 - ⏳ `ninja -C build` then stopped on `controller/tab/Tasks.vala`: `The name term_view does not exist in the context of Argus.Controller.Tab.Tasks.on_task_notification`. That name was a constructor local in the old lambda.

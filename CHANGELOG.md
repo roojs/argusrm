@@ -8,7 +8,18 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.162] - Unreleased
+## [0.1.163] - Unreleased
+
+### Changed
+
+- The controller management session runs the TLS wait on a Dex pool. Selecting a machine on Assets, or an Active Issue, leaves the window able to redraw while that load is in flight.
+- Android builds take `libdex` and `libucontext` from Pixie. The controller uses the same Dex pool on Android.
+
+### Fixed
+
+- After the Dex session opens a remote server, later management calls send. Hello is no longer the last `id=` on that link.
+
+## [0.1.162] - 2026-12-24
 
 ### Changed
 

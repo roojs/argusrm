@@ -288,15 +288,11 @@ namespace Argus.Controller
 		protected override async void send_head()
 		{
 			var on_pool = GLib.MainContext.get_thread_default() == this.pool.get_main_context();
-			GLib.debug("on_pool=%s pending=%u sending=%s",
-				on_pool.to_string(), this.pending.size, this.sending.to_string());
 			if (on_pool) {
 				yield base.send_head();
-				GLib.debug("pool send_head returned pending=%u", this.pending.size);
 				return;
 			}
 			this.pool.push(() => {
-				GLib.debug("pool wait start pending=%u", this.pending.size);
 				this.rpc_mutex.lock();
 				this.pool.get_main_context().push_thread_default();
 				var finished = false;
@@ -309,7 +305,6 @@ namespace Argus.Controller
 				}
 				this.pool.get_main_context().pop_thread_default();
 				this.rpc_mutex.unlock();
-				GLib.debug("pool wait finished pending=%u", this.pending.size);
 			});
 		}
 

@@ -93,7 +93,7 @@ check_pixie_ocrpc_packages() {
   fi
 
   local pkg
-  for pkg in ocrpc ocsqlite; do
+  for pkg in ocrpc ocsqlite libdex-1 libucontext; do
     if ! PKG_CONFIG_PATH="$pkg_dir" pkg-config --exists "$pkg" 2>/dev/null; then
       if [ "$cursor_agent" -eq 1 ]; then
         fail_illegal "Pixie ${pkg}.pc is missing — ask the user to refresh Pixie packages (do not compile dependencies from source)."
@@ -113,11 +113,14 @@ check_pixie_ocrpc_packages() {
   done
 
   local lib
-  for lib in libocrpc.so libocsqlite.so; do
+  for lib in libocrpc.so libocsqlite.so libdex-1.so libucontext.so; do
     if [ ! -f "$pixie_lib_dir/$lib" ]; then
       fail_illegal "Pixie sysroot missing $lib ($pixie_lib_dir)."
     fi
   done
+  if [ ! -f "$PIXIEWOOD_PIXIE/share/vala/vapi/libdex-1.vapi" ]; then
+    fail_illegal "Pixie sysroot missing libdex-1.vapi. Republish the libdex pixie with share/vala/vapi."
+  fi
 
 }
 
