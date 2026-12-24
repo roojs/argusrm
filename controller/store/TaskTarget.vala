@@ -234,6 +234,10 @@ namespace Argus.Controller.Store
 			if (agent_ids.size < 1) {
 				return;
 			}
+			var stored = "";
+			if (args.length > 0) {
+				stored = new GLib.Variant.strv(args).print(false);
+			}
 			this.app.rpc.call.begin(new OLLMrpc.Request() {
 				method = "Script.search",
 				args = OLLMrpc.args("sss", platform, app, action)
@@ -266,10 +270,6 @@ namespace Argus.Controller.Store
 				var script = scripts.get(0);
 				var now = new GLib.DateTime.now_utc().to_unix();
 				var ids = agent_ids.to_array();
-				var stored = "";
-				if (args.length > 0) {
-					stored = new GLib.Variant.strv(args).print(false);
-				}
 				var task = new Argus.Shared.SQT.Task() {
 					name = app + " " + action,
 					is_script = true,
@@ -324,11 +324,7 @@ namespace Argus.Controller.Store
 			int[] ids
 		) throws GLib.Error {
 			var count = ids.length;
-			task.peer = new OLLMrpc.Daemon();
-			var live = this.app.rpc as Argus.Controller.Session;
-			if (live != null) {
-				task.peer = live.hello;
-			}
+			task.peer = this.app.rpc.hello;
 			var request = new OLLMrpc.Request();
 			request.method = "Task.submit";
 			request.args = OLLMrpc.args("oaib", task, ids, count, false);

@@ -29,7 +29,10 @@ namespace Argus.Controller.Tab.Asset.Machine
 	 * Desktop adds a save icon. It writes this machine's loaded
 	 * list to a spreadsheet and opens that file in the
 	 * registered spreadsheet application. Android leaves that
-	 * icon out. Several rows can be selected. The category
+	 * icon out. Several rows can be selected.
+	 * A double-click, or a long press, opens
+	 * {@link Argus.Controller.Dialog.PackageMachines} for that name.
+	 * The category
 	 * footer under the grid matches the Software page Windows
 	 * list. The grid columns follow
 	 * ''programs_machine.csv''. The spreadsheet adds the file
@@ -179,6 +182,34 @@ namespace Argus.Controller.Tab.Asset.Machine
 				this.content.append(bar);
 			}
 			this.content.append(this.overlay);
+			var machines = new Argus.Controller.Dialog.PackageMachines(window, "programs");
+			var click = new Gtk.GestureClick() {
+				button = Gdk.BUTTON_PRIMARY
+			};
+			click.pressed.connect((n_press, x, y) => {
+				if (n_press < 2) {
+					return;
+				}
+				var row_item = this.pick(x, y);
+				if (row_item == null || row_item.item == null) {
+					return;
+				}
+				machines.open(window, row_item.item);
+			});
+			var hold = new Gtk.GestureLongPress() {
+				touch_only = true,
+				propagation_phase = Gtk.PropagationPhase.CAPTURE
+			};
+			hold.pressed.connect((x, y) => {
+				var row_item = this.pick(x, y);
+				if (row_item == null || row_item.item == null) {
+					return;
+				}
+				hold.set_state(Gtk.EventSequenceState.CLAIMED);
+				machines.open(window, row_item.item);
+			});
+			this.grid.add_controller(click);
+			this.grid.add_controller(hold);
 			this.categories = new Argus.Controller.Widget.CategoryBar(
 				this.window,
 				(Gtk.MultiSelection) this.grid.model,

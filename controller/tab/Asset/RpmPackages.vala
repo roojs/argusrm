@@ -56,7 +56,7 @@ namespace Argus.Controller.Tab.Asset
 			base("rpm_packages", "name");
 			this.core_columns = { "name", "max-version" };
 			if (window.is_narrow) {
-				this.core_columns = { "name" };
+				this.core_columns = { "update-status", "name", "max-version" };
 			}
 			this.window = window;
 			this.store = new Argus.Controller.Store.RpmPackages(window.app);

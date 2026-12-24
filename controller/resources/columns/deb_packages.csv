@@ -1,5 +1,6 @@
 Column header | Database name [JSON] | Visible | Width | Format | Sort
 
+,update-status,ON,36,update-status,off
 Name,name,ON,180,text,ON
 Leaf,leaf,ON,70,leaf,ON
 Arch,arch,ON,90,text,ON

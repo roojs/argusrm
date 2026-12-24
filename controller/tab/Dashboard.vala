@@ -91,6 +91,7 @@ namespace Argus.Controller.Tab
 		public Gtk.Label critical_count;
 		public Gtk.Label warnings_count;
 		public Gtk.Box systems;
+		public Gtk.Box updates_box;
 		public Gtk.Button updates_tile;
 		public Gtk.Button critical_tile;
 		public Gtk.Button warnings_tile;
@@ -278,19 +279,19 @@ namespace Argus.Controller.Tab
 				this.window.tabs.select_key("assets");
 			});
 			this.flow.append(assets);
-			var updates_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
+			this.updates_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
 				halign = Gtk.Align.CENTER,
 				valign = Gtk.Align.CENTER
 			};
-			updates_box.append(new Gtk.Label("Updates") {
+			this.updates_box.append(new Gtk.Label("Updates") {
 				halign = Gtk.Align.CENTER,
 				cursor = pointer
 			});
 			this.updates_count.cursor = pointer;
-			updates_box.append(this.updates_count);
-			updates_box.cursor = pointer;
+			this.updates_box.append(this.updates_count);
+			this.updates_box.cursor = pointer;
 			this.updates_tile = new Gtk.Button() {
-				child = updates_box,
+				child = this.updates_box,
 				width_request = 148,
 				height_request = 148,
 				css_classes = { "dashboard-tile", "tile-zero" },
@@ -346,6 +347,8 @@ namespace Argus.Controller.Tab
 				this.window.monitoring_page.show_issues(Argus.Shared.Monitoring.CheckStatus.WARNING);
 			});
 			if (window.is_narrow) {
+				this.critical_tile.height_request = 72;
+				this.warnings_tile.height_request = 72;
 				var issues_pair = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
 					width_request = 148,
 					height_request = 148,
@@ -690,6 +693,12 @@ namespace Argus.Controller.Tab
 				this.systems.remove(child);
 				child = next;
 			}
+			var pad = this.updates_count.get_next_sibling();
+			while (pad != null) {
+				var next_pad = pad.get_next_sibling();
+				this.updates_box.remove(pad);
+				pad = next_pad;
+			}
 			var names = new Gee.ArrayList<string>();
 			var counts = new Gee.HashMap<string, int>();
 			var updates = 0;
@@ -713,6 +722,11 @@ namespace Argus.Controller.Tab
 				line.halign = Gtk.Align.CENTER;
 				line.cursor = this.systems.cursor;
 				this.systems.append(line);
+				var fake = new Gtk.Label(@"$(counts.get(shown)) $(shown)");
+				fake.halign = Gtk.Align.CENTER;
+				fake.opacity = 0;
+				fake.cursor = this.updates_count.cursor;
+				this.updates_box.append(fake);
 			}
 			this.updates_count.label = updates.to_string();
 			this.updates_tile.css_classes = { "dashboard-tile", "tile-zero" };

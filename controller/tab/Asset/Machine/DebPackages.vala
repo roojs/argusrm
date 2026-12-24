@@ -27,7 +27,10 @@ namespace Argus.Controller.Tab.Asset.Machine
 	 * {@link Argus.Controller.Filters.DebPackages} is the bar above
 	 * the grid: search on the left, Filters on the right, then
 	 * Update. Upgrade is shown when a package on this machine has
-	 * an update waiting. An empty
+	 * an update waiting.
+	 * A double-click, or a long press, opens
+	 * {@link Argus.Controller.Dialog.PackageMachines} for that name.
+	 * An empty
 	 * grid shows a spinner over it while that call is in flight.
 	 * {@link refreshing} is true when rows are already shown
 	 * and a later call is in flight.
@@ -182,13 +185,15 @@ namespace Argus.Controller.Tab.Asset.Machine
 				machines.open(window, row_item.item);
 			});
 			var hold = new Gtk.GestureLongPress() {
-				touch_only = true
+				touch_only = true,
+				propagation_phase = Gtk.PropagationPhase.CAPTURE
 			};
 			hold.pressed.connect((x, y) => {
 				var row_item = this.pick(x, y);
 				if (row_item == null || row_item.item == null) {
 					return;
 				}
+				hold.set_state(Gtk.EventSequenceState.CLAIMED);
 				machines.open(window, row_item.item);
 			});
 			this.grid.add_controller(click);

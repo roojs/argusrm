@@ -20,12 +20,16 @@ namespace Argus.Controller.Tab.ColumnRenderer
 {
 	/**
 	 * Assets status dot (ok / warn / bad) with optional tooltip property.
+	 *
+	 * Format ''update-status'' draws a red circle when the package
+	 * has an update waiting, and leaves the cell blank otherwise.
 	 */
 	public class Status : ColumnRenderer
 	{
 		public static void register()
 		{
 			ColumnRenderer.types.set("status", typeof(Status));
+			ColumnRenderer.types.set("update-status", typeof(Status));
 		}
 
 		protected override void on_setup(Gtk.ListItem item)
@@ -72,6 +76,14 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			dot.remove_css_class("status-ok");
 			dot.remove_css_class("status-warn");
 			dot.remove_css_class("status-bad");
+			if (this.column.format == "update-status") {
+				dot.visible = flag > 0;
+				if (flag > 0) {
+					dot.add_css_class("status-bad");
+				}
+				cell.tooltip_text = null;
+				return;
+			}
 			dot.visible = flag == 0 || flag == 1 || flag == 2;
 			switch (flag) {
 				case 1:

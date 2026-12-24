@@ -226,6 +226,14 @@ INSERT INTO script (
 	(3, 0, 'bin/clear-till-cache.ps1', 'windows', 'powershell', 'till-cache',
 		'Clear the till application cache',
 		'Write-Output till-cache',
+		1795162500, 1797085320),
+	(4, 0, 'linux/apt/remove', 'linux', 'apt', 'remove',
+		'apt-get remove',
+		'apt-get -y remove',
+		1795162500, 1797085320),
+	(5, 0, 'linux/dnf/remove', 'linux', 'dnf', 'remove',
+		'dnf remove',
+		'dnf -y remove',
 		1795162500, 1797085320);
 
 INSERT INTO monitor_resolution (

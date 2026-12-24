@@ -1,3 +1,5 @@
 Column header | Database name [JSON] | Visible | Width | Format | Sort
 
+,update-status,ON,36,update-status,off
 Name,name,ON,180,text,ON
+Max version,max-version,ON,140,maxver,ON

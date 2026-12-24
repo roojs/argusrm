@@ -60,7 +60,7 @@ namespace Argus.Controller.Tab.Asset
 			base("deb_packages", "name");
 			this.core_columns = { "name", "max-version" };
 			if (window.is_narrow) {
-				this.core_columns = { "name" };
+				this.core_columns = { "update-status", "name", "max-version" };
 			}
 			this.window = window;
 			this.store = new Argus.Controller.Store.DebPackages(window.app);

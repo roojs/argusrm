@@ -165,9 +165,32 @@ namespace Argus.Controller.Store
 				if (response.retval.type().is_a(typeof(Gee.ArrayList))) {
 					listed = (Gee.ArrayList<Argus.Shared.OSQuery.RpmPackages>) response.retval.get_object();
 				}
+				this.delete_me_when_no_server_older_than_0_1_159(listed);
 				this.items = listed;
 				this.busy = false;
 			});
+		}
+
+		/*
+		 * DELETE ME when no deployed server is older than 0.1.159.
+		 *
+		 * An older ''RpmPackages.list'' omits ''update_status''.
+		 * This sets that flag from ''update_since''.
+		 *
+		 * @param listed rows from the list reply
+		 */
+		private void delete_me_when_no_server_older_than_0_1_159(
+			Gee.ArrayList<Argus.Shared.OSQuery.RpmPackages> listed
+		) {
+			if (this.app.rpc.hello.compare("0.1.159", 3) >= 0) {
+				return;
+			}
+			foreach (var row in listed) {
+				row.update_status = 0;
+				if (row.update_since > 0) {
+					row.update_status = 1;
+				}
+			}
 		}
 	}
 }

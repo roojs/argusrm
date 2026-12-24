@@ -276,7 +276,11 @@ SELECT
 	MAX(deb_packages.version) AS max_version,
 	MAX(deb_packages.size) AS max_size,
 	COUNT(deb_packages.id) AS installed,
-	MIN(COALESCE(package_updates.since, 0)) AS update_since
+	MIN(COALESCE(package_updates.since, 0)) AS update_since,
+	CASE
+		WHEN MAX(COALESCE(package_updates.since, 0)) > 0 THEN 1
+		ELSE 0
+	END AS update_status
 
 FROM
 	deb_packages
@@ -312,6 +316,10 @@ ORDER BY
 SELECT
 	$(columns),
 	COALESCE(package_updates.since, 0) AS update_since,
+	CASE
+		WHEN COALESCE(package_updates.since, 0) > 0 THEN 1
+		ELSE 0
+	END AS update_status,
 	1 AS leaf
 
 FROM

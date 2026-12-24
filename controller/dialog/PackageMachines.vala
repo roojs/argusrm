@@ -34,7 +34,9 @@ namespace Argus.Controller.Dialog
 	 * Search and bulk actions sit on one page bar. A narrow window
 	 * uses a search toggle that opens the search row below it.
 	 *
-	 * Uninstall opens {@link AptDepends} on Debian and queues a command on Windows.
+	 * Holding Remove on Debian queues ''apt'' ''remove'' for this package name.
+	 *
+	 * Windows queues the uninstall command.
 	 *
 	 * It queues an upgrade of this package name.
 	 *
@@ -51,7 +53,6 @@ namespace Argus.Controller.Dialog
 		private Argus.Controller.Store.PackageMachines store;
 		private Argus.Controller.Store.TaskTarget tasks;
 		private Argus.Controller.Filters.PackageMachines filter;
-		private Argus.Controller.Dialog.AptDepends depends;
 		private Adw.ToastOverlay toasts;
 		private string kind = "";
 		private string package_name = "";
@@ -95,7 +96,6 @@ namespace Argus.Controller.Dialog
 			this.parent_window = window;
 			this.store = new Argus.Controller.Store.PackageMachines(window.app);
 			this.tasks = new Argus.Controller.Store.TaskTarget(window.app);
-			this.depends = new Argus.Controller.Dialog.AptDepends(window.app);
 			this.filter = new Argus.Controller.Filters.PackageMachines();
 			var listed = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
@@ -186,11 +186,7 @@ namespace Argus.Controller.Dialog
 					}
 					var ids = new Gee.ArrayList<int>();
 					ids.add((int) row.agent_id);
-					var daemon = new OLLMrpc.Daemon();
-					var live = this.app.rpc as Argus.Controller.Session;
-					if (live != null) {
-						daemon = live.hello;
-					}
+					var daemon = this.app.rpc.hello;
 					if (daemon.compare("0.1.154", 3) < 0) {
 						this.toasts.add_toast(new Adw.Toast(
 							"The server is not new enough to upgrade one package"));
@@ -270,7 +266,16 @@ namespace Argus.Controller.Dialog
 						}
 						var row = (Argus.Shared.SQV.PackageMachine) item.item;
 						if (this.kind == "deb") {
-							this.depends.open(this, this.package_name);
+							var ids = new Gee.ArrayList<int>();
+							ids.add((int) row.agent_id);
+							var daemon = this.app.rpc.hello;
+							if (daemon.compare("0.1.154", 3) < 0) {
+								this.toasts.add_toast(new Adw.Toast(
+									"The server is not new enough to remove one package"));
+								return;
+							}
+							this.tasks.run_script(
+								"linux", "apt", "remove", ids, { this.package_name });
 							return;
 						}
 						if (this.kind != "programs") {
@@ -355,11 +360,7 @@ namespace Argus.Controller.Dialog
 				if (ids.size < 1) {
 					return;
 				}
-				var daemon = new OLLMrpc.Daemon();
-				var live = this.app.rpc as Argus.Controller.Session;
-				if (live != null) {
-					daemon = live.hello;
-				}
+				var daemon = this.app.rpc.hello;
 				if (daemon.compare("0.1.154", 3) < 0) {
 					this.toasts.add_toast(new Adw.Toast(
 						"The server is not new enough to upgrade one package"));
@@ -400,10 +401,6 @@ namespace Argus.Controller.Dialog
 			});
 			this.machines_filter_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 				css_classes = { "machines-filter" },
-				margin_start = 16,
-				margin_end = 16,
-				margin_top = 8,
-				margin_bottom = 8,
 				hexpand = true
 			};
 			if (window.is_narrow) {
@@ -414,10 +411,7 @@ namespace Argus.Controller.Dialog
 				this.machines_search_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
 					css_classes = { "machines-filter" },
 					hexpand = true,
-					visible = false,
-					margin_start = 16,
-					margin_end = 16,
-					margin_bottom = 8
+					visible = false
 				};
 				this.machines_search_row.append(this.search);
 				this.search_toggle.toggled.connect(() => {
@@ -698,7 +692,24 @@ namespace Argus.Controller.Dialog
 		private void remove_all()
 		{
 			if (this.kind == "deb") {
-				this.depends.open(this.parent_window, this.package_name);
+				var ids = new Gee.ArrayList<int>();
+				for (uint i = 0; i < this.store.get_n_items(); i++) {
+					var row = (Argus.Shared.SQV.PackageMachine) this.store.get_item(i);
+					if (row.agent_id < 1) {
+						continue;
+					}
+					ids.add((int) row.agent_id);
+				}
+				if (ids.size < 1) {
+					return;
+				}
+				var daemon = this.app.rpc.hello;
+				if (daemon.compare("0.1.154", 3) < 0) {
+					this.toasts.add_toast(new Adw.Toast(
+						"The server is not new enough to remove one package"));
+					return;
+				}
+				this.tasks.run_script("linux", "apt", "remove", ids, { this.package_name });
 				return;
 			}
 			if (this.kind != "programs") {

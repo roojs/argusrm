@@ -93,7 +93,8 @@ namespace Argus.Shared.OSQuery
 		 * added-up columns. A row whose ''agent_id'' is not in
 		 * ''agent'' is absent. A caller that is not a controller
 		 * is refused. ''since'' zero leaves out a row whose
-		 * ''deleted_dt'' is set. A later ''since'' returns every
+		 * ''deleted_dt'' is set, and fills ''update_since'' and
+		 * ''update_status''. A later ''since'' returns every
 		 * row changed after that time, including a deleted row.
 		 *
 		 * @param request inbound RPC from a controller
@@ -141,7 +142,11 @@ namespace Argus.Shared.OSQuery
 				query.selectQuery("""
 					SELECT
 						%s,
-						COALESCE(package_updates.since, 0) AS update_since
+						COALESCE(package_updates.since, 0) AS update_since,
+						CASE
+							WHEN COALESCE(package_updates.since, 0) > 0 THEN 1
+							ELSE 0
+						END AS update_status
 					FROM
 						rpm_packages
 					LEFT JOIN
@@ -170,7 +175,11 @@ namespace Argus.Shared.OSQuery
 						MAX(rpm_packages.epoch || ':' || rpm_packages.version || '-' || rpm_packages.release) AS max_version,
 						MAX(rpm_packages.size) AS max_size,
 						COUNT(DISTINCT rpm_packages.agent_id) AS installed,
-						COALESCE(pkg_updates.update_since, 0) AS update_since
+						COALESCE(pkg_updates.update_since, 0) AS update_since,
+						CASE
+							WHEN COALESCE(pkg_updates.update_since, 0) > 0 THEN 1
+							ELSE 0
+						END AS update_status
 					FROM
 						rpm_packages
 					LEFT JOIN (
@@ -229,6 +238,12 @@ namespace Argus.Shared.OSQuery
 		 * Not stored on ''rpm_packages''.
 		 */
 		public int update_since { get; set; default = 0; }
+		/**
+		 * ''1'' when an update for this package is waiting. Zero otherwise.
+		 *
+		 * Filled by ''list'' from ''package_updates''. Not stored.
+		 */
+		public int update_status { get; set; default = 0; }
 		/**
 		 * Lowest epoch, version, and release for this name.
 		 * The cell is epoch, version, and release. Filled by

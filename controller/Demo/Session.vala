@@ -51,6 +51,8 @@ namespace Argus.Controller.Demo
 		/**
 		 * Mark the session connected.
 		 * The hello request is not sent.
+		 * {@link hello} is this controller version, so Demo Mode
+		 * matches a current server.
 		 *
 		 * @param hello_request ignored
 		 * @param boot ignored
@@ -60,6 +62,10 @@ namespace Argus.Controller.Demo
 			OLLMrpc.Request hello_request,
 			OLLMrpc.ClientBoot? boot = null
 		) {
+			this.hello = new OLLMrpc.Daemon() {
+				version = Argus.VERSION,
+				ready = true
+			};
 			this.connected = true;
 			return true;
 		}

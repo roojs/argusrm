@@ -508,12 +508,16 @@ button.dashboard-tile:hover {
 }
 
 .is-narrow .dashboard-issues-pair button.dashboard-tile {
-	min-height: 70px;
+	min-height: 72px;
 	padding: 2px 8px;
 }
 
 .is-narrow .dashboard-issues-pair button.dashboard-tile label {
 	font-size: 0.85em;
+}
+
+.is-narrow .dashboard-issues-pair button.dashboard-tile label.dashboard-count {
+	font-size: 2em;
 }
 
 .dashboard-tile.tile-zero {

@@ -96,7 +96,8 @@ namespace Argus.Shared.OSQuery
 		 * added-up columns. A row whose ''agent_id'' is not in
 		 * ''agent'' is absent. A caller that is not a controller
 		 * is refused. ''since'' zero leaves out a row whose
-		 * ''deleted_dt'' is set, and fills ''explicit'' and ''leaf''.
+		 * ''deleted_dt'' is set, and fills ''explicit'', ''leaf'',
+		 * ''update_since'', and ''update_status''.
 		 * One machine also fills ''installed_dt''.
 		 * A later ''since'' returns every row changed after that
 		 * time, including a deleted row, without those flags.
@@ -147,6 +148,10 @@ namespace Argus.Shared.OSQuery
 					SELECT
 						%s,
 						COALESCE(package_updates.since, 0) AS update_since,
+						CASE
+							WHEN COALESCE(package_updates.since, 0) > 0 THEN 1
+							ELSE 0
+						END AS update_status,
 						COALESCE(apt_explicit_install.installed_dt, 0) AS installed_dt,
 						CASE
 							WHEN apt_explicit_install.name IS NULL THEN 0
@@ -232,6 +237,10 @@ namespace Argus.Shared.OSQuery
 						MAX(deb_packages.size) AS max_size,
 						COUNT(DISTINCT deb_packages.agent_id) AS installed,
 						COALESCE(pkg_updates.update_since, 0) AS update_since,
+						CASE
+							WHEN COALESCE(pkg_updates.update_since, 0) > 0 THEN 1
+							ELSE 0
+						END AS update_status,
 						MAX(
 							CASE
 								WHEN explicit_names.name IS NULL THEN 0
@@ -377,6 +386,12 @@ namespace Argus.Shared.OSQuery
 		 * Not stored on ''deb_packages''.
 		 */
 		public int update_since { get; set; default = 0; }
+		/**
+		 * ''1'' when an update for this package is waiting. Zero otherwise.
+		 *
+		 * Filled by ''list'' from ''package_updates''. Not stored.
+		 */
+		public int update_status { get; set; default = 0; }
 		/**
 		 * Lowest version for this name, with the lowest revision
 		 * of that version. Filled by ''list''. Not stored.

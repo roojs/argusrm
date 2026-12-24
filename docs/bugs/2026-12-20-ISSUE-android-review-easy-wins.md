@@ -86,17 +86,77 @@ Light split so wrong vs intent is obvious. Wording is still your review notes, n
 - 🔷 When `is_narrow`, **Update** sits beside **Edit** on the Output / History bar. Only one issue updates at a time.
 - 🔷 In Edit Monitor, a swipe scrolls the Assets list. It does not move the dialog.
 
+**2026-12-24 — Phone review (dashboard through monitors)** — wording says Android; layout below maps to **`is_narrow`**. Crash diagnosis is in **Debugging**.
+
+**Wrong**
+
+- 🔷 Dashboard Assets and Updates tiles have grown to about twice the square height.
+- 🔷 Critical Issues and Warnings are square. They were asked to be horizontal rectangles stacked in one square.
+- 🔷 Debian per-machine packages, expanding a machine, and Debian Assets crashed the controller.
+- 🔷 After selecting a machine and opening the Debian tab, a long press on a package waits a long time before the popup appears.
+- 🔷 The Machines tab of that popup lists no machines. This may be an old server.
+- 🔷 The bar that holds search and Remove under Details and Machines has a large white gap above the machine list, and borders on the left and right.
+- 🔷 On the demo company, select a machine, open Windows, long-press a Windows program: nothing happens.
+- 🔷 On the test machine, Upgrade says the server is not new enough.
+- 🔷 Holding trash on an apt package opens a popup titled with Search packages, No packages, and Start the task now. A machine and a package are already chosen, so that should go straight to the task.
+- 🔷 Edit Monitor → Assets on mobile shows Status and Machine, and the enable tick box is missing.
+- 🔷 Enable All and Disable All both show when nothing is selected. Those buttons should show or hide from how many rows are enabled or selected.
+- 🔷 Edit Monitor → Resolutions has row selection on. Touch on the tick box is picking the row.
+- 🔷 Long press on a machine’s Debian packages may be eaten because the row is selectable.
+- 🔷 On machine Monitors, Edit is intermittent when the row is selected.
+
+**Desired**
+
+- 🔷 When `is_narrow`, Assets and Updates stay one square. Critical and Warnings are two half-height horizontal bars in that same square.
+- 🔷 Debian fleet and per-machine software stay open. Expanding a machine does not kill the controller.
+- 🔷 A long press on a Debian package opens the popup without that long wait.
+- 🔷 The Machines tab lists the machines that have the package, including against the server this phone is using when that call can still be answered.
+- 🔷 The Machines bar sits against the list, with no white gap and no side borders.
+- 🔷 On a machine’s Windows list, a long press opens the same package popup.
+- 🔷 Holding trash on an apt package that already has a machine and a package starts the remove task. The empty Search packages sheet does not appear.
+- 🔷 Edit Monitor → Assets shows the enable tick with Status and Machine.
+- 🔷 Enable All and Disable All appear only when that action can apply.
+- 🔷 A tap on a Resolutions tick toggles the tick. Row selection does not steal that tap.
+- 🔷 A long press on machine Debian packages and a tap on machine Monitors Edit still work when a row is selected.
+
+**2026-12-24 — Emulator dashboard after Phase 17** — layout maps to **`is_narrow`**. Phone is not a test target.
+
+**Wrong**
+
+- 🔷 Font sizes on the dashboard tiles look dramatically smaller.
+- 🔷 The titles may stay small. The count numbers have to stay the same size.
+- 🔷 The first row is not aligned. Updates sits lower than Assets because Assets also lists the platforms.
+
+**Desired**
+
+- 🔷 Titles on the half-height bars may stay small. Each count number stays the same size as the Assets and Updates numbers.
+- 🔷 Fake line breaks under the Updates count match the Assets platform list, so the first-row titles and numbers line up.
+
+**2026-12-24 — Emulator Monitors list** — layout maps to **`is_narrow`**. Phone is not a test target.
+
+**Wrong**
+
+- 🔷 The Monitors list has horizontal scroll.
+- 🔷 A long press does not work. Edit is only the edit button.
+- 🔷 The Check column should be shrinking.
+
+**Desired**
+
+- 🔷 When `is_narrow`, the Check column shrinks so the Monitors list fits without horizontal scroll.
+- 🔷 A long press on a Monitors row opens Edit Monitor, matching the edit button.
+
 ### Success scenario
 
 Plain **desired** outcomes for **⏳** phases only. Applied phases: closed report **Success scenario**.
 
-- When `is_narrow`, dashboard: Critical and Warnings are half-height in one tile footprint; two tile rows total.
+- Edit Monitor Assets shows the enable tick. Enable All and Disable All follow the selection. Resolutions ticks and machine Monitors Edit still take the tap.
 - When `is_narrow` and the management link is down, dashboard hides tile grid and place links below **Switch company**; reconnect control remains.
 - When `is_narrow`, Machines: no status filter; jigsaw for LXC; OS name/version column (`operating_system`); detail shows OS circle + label.
 - **Android build:** Take Control icon draws.
 - When `is_narrow`, fleet software: readable category selection; flag + name columns; Microsoft + Status lists expected machines.
 - Double-click or long-press on a software row opens **Details** then **Machines**, at every width.
 - When `is_narrow`, machine monitors: ~50/50 or 60/40 split; column layout as in **Desired** above; Edit Monitors fits without horizontal scroll; Edit Monitor Assets Enable All / Disable All on long-press; search + IME does not scroll chrome away.
+- When `is_narrow`, the Monitors list Check column shrinks so the list fits without horizontal scroll. A long press on a Monitors row opens Edit Monitor.
 - When `is_narrow`, Active Issues search is behind a button; the Status header is gone; the detail pane follows content up to today’s cap; **Update** sits beside **Edit**.
 - Edit Monitor Assets scrolls inside the dialog.
 - **Android build:** empty scripts page uses an icon that draws.
@@ -105,16 +165,85 @@ Plain **desired** outcomes for **⏳** phases only. Applied phases: closed repor
 
 Wrong-state summary for **⏳** work only. Session detail and closed baseline: [`done/2026-12-16-CLOSED-android-review-easy-wins.md`](done/2026-12-16-CLOSED-android-review-easy-wins.md) **Current behavior** / **Codebase observed behavior**.
 
-- Narrow-layout tiles and Machines/software/monitoring issues match **User reported → Wrong** until fixed.
+- Machines, software, and monitoring issues match **User reported → Wrong** until fixed.
 - Phase 2.2 monitoring labels: **Desired** for LXC-style names is in tree at **0.1.158**; narrow Machines list issues in Phase 2.3 are separate.
 - Software fleet grids already open [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) on a double-click or a long press, at every width.
-- That dialog shows **Details** then **Machines** only when `is_narrow`. A wide window still shows the machine list titled **Status**.
+- That dialog shows **Details** then **Machines** at every width. Open starts on **Details**.
 - [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) always shows the search entry.
 - [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) already hides search behind a button and a second row when `is_narrow`. Active Issues does not.
 - [`controller/resources/columns/monitor_issues.narrow.csv`](../../controller/resources/columns/monitor_issues.narrow.csv) still has a **Status** column.
 - On Android, selecting one issue still sets the list `height_request` to **160**.
 - When `is_narrow`, Active Issues **Update** is still on the top toolbar. The detail bar has **Edit** only.
 - [`controller/tab/Monitoring/EditAssets.vala`](../../controller/tab/Monitoring/EditAssets.vala) and [`controller/tab/Asset/Machine/Monitors.vala`](../../controller/tab/Asset/Machine/Monitors.vala) both have **Enable All** and **Disable All**. Those buttons fire on a single tap.
+- 2026-12-24 phone review, controller **0.1.159**
+  - What you said
+    - Dashboard Assets and Updates are about twice the square height. Critical and Warnings are square.
+    - Debian per-machine packages, machine expansion, and Debian Assets crashed the controller.
+    - Long press on a machine Debian package lags. The Machines tab lists no machines.
+    - The Machines search and Remove bar has a white gap and side borders.
+    - Demo company, machine Windows list, long press on a program: no response.
+    - Test machine Upgrade: server is not new enough.
+    - Hold trash on an apt package: Search packages, No packages, Start the task now.
+    - Edit Monitor Assets: Status and Machine, no enable tick. Enable All and Disable All both show.
+    - Resolutions tick tap selects the row. Machine Debian long press and Monitors Edit feel eaten by selection.
+  - Tool calls
+    - `adb devices -l`
+    - `adb logcat` crash buffer and pid `20858`
+    - `adb exec-out screencap`
+  - Observable outcome
+    - Process `org.roojs.argusrm_controller` pid `20858` died at 08:23:37.
+    - The app was open again as pid `21420` at 08:34.
+  - 2026-12-24 emulator follow-up, after Phase 17 tile height
+    - What you said
+      - Font sizes look dramatically smaller. Titles may stay small. The number has to be the same size.
+      - Align the first row. Fake line breaks at the bottom of Updates should match the Assets platform list.
+    - Observable outcome
+      - [`/tmp/argus-review/emu-dash2.png`](/tmp/argus-review/emu-dash2.png): Assets **3** and Updates **0** are larger than Critical **1** and Warnings **1**.
+      - Assets title and **3** sit higher than Updates title and **0**. Assets also shows **1 Windows** and **2 Debian**.
+  - 2026-12-24 emulator Monitors list
+    - What you said
+      - The Monitors list has horizontal scroll.
+      - A long press does not work. Edit is only the edit button.
+      - The Check column should be shrinking.
+    - Observable outcome
+      - [`/tmp/argus-review/emu-31-monitors.png`](/tmp/argus-review/emu-31-monitors.png): Check stays wide. Edit is cut to **E**.
+      - A swipe shows the horizontal scrollbar and the edit icons.
+      - A hold on the Check name does not open Edit Monitor. The edit icon does.
+
+### Codebase observed behavior
+
+- [`controller/tab/Asset/DebPackages.vala`](../../controller/tab/Asset/DebPackages.vala) and [`controller/tab/Asset/Machine/DebPackages.vala`](../../controller/tab/Asset/Machine/DebPackages.vala) open [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) on double-click and long press.
+- [`controller/tab/Asset/Machine/Programs.vala`](../../controller/tab/Asset/Machine/Programs.vala) builds a `Gtk.MultiSelection` grid and has no double-click or long-press open.
+- [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) `machines_filter_bar` uses CSS class `machines-filter` plus start, end, top, and bottom margins. [`controller/resources/style.css`](../../controller/resources/style.css) `.machines-filter` paints a filled bar with padding.
+- Debian Remove in that dialog calls `this.depends.open(this, this.package_name)`.
+- [`controller/dialog/AptDepends.vala`](../../controller/dialog/AptDepends.vala) placeholder is **Search packages**. Empty body is **No packages**. **Start the task now** is created `sensitive = false` and is never enabled in that file.
+- [`controller/store/PackageMachines.vala`](../../controller/store/PackageMachines.vala) calls `PackageMachine.machines` with `sss`.
+- [`controller/tab/Monitoring/EditAssets.vala`](../../controller/tab/Monitoring/EditAssets.vala) sets no `core_columns`. [`controller/resources/columns/monitor_edit_assets.csv`](../../controller/resources/columns/monitor_edit_assets.csv) columns are Status, Machine, Use Default (`check`), Edit.
+- [`controller/tab/Monitoring/EditResolutions.vala`](../../controller/tab/Monitoring/EditResolutions.vala) uses `column_grid` with the default `Gtk.SingleSelection`. Offer and Auto are `check` columns.
+- [`controller/tab/Base.vala`](../../controller/tab/Base.vala) long-press activate skips a `Gtk.CheckButton` child. Resolutions has no `edit` column, so that hold path is off. A tap still selects the row.
+- [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) sets no `core_columns`. [`controller/resources/columns/monitor_services.csv`](../../controller/resources/columns/monitor_services.csv) Check width is 220. There is no `monitor_services.narrow.csv`. [`controller/tab/Base.vala`](../../controller/tab/Base.vala) `fit_columns` returns when `core_columns` is empty.
+- Services replaces the Check and Enabled factories. Those setup handlers do not call `item.child.set_data("argus-grid-row", item)`. The Defaults factory does. Base `pick` walks that data. A hold on Check does not find the row. A hold on Defaults opens Edit Monitor. The edit icon still opens it.
+
+### Debugging
+
+#### Current debug output
+
+- `adb logcat`, SM-S9380, 2026-12-24 08:23:37, pid `20858`
+  ```
+  Adwaita:ERROR:../subprojects/libadwaita/src/adw-dialog-host.c:221:dialog_closing_cb: assertion failed: (g_ptr_array_find (self->dialogs, dialog, &index))
+  Bail out! Adwaita:ERROR:../subprojects/libadwaita/src/adw-dialog-host.c:221:dialog_closing_cb: assertion failed: (g_ptr_array_find (self->dialogs, dialog, &index))
+  Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 20879 (GTK Thread), pid 20858 (usrm_controller)
+  ```
+  - Touch release is at 08:23:37.530. The assertion is 5 ms later.
+  - Tombstone backtrace includes `adw_bottom_sheet_set_open`.
+- Crash buffer, same pid
+  ```
+  Process org.roojs.argusrm_controller (pid 20858) has died: fg TOP
+  ```
+
+#### Debug code added (remove when complete)
+
+None.
 
 ### Proposed fix
 
@@ -122,9 +251,9 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 | Review | Phases |
 | ------ | ------ |
-| ✔️ Dashboard | **17** |
+| ✅ Dashboard | **17** |
 | ✔️ Assets | **2.3**, **2.4** |
-| ✔️ Assets | **10.1** |
+| Moved Assets | **10.1** |
 | ⏳ Monitoring | **3.1** |
 | ⏳ About / connection | **14** |
 | ✅ About / connection | **15** |
@@ -142,18 +271,14 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 - ℹ️ Closed report — Phase 1.
 
-#### ✔️ Phase 17 — Narrow dashboard tiles and offline chrome
-
-**Wrong**
-
-- When `is_narrow`, Critical Issues and Warnings are full-height tiles; dashboard uses three tile rows.
-- When `is_narrow` and the session is down or dialing, [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala) still shows the tile `FlowBox` and the `places` links below **Switch company**.
+#### ✅ Phase 17 — Narrow dashboard tiles (reopened 2026-12-24)
 
 **Desired**
 
-- When `is_narrow`, Critical and Warnings are two half-height tiles in the footprint of one full tile today; dashboard uses two tile rows; Updates, Assets, and other tiles stay as they are.
-- When `is_narrow` and `!connected` (Offline, **Reconnect**, or **Reconnecting...**), hide everything on the dashboard below **Switch company** except the reconnect button — tile grid first, then all place links.
-- Logo, company name, sample hint, and **Switch company** stay visible; tiles and links return when the link is up again.
+- When `is_narrow`, Assets and Updates stay one square.
+- When `is_narrow`, Critical and Warnings are two half-height horizontal bars in the footprint of one full tile; dashboard uses two tile rows.
+- When `is_narrow`, Critical and Warnings titles may stay small. Their count numbers stay `.dashboard-count` size, same as Assets and Updates.
+- When `is_narrow`, Updates has fake lines under the count matching the Assets platform list, so the first-row titles and numbers line up.
 - Wide layout (`!is_narrow`) keeps today’s full dashboard whether connected or not.
 
 ---
@@ -263,52 +388,9 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 
 - [`docs/bugs/2026-12-18-ISSUE-assets-software-windows-categories-and-status.md`](2026-12-18-ISSUE-assets-software-windows-categories-and-status.md).
 
-#### ✔️ Phase 10.1 — Software fleet columns, categories, and package open (closed 2026-12-22)
+#### Phase 10.1 — Moved
 
-**Wrong**
-
-- When `is_narrow`, selected category footer toggles can be white-on-white.
-- When `is_narrow`, fleet grid shows extra columns and/or a row edit icon.
-- A wide window still opens the machine list titled **Status**. **Details** then **Machines** is only on a narrow window.
-- Microsoft + Status yields an empty machine list when installs exist (investigate at all widths if needed).
-
-**Desired**
-
-- When `is_narrow`, selected category uses readable colours (confirm Phase 10 / Windows report on device if unsure).
-- When `is_narrow`, fleet list: flag and application name only, like Machines; no row edit icon.
-- A double-click or a long press opens the software row, at every width.
-- That open shows **Details** then **Machines**, at every width.
-- Microsoft + Status lists machines that have the package installed.
-
-**Observed**
-
-- [`controller/widget/CategoryBar.vala`](../../controller/widget/CategoryBar.vala) builds each toggle in a local, adds it, then paints the face parent with `category-system`, `category-keep`, `category-unknown`, or `category-bad`. [`controller/resources/style.css`](../../controller/resources/style.css) colours those classes when checked.
-- [`controller/resources/columns/programs.narrow.csv`](../../controller/resources/columns/programs.narrow.csv) is Flag and Name. [`controller/resources/columns/deb_packages.narrow.csv`](../../controller/resources/columns/deb_packages.narrow.csv) and [`controller/resources/columns/rpm_packages.narrow.csv`](../../controller/resources/columns/rpm_packages.narrow.csv) are Name.
-- [`controller/tab/Asset/Programs.vala`](../../controller/tab/Asset/Programs.vala), [`controller/tab/Asset/DebPackages.vala`](../../controller/tab/Asset/DebPackages.vala), and [`controller/tab/Asset/RpmPackages.vala`](../../controller/tab/Asset/RpmPackages.vala) open [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) on a double-click and on a touch long press. Those handlers do not test `is_narrow`.
-- [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) builds **Details** then **Machines** only when `window.is_narrow`. A wide window appends the machine list and titles it **Status**.
-- [`server/SQV/PackageMachine.vala`](../../server/SQV/PackageMachine.vala) `machines` takes `sss`. A Windows call with a non-empty `source` keeps that `programs.source`.
-
-**Proposed fix**
-
-- Fences live in [`docs/bugs/done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md`](done/2026-12-22-CLOSED-software-fleet-categories-and-package-open.md).
-- Programs grid freeze: closed — `docs/bugs/done/2026-12-23-CLOSED-windows-programs-grid-freeze.md` (not reproducible on current build).
-- Keep the fleet-grid open as it is: double-click or long press, at every width.
-- [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) shows **Details** then **Machines** at every width. Open starts on **Details**.
-- Details lists the opened row fields. Machines keeps the current machine grid, search, Upgrade all, and Remove all.
-- When `is_narrow`, Machines still uses the search button and the shorter columns.
-
-##### Applied
-
-- ✔️ Category toggles paint from classes on the ToggleGroup `toggle` widgets.
-- ✔️ Narrow Windows fleet CSV is Flag and Name. Narrow Debian and RPM CSVs are Name.
-- ✔️ `PackageMachine.machines` takes `name`, `kind`, and `source`.
-
-##### Details + Machines
-
-- [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) shows **Details** then **Machines** at every width.
-- Drop the `window.is_narrow` branch that builds those tabs, and the `!window.is_narrow` branch that appends only `machines_page`.
-- Open starts on **Details**.
-- When `is_narrow`, Machines still uses the search button and the shorter columns.
+- [`docs/bugs/2026-12-24-ISSUE-software-package-open-and-remove.md`](2026-12-24-ISSUE-software-package-open-and-remove.md).
 
 ---
 
@@ -377,7 +459,13 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 - When `is_narrow`, machine monitors list/detail split is ~30/70.
 - When `is_narrow`, machine monitors Status column header and glyph width waste space; status text layout is awkward.
 - When `is_narrow`, Edit Monitors Check column forces horizontal scroll.
+- When `is_narrow`, the Monitors list scrolls horizontally. The Check column stays wide. Edit sits off the right edge.
+- A long press on a Monitors Check name does not open Edit Monitor. The edit icon does.
 - When `is_narrow`, **Enable All** and **Disable All** on Edit Monitor → Assets fire on single tap. The machine Monitors tab has the same two buttons.
+- When `is_narrow`, Edit Monitor → Assets shows Status and Machine. The enable tick (**Use Default**) is missing from the visible row.
+- **Enable All** and **Disable All** both show when nothing is selected.
+- Edit Monitor → Resolutions uses row selection. A tap on Offer or Auto selects the row.
+- Machine Monitors **Edit** is intermittent when the row is selected.
 - When `is_narrow`, [`controller/resources/columns/monitor_issues.narrow.csv`](../../controller/resources/columns/monitor_issues.narrow.csv) still shows a **Status** header.
 - On Android, selecting one Active Issue still pins the list at **160** px, and the detail pane keeps unused space under the rows.
 - When `is_narrow`, **Update** is still on the top Active Issues toolbar. The Output / History bar has **Edit** only.
@@ -390,7 +478,13 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 - When `is_narrow`, machine monitors split ~50/50 or 60/40 (separate from ✔️ Phase 3 Active Issues pane, which is `#if ANDROID`).
 - When `is_narrow`, machine monitors have no **Status** header; narrower status glyph; check name visible; ellipsize status output.
 - When `is_narrow`, Edit Monitors fits without horizontal scroll.
+- When `is_narrow`, the Monitors list Check column shrinks so Available, Enabled, Defaults, and Edit fit without horizontal scroll.
+- A long press on a Monitors row, including the Check name, opens Edit Monitor.
 - When `is_narrow`, **Enable All** and **Disable All** on Edit Monitor → Assets, and on the machine Monitors tab, are long-press only.
+- When `is_narrow`, Edit Monitor → Assets shows Status, Machine, and the enable tick, without horizontal scroll.
+- **Enable All** and **Disable All** show only when that action can apply to the current rows.
+- A tap on a Resolutions Offer or Auto tick toggles that tick. Row selection does not take the tap.
+- Machine Monitors **Edit** opens when the row is selected.
 - When `is_narrow`, drop the **Status** header on the Active Issues grid. Selecting a row still shows the details.
 - The Active Issues lower pane height follows the detail rows, with a maximum at today’s size, so the list above gets more room.
 - When `is_narrow`, **Update** sits beside **Edit** on the Output / History bar. Only one issue updates at a time.
@@ -477,3 +571,24 @@ Wrong-state summary for **⏳** work only. Session detail and closed baseline: [
 - ℹ️ 2026-12-23: **Enable All** / **Disable All** live on Edit Monitor → Assets and on Assets → machine → Monitors. Phase **3.1** names both.
 - ℹ️ 2026-12-23: When `is_narrow`, Monitors search is already a button with a second row. Active Issues search is not.
 - ⏳ 2026-12-16 larger items still only in the closed report: long-press multi-select on monitors, and the colored circle plus output summary when editing one machine’s monitor.
+- ℹ️ 2026-12-24: phone review reopened Phase **17** and Phase **10.1**. Phase **3.1** stays open and gained Assets tick, Enable All / Disable All visibility, Resolutions ticks, and machine Monitors Edit.
+- ℹ️ 2026-12-24 crash: pid `20858`, 08:23:37, Adwaita `dialog_closing_cb` / `adw_bottom_sheet_set_open`. User was on Debian fleet and per-machine Debian.
+- ℹ️ [`controller/dialog/PackageMachines.vala`](../../controller/dialog/PackageMachines.vala) presents AptDepends on the package dialog (`this`), so two sheets can be open.
+- ℹ️ [`controller/tab/Asset/Machine/Programs.vala`](../../controller/tab/Asset/Machine/Programs.vala) has no package-open gesture. Fleet [`controller/tab/Asset/Programs.vala`](../../controller/tab/Asset/Programs.vala) does.
+- ℹ️ `PackageMachine.machines` is `sss` since 0.1.158. An older server does not match that call. Empty Machines on this pass may be that mismatch.
+- ℹ️ AptDepends **Start the task now** is still `sensitive = false` in the constructor. Empty **No packages** matches `AptDepends.removed` returning no dependents.
+- 🚫 Do not add new phases for this review. Fill **17**, **10.1**, and **3.1**. The Monitors list notes sit in **3.1**.
+- ℹ️ 2026-12-24: Phase **10.1** moved to [`2026-12-24-ISSUE-software-package-open-and-remove.md`](2026-12-24-ISSUE-software-package-open-and-remove.md). User asked to split that phase out and apply the fixes.
+- ✔️ 2026-12-24: that split report is applied and verified on `emulator-5554`. User has not confirmed it done.
+- ℹ️ 2026-12-24: first `Medium_Phone` launch segfaulted (`exit 139`). A later `emulator-5554` came up, `boot_completed=1`, ABI list `x86_64,arm64-v8a`. Installed controller is **0.1.154** from 2026-12-17.
+- ℹ️ 2026-12-24: user asked to download latest Pixie. Moved `.pixiewood/pixie` to `.pixiewood/pixie-1.4.26`. `packaging/android/fetch-pixie-deps.sh` activated `ocrpc` and `ocsqlite` 1.4.28.
+- ✔️ 2026-12-24: Phase **17** tile height applied. Narrow Critical and Warnings `height_request` is 72. CSS min-height is 72.
+- ✔️ 2026-12-24: `packaging/android/build-apk.sh` produced 0.1.159 (`versionCode` 1183). `adb -s emulator-5554 install -r` succeeded. Dashboard: Assets and Updates are squares on the first row; Critical and Warnings are half-height bars stacked on the second row. Offline hide was not retested. User has not confirmed.
+- ℹ️ 2026-12-24: user reviewed the emulator dashboard. Half-tile `label { font-size: 0.85em }` also hits `.dashboard-count`. Updates lacks the Assets platform lines, so the first row does not line up.
+- 🚫 Phone is not a test target. Install and screenshot on `emulator-5554` only.
+- ℹ️ 2026-12-24: Phase **17** follow-up proposal is count size `2em` plus invisible platform lines under Updates. User named that alignment trick.
+- ✔️ 2026-12-24: Phase **17** follow-up applied. Half-tile counts are `2em`. Updates gets opacity-0 copies of the Assets platform lines. APK rebuilt and installed on `emulator-5554` only. [`/tmp/argus-review/emu-dash3.png`](/tmp/argus-review/emu-dash3.png): Assets **3** and Updates **0** line up; Critical **1** and Warnings **1** match that count size.
+- ✅ 2026-12-24: User confirmed the Phase **17** dashboard tile bits: two square tiles, half-height Critical and Warnings, count size, and first-row alignment. Offline hide was not part of that tick-off.
+- ℹ️ 2026-12-24: user asked to add the Monitors list notes to the monitoring phase. That is Phase **3.1**. No new phase.
+- ℹ️ 2026-12-24 emulator, `emulator-5554`, controller **0.1.159**: [`/tmp/argus-review/emu-31-monitors.png`](/tmp/argus-review/emu-31-monitors.png) cuts Edit to **E**. [`/tmp/argus-review/emu-31-monitors-scroll.png`](/tmp/argus-review/emu-31-monitors-scroll.png) shows the horizontal scrollbar and the edit icons. A 1.5 s hold on `check_load` Check did not open Edit Monitor. The edit icon did. A hold on Defaults **5m** opened Edit Monitor.
+- 🚫 Phone is not a test target. This Monitors pass used `emulator-5554` only.

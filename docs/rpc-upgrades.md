@@ -19,6 +19,10 @@ Each entry names:
 
 ### Changes
 
+#### `DebPackages.list` / `RpmPackages.list` `update_status` — 0.1.159
+
+When `since` is zero, each row gains `update_status` (`1` when an update is waiting, `0` otherwise). `update_since` stays on the row. A controller at **0.1.159** or newer reads `update_status`. A controller older than **0.1.159** ignores the extra property. A controller at **0.1.159** or newer talking to a server older than **0.1.159** sets `update_status` from `update_since` greater than zero, because that older reply omits the property and the decoded default is `0`. Agents do not call these lists.
+
 #### `MonitorCheck.issues` `states` — 0.1.158
 
 Arguments change from none to `i` (`states`). Bit `1 << current_state` selects that state. `0` returns every current state, including OK. Controllers move with the server. An older controller still sending no arguments does not match this server. Agents do not call this list.

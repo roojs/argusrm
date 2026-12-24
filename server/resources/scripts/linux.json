@@ -30,5 +30,21 @@
     "description": "dnf upgrade",
     "allow_all": true,
     "body": "#!/bin/sh\nset -e\nif [ \"$0\" != \"sh\" ]; then\n\tdnf -y upgrade \"$0\"\n\texit 0\nfi\ndnf -y upgrade\n"
+  },
+  {
+    "platform": "linux",
+    "app": "apt",
+    "action": "remove",
+    "description": "apt-get remove",
+    "allow_all": true,
+    "body": "#!/bin/sh\nset -e\nif [ \"$0\" != \"sh\" ]; then\n\tDEBIAN_FRONTEND=noninteractive apt-get -y remove \"$0\"\n\texit 0\nfi\necho package name required\nexit 1\n"
+  },
+  {
+    "platform": "linux",
+    "app": "dnf",
+    "action": "remove",
+    "description": "dnf remove",
+    "allow_all": true,
+    "body": "#!/bin/sh\nset -e\nif [ \"$0\" != \"sh\" ]; then\n\tdnf -y remove \"$0\"\n\texit 0\nfi\necho package name required\nexit 1\n"
   }
 ]
