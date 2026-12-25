@@ -1,12 +1,10 @@
 # The reconnect overlay does not cover the page, and a drop stays on attempt 1 of 3
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
-- 💩 Approve **Proposed fix → Phase 1** so the reconnect wait fills the page, blocks clicks, and uses a 50% mask.
-- 💩 Pick the overlay sentence in **Proposed fix → Phase 2**. The draft is **The server went away. Trying to connect**.
-- 💩 Say whether **Proposed fix → Phase 3** should set `allow_reconnect` back to false. The tree currently has it true, and this drop ran library redials before the controller overlay.
+None.
 
 ### User reported
 
@@ -50,7 +48,7 @@
 
 ### Codebase observed behavior
 
-- [`controller/Window.vala`](../../controller/Window.vala) builds `wait` as a centred box. The box does not fill [`hold`](../../controller/Window.vala).
+- [`controller/Window.vala`](../../../controller/Window.vala) builds `wait` as a centred box. The box does not fill [`hold`](../../../controller/Window.vala).
 
 ```vala
 			this.wait = new Gtk.Box(Gtk.Orientation.VERTICAL, 12) {
@@ -63,15 +61,15 @@
 			this.hold.add_overlay(this.wait);
 ```
 
-- [`controller/android/Window.vala`](../../controller/android/Window.vala) uses the same centred `wait` box.
-- [`controller/resources/style.css`](../../controller/resources/style.css) has no reconnect-wait rule. The overlay paints no mask.
-- Desktop [`show_link`](../../controller/Window.vala) writes **Waiting before reconnect, attempt N of 3** or **Reconnecting, attempt N of 3**.
-- Android [`show_link`](../../controller/android/Window.vala) always writes **Reconnecting, attempt N of 3**.
-- [`controller/Session.vala`](../../controller/Session.vala) `attempt` increments `try_n`, sets `DIALING`, then dials. A failed dial under 3 sets `WAITING` and starts `pause`. Desktop `pause` is 30. Android `pause` is 5.
-- [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) sets `allow_reconnect = true`.
-- Library [`SocketSessionBase.socket_lost`](../../../OLLMchat/libocrpc/Client/SocketSessionBase.vala) redials up to three times with no pause when `allow_reconnect` is true. `connected` stays true until that run gives up. Then it calls `disconnect`.
-- Controller [`Session.disconnect`](../../controller/Session.vala) starts `attempt` after that library `disconnect`.
-- [`CHANGELOG.md`](../../CHANGELOG.md) 0.1.157 says library reconnect is off so the two retries do not fight. Commit `8f139ba` set `allow_reconnect` true again.
+- [`controller/android/Window.vala`](../../../controller/android/Window.vala) uses the same centred `wait` box.
+- [`controller/resources/style.css`](../../../controller/resources/style.css) has no reconnect-wait rule. The overlay paints no mask.
+- Desktop [`show_link`](../../../controller/Window.vala) writes **Waiting before reconnect, attempt N of 3** or **Reconnecting, attempt N of 3**.
+- Android [`show_link`](../../../controller/android/Window.vala) always writes **Reconnecting, attempt N of 3**.
+- [`controller/Session.vala`](../../../controller/Session.vala) `attempt` increments `try_n`, sets `DIALING`, then dials. A failed dial under 3 sets `WAITING` and starts `pause`. Desktop `pause` is 30. Android `pause` is 5.
+- [`controller/dialog/Bootstrap.vala`](../../../controller/dialog/Bootstrap.vala) sets `allow_reconnect = true`.
+- Library [`SocketSessionBase.socket_lost`](../../../../OLLMchat/libocrpc/Client/SocketSessionBase.vala) redials up to three times with no pause when `allow_reconnect` is true. `connected` stays true until that run gives up. Then it calls `disconnect`.
+- Controller [`Session.disconnect`](../../../controller/Session.vala) starts `attempt` after that library `disconnect`.
+- [`CHANGELOG.md`](../../../CHANGELOG.md) 0.1.157 says library reconnect is off so the two retries do not fight. Commit `8f139ba` set `allow_reconnect` true again.
 
 ### Debugging
 
@@ -101,11 +99,11 @@ None.
 
 ### Proposed fix
 
-### Phase 1 — fill the wait, block clicks, mask at 50%
+### ✅ Phase 1 — fill the wait, block clicks, mask at 50%
 
 **Why:** `wait` is centred, so the overlay only covers the spinner and the label. The table behind it still receives clicks. There is no mask.
 
-**Where:** [`controller/Window.vala`](../../controller/Window.vala) constructor, [`controller/android/Window.vala`](../../controller/android/Window.vala) `open`, [`controller/resources/style.css`](../../controller/resources/style.css).
+**Where:** [`controller/Window.vala`](../../../controller/Window.vala) constructor, [`controller/android/Window.vala`](../../../controller/android/Window.vala) `open`, [`controller/resources/style.css`](../../../controller/resources/style.css).
 
 **Depends on:** none.
 
@@ -227,11 +225,11 @@ None.
 }
 ```
 
-### Phase 2 — say the server went away
+### ✅ Phase 2 — say the server went away
 
 **Why:** The current sentence is an attempt counter. This drop sat on attempt 1 through a refused dial and the 30 second pause, then succeeded. The user asked for a hint that the server went away and that the controller is trying to connect.
 
-**Where:** desktop [`show_link`](../../controller/Window.vala) `DIALING` / `WAITING`, Android [`show_link`](../../controller/android/Window.vala) the same cases.
+**Where:** desktop [`show_link`](../../../controller/Window.vala) `DIALING` / `WAITING`, Android [`show_link`](../../../controller/android/Window.vala) the same cases.
 
 **Depends on:** none.
 
@@ -270,11 +268,11 @@ None.
 					this.wait_label.label = "The server went away. Trying to connect";
 ```
 
-### Phase 3 — leave library reconnect off
+### ✅ Phase 3 — leave library reconnect off
 
 **Why:** This drop ran three library dials while `link` was still `UP`, then controller `attempt` started at 1. That is the fight CHANGELOG 0.1.157 turned off. The overlay cannot appear until the library run gives up.
 
-**Where:** [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) session construct.
+**Where:** [`controller/dialog/Bootstrap.vala`](../../../controller/dialog/Bootstrap.vala) session construct.
 
 **Depends on:** none.
 
@@ -305,5 +303,6 @@ None.
 - ℹ️ Do not start the controller. Ask for debug logs if a new run is needed.
 - 💩 Phase 2 drops **attempt N of 3**. The earlier lockdown asked for that counter. The user now asked for the server-went-away hint instead.
 - 🚫 Do not add a helper method for the wait box. Inline the fill in each window constructor.
-- ⏳ After approval, apply only the approved phases, then `ninja -C build controller/argusrm-controller`.
+- ✔️ 2026-12-25: User said apply. Phases 1–3 are in the tree. `ninja -C build controller/argusrm-controller` linked. Controller was not started.
+- ✅ 2026-12-25: User confirmed the whole fix and asked to close the bug.
 - Paths: `docs/bug-fix-process.md`, `controller/Window.vala`, `controller/android/Window.vala`, `controller/Session.vala`, `controller/dialog/Bootstrap.vala`, `controller/resources/style.css`.

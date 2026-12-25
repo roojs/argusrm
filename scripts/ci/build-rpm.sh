@@ -46,6 +46,7 @@ case "${ID}" in
 			rpm-build meson ninja-build gcc vala systemd-rpm-macros \
 			libocrpc-devel libocsqlite-devel \
 			'pkgconfig(glib-2.0)' 'pkgconfig(gio-unix-2.0)' \
+			'pkgconfig(libdex-1)' \
 			'pkgconfig(gee-0.8)' 'pkgconfig(json-glib-1.0)' \
 			'pkgconfig(libsoup-3.0)' 'pkgconfig(gnutls)' \
 			'pkgconfig(sqlite3)' 'pkgconfig(gtk4)' \

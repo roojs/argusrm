@@ -18,6 +18,7 @@ package changelogs.
 ### Fixed
 
 - After the Dex session opens a remote server, later management calls send. Hello is no longer the last `id=` on that link.
+- A management drop covers the current page with a 50% mask, blocks clicks on the table behind it, and says the server went away while it tries to connect. Library reconnect stays off so that wait starts on the first drop.
 
 ## [0.1.162] - 2026-12-24
 

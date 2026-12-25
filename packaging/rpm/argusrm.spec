@@ -17,6 +17,7 @@ BuildRequires: vala
 BuildRequires: systemd-rpm-macros
 BuildRequires: pkgconfig(glib-2.0)
 BuildRequires: pkgconfig(gio-unix-2.0)
+BuildRequires: pkgconfig(libdex-1)
 BuildRequires: pkgconfig(gee-0.8)
 BuildRequires: pkgconfig(json-glib-1.0)
 BuildRequires: pkgconfig(libsoup-3.0)

@@ -1019,7 +1019,7 @@ namespace Argus.Controller.Dialog
 				call_timeout_seconds = 5,
 				force_localhost_tls = true,
 				allow_resume = true,
-				allow_reconnect = true
+				allow_reconnect = false
 			};
 			rpc.debug = false;
 			rpc.configure_tls.connect((tls) => {

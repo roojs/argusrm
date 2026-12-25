@@ -39,6 +39,7 @@ sudo apt install \
   pkg-config \
   valac \
   libglib2.0-dev \
+  libdex-dev \
   libgee-0.8-dev \
   libjson-glib-dev \
   libsoup-3.0-dev \
@@ -69,6 +70,7 @@ sudo dnf install --setopt=install_weak_deps=False \
   meson ninja-build gcc vala \
   libocrpc-devel libocsqlite-devel \
   'pkgconfig(glib-2.0)' 'pkgconfig(gio-unix-2.0)' \
+  'pkgconfig(libdex-1)' \
   'pkgconfig(gee-0.8)' 'pkgconfig(json-glib-1.0)' \
   'pkgconfig(libsoup-3.0)' 'pkgconfig(gnutls)' \
   'pkgconfig(sqlite3)' 'pkgconfig(gtk4)' \

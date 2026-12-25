@@ -24,6 +24,14 @@ columnview > listview > row:nth-child(even):not(:selected) {
 	color: #c01c28;
 }
 
+.reconnect-wait {
+	background-color: alpha(#000000, 0.5);
+}
+
+.reconnect-wait label {
+	color: #ffffff;
+}
+
 .hold-button {
 	border-radius: 6px;
 }

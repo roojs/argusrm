@@ -288,13 +288,21 @@ namespace Argus.Controller
 			this.wait_label = new Gtk.Label("") {
 				halign = Gtk.Align.CENTER
 			};
-			this.wait = new Gtk.Box(Gtk.Orientation.VERTICAL, 12) {
+			var wait_body = new Gtk.Box(Gtk.Orientation.VERTICAL, 12) {
 				halign = Gtk.Align.CENTER,
 				valign = Gtk.Align.CENTER,
-				visible = false
+				hexpand = true,
+				vexpand = true
 			};
-			this.wait.append(this.wait_spin);
-			this.wait.append(this.wait_label);
+			wait_body.append(this.wait_spin);
+			wait_body.append(this.wait_label);
+			this.wait = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				hexpand = true,
+				vexpand = true,
+				visible = false,
+				css_classes = { "reconnect-wait" }
+			};
+			this.wait.append(wait_body);
 			this.hold.add_overlay(this.wait);
 			this.content_bar.content = this.hold;
 			var repository = new Tab.Repository(this);
@@ -530,13 +538,7 @@ namespace Argus.Controller
 					}
 					this.tabs.sensitive = false;
 					this.wait.visible = true;
-					if (this.session.link == Argus.Controller.Session.Link.WAITING) {
-						this.wait_label.label = "Waiting before reconnect, attempt " +
-							this.session.try_n.to_string() + " of 3";
-					} else {
-						this.wait_label.label = "Reconnecting, attempt " +
-							this.session.try_n.to_string() + " of 3";
-					}
+					this.wait_label.label = "The server went away. Trying to connect";
 					if (this.was_connected) {
 						this.registration_relay.stop();
 					}

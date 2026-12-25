@@ -47,6 +47,7 @@ jobs:
             mingw-w64-ucrt-x86_64-gtk4
             mingw-w64-ucrt-x86_64-libadwaita
             mingw-w64-ucrt-x86_64-libgee
+            mingw-w64-ucrt-x86_64-libdex
             mingw-w64-ucrt-x86_64-libsoup3
             mingw-w64-ucrt-x86_64-gnutls
             mingw-w64-ucrt-x86_64-ldns
