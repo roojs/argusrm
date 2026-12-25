@@ -143,6 +143,12 @@ namespace Argus.Controller
 		 * The first drop dials at once. {@link attempt} sets
 		 * {@link link} to ''DIALING'' before it disconnects, so
 		 * that call does not dial a second time.
+		 *
+		 * Temporary: keep the resume name tables across this
+		 * drop. Library {@link OLLMrpc.Client.TlsSession.disconnect}
+		 * clears {@link OLLMrpc.Client.Session.bin} and does not
+		 * stash it. Remove this when that library disconnect
+		 * keeps the tables.
 		 */
 		public override void disconnect()
 		{
@@ -156,6 +162,9 @@ namespace Argus.Controller
 			}
 			var retry = this.watching && this.link != Link.DIALING &&
 				this.link != Link.DOWN;
+			if (this.allow_resume && this.resume_bin == null) {
+				this.resume_bin = this.bin;
+			}
 			base.disconnect();
 			if (!retry) {
 				return;
@@ -218,12 +227,10 @@ namespace Argus.Controller
 				}
 				this.pool.get_main_context().pop_thread_default();
 				this.rpc_mutex.unlock();
-				var hop = new GLib.IdleSource();
-				hop.set_callback(() => {
+				GLib.MainContext.default().invoke(() => {
 					done.set_value(true);
 					return false;
 				});
-				hop.attach(GLib.MainContext.default());
 			});
 			yield done.future.wait_async();
 			if (fail != null) {
@@ -264,12 +271,10 @@ namespace Argus.Controller
 				}
 				this.pool.get_main_context().pop_thread_default();
 				this.rpc_mutex.unlock();
-				var hop = new GLib.IdleSource();
-				hop.set_callback(() => {
+				GLib.MainContext.default().invoke(() => {
 					done.set_value(opened);
 					return false;
 				});
-				hop.attach(GLib.MainContext.default());
 			});
 			try {
 				return yield done.future.wait_async();

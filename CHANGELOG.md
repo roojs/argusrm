@@ -8,7 +8,14 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.163] - Unreleased
+## [0.1.164] - Unreleased
+
+### Fixed
+
+- A management `disconnect` keeps the resume name tables so the next `RPC-Daemon.resume` can restore them. Temporary until `libocrpc` does the same.
+- After a management hello, the controller window continues at once. Boot and reconnect no longer sit on Connecting while that hop waits.
+
+## [0.1.163] - 2026-12-25
 
 ### Changed
 
