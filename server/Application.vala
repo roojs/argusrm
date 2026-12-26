@@ -260,6 +260,8 @@ namespace Argus.Server
 		 * handled in ''main'' and do not reach here.
 		 * ''--foreground'' runs the worker in this process so a
 		 * debugger stays attached.
+		 * The parent gives {@link Argus.SERVER_DATA_DIR} and the
+		 * sqlite files to ''argusrm'' before the worker starts.
 		 *
 		 * @param args process arguments
 		 * @return process exit code
@@ -316,6 +318,23 @@ namespace Argus.Server
 				Posix._exit(app.run(args));
 			}
 			Posix.close(pipe_fds[0]);
+			if (GLib.FileUtils.test(Argus.SERVER_DATA_DIR, GLib.FileTest.IS_DIR) &&
+				Posix.chown(Argus.SERVER_DATA_DIR, worker.pw_uid, worker.pw_gid) != 0) {
+				GLib.printerr("error: could not give %s to argusrm\n", Argus.SERVER_DATA_DIR);
+				return 1;
+			}
+			var sqlite = GLib.Path.build_filename(Argus.SERVER_DATA_DIR, "argus.sqlite");
+			if (GLib.FileUtils.test(sqlite, GLib.FileTest.EXISTS) &&
+				Posix.chown(sqlite, worker.pw_uid, worker.pw_gid) != 0) {
+				GLib.printerr("error: could not give %s to argusrm\n", sqlite);
+				return 1;
+			}
+			var sqlite_new = sqlite + ".new";
+			if (GLib.FileUtils.test(sqlite_new, GLib.FileTest.EXISTS) &&
+				Posix.chown(sqlite_new, worker.pw_uid, worker.pw_gid) != 0) {
+				GLib.printerr("error: could not give %s to argusrm\n", sqlite_new);
+				return 1;
+			}
 			Application.debug_log_name = "server-root.log";
 			GLib.Log.set_default_handler((dom, lvl, msg) => {
 				Application.debug_log(dom, lvl, msg);
@@ -343,6 +362,8 @@ namespace Argus.Server
 		 * Service mode is not used: it rejects arguments.
 		 * The state directory is mode 0700, so only its owner can
 		 * read the database and the socket.
+		 * A root process gives that directory and the sqlite files
+		 * to ''argusrm'' before the database opens.
 		 */
 		public Application()
 		{
@@ -368,8 +389,57 @@ namespace Argus.Server
 			if (!GLib.FileUtils.test(scripts_dir, GLib.FileTest.IS_DIR)) {
 				GLib.DirUtils.create_with_parents(scripts_dir, 0700);
 			}
+			if (Posix.geteuid() == 0) {
+				unowned Posix.Passwd? worker = Posix.getpwnam("argusrm");
+				if (worker == null) {
+					GLib.printerr("error: user argusrm does not exist\n");
+					Process.exit(1);
+				}
+				if (Posix.chown(data_dir, worker.pw_uid, worker.pw_gid) != 0) {
+					GLib.printerr("error: could not give %s to argusrm\n", data_dir);
+					Process.exit(1);
+				}
+				if (Posix.chown(git_dir, worker.pw_uid, worker.pw_gid) != 0) {
+					GLib.printerr("error: could not give %s to argusrm\n", git_dir);
+					Process.exit(1);
+				}
+				if (Posix.chown(scripts_dir, worker.pw_uid, worker.pw_gid) != 0) {
+					GLib.printerr("error: could not give %s to argusrm\n", scripts_dir);
+					Process.exit(1);
+				}
+				var sqlite = GLib.Path.build_filename(data_dir, "argus.sqlite");
+				if (GLib.FileUtils.test(sqlite, GLib.FileTest.EXISTS) &&
+					Posix.chown(sqlite, worker.pw_uid, worker.pw_gid) != 0) {
+					GLib.printerr("error: could not give %s to argusrm\n", sqlite);
+					Process.exit(1);
+				}
+				var sqlite_new = sqlite + ".new";
+				if (GLib.FileUtils.test(sqlite_new, GLib.FileTest.EXISTS) &&
+					Posix.chown(sqlite_new, worker.pw_uid, worker.pw_gid) != 0) {
+					GLib.printerr("error: could not give %s to argusrm\n", sqlite_new);
+					Process.exit(1);
+				}
+			}
 			this.db = new SQ.Database(
 				GLib.Path.build_filename(data_dir, "argus.sqlite"), true);
+			if (Posix.geteuid() == 0) {
+				unowned Posix.Passwd? worker = Posix.getpwnam("argusrm");
+				if (worker == null) {
+					GLib.printerr("error: user argusrm does not exist\n");
+					Process.exit(1);
+				}
+				if (GLib.FileUtils.test(this.db.filename, GLib.FileTest.EXISTS) &&
+					Posix.chown(this.db.filename, worker.pw_uid, worker.pw_gid) != 0) {
+					GLib.printerr("error: could not give %s to argusrm\n", this.db.filename);
+					Process.exit(1);
+				}
+				if (GLib.FileUtils.test(this.db.filename + ".new", GLib.FileTest.EXISTS) &&
+					Posix.chown(this.db.filename + ".new", worker.pw_uid, worker.pw_gid) != 0) {
+					GLib.printerr("error: could not give %s to argusrm\n",
+						this.db.filename + ".new");
+					Process.exit(1);
+				}
+			}
 			this.scheduler = new SQT.Scheduler(this);
 			this.os_update = new OsUpdate(this);
 			this.catalog_refresh = new Apt.CatalogRefresh(this);
@@ -391,6 +461,20 @@ namespace Argus.Server
 				this.catalog_refresh.stop();
 				this.listen.stop();
 				this.db.backup_real();
+				if (Posix.geteuid() == 0) {
+					unowned Posix.Passwd? worker = Posix.getpwnam("argusrm");
+					if (worker != null) {
+						if (GLib.FileUtils.test(this.db.filename, GLib.FileTest.EXISTS) &&
+							Posix.chown(this.db.filename, worker.pw_uid, worker.pw_gid) != 0) {
+							GLib.printerr("error: could not give %s to argusrm\n", this.db.filename);
+						}
+						if (GLib.FileUtils.test(this.db.filename + ".new", GLib.FileTest.EXISTS) &&
+							Posix.chown(this.db.filename + ".new", worker.pw_uid, worker.pw_gid) != 0) {
+							GLib.printerr("error: could not give %s to argusrm\n",
+								this.db.filename + ".new");
+						}
+					}
+				}
 				this.ssl_listen.stop();
 				this.download_listen.stop();
 			});
@@ -460,6 +544,20 @@ namespace Argus.Server
 			if (opt_give_certificate != "") {
 				var code = this.issue_local_certificate(
 					command_line, opt_give_certificate);
+				if (Posix.geteuid() == 0) {
+					unowned Posix.Passwd? worker = Posix.getpwnam("argusrm");
+					if (worker != null) {
+						if (GLib.FileUtils.test(this.db.filename, GLib.FileTest.EXISTS) &&
+							Posix.chown(this.db.filename, worker.pw_uid, worker.pw_gid) != 0) {
+							GLib.printerr("error: could not give %s to argusrm\n", this.db.filename);
+						}
+						if (GLib.FileUtils.test(this.db.filename + ".new", GLib.FileTest.EXISTS) &&
+							Posix.chown(this.db.filename + ".new", worker.pw_uid, worker.pw_gid) != 0) {
+							GLib.printerr("error: could not give %s to argusrm\n",
+								this.db.filename + ".new");
+						}
+					}
+				}
 				Posix._exit(code);
 				return code;
 			}

@@ -12,6 +12,7 @@ package changelogs.
 
 ### Fixed
 
+- The server gives `/var/lib/argusrm` and `argus.sqlite` to `argusrm` before the worker opens the database. A root `--help` or `--foreground` run no longer leaves the live file owned by root.
 - A management `disconnect` keeps the resume name tables so the next `RPC-Daemon.resume` can restore them. Temporary until `libocrpc` does the same.
 - After a management hello, the controller window continues at once. Boot and reconnect no longer sit on Connecting while that hop waits.
 
