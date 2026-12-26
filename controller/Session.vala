@@ -279,7 +279,7 @@ namespace Argus.Controller
 			try {
 				return yield done.future.wait_async();
 			} catch (GLib.Error e) {
-				this.connect_error = e.message;
+				this.connect_error = new OLLMrpc.Error.from_glib(e);
 				return false;
 			}
 		}
@@ -346,7 +346,7 @@ namespace Argus.Controller
 #if ANDROID
 				GLib.warning("management reconnect failed %s %s",
 					this.socket_path,
-					this.connect_error != "" ? this.connect_error : e.message);
+					this.connect_error != null ? this.connect_error.message : e.message);
 #else
 				GLib.debug("%s", e.message);
 #endif

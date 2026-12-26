@@ -55,39 +55,37 @@ namespace Argus.Server
 		 *
 		 * The client version is compared with {@link Argus.VERSION}
 		 * by {@link OLLMrpc.Daemon.compare} at depth 2. The last
-		 * number can differ. A missing version is an older client.
-		 * A newer client on those two numbers is refused. An older
-		 * client is warned and still accepted. An accepted hello
-		 * on the app socket stores that version on the agent row.
+		 * number can differ. A newer client on those two numbers
+		 * is refused. An older client is warned and still accepted.
+		 * An accepted hello on the app socket stores that version
+		 * on the agent row.
 		 *
 		 * @param request inbound RPC
 		 * @param protocol client protocol number
 		 * @param client client name
-		 * @param version client {@link Argus.VERSION}, or null from an older client
+		 * @param version client {@link Argus.VERSION}
 		 */
-		public void hello(OLLMrpc.Request request, int protocol, string client, string? version = null)
+		public void hello(OLLMrpc.Request request, int protocol, string client, string version)
 		{
-			var theirs = (version == null || version == "") ? "0.0.0" : version;
-			GLib.debug("hello %s %d %s", client, protocol, theirs);
+			GLib.debug("hello %s %d %s", client, protocol, version);
 			var mine = new OLLMrpc.Daemon() {
 				version = Argus.VERSION
 			};
 			var notice = "ok";
-			var order = mine.compare(theirs, 2);
+			var order = mine.compare(version, 2);
 			if (order < 0) {
 				request.reply(new OLLMrpc.Response() {
 					error = new OLLMrpc.Error.INVALID_PARAMS(
-						"The server is " + mine.version + ". This client is " + theirs + ".")
+						"The server is " + mine.version + ". This client is " + version + ".")
 				});
 				return;
 			}
 			if (order > 0) {
-				notice = "This client is " + theirs + ". The server is " + mine.version + ".";
+				notice = "This client is " + version + ". The server is " + mine.version + ".";
 				GLib.warning("%s", notice);
 			}
 			var ssl = request.connection as Argus.Server.Net.SslConnection;
-			if (ssl != null && ssl.user.id > 0 && version != null && version != "" &&
-				ssl.user.version != version) {
+			if (ssl != null && ssl.user.id > 0 && ssl.user.version != version) {
 				ssl.user.version = version;
 				Argus.Shared.Agent.query(ssl.app.db).updateById(ssl.user);
 				ssl.app.broadcast(new OLLMrpc.Notification() {
@@ -103,7 +101,7 @@ namespace Argus.Server
 			var first_object = new OLLMrpc.Daemon() {
 				version = "0.1.148"
 			};
-			if (client == "argus-agent" || first_object.compare(theirs, 3) > 0) {
+			if (client == "argus-agent" || first_object.compare(version, 3) > 0) {
 				retval = OLLMrpc.val("s", mine.version);
 			}
 			request.reply(new OLLMrpc.Response() {
@@ -131,27 +129,25 @@ namespace Argus.Server
 			string version,
 			string session_uuid
 		) {
-			var theirs = version == "" ? "0.0.0" : version;
-			GLib.debug("resume %s %d %s", client, protocol, theirs);
+			GLib.debug("resume %s %d %s", client, protocol, version);
 			var mine = new OLLMrpc.Daemon() {
 				version = Argus.VERSION
 			};
 			var notice = "ok";
-			var order = mine.compare(theirs, 2);
+			var order = mine.compare(version, 2);
 			if (order < 0) {
 				request.reply(new OLLMrpc.Response() {
 					error = new OLLMrpc.Error.INVALID_PARAMS(
-						"The server is " + mine.version + ". This client is " + theirs + ".")
+						"The server is " + mine.version + ". This client is " + version + ".")
 				});
 				return;
 			}
 			if (order > 0) {
-				notice = "This client is " + theirs + ". The server is " + mine.version + ".";
+				notice = "This client is " + version + ". The server is " + mine.version + ".";
 				GLib.warning("%s", notice);
 			}
 			var ssl = request.connection as Argus.Server.Net.SslConnection;
-			if (ssl != null && ssl.user.id > 0 && version != "" &&
-				ssl.user.version != version) {
+			if (ssl != null && ssl.user.id > 0 && ssl.user.version != version) {
 				ssl.user.version = version;
 				Argus.Shared.Agent.query(ssl.app.db).updateById(ssl.user);
 				ssl.app.broadcast(new OLLMrpc.Notification() {

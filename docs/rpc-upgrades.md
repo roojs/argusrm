@@ -19,6 +19,14 @@ Each entry names:
 
 ### Changes
 
+#### `RPC-Daemon.hello` / `RPC-Daemon.resume` require the client version — 0.1.164
+
+Hello and resume compare the client version the caller sent. A missing hello version is no longer treated as `0.0.0`. Arguments stay `iss` and `isss`. A client that already sends `Argus.VERSION` is unchanged.
+
+#### `RPC-Daemon.hello` / `RPC-Daemon.resume` unknown certificate — 0.1.164
+
+An unknown certificate on the app socket used to close with no reply. The server now replies `certificate not registered` with `OLLMrpc.RpcErrorCode.CERT_NOT_REGISTERED`, then closes. Arguments stay the same. A client older than **0.1.164** already reads a hello error message. An agent already treats `CERT_NOT_REGISTERED` as not registered.
+
 #### `RPC-Daemon.resume` stores the controller version — 0.1.162
 
 An accepted resume on the management socket stores that client version on the `agent` row, the same way hello does. A blank version is left unchanged. When the stored value changes, controllers are told with `event.agent` action `version`. A controller that still sends resume keeps the same arguments and reply. `MonitorCheck.issues`, `MonitorCheck.list`, and `MonitorSummary.assets` then read that stored version for the **0.1.158** machine-field rules.

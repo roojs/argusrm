@@ -95,6 +95,7 @@ namespace Argus.Server.Net
 		 * A pending controller row becomes active on its first
 		 * ''RPC-Daemon.hello''. That hello replaces a live socket
 		 * for the same id. ''Relay.join'' and ''Relay.view'' do not.
+		 * An unknown certificate receives ''certificate not registered''.
 		 *
 		 * @param request inbound RPC
 		 * @return true when the method may run
@@ -145,6 +146,9 @@ namespace Argus.Server.Net
 			}
 			GLib.debug("closing connection for failed certificate %s (%s)",
 				this.cert_fingerprint, request.method);
+			request.reply(new OLLMrpc.Response() {
+				error = new OLLMrpc.Error.CERT_NOT_REGISTERED("certificate not registered")
+			});
 			string[] values = {};
 			foreach (var address in SQT.Agent.allowlist(this.app.db, this.app.interfaces)) {
 				values += address.to_string();

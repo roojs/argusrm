@@ -55,6 +55,8 @@ namespace Argus.Controller.Tab.Monitoring
 			this.column_grid(new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
 			});
+			var selected = (Gtk.SingleSelection) this.grid.model;
+			this.grid.model = new Gtk.NoSelection(selected.model);
 			this.toggle_changed.connect((row, column, active) => {
 				this.store.tick((Argus.Shared.SQT.Script) row, column, active);
 				this.filter.changed(Gtk.FilterChange.DIFFERENT);

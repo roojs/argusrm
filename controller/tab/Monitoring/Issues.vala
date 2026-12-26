@@ -153,7 +153,9 @@ namespace Argus.Controller.Tab.Monitoring
 				update.label = "Refresh";
 				update.icon_name = "view-refresh-symbolic";
 			}
-			toolbar.append(update);
+			if (!this.window.is_narrow) {
+				toolbar.append(update);
+			}
 			this.store.bind_property("checking", update, "sensitive",
 				GLib.BindingFlags.SYNC_CREATE | GLib.BindingFlags.INVERT_BOOLEAN);
 			selection.selection_changed.connect((position, count) => {
@@ -249,6 +251,9 @@ namespace Argus.Controller.Tab.Monitoring
 					});
 			});
 			tab_row.append(edit);
+			if (this.window.is_narrow) {
+				tab_row.append(update);
+			}
 			this.resolve = new Gtk.MenuButton() {
 				label = "Resolve",
 				halign = Gtk.Align.END,
@@ -360,7 +365,16 @@ namespace Argus.Controller.Tab.Monitoring
 				var shown = (Gtk.Separator) ((Gtk.Box) this.split).get_first_child().get_next_sibling();
 				shown.visible = true;
 				this.overlay.vexpand = false;
-				this.overlay.height_request = 160;
+				this.overlay.height_request = this.split.get_height() * 6 / 10;
+				if (this.overlay.height_request < 1) {
+					this.add_tick_callback(() => {
+						if (this.split.get_height() < 1) {
+							return true;
+						}
+						this.overlay.height_request = this.split.get_height() * 6 / 10;
+						return false;
+					});
+				}
 #else
 				var paned = (Gtk.Paned) this.split;
 				paned.position = paned.get_height() / 2;

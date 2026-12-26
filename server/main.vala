@@ -26,37 +26,39 @@ namespace Argus.Server
 				case "--help":
 				case "-h":
 				case "--foreground":
-					if (Posix.geteuid() == 0) {
-						unowned Posix.Passwd? worker = Posix.getpwnam("argusrm");
-						if (worker == null) {
-							GLib.printerr("error: user argusrm does not exist\n");
-							return 1;
-						}
-						if (GLib.FileUtils.test(Argus.SERVER_DATA_DIR, GLib.FileTest.IS_DIR) &&
-							Posix.chown(Argus.SERVER_DATA_DIR, worker.pw_uid, worker.pw_gid) != 0) {
-							GLib.printerr("error: could not give %s to argusrm\n",
-								Argus.SERVER_DATA_DIR);
-							return 1;
-						}
-						var sqlite = GLib.Path.build_filename(Argus.SERVER_DATA_DIR, "argus.sqlite");
-						if (GLib.FileUtils.test(sqlite, GLib.FileTest.EXISTS) &&
-							Posix.chown(sqlite, worker.pw_uid, worker.pw_gid) != 0) {
-							GLib.printerr("error: could not give %s to argusrm\n", sqlite);
-							return 1;
-						}
-						var sqlite_new = sqlite + ".new";
-						if (GLib.FileUtils.test(sqlite_new, GLib.FileTest.EXISTS) &&
-							Posix.chown(sqlite_new, worker.pw_uid, worker.pw_gid) != 0) {
-							GLib.printerr("error: could not give %s to argusrm\n", sqlite_new);
-							return 1;
-						}
-						Posix.gid_t[] groups = { worker.pw_gid };
-						if (Linux.setgroups(groups) != 0 ||
-							Posix.setgid(worker.pw_gid) != 0 ||
-							Posix.setuid(worker.pw_uid) != 0) {
-							GLib.printerr("error: could not drop to argusrm\n");
-							return 1;
-						}
+					if (Posix.geteuid() != 0) {
+						var app = new Application();
+						return app.run(args);
+					}
+					unowned Posix.Passwd? worker = Posix.getpwnam("argusrm");
+					if (worker == null) {
+						GLib.printerr("error: user argusrm does not exist\n");
+						return 1;
+					}
+					if (GLib.FileUtils.test(Argus.SERVER_DATA_DIR, GLib.FileTest.IS_DIR) &&
+						Posix.chown(Argus.SERVER_DATA_DIR, worker.pw_uid, worker.pw_gid) != 0) {
+						GLib.printerr("error: could not give %s to argusrm\n",
+							Argus.SERVER_DATA_DIR);
+						return 1;
+					}
+					var sqlite = GLib.Path.build_filename(Argus.SERVER_DATA_DIR, "argus.sqlite");
+					if (GLib.FileUtils.test(sqlite, GLib.FileTest.EXISTS) &&
+						Posix.chown(sqlite, worker.pw_uid, worker.pw_gid) != 0) {
+						GLib.printerr("error: could not give %s to argusrm\n", sqlite);
+						return 1;
+					}
+					var sqlite_new = sqlite + ".new";
+					if (GLib.FileUtils.test(sqlite_new, GLib.FileTest.EXISTS) &&
+						Posix.chown(sqlite_new, worker.pw_uid, worker.pw_gid) != 0) {
+						GLib.printerr("error: could not give %s to argusrm\n", sqlite_new);
+						return 1;
+					}
+					Posix.gid_t[] groups = { worker.pw_gid };
+					if (Linux.setgroups(groups) != 0 ||
+						Posix.setgid(worker.pw_gid) != 0 ||
+						Posix.setuid(worker.pw_uid) != 0) {
+						GLib.printerr("error: could not drop to argusrm\n");
+						return 1;
 					}
 					var app = new Application();
 					return app.run(args);

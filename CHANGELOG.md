@@ -12,9 +12,17 @@ package changelogs.
 
 ### Fixed
 
+- The server replies `certificate not registered` when the management certificate is not in `agent`. The controller tests `connect_error.code` and reads the stored hello daemon for a version refusal.
+- Hello and resume use the client version the caller sent. A missing version is no longer treated as `0.0.0`.
 - The server gives `/var/lib/argusrm` and `argus.sqlite` to `argusrm` before the worker opens the database. A root `--help` or `--foreground` run no longer leaves the live file owned by root.
 - A management `disconnect` keeps the resume name tables so the next `RPC-Daemon.resume` can restore them. Temporary until `libocrpc` does the same.
 - After a management hello, the controller window continues at once. Boot and reconnect no longer sit on Connecting while that hop waits.
+- On Android, Assets → Machines and Monitoring → Active Issues keep the top list at 60% of the height after a row is selected. The pane under it takes 40%.
+- When the window is narrow, machine Monitors drop the Status header, keep a narrower status glyph, and ellipsize status output.
+- Edit Monitor → Assets shows Status, Machine, and the enable tick on a narrow window. Enable All and Disable All appear only when that action can apply, and on a narrow window they fire on hold.
+- A tap on an Edit Monitor Resolutions tick toggles that tick. Row selection does not take the tap.
+- When the window is narrow, Active Issues has no Status header, and Refresh sits beside Edit.
+- Edit Monitor Assets sits in a scrolled window so a swipe moves the machine list.
 
 ## [0.1.163] - 2026-12-25
 

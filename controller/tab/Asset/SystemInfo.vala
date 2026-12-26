@@ -311,7 +311,16 @@ namespace Argus.Controller.Tab.Asset
 #if ANDROID
 					sep.visible = true;
 					this.overlay.vexpand = false;
-					this.overlay.height_request = 160;
+					this.overlay.height_request = paned.get_height() * 6 / 10;
+					if (this.overlay.height_request < 1) {
+						this.add_tick_callback(() => {
+							if (paned.get_height() < 1) {
+								return true;
+							}
+							this.overlay.height_request = paned.get_height() * 6 / 10;
+							return false;
+						});
+					}
 #else
 					paned.position = paned.get_height() / 2;
 #endif

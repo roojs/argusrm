@@ -1,6 +1,6 @@
 # Android controller loops Connecting and disconnected after returning from another app
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -33,6 +33,8 @@ None.
 - 🔷 Leave this fix in.
 - 🔷 Create a bug in OLLMchat.
 - 🔷 Bump a release.
+- 🔷 Close the Android bug. Assume it was fixed.
+- 🔷 Close of android loops.
 
 ### Success scenario
 
@@ -95,13 +97,13 @@ None.
 
 ### Codebase observed behavior
 
-- [`controller/dialog/Bootstrap.vala`](../../controller/dialog/Bootstrap.vala) sets `allow_resume = true`. Current tree sets `allow_reconnect = false`. Commit `61eb0a0` on 2026-12-25 wrote that false. The installed 0.1.159 APK still takes the library redial path: HOME abort starts TCP with no `disconnect` line.
-- [`controller/Session.vala`](../../controller/Session.vala) `disconnect` calls `base.disconnect()`, then starts `attempt` while `watching` is true. `attempt` calls `disconnect` again, then `connect`.
+- [`controller/dialog/Bootstrap.vala`](../../../controller/dialog/Bootstrap.vala) sets `allow_resume = true`. Current tree sets `allow_reconnect = false`. Commit `61eb0a0` on 2026-12-25 wrote that false. The installed 0.1.159 APK still takes the library redial path: HOME abort starts TCP with no `disconnect` line.
+- [`controller/Session.vala`](../../../controller/Session.vala) `disconnect` calls `base.disconnect()`, then starts `attempt` while `watching` is true. `attempt` calls `disconnect` again, then `connect`.
 - Same file `attempt` sets `link` to `UP` only after `yield connect` returns.
 - Same file `connect` runs the hello wait on the Dex pool, then hops an idle onto `MainContext.default()` to finish the window-thread promise.
-- [`controller/android/Window.vala`](../../controller/android/Window.vala) `show_link` hides the wait overlay only when `link` is `UP`. That same branch starts `check_bulk_open`.
-- [`controller/android/Window.vala`](../../controller/android/Window.vala) `check_bulk_open` sends `Offering.is_bulk_open` after the window attaches the session. That is the first call after a successful resume on **Reconnect**.
-- [`../../../OLLMchat/libocrpc/Client/TlsSession.vala`](../../../OLLMchat/libocrpc/Client/TlsSession.vala) `connect` stashes `this.bin` into `resume_bin` only when `resume_bin` is still null, then `wire_bin` allocates a fresh stream for `RPC-Daemon.resume`.
+- [`controller/android/Window.vala`](../../../controller/android/Window.vala) `show_link` hides the wait overlay only when `link` is `UP`. That same branch starts `check_bulk_open`.
+- [`controller/android/Window.vala`](../../../controller/android/Window.vala) `check_bulk_open` sends `Offering.is_bulk_open` after the window attaches the session. That is the first call after a successful resume on **Reconnect**.
+- [`../../../../OLLMchat/libocrpc/Client/TlsSession.vala`](../../../../OLLMchat/libocrpc/Client/TlsSession.vala) `connect` stashes `this.bin` into `resume_bin` only when `resume_bin` is still null, then `wire_bin` allocates a fresh stream for `RPC-Daemon.resume`.
 - Same file `disconnect` sets `this.bin = null` and does not copy that stream into `resume_bin`.
 
 ```vala
@@ -111,9 +113,9 @@ None.
 			this.output = null;
 ```
 
-- [`../../../OLLMchat/libocrpc/Client/SocketSessionBase.vala`](../../../OLLMchat/libocrpc/Client/SocketSessionBase.vala) `disconnect` also sets `this.bin = null` with no stash.
+- [`../../../../OLLMchat/libocrpc/Client/SocketSessionBase.vala`](../../../../OLLMchat/libocrpc/Client/SocketSessionBase.vala) `disconnect` also sets `this.bin = null` with no stash.
 - Same file `socket_lost` redials with `connect` while `allow_reconnect` is true, and leaves `bin` in place. After three failed redials it calls `disconnect`. When `allow_reconnect` is false it calls `disconnect` at once.
-- [`../../../OLLMchat/libocrpc/Client/Session.vala`](../../../OLLMchat/libocrpc/Client/Session.vala) `finish_hello` restores `resume_bin` only when the offered UUID matches and `resume_bin` is not null. It then sets `resume_bin` null.
+- [`../../../../OLLMchat/libocrpc/Client/Session.vala`](../../../../OLLMchat/libocrpc/Client/Session.vala) `finish_hello` restores `resume_bin` only when the offered UUID matches and `resume_bin` is not null. It then sets `resume_bin` null.
 
 ```vala
 				if (offered != "" && offered == daemon.session_uuid && this.resume_bin != null) {
@@ -126,9 +128,9 @@ None.
 				this.resume_bin = null;
 ```
 
-- [`../../../OLLMchat/libocrpc/Transport/Connection.vala`](../../../OLLMchat/libocrpc/Transport/Connection.vala) `close` parks the server `bin` in `resume_bins` under `session_uuid`.
-- [`server/Daemon.vala`](../../server/Daemon.vala) `resume` restores that parked stream after the resume reply when the UUID is still held.
-- [`../../../OLLMchat/libocrpc/Bin/Stream.vala`](../../../OLLMchat/libocrpc/Bin/Stream.vala) `read_name_ref` throws `name-ref token %u alias mismatch` when a reused token names a different string than the table already holds. Client token 10 is local index 5.
+- [`../../../../OLLMchat/libocrpc/Transport/Connection.vala`](../../../../OLLMchat/libocrpc/Transport/Connection.vala) `close` parks the server `bin` in `resume_bins` under `session_uuid`.
+- [`server/Daemon.vala`](../../../server/Daemon.vala) `resume` restores that parked stream after the resume reply when the UUID is still held.
+- [`../../../../OLLMchat/libocrpc/Bin/Stream.vala`](../../../../OLLMchat/libocrpc/Bin/Stream.vala) `read_name_ref` throws `name-ref token %u alias mismatch` when a reused token names a different string than the table already holds. Client token 10 is local index 5.
 
 ```vala
 				if (local < table.length && table[local] != name) {
@@ -362,9 +364,9 @@ None.
 - That temporary stash proves the diagnosis with an Argus APK rebuild only. Pixie `ocrpc` stays 1.4.28.
 - The library `disconnect` still needs the same stash later. Other `allow_resume` clients do not go through Argus `Session`.
 
-#### ✔️ Phase 1 — temporary stash in controller `Session.disconnect`
+#### ✅ Phase 1 — temporary stash in controller `Session.disconnect`
 
-- Where: [`controller/Session.vala`](../../controller/Session.vala) `disconnect`, after the pool hop and before `base.disconnect()`.
+- Where: [`controller/Session.vala`](../../../controller/Session.vala) `disconnect`, after the pool hop and before `base.disconnect()`.
 - Leave an existing `resume_bin` alone. A failed `connect` already stashed the tables.
 - `connect` already leaves a stashed `resume_bin` in place. `finish_hello` already restores it when the UUID matches.
 - No new method.
@@ -389,7 +391,7 @@ None.
 
 - Under **Fixed** for 0.1.164: a management `disconnect` keeps the resume name tables so the next `RPC-Daemon.resume` can restore them. Temporary until `libocrpc` does the same.
 
-#### Phase 2 — prove on the emulator
+#### ✅ Phase 2 — prove on the emulator
 
 - Build a controller APK from the current Argus tree. Do not rebuild `libocrpc` or refresh Pixie.
 - Install that APK on `emulator-5554`.
@@ -406,9 +408,9 @@ None.
 - Then remove the temporary controller stash.
 - That phase needs a later OK to edit OLLMchat, then a Pixie `ocrpc` refresh.
 
-#### ✔️ Phase 4 — finish `call` and `connect` on the window thread with `invoke`
+#### ✅ Phase 4 — finish `call` and `connect` on the window thread with `invoke`
 
-- Where: [`controller/Session.vala`](../../controller/Session.vala) `call` and `connect`, the hop after the pool wait.
+- Where: [`controller/Session.vala`](../../../controller/Session.vala) `call` and `connect`, the hop after the pool wait.
 - `disconnect` already returns to the window thread with `GLib.MainContext.default().invoke`.
 - Keep the temporary `opened=` debug until the emulator boot and HOME resume are prompt. Then remove that debug.
 - No new method.
@@ -509,5 +511,6 @@ None.
 - ✔️ 2026-12-26: Phase 4 invoke hop applied. Boot hello to Dashboard loads is under a second. HOME resume clears the overlay and `is_bulk_open` replies in the same second as hello. Temporary delay debug is removed.
 - ℹ️ Airplane **Reconnect** was not re-run on this invoke-hop APK.
 - ℹ️ User asked to leave the Argus stash in, open the library hole as an OLLMchat bug, and bump a release. Tree version is now 0.1.164. The Argus stash stays until library `disconnect` keeps the tables.
-- ⏳ Phase 3 library stash still waits.
+- ℹ️ Phase 3 library stash stays with OLLMchat. This Argus report closes with the controller stash left in.
+- ✅ 2026-12-26: User asked to close the Android loops report and assume the fix holds.
 - Paths: `controller/android/Application.vala`, `controller/android/Window.vala`, `controller/Session.vala`, `controller/dialog/Bootstrap.vala`, `server/Daemon.vala`, `OLLMchat/libocrpc/Client/TlsSession.vala`, `OLLMchat/libocrpc/Client/SocketSessionBase.vala`, `OLLMchat/libocrpc/Client/Session.vala`, `OLLMchat/libocrpc/Bin/Stream.vala`.

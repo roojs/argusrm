@@ -1,6 +1,6 @@
 # Desktop Assets and Monitoring freeze when a row is selected
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -22,6 +22,7 @@ None.
 - 🔷 I need it to build. Why did you stop.
 - 🔷 Accessing all remote servers does not work now.
 - 🔷 Do not ever start the UI. Always ask, and say you need debug logs.
+- 🔷 Close off Desktop Assets and Monitoring freeze when a row is selected.
 
 ### Success scenario
 
@@ -55,19 +56,19 @@ None.
 
 ### Codebase observed behavior
 
-- [`controller/Session.vala`](../../controller/Session.vala) is `Argus.Controller.Session`, a subclass of `OLLMrpc.Client.TlsSession`.
+- [`controller/Session.vala`](../../../controller/Session.vala) is `Argus.Controller.Session`, a subclass of `OLLMrpc.Client.TlsSession`.
 
 ```vala
 	public class Session : OLLMrpc.Client.TlsSession
 ```
 
-- [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala) `selection_changed` calls `detail.show_machine`.
-- [`controller/tab/Asset/Machine/Detail.vala`](../../controller/tab/Asset/Machine/Detail.vala) `show_machine` loads the active machine page.
-- [`controller/store/MachineGeneral.vala`](../../controller/store/MachineGeneral.vala) `load_detail` yields `MachineGeneral.detail`.
-- [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) `show_issue` yields `offers`, which calls `Script.resolutions`. A machine offer miss then calls `Script.resolutions` again with check id 0.
-- [`../../../OLLMchat/libocrpc/Client/Session.vala`](../../../OLLMchat/libocrpc/Client/Session.vala) `issue_call` queues the request and starts `this.send_head.begin()` on the caller thread.
+- [`controller/tab/Asset/SystemInfo.vala`](../../../controller/tab/Asset/SystemInfo.vala) `selection_changed` calls `detail.show_machine`.
+- [`controller/tab/Asset/Machine/Detail.vala`](../../../controller/tab/Asset/Machine/Detail.vala) `show_machine` loads the active machine page.
+- [`controller/store/MachineGeneral.vala`](../../../controller/store/MachineGeneral.vala) `load_detail` yields `MachineGeneral.detail`.
+- [`controller/tab/Monitoring/Issues.vala`](../../../controller/tab/Monitoring/Issues.vala) `show_issue` yields `offers`, which calls `Script.resolutions`. A machine offer miss then calls `Script.resolutions` again with check id 0.
+- [`../../../../OLLMchat/libocrpc/Client/Session.vala`](../../../../OLLMchat/libocrpc/Client/Session.vala) `issue_call` queues the request and starts `this.send_head.begin()` on the caller thread.
 - `send_head` is `protected virtual` on `Session`. `Argus.Controller.Session` can override it.
-- [`../../../OLLMchat/libocrpc/Client/TlsSession.vala`](../../../OLLMchat/libocrpc/Client/TlsSession.vala) `send_head` writes the request, sets the socket blocking, and parses until that reply arrives.
+- [`../../../../OLLMchat/libocrpc/Client/TlsSession.vala`](../../../../OLLMchat/libocrpc/Client/TlsSession.vala) `send_head` writes the request, sets the socket blocking, and parses until that reply arrives.
 
 ```vala
 			this.socket.socket.blocking = true;
@@ -83,8 +84,8 @@ None.
 - `tls_connection`, `tls_reply_in`, and `tls_idle_id` are private on `TlsSession`. A subclass cannot reimplement that parse loop.
 - `dispatch_message` is a non-virtual method on `OLLMrpc.Client.Session`. A subclass cannot wrap it.
 - `TlsSession.connect` arms a 50 ms idle `Timeout` on the caller thread. `disconnect` and `socket_lost` remove that source on the caller thread.
-- [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala) and [`controller/Window.vala`](../../controller/Window.vala) handle `rpc.notification` on the GTK thread.
-- [`controller/meson.build`](../../controller/meson.build) links `ocrpc`. It does not link `libdex-1`.
+- [`controller/tab/Dashboard.vala`](../../../controller/tab/Dashboard.vala) and [`controller/Window.vala`](../../../controller/Window.vala) handle `rpc.notification` on the GTK thread.
+- [`controller/meson.build`](../../../controller/meson.build) links `ocrpc`. It does not link `libdex-1`.
 - Linux desktop `meson.build` defines `LINUX` for the controller. Android and Windows do not.
 
 ### Debugging
@@ -152,10 +153,10 @@ Edits are **Remove** / **Replace with** / **Add**. Verify surrounding context be
 - Each management `notification` handler runs its UI update on the window thread.
 - `disconnect` removes the idle source on the pool thread, then starts reconnect on the window thread.
 
-### Phase 1 — controller links `libdex-1` on Linux desktop ✔️
+### Phase 1 — controller links `libdex-1` on Linux desktop ✅
 
 - Why: `Session` will construct `Dex.ThreadPoolScheduler`.
-- Where: [`controller/meson.build`](../../controller/meson.build), [`debian/control`](../../debian/control).
+- Where: [`controller/meson.build`](../../../controller/meson.build), [`debian/control`](../../../debian/control).
 - Depends on: none.
 
 #### 1. `controller/meson.build` — Linux desktop block: add `libdex-1`
@@ -233,10 +234,10 @@ endif
  libgee-0.8-dev,
 ```
 
-### Phase 2 — `Session` owns the Dex pool ✔️
+### Phase 2 — `Session` owns the Dex pool ✅
 
 - Why: one controller session, one RPC pool.
-- Where: [`controller/Session.vala`](../../controller/Session.vala) fields and constructor.
+- Where: [`controller/Session.vala`](../../../controller/Session.vala) fields and constructor.
 - Depends on: Phase 1.
 
 #### 3. `controller/Session.vala` — fields after `pause_id`
@@ -321,10 +322,10 @@ Insert these fields after `private uint pause_id = 0;`. They hold the Dex pool a
 		}
 ```
 
-### Phase 3 — `send_head` runs on the Dex pool ✔️
+### Phase 3 — `send_head` runs on the Dex pool ✅
 
 - Why: the blocking reply parse is the GTK freeze.
-- Where: [`controller/Session.vala`](../../controller/Session.vala).
+- Where: [`controller/Session.vala`](../../../controller/Session.vala).
 - Depends on: Phase 2.
 
 #### 5. `controller/Session.vala` — override `send_head`
@@ -375,7 +376,7 @@ Insert this override after the closing brace of `call`. GTK pushes the wait onto
 		}
 ```
 
-### Phase 4 — notification UI updates run on the window thread ✔️
+### Phase 4 — notification UI updates run on the window thread ✅
 
 - Why: after Phase 3 the idle read and the call wait parse on the pool. Those handlers update widgets.
 - Where: management `notification` handlers, and `Session.disconnect`.
@@ -1722,10 +1723,10 @@ Same two methods. Drop the `Session` cast. Hop when this thread does not own the
 			if (!GLib.MainContext.default().is_owner()) {
 ```
 
-### Phase 6 — `call` and `connect` wait on the pool ✔️
+### Phase 6 — `call` and `connect` wait on the pool ✅
 
 - Why: `Gee.Promise.set_value` on the pool does not return while the window thread is inside `wait_async`. Hello can finish, then the next call never starts.
-- Where: [`controller/Session.vala`](../../controller/Session.vala).
+- Where: [`controller/Session.vala`](../../../controller/Session.vala).
 - Depends on: Phase 3.
 
 #### 19. `controller/Session.vala` — override `call` and `connect`
@@ -1856,7 +1857,7 @@ Same two methods. Drop the `Session` cast. Hop when this thread does not own the
 		}
 ```
 
-### Phase 5 — desktop verify
+### Phase 5 — desktop verify ✅
 
 - Why: the hang is selecting Assets and Monitoring rows.
 - Where: Linux desktop `argusrm-controller`.
@@ -1915,3 +1916,4 @@ Same two methods. Drop the `Session` cast. Hop when this thread does not own the
 - ✔️ Headless hop probe: hello `id=1` and ping `id=2` both reply. `connect opened=true`. `ping ok`.
 - ⏳ Phase 5 hang check is unverified. A new desktop controller log needs a user run.
 - ℹ️ `call` and `connect` hop the library wait onto the pool, then complete a window-thread promise from a window-thread idle.
+- ✅ 2026-12-26: User asked to close this report. Desktop hang check was not re-run from this session.

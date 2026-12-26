@@ -140,7 +140,7 @@ class ListProbeHost
 			args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
 		});
 		if (!opened) {
-			note(@"Hello failed: $(this.rpc.connect_error)");
+			note(@"Hello failed: $(this.rpc.connect_error.message)");
 			note(@"Client cert SHA256: $(stored.fingerprint())");
 			return 1;
 		}

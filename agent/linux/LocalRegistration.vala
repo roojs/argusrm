@@ -175,7 +175,7 @@ namespace Argus.Agent.Linux
 					args = OLLMrpc.args("iss", 1, "argusrm-agent-gtk", Argus.VERSION)
 				});
 				if (!hello) {
-					throw new GLib.IOError.FAILED(rpc.connect_error);
+					throw new GLib.IOError.FAILED(rpc.connect_error.message);
 				}
 				OLLMrpc.Response remove;
 				try {

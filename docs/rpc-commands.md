@@ -188,13 +188,14 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 
 - Socket: the Unix socket, or the app socket.
 - Direction: a controller or an agent calls the server. This is the first call on that socket.
-- Arguments `iss`: the protocol number, the client name, and the client version (`Argus.VERSION`). The controller sends `1`, `argus-controller`, and its version. The agent sends `1`, `argus-agent`, and its version. An older client may omit the version (defaults to `0.0.0`).
+- Arguments `iss`: the protocol number, the client name, and the client version (`Argus.VERSION`). The controller sends `1`, `argus-controller`, and its version. The agent sends `1`, `argus-agent`, and its version.
 - Compared with `OLLMrpc.Daemon.compare` at depth 2. The last number is not compared. `0.1.60` and `0.1.59` are the same API. A different middle number, such as `0.2`, is a different API.
 - A client newer on the first two numbers is refused. The error says both full versions.
-- A client older on the first two numbers, or a client that omitted the version, is accepted. `msg` is the warning sentence. The server also logs that warning.
+- A client older on the first two numbers is accepted. `msg` is the warning sentence. The server also logs that warning.
 - Reply `msg`: `ok` when the first two numbers match, otherwise the warning sentence.
 - Reply `retval` depends on the caller. `argus-agent`, and any other client older than `0.1.148`, receives `s`, the server version. Those callers read it with `get_string`. A controller hello at `0.1.148` or newer receives `o`, an `OLLMrpc.Daemon`. `RPC-Daemon.resume` always returns that object. The client refuses when the server's first two numbers are older than its own, with the same sentence. An older client still connects and logs the warning.
-- An accepted hello on the app socket stores that client version on the `agent` row. A blank version is left unchanged. When the stored value changes, controllers are told with `event.agent` action `version`.
+- An accepted hello on the app socket stores that client version on the `agent` row. When the stored value changes, controllers are told with `event.agent` action `version`.
+- An unknown certificate on the app socket is `certificate not registered` with `OLLMrpc.RpcErrorCode.CERT_NOT_REGISTERED`. The server then closes that socket.
 - The method is `server/Daemon.vala`.
 
 ### `RPC-Daemon.resume`
@@ -203,9 +204,10 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Direction: a controller or an agent calls the server. The first call on that socket.
 - Arguments `isss`: the protocol number, the client name, the client version, and the session UUID from the previous resume, or empty.
 - An empty UUID allocates a new one. A UUID this server still holds reuses its wire-name table, so the reconnect does not rebuild it.
-- An accepted resume on the management socket stores that client version on the `agent` row, the same way hello does. A blank version is left unchanged. When the stored value changes, controllers are told with `event.agent` action `version`.
+- An accepted resume on the management socket stores that client version on the `agent` row, the same way hello does. When the stored value changes, controllers are told with `event.agent` action `version`.
 - Reply `msg`: `ok`, or the version warning sentence.
 - Reply `retval` `o`: an `OLLMrpc.Daemon` carrying the server version and the session UUID to send next time.
+- An unknown certificate on the app socket is `certificate not registered` with `OLLMrpc.RpcErrorCode.CERT_NOT_REGISTERED`. The server then closes that socket.
 - The method is `server/Daemon.vala`.
 
 ### `Agent.list`

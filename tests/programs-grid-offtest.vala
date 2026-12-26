@@ -449,7 +449,7 @@ class ProgramsGridOfftest
 			args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
 		});
 		if (!opened) {
-			line("Hello failed: " + rpc.connect_error);
+			line("Hello failed: " + rpc.connect_error.message);
 			return null;
 		}
 		var start = GLib.get_monotonic_time();

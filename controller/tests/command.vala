@@ -177,7 +177,7 @@ int main(string[] args)
 	}, null, (obj, res) => {
 		var opened = app.rpc.connect.end(res);
 		if (!opened) {
-			GLib.printerr("%s\n", app.rpc.connect_error);
+			GLib.printerr("%s\n", app.rpc.connect_error.message);
 			app.loop.quit();
 			return;
 		}

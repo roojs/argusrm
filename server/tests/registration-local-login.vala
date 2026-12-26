@@ -245,8 +245,8 @@ namespace Argus.Server
 				args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
 			}, null, (obj, res) => {
 				tls_ok = mgr.connect.end(res);
-				if (!tls_ok && mgr.connect_error != "") {
-					GLib.printerr("TLS connect: %s\n", mgr.connect_error);
+				if (!tls_ok) {
+					GLib.printerr("TLS connect: %s\n", mgr.connect_error.message);
 				}
 				tls_loop.quit();
 			});

@@ -65,6 +65,7 @@ namespace Argus.Controller.Dialog
 		private int64 connect_mark = 0;
 		private uint connect_clock_id = 0;
 		private string version_failure = "";
+		private string cert_failure = "";
 		private uint connect_retry_id = 0;
 		private bool registration_dialog_open = false;
 		/**
@@ -245,6 +246,7 @@ namespace Argus.Controller.Dialog
 				this.connect_retry_id = 0;
 			}
 			this.version_failure = "";
+			this.cert_failure = "";
 			try {
 				var store = new Argus.Controller.Store.Server(this.app);
 				this.servers = store.list();
@@ -361,6 +363,9 @@ namespace Argus.Controller.Dialog
 				(this.prefer != "" || this.servers.size == 1)) {
 				body = this.attempting.title + " did not answer on port " +
 					this.attempting.port.to_string() + ".";
+			}
+			if (this.cert_failure != "") {
+				body = this.cert_failure;
 			}
 			if (this.attempting != null) {
 				this.page("Could not connect", body,
@@ -977,6 +982,7 @@ namespace Argus.Controller.Dialog
 			}
 			this.generation++;
 			this.opened = true;
+			this.cert_failure = "";
 			var host = this.answered.get(server.name);
 			if (host == null || host == "") {
 				this.opened = false;
@@ -1049,15 +1055,19 @@ namespace Argus.Controller.Dialog
 				if (!opened) {
 					this.opened = false;
 					GLib.warning("management hello failed %s:%u %s",
-						host, (uint) server.port, rpc.connect_error);
-					var mismatch = rpc.connect_error.has_prefix("The server is ") &&
-						rpc.connect_error.contains(". This client is ");
-					if (mismatch) {
-						var detail = rpc.connect_error;
+						host, (uint) server.port, rpc.connect_error.message);
+					if (rpc.connect_error.code == (int) OLLMrpc.RpcErrorCode.INVALID_PARAMS ||
+						(rpc.hello.session_uuid != "" &&
+						rpc.hello.compare(Argus.VERSION, 2) < 0)) {
+						var detail = rpc.connect_error.message;
 						if (server.name != "" && server.name != host) {
-							detail = server.name + "\n" + rpc.connect_error;
+							detail = server.name + "\n" + rpc.connect_error.message;
 						}
 						this.version_failure = detail;
+					}
+					if (rpc.connect_error.code ==
+						(int) OLLMrpc.RpcErrorCode.CERT_NOT_REGISTERED) {
+						this.cert_failure = rpc.connect_error.message;
 					}
 					this.next++;
 					this.address_index = 0;

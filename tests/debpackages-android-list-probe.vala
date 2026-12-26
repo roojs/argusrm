@@ -70,7 +70,7 @@ class DebPackagesAndroidListProbe
 			args = OLLMrpc.args("iss", 1, "argus-controller", Argus.VERSION)
 		});
 		if (!opened) {
-			note(@"Hello failed: $(rpc.connect_error)");
+			note(@"Hello failed: $(rpc.connect_error.message)");
 			return 1;
 		}
 		note("Hello ok.");

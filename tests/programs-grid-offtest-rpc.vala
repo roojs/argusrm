@@ -78,7 +78,7 @@ public class ProgramsGridOfftestRpcServer : GLib.Object
 		});
 		if (!opened) {
 			throw new GLib.IOError.FAILED(
-				"RPC hello failed: " + rpc.connect_error);
+				"RPC hello failed: " + rpc.connect_error.message);
 		}
 		var start = GLib.get_monotonic_time();
 		var response = yield rpc.call(new OLLMrpc.Request() {

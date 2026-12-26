@@ -653,6 +653,10 @@ namespace Argus.Controller.Tab
 					model = ((Gtk.MultiSelection) model).model;
 					continue;
 				}
+				if (model is Gtk.NoSelection) {
+					model = ((Gtk.NoSelection) model).model;
+					continue;
+				}
 				if (model is Gtk.SortListModel) {
 					model = ((Gtk.SortListModel) model).model;
 					continue;

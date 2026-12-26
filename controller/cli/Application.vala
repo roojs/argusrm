@@ -198,7 +198,7 @@ namespace Argus.Controller
 		{
 			var opened = this.rpc.connect.end(res);
 			if (!opened) {
-				this.cli.printerr("%s\n", this.rpc.connect_error);
+				this.cli.printerr("%s\n", this.rpc.connect_error.message);
 				this.loop.quit();
 				return;
 			}

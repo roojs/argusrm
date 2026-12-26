@@ -31,7 +31,9 @@
     <file>columns/monitor_issues.narrow.csv</file>
     <file>columns/monitor_issue.csv</file>
     <file>columns/monitor_machine.csv</file>
+    <file>columns/monitor_machine.narrow.csv</file>
     <file>columns/monitor_edit_assets.csv</file>
+    <file>columns/monitor_edit_assets.narrow.csv</file>
     <file>columns/upgrade_machine.csv</file>
     <file>columns/monitor_resolutions.csv</file>
   </gresource>

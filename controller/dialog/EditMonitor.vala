@@ -205,7 +205,10 @@ namespace Argus.Controller.Dialog
 			};
 			list.append(settings_row);
 			page_rows.set("settings", settings_row);
-			pages.add_titled(this.assets, "assets", "Assets");
+			var assets_page = new Gtk.ScrolledWindow() {
+				child = this.assets
+			};
+			pages.add_titled(assets_page, "assets", "Assets");
 			var assets_icon = new Gtk.ListBoxRow() {
 				name = "assets",
 				child = new Gtk.Image.from_icon_name("computer-symbolic") {

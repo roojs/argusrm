@@ -292,7 +292,7 @@ namespace Argus.Server
 				call_timeout_seconds = 30
 			};
 			if (!yield connect_unix(client)) {
-				GLib.printerr("fail unix hello: %s\n", client.connect_error);
+				GLib.printerr("fail unix hello: %s\n", client.connect_error.message);
 				server.stop();
 				return 1;
 			}

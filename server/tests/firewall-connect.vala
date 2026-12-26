@@ -102,7 +102,7 @@ namespace Argus.Server
 				args = hello_args
 			};
 			if (!yield session.connect(hello)) {
-				stdout.printf("client connect failed: %s\n", session.connect_error);
+				stdout.printf("client connect failed: %s\n", session.connect_error.message);
 				stdout.flush();
 				return 1;
 			}

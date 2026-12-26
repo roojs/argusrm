@@ -461,19 +461,25 @@ namespace Argus.Server
 				this.catalog_refresh.stop();
 				this.listen.stop();
 				this.db.backup_real();
-				if (Posix.geteuid() == 0) {
-					unowned Posix.Passwd? worker = Posix.getpwnam("argusrm");
-					if (worker != null) {
-						if (GLib.FileUtils.test(this.db.filename, GLib.FileTest.EXISTS) &&
-							Posix.chown(this.db.filename, worker.pw_uid, worker.pw_gid) != 0) {
-							GLib.printerr("error: could not give %s to argusrm\n", this.db.filename);
-						}
-						if (GLib.FileUtils.test(this.db.filename + ".new", GLib.FileTest.EXISTS) &&
-							Posix.chown(this.db.filename + ".new", worker.pw_uid, worker.pw_gid) != 0) {
-							GLib.printerr("error: could not give %s to argusrm\n",
-								this.db.filename + ".new");
-						}
-					}
+				if (Posix.geteuid() != 0) {
+					this.ssl_listen.stop();
+					this.download_listen.stop();
+					return;
+				}
+				unowned Posix.Passwd? worker = Posix.getpwnam("argusrm");
+				if (worker == null) {
+					this.ssl_listen.stop();
+					this.download_listen.stop();
+					return;
+				}
+				if (GLib.FileUtils.test(this.db.filename, GLib.FileTest.EXISTS) &&
+					Posix.chown(this.db.filename, worker.pw_uid, worker.pw_gid) != 0) {
+					GLib.printerr("error: could not give %s to argusrm\n", this.db.filename);
+				}
+				if (GLib.FileUtils.test(this.db.filename + ".new", GLib.FileTest.EXISTS) &&
+					Posix.chown(this.db.filename + ".new", worker.pw_uid, worker.pw_gid) != 0) {
+					GLib.printerr("error: could not give %s to argusrm\n",
+						this.db.filename + ".new");
 				}
 				this.ssl_listen.stop();
 				this.download_listen.stop();
@@ -544,19 +550,23 @@ namespace Argus.Server
 			if (opt_give_certificate != "") {
 				var code = this.issue_local_certificate(
 					command_line, opt_give_certificate);
-				if (Posix.geteuid() == 0) {
-					unowned Posix.Passwd? worker = Posix.getpwnam("argusrm");
-					if (worker != null) {
-						if (GLib.FileUtils.test(this.db.filename, GLib.FileTest.EXISTS) &&
-							Posix.chown(this.db.filename, worker.pw_uid, worker.pw_gid) != 0) {
-							GLib.printerr("error: could not give %s to argusrm\n", this.db.filename);
-						}
-						if (GLib.FileUtils.test(this.db.filename + ".new", GLib.FileTest.EXISTS) &&
-							Posix.chown(this.db.filename + ".new", worker.pw_uid, worker.pw_gid) != 0) {
-							GLib.printerr("error: could not give %s to argusrm\n",
-								this.db.filename + ".new");
-						}
-					}
+				if (Posix.geteuid() != 0) {
+					Posix._exit(code);
+					return code;
+				}
+				unowned Posix.Passwd? worker = Posix.getpwnam("argusrm");
+				if (worker == null) {
+					Posix._exit(code);
+					return code;
+				}
+				if (GLib.FileUtils.test(this.db.filename, GLib.FileTest.EXISTS) &&
+					Posix.chown(this.db.filename, worker.pw_uid, worker.pw_gid) != 0) {
+					GLib.printerr("error: could not give %s to argusrm\n", this.db.filename);
+				}
+				if (GLib.FileUtils.test(this.db.filename + ".new", GLib.FileTest.EXISTS) &&
+					Posix.chown(this.db.filename + ".new", worker.pw_uid, worker.pw_gid) != 0) {
+					GLib.printerr("error: could not give %s to argusrm\n",
+						this.db.filename + ".new");
 				}
 				Posix._exit(code);
 				return code;
@@ -780,7 +790,7 @@ namespace Argus.Server
 			}, null, (obj, res) => {
 				try {
 					if (!rpc.connect.end(res)) {
-						throw new GLib.IOError.FAILED(rpc.connect_error);
+						throw new GLib.IOError.FAILED(rpc.connect_error.message);
 					}
 				} catch (GLib.Error e) {
 					command_line.print("%s\n", Json.gobject_to_data(

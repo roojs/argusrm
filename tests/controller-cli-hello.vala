@@ -46,29 +46,28 @@ public class ControllerCliHello : GLib.Object
 	/**
 	 * Same reply shape as {@link Argus.Server.Daemon.hello}.
 	 */
-	public void hello(OLLMrpc.Request request, int protocol, string client, string? version = null)
+	public void hello(OLLMrpc.Request request, int protocol, string client, string version)
 	{
-		var theirs = (version == null || version == "") ? "0.0.0" : version;
 		var mine = new OLLMrpc.Daemon() {
 			version = Argus.VERSION
 		};
 		var notice = "ok";
-		var order = mine.compare(theirs, 2);
+		var order = mine.compare(version, 2);
 		if (order < 0) {
 			request.reply(new OLLMrpc.Response() {
 				error = new OLLMrpc.Error.INVALID_PARAMS(
-					"The server is " + mine.version + ". This client is " + theirs + ".")
+					"The server is " + mine.version + ". This client is " + version + ".")
 			});
 			return;
 		}
 		if (order > 0) {
-			notice = "This client is " + theirs + ". The server is " + mine.version + ".";
+			notice = "This client is " + version + ". The server is " + mine.version + ".";
 		}
 		var retval = OLLMrpc.val("o", mine);
 		var first_object = new OLLMrpc.Daemon() {
 			version = "0.1.148"
 		};
-		if (client == "argus-agent" || first_object.compare(theirs, 3) > 0) {
+		if (client == "argus-agent" || first_object.compare(version, 3) > 0) {
 			retval = OLLMrpc.val("s", mine.version);
 		}
 		request.reply(new OLLMrpc.Response() {
@@ -88,7 +87,7 @@ async bool connect_as(string socket_path, string client_name, string version) th
 		args = OLLMrpc.args("iss", 1, client_name, version)
 	});
 	if (!opened) {
-		var reason = rpc.connect_error != "" ? rpc.connect_error : "hello did not open";
+		var reason = rpc.connect_error.message;
 		rpc.disconnect();
 		throw new GLib.IOError.FAILED(client_name + " " + version + ": " + reason);
 	}

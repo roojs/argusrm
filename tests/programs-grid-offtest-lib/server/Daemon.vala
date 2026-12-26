@@ -52,33 +52,31 @@ namespace Argus.Server
 		 *
 		 * The client version is compared with {@link Argus.VERSION}
 		 * by {@link OLLMrpc.Daemon.compare} at depth 2. The last
-		 * number can differ. A missing version is an older client.
-		 * A newer client on those two numbers is refused. An older
-		 * client is warned and still accepted. The reply value is
-		 * this server's version.
+		 * number can differ. A newer client on those two numbers
+		 * is refused. An older client is warned and still accepted.
+		 * The reply value is this server's version.
 		 *
 		 * @param request inbound RPC
 		 * @param protocol client protocol number
 		 * @param client client name
-		 * @param version client {@link Argus.VERSION}, or null from an older client
+		 * @param version client {@link Argus.VERSION}
 		 */
-		public void hello(OLLMrpc.Request request, int protocol, string client, string? version = null)
+		public void hello(OLLMrpc.Request request, int protocol, string client, string version)
 		{
-			var theirs = (version == null || version == "") ? "0.0.0" : version;
-			GLib.debug("hello %s %d %s", client, protocol, theirs);
+			GLib.debug("hello %s %d %s", client, protocol, version);
 			var mine = new OLLMrpc.Daemon();
 			mine.version = Argus.VERSION;
 			var notice = "ok";
-			var order = mine.compare(theirs, 2);
+			var order = mine.compare(version, 2);
 			if (order < 0) {
 				request.reply(new OLLMrpc.Response() {
 					error = new OLLMrpc.Error.INVALID_PARAMS(
-						"The server is " + mine.version + ". This client is " + theirs + ".")
+						"The server is " + mine.version + ". This client is " + version + ".")
 				});
 				return;
 			}
 			if (order > 0) {
-				notice = "This client is " + theirs + ". The server is " + mine.version + ".";
+				notice = "This client is " + version + ". The server is " + mine.version + ".";
 				GLib.warning("%s", notice);
 			}
 			request.reply(new OLLMrpc.Response() {

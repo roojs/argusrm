@@ -307,7 +307,7 @@ namespace Argus.Controller
 			var opened = this.rpc.connect.end(res);
 			if (!opened) {
 				var data = new Argus.Shared.SQT.Server() {
-					error = this.rpc.connect_error
+					error = this.rpc.connect_error.message
 				};
 				this.cli.print("%s\n", Json.gobject_to_data(data, null));
 				this.loop.quit();

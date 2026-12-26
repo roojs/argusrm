@@ -168,7 +168,7 @@ namespace Argus.Server
 			});
 			loop.run();
 			if (!hello_ok) {
-				GLib.printerr("fail RPC hello: %s\n", client.connect_error);
+				GLib.printerr("fail RPC hello: %s\n", client.connect_error.message);
 				return 1;
 			}
 			var username = GLib.Environment.get_user_name();
