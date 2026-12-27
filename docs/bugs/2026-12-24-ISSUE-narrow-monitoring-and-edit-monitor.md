@@ -71,6 +71,7 @@ None.
 - 🔷 The first user decision does not read properly. A user decision to approve the fixes is never written down. That approval is implicit.
 - 🔷 Yes. Active Issues uses the same 60/40 split. After one issue is selected, the issues list takes 60% of the height and Output / History takes 40%.
 - 🔷 Phase One with the monitor status is fine. The black dots were from an old version.
+- 🔷 Make long hold the default for Enable All and Disable All on both desktop and mobile.
 
 ### Success scenario
 
@@ -80,7 +81,7 @@ None.
 - When `is_narrow`, the machine filter on Active Issues and Monitors expands to fill the bar beside the search button. The pull-down shows the server name and the container name.
 - When `is_narrow`, the Monitors list Check column shrinks so the list fits without horizontal scroll. A long press on a Monitors row opens Edit Monitor.
 - When `is_narrow`, machine Monitors have no **Status** header, a narrower status glyph, a visible check name, and ellipsized status output.
-- When `is_narrow`, Edit Monitor → Assets shows Status, Machine, and the enable tick. Enable All and Disable All follow the selection and, when `is_narrow`, fire on long press.
+- When `is_narrow`, Edit Monitor → Assets shows Status, Machine, and the enable tick. Enable All and Disable All follow the selection and fire on long hold on desktop and mobile.
 - A tap on a Resolutions tick toggles that tick. Machine Monitors Edit still opens when the row is selected.
 - When `is_narrow`, Active Issues has no **Status** header. **Update** sits beside **Edit**.
 - When `is_narrow`, header and window chrome stay fixed while the IME is open.
@@ -130,17 +131,17 @@ None.
 - [`controller/store/Monitoring/EditAssets.vala`](../../controller/store/Monitoring/EditAssets.vala) sets `display_status` from `current_state` after `MonitorSummary.assets`.
 - [`server/SQV/MonitorSummary.vala`](../../server/SQV/MonitorSummary.vala) `assets` joins `monitor_state` on the global service id and returns `COALESCE(monitor_state.current_state, -1)`.
 - [`controller/tab/column_renderer/MonitorStatus.vala`](../../controller/tab/column_renderer/MonitorStatus.vala) paints an Assets row with `asset_class()`. OK is green, Warning is yellow, Critical is red, and Unknown or unchecked is black.
-- [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) always packs `Gtk.SearchEntry` on the toolbar. The machine drop is first, then search, then the status dots. There is no `is_narrow` search button.
-- [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) already hides search behind a button and a second row when `is_narrow`. It puts the search toggle first, then a hexpand spacer, then `MachineDrop`, then the All / Enabled / Disabled group. The spacer pushes the filter to the right.
-- [`controller/widget/MachineDrop.vala`](../../controller/widget/MachineDrop.vala) builds a `Gtk.DropDown` with no `hexpand`. An LXC row shows host, jigsaw, then container name.
+- [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) on a wide window packs search, then the machine drop, then the status dots. When `is_narrow`, search sits behind a button to the left of the machine filter, and the entry opens on a second row.
+- [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) already hides search behind a button and a second row when `is_narrow`. The search toggle sits first, then `MachineDrop`, then the All / Enabled / Disabled group. When `is_narrow`, that drop expands to fill the bar.
+- [`controller/widget/MachineDrop.vala`](../../controller/widget/MachineDrop.vala) builds a `Gtk.DropDown` with `hexpand`. Issues and Services set the picker `hexpand` when `is_narrow`. An LXC row shows host, jigsaw, then container name.
 - [`controller/resources/columns/monitor_issues.narrow.csv`](../../controller/resources/columns/monitor_issues.narrow.csv) leaves the Status header cell empty. The status glyph stays 22 px.
 - [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) on Android sets the Active Issues list to 60% of the split height once one issue is selected. Output / History takes the rest. On a wide window **Refresh** stays on the top toolbar. When `is_narrow`, that same button sits on `tab_row` beside **Edit**.
 - [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala) on Android sets the Machines list to 60% of the split height once one machine is selected.
 - [`controller/tab/Asset/Machine/Monitors.vala`](../../controller/tab/Asset/Machine/Monitors.vala) is one grid. [`controller/resources/columns/monitor_machine.csv`](../../controller/resources/columns/monitor_machine.csv) Status width is 66. [`controller/resources/columns/monitor_machine.narrow.csv`](../../controller/resources/columns/monitor_machine.narrow.csv) leaves the Status header empty, sets that glyph to 22, Check to 120, and Status Output to 160.
-- [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) sets no `core_columns`. [`controller/resources/columns/monitor_services.csv`](../../controller/resources/columns/monitor_services.csv) Check width is 220. There is no `monitor_services.narrow.csv`.
-- Services replaces the Check and Enabled factories. Those setup handlers do not call `item.child.set_data("argus-grid-row", item)`. The Defaults factory does.
+- [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) sets `core_columns` to Check, Available, Enabled, and Edit. [`controller/resources/columns/monitor_services.csv`](../../controller/resources/columns/monitor_services.csv) Check width is 220. [`controller/resources/columns/monitor_services.narrow.csv`](../../controller/resources/columns/monitor_services.narrow.csv) Check width is 120.
+- Services replaces the Check and Enabled factories. Those setup handlers call `item.child.set_data("argus-grid-row", item)`. The Defaults factory does the same.
 - [`controller/tab/Monitoring/EditAssets.vala`](../../controller/tab/Monitoring/EditAssets.vala) sets `core_columns` to Status, Machine, and Use Default. [`controller/resources/columns/monitor_edit_assets.narrow.csv`](../../controller/resources/columns/monitor_edit_assets.narrow.csv) leaves the Status header empty and keeps Use Default at 56.
-- Enable All and Disable All on Edit Monitor → Assets and on the machine Monitors tab show only when a listed row can use that action. When `is_narrow` those controls are `HoldButton`s. A short click toasts that the button needs a hold.
+- Enable All and Disable All on Edit Monitor → Assets and on the machine Monitors tab show only when a listed row can use that action. Those controls are `HoldButton`s on desktop and mobile. A short click toasts that the button needs a hold.
 - [`controller/tab/Monitoring/EditResolutions.vala`](../../controller/tab/Monitoring/EditResolutions.vala) replaces the default `Gtk.SingleSelection` with `Gtk.NoSelection` after `column_grid`. Offer and Auto are `check` columns.
 - [`controller/tab/Base.vala`](../../controller/tab/Base.vala) long-press activate skips a `Gtk.CheckButton` child. The default factory writes `argus-grid-row`. A replacement factory that omits that data cannot be picked.
 
@@ -360,7 +361,7 @@ The store field `check_name` is private today. Phase 3 needs that name on the lo
 					}
 ```
 
-### Phase 6 — Active Issues search button and machine filter
+### ✔️ Phase 6 — Active Issues search button and machine filter
 
 - Why: when `is_narrow`, search stays behind a button to the left of the machine filter. The filter expands to fill the rest of the bar.
 - Where: [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) toolbar, and [`controller/widget/MachineDrop.vala`](../../controller/widget/MachineDrop.vala).
@@ -419,7 +420,7 @@ On [`controller/widget/MachineDrop.vala`](../../controller/widget/MachineDrop.va
 
 On a wide window the drop can keep its current width. Set `hexpand` only when the window is narrow, from the Issues and Services constructors after each `MachineDrop` is built.
 
-### Phase 7 — Monitors filter beside the search button
+### ✔️ Phase 7 — Monitors filter beside the search button
 
 - Why: Monitors already has the search button. The spacer currently pushes the filter to the right.
 - Where: [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) narrow toolbar.
@@ -440,7 +441,7 @@ On a wide window the drop can keep its current width. Set `hexpand` only when th
 				toolbar.append(search_toggle);
 ```
 
-### Phase 8 — Monitors Check column and long press
+### ✔️ Phase 8 — Monitors Check column and long press
 
 - Why: when `is_narrow`, Check shrinks so the list fits. A hold on the Check name opens Edit Monitor.
 - Where: [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala), new [`controller/resources/columns/monitor_services.narrow.csv`](../../controller/resources/columns/monitor_services.narrow.csv), and [`controller/resources/argusrm.gresource.xml`](../../controller/resources/argusrm.gresource.xml).
@@ -512,7 +513,7 @@ Duration and Last Report stay off. Pack the file in `argusrm.gresource.xml`.
 
 ### ✔️ Phase 10 — Edit Monitor → Assets tick and Enable All
 
-- Why: when `is_narrow`, Assets shows Status, Machine, and the enable tick. Enable All and Disable All show only when that action can apply, and fire on long press.
+- Why: when `is_narrow`, Assets shows Status, Machine, and the enable tick. Enable All and Disable All show only when that action can apply, and fire on long hold on desktop and mobile.
 - Where: [`controller/tab/Monitoring/EditAssets.vala`](../../controller/tab/Monitoring/EditAssets.vala), new `monitor_edit_assets.narrow.csv`, [`controller/tab/Asset/Machine/Monitors.vala`](../../controller/tab/Asset/Machine/Monitors.vala).
 - Depends on: none.
 
@@ -539,7 +540,7 @@ Edit,edit-visible,ON,56,edit-preview,off
 
 Count listed rows after each load and after each tick. Show **Enable All** when at least one listed row is not using the default. Show **Disable All** when at least one listed row is using the default. Hide both when the list is empty.
 
-When `is_narrow`, replace those two `Gtk.Button` controls with [`controller/widget/HoldButton.vala`](../../controller/widget/HoldButton.vala). `confirmed` runs `set_all`. `short_click` toasts that the button needs a hold. The machine Monitors tab uses the same rule with `save_all`.
+Replace those two `Gtk.Button` controls with [`controller/widget/HoldButton.vala`](../../controller/widget/HoldButton.vala) on desktop and mobile. `confirmed` runs `set_all`. `short_click` toasts that the button needs a hold. The machine Monitors tab uses the same rule with `save_all`.
 
 ### ✔️ Phase 11 — Resolutions ticks
 
@@ -643,8 +644,10 @@ No fence yet. The IME path is not in the controller Vala that this review has al
 - ℹ️ Split from Phase **3.1** of 2026-12-20-ISSUE-android-review-easy-wins.md on 2026-12-24. User asked to make that phase its own bug.
 - ℹ️ Layout and columns mean `window.is_narrow` (under ~600 application pixels), not `#if ANDROID`. Phone is not a test target. Install and screenshot on `emulator-5554` only.
 - ℹ️ 2026-12-27: user said this bug looks short, three of the four phases are done, and quite a few Edit Monitor issues remain. The report had parked those remaining items in one Wrong / Desired list with no fences.
-- ℹ️ Tree today: Phase 2 width and Phase 4 labels are applied. Phases 5, 9, 10, 11, 12, 13, and 14 are applied. Phase 3 Resolve is not in `EditAssets.vala`. `/usr/bin/argusrm-controller` is dated 2026-12-26 07:42.
+- ℹ️ Tree today: Phase 2 width and Phase 4 labels are applied. Phases 5–14 are applied. Phase 3 Resolve is not in `EditAssets.vala`. `/usr/bin/argusrm-controller` is dated 2026-12-26 07:42.
+- ✔️ 2026-12-27: user asked to do Phases 6, 7, and 8. Desktop `ninja -C build controller/argusrm-controller` succeeded. The controller UI was not started.
 - ✔️ 2026-12-27: user asked to do Phases 9–13. Desktop `ninja -C build controller/argusrm-controller` succeeded. The controller UI was not started. Nested Assets scroll was not checked on a window.
+- ✔️ 2026-12-27: user said long hold is the default for Enable All and Disable All on both desktop and mobile.
 - ✅ 2026-12-27: user said Phase 1 Status is fine. The black dots were from old controller **0.1.159**.
 - ℹ️ Live desktop PID 654504 is `/usr/bin/argusrm-controller` **0.1.159**, connected to `139.162.44.215:817`.
 - ℹ️ `sgdb1` SSH `alan@139.162.44.215` port 8022. Server package **0.1.161-1**. `/var/lib/argusrm` is not readable as `alan`. `sudo` needs a password. The stored controller `agent.version` was not read.
@@ -665,7 +668,7 @@ No fence yet. The IME path is not in the controller Vala that this review has al
 - ℹ️ 2026-12-24 emulator, `emulator-5554`, controller **0.1.159**: a 1.5 s hold on `check_load` Check did not open Edit Monitor. The edit icon did. A hold on Defaults **5m** opened Edit Monitor.
 - ℹ️ Build dir `build/` previously stopped on `Error writing to deps log: Permission denied.` Do not retry that verify until the user fixes the directory.
 - ℹ️ Android APK rebuild on 2026-12-27 stopped: Pixie `ocrpc` is **1.4.28**, latest is **1.4.29**.
-- ⏳ Phases 9–13 are in the tree. Narrow layout still needs an emulator or narrow-window check. Phase 13 still needs a look at whether the inner Assets scroller and the outer page scroller fight.
+- ⏳ Phases 6–14 are in the tree. Narrow layout still needs an emulator or narrow-window check. Phase 13 still needs a look at whether the inner Assets scroller and the outer page scroller fight.
 - ℹ️ `docs/bug-fix-process.md`
 - ℹ️ `docs/rpc-commands.md`
 - ℹ️ `docs/rpc-upgrades.md`

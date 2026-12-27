@@ -27,6 +27,7 @@
     <file>columns/scripts.csv</file>
     <file>columns/distributables.csv</file>
     <file>columns/monitor_services.csv</file>
+    <file>columns/monitor_services.narrow.csv</file>
     <file>columns/monitor_issues.csv</file>
     <file>columns/monitor_issues.narrow.csv</file>
     <file>columns/monitor_issue.csv</file>

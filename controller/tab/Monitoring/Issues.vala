@@ -140,8 +140,34 @@ namespace Argus.Controller.Tab.Monitoring
 				margin_start = 12,
 				margin_end = 12
 			};
+			Gtk.Box search_bar = null;
+			if (this.window.is_narrow) {
+				toolbar.spacing = 6;
+				search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+					margin_bottom = 4,
+					margin_start = 12,
+					margin_end = 12,
+					hexpand = true,
+					visible = false
+				};
+				var search_toggle = new Gtk.ToggleButton() {
+					icon_name = "system-search-symbolic",
+					tooltip_text = "Search"
+				};
+				search_bar.append(search);
+				search_toggle.toggled.connect(() => {
+					search_bar.visible = search_toggle.active;
+					if (search_toggle.active) {
+						search.grab_focus();
+					}
+				});
+				toolbar.append(search_toggle);
+				this.machine_drop.hexpand = true;
+			}
+			if (!this.window.is_narrow) {
+				toolbar.append(search);
+			}
 			toolbar.append(this.machine_drop);
-			toolbar.append(search);
 			toolbar.append(status);
 			var update = new Gtk.Button() {
 				visible = false
@@ -177,6 +203,9 @@ namespace Argus.Controller.Tab.Monitoring
 				this.store.check.begin(ids);
 			});
 			this.content.append(toolbar);
+			if (search_bar != null) {
+				this.content.append(search_bar);
+			}
 
 			var pages = new Adw.ViewStack() { vexpand = true };
 			var output = new Output();

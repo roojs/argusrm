@@ -85,113 +85,60 @@ namespace Argus.Controller.Tab.Asset.Machine
 			search.search_changed.connect(() => {
 				this.filter.search = search.text;
 			});
-			Gtk.Widget enable_all;
-			Gtk.Widget disable_all;
-			if (window.is_narrow) {
-				var enable_hold = new Argus.Controller.Widget.HoldButton() {
-					label = "Enable All",
-					icon_name = "object-select-symbolic",
-					tooltip_text = "Follow the Monitors setting for every check on this agent",
-					visible = false
-				};
-				enable_hold.short_click.connect(() => {
-					this.toasts.add_toast(new Adw.Toast("Click and hold to enable all"));
-				});
-				var disable_hold = new Argus.Controller.Widget.HoldButton() {
-					label = "Disable All",
-					icon_name = "action-unavailable-symbolic",
-					tooltip_text = "Turn off every check on this agent",
-					visible = false
-				};
-				disable_hold.short_click.connect(() => {
-					this.toasts.add_toast(new Adw.Toast("Click and hold to disable all"));
-				});
-				enable_all = enable_hold;
-				disable_all = disable_hold;
-				enable_hold.confirmed.connect(() => {
-					this.store.save_all(true);
-					var show_enable = false;
-					var show_disable = false;
-					for (var i = 0; i < this.store.get_n_items(); i++) {
-						var row = (Argus.Shared.SQT.MonitorState) this.store.get_item(i);
-						if (!this.filter.match(row)) {
-							continue;
-						}
-						if (row.view_enabled) {
-							show_disable = true;
-							continue;
-						}
-						show_enable = true;
+			var enable_all = new Argus.Controller.Widget.HoldButton() {
+				label = "Enable All",
+				icon_name = "object-select-symbolic",
+				tooltip_text = "Follow the Monitors setting for every check on this agent",
+				visible = false
+			};
+			enable_all.short_click.connect(() => {
+				this.toasts.add_toast(new Adw.Toast("Click and hold to enable all"));
+			});
+			var disable_all = new Argus.Controller.Widget.HoldButton() {
+				label = "Disable All",
+				icon_name = "action-unavailable-symbolic",
+				tooltip_text = "Turn off every check on this agent",
+				visible = false
+			};
+			disable_all.short_click.connect(() => {
+				this.toasts.add_toast(new Adw.Toast("Click and hold to disable all"));
+			});
+			enable_all.confirmed.connect(() => {
+				this.store.save_all(true);
+				var show_enable = false;
+				var show_disable = false;
+				for (var i = 0; i < this.store.get_n_items(); i++) {
+					var row = (Argus.Shared.SQT.MonitorState) this.store.get_item(i);
+					if (!this.filter.match(row)) {
+						continue;
 					}
-					enable_all.visible = show_enable;
-					disable_all.visible = show_disable;
-				});
-				disable_hold.confirmed.connect(() => {
-					this.store.save_all(false);
-					var show_enable = false;
-					var show_disable = false;
-					for (var i = 0; i < this.store.get_n_items(); i++) {
-						var row = (Argus.Shared.SQT.MonitorState) this.store.get_item(i);
-						if (!this.filter.match(row)) {
-							continue;
-						}
-						if (row.view_enabled) {
-							show_disable = true;
-							continue;
-						}
-						show_enable = true;
+					if (row.view_enabled) {
+						show_disable = true;
+						continue;
 					}
-					enable_all.visible = show_enable;
-					disable_all.visible = show_disable;
-				});
-			} else {
-				var enable_button = new Gtk.Button.with_label("Enable All") {
-					tooltip_text = "Follow the Monitors setting for every check on this agent",
-					visible = false
-				};
-				var disable_button = new Gtk.Button.with_label("Disable All") {
-					tooltip_text = "Turn off every check on this agent",
-					visible = false
-				};
-				enable_all = enable_button;
-				disable_all = disable_button;
-				enable_button.clicked.connect(() => {
-					this.store.save_all(true);
-					var show_enable = false;
-					var show_disable = false;
-					for (var i = 0; i < this.store.get_n_items(); i++) {
-						var row = (Argus.Shared.SQT.MonitorState) this.store.get_item(i);
-						if (!this.filter.match(row)) {
-							continue;
-						}
-						if (row.view_enabled) {
-							show_disable = true;
-							continue;
-						}
-						show_enable = true;
+					show_enable = true;
+				}
+				enable_all.visible = show_enable;
+				disable_all.visible = show_disable;
+			});
+			disable_all.confirmed.connect(() => {
+				this.store.save_all(false);
+				var show_enable = false;
+				var show_disable = false;
+				for (var i = 0; i < this.store.get_n_items(); i++) {
+					var row = (Argus.Shared.SQT.MonitorState) this.store.get_item(i);
+					if (!this.filter.match(row)) {
+						continue;
 					}
-					enable_all.visible = show_enable;
-					disable_all.visible = show_disable;
-				});
-				disable_button.clicked.connect(() => {
-					this.store.save_all(false);
-					var show_enable = false;
-					var show_disable = false;
-					for (var i = 0; i < this.store.get_n_items(); i++) {
-						var row = (Argus.Shared.SQT.MonitorState) this.store.get_item(i);
-						if (!this.filter.match(row)) {
-							continue;
-						}
-						if (row.view_enabled) {
-							show_disable = true;
-							continue;
-						}
-						show_enable = true;
+					if (row.view_enabled) {
+						show_disable = true;
+						continue;
 					}
-					enable_all.visible = show_enable;
-					disable_all.visible = show_disable;
-				});
-			}
+					show_enable = true;
+				}
+				enable_all.visible = show_enable;
+				disable_all.visible = show_disable;
+			});
 			this.store.bind_property("busy", enable_all, "sensitive",
 				GLib.BindingFlags.SYNC_CREATE | GLib.BindingFlags.INVERT_BOOLEAN);
 			this.store.bind_property("busy", disable_all, "sensitive",

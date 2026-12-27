@@ -37,6 +37,7 @@ namespace Argus.Controller.Tab.Monitoring
 		public Services(Argus.Controller.Window window)
 		{
 			base("monitor_services", "check-name");
+			this.core_columns = { "check-name", "machine-count", "enabled-count", "edit" };
 			this.store = new Argus.Controller.Store.Monitoring.Services(window.app);
 			this.filter = new Argus.Controller.Filters.MonitorServices();
 			this.dialog = new Argus.Controller.Dialog.EditMonitor(window.app);
@@ -103,13 +104,13 @@ namespace Argus.Controller.Tab.Monitoring
 					}
 				});
 				toolbar.append(search_toggle);
-				toolbar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-					hexpand = true
-				});
 			} else {
 				toolbar.append(search);
 			}
 			this.machine_drop = new Argus.Controller.Widget.MachineDrop(this.window.app, this.toasts);
+			if (window.is_narrow) {
+				this.machine_drop.hexpand = true;
+			}
 			this.machine_drop.notify["agent-id"].connect(() => {
 				this.filter.names.clear();
 				if (this.machine_drop.agent_id < 1) {
@@ -161,6 +162,7 @@ namespace Argus.Controller.Tab.Monitoring
 				};
 				if (!window.is_narrow) {
 					item.child = name;
+					item.child.set_data("argus-grid-row", item);
 					return;
 				}
 				var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
@@ -175,6 +177,7 @@ namespace Argus.Controller.Tab.Monitoring
 					visible = false
 				});
 				item.child = box;
+				item.child.set_data("argus-grid-row", item);
 			});
 			checks.bind.connect((obj) => {
 				var item = (Gtk.ListItem) obj;
@@ -211,6 +214,7 @@ namespace Argus.Controller.Tab.Monitoring
 					hexpand = true,
 					ellipsize = Pango.EllipsizeMode.END
 				};
+				item.child.set_data("argus-grid-row", item);
 			});
 			enabled.bind.connect((obj) => {
 				var item = (Gtk.ListItem) obj;

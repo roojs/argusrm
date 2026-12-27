@@ -57,6 +57,7 @@ namespace Argus.Controller.Widget
 				computer_name = "All"
 			});
 			this.drop = new Gtk.DropDown(this.machines, null);
+			this.drop.hexpand = true;
 			this.store = new Argus.Controller.Store.SystemInfo(app);
 			this.toasts = toasts;
 			this.store.failed.connect((heading, message) => {

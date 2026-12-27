@@ -19,10 +19,13 @@ package changelogs.
 - After a management hello, the controller window continues at once. Boot and reconnect no longer sit on Connecting while that hop waits.
 - On Android, Assets → Machines and Monitoring → Active Issues keep the top list at 60% of the height after a row is selected. The pane under it takes 40%.
 - When the window is narrow, machine Monitors drop the Status header, keep a narrower status glyph, and ellipsize status output.
-- Edit Monitor → Assets shows Status, Machine, and the enable tick on a narrow window. Enable All and Disable All appear only when that action can apply, and on a narrow window they fire on hold.
+- Edit Monitor → Assets shows Status, Machine, and the enable tick on a narrow window. Enable All and Disable All appear only when that action can apply, and they fire on hold on desktop and mobile.
 - A tap on an Edit Monitor Resolutions tick toggles that tick. Row selection does not take the tap.
 - When the window is narrow, Active Issues has no Status header, and Refresh sits beside Edit.
 - Edit Monitor Assets sits in a scrolled window so a swipe moves the machine list.
+- When the window is narrow, Active Issues search sits behind a button to the left of the machine filter. The filter expands to fill the rest of the bar.
+- When the window is narrow, the Monitors machine filter sits beside the search button and expands to fill the remaining bar.
+- When the window is narrow, the Monitors Check column shrinks so the list fits. A long press on a Monitors row opens Edit Monitor.
 
 ## [0.1.163] - 2026-12-25
 
