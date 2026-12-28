@@ -982,6 +982,13 @@ Controller calls, except `Task.agent_boot`. A caller that is not a controller is
 - `resolution_is_selected` is true when a live resolution row offers that script. `resolution_is_automatic` is that row's flag, or false when the script is not offered. Both are join fields on `Argus.Script`, not stored columns of `script`.
 - `check_id` below 1 with an empty name is `check name is required`.
 
+### `Script.offered`
+
+- Arguments `si`: `check_name`, then `monitor_check.id`.
+- A positive `check_id` uses that machine's `monitor_resolution` rows. When that machine has no live resolution rows, the call uses the global rows for `check_name`. `check_id` `0` uses those global rows.
+- Reply `o`: the live `script` rows that those resolution rows offer, as `Argus.Script`. An empty list has no `retval`.
+- An empty `check_name` is `check name is required`.
+
 ### `Script.enable`
 
 - Arguments `ii`: `script.id`, then `agent.id`.

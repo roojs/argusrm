@@ -130,7 +130,8 @@ namespace Argus.Controller.Dialog
 				content_width: 864,
 				content_height: 520,
 				width_request: 360,
-				height_request: 480
+				height_request: 480,
+				can_close: false
 			);
 			this.app = app;
 			this.row = new Argus.Shared.SQV.MonitorSummary();
@@ -205,10 +206,7 @@ namespace Argus.Controller.Dialog
 			};
 			list.append(settings_row);
 			page_rows.set("settings", settings_row);
-			var assets_page = new Gtk.ScrolledWindow() {
-				child = this.assets
-			};
-			pages.add_titled(assets_page, "assets", "Assets");
+			pages.add_titled(this.assets, "assets", "Assets");
 			var assets_icon = new Gtk.ListBoxRow() {
 				name = "assets",
 				child = new Gtk.Image.from_icon_name("computer-symbolic") {
@@ -632,6 +630,10 @@ namespace Argus.Controller.Dialog
 				if (!this.toasts.sensitive) {
 					return;
 				}
+				if (!this.form_dirty) {
+					this.force_close();
+					return;
+				}
 				this.toasts.add_toast(new Adw.Toast("All changes will be lost. Press and hold to cancel."));
 			});
 			this.settings.changed.connect(() => {
@@ -813,7 +815,6 @@ namespace Argus.Controller.Dialog
 			this.show_machine_close = this.machine_picked && !machine_pending;
 			this.show_machine_hold = this.machine_picked && machine_pending;
 			this.show_save_close = this.machine_picked;
-			this.can_close = !this.form_dirty;
 			this.content_header.hold = this.form_dirty;
 		}
 

@@ -24,7 +24,10 @@ namespace Argus.Controller.Store.Monitoring
 	public class EditAssets : GLib.Object, GLib.ListModel
 	{
 		private Application app;
-		private string check_name = "";
+		/**
+		 * Check loaded into this list. Empty until the first named load.
+		 */
+		public string check_name { get; private set; default = ""; }
 		private Gee.ArrayList<Argus.Shared.SQV.MonitorAsset> rows {
 			get; set; default = new Gee.ArrayList<Argus.Shared.SQV.MonitorAsset>();
 		}

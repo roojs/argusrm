@@ -23,9 +23,12 @@ package changelogs.
 - A tap on an Edit Monitor Resolutions tick toggles that tick. Row selection does not take the tap.
 - When the window is narrow, Active Issues has no Status header, and Refresh sits beside Edit.
 - Edit Monitor Assets sits in a scrolled window so a swipe moves the machine list.
+- Edit Monitor stays a bottom sheet on a small window. `can_close` stays false so a swipe on Assets scrolls the machine list. A clean header close still closes the dialog.
 - When the window is narrow, Active Issues search sits behind a button to the left of the machine filter. The filter expands to fill the rest of the bar.
 - When the window is narrow, the Monitors machine filter sits beside the search button and expands to fill the remaining bar.
 - When the window is narrow, the Monitors Check column shrinks so the list fits. A long press on a Monitors row opens Edit Monitor.
+- Edit Monitor → Assets has Resolve for the selected machine. The server returns that machine's offered scripts, or the global offers when the machine has no resolution rows.
+- Demo Mode lists 27 machines on `check_disk`, 15 checks on `npb-office`, and 30 scripts, so Edit Monitor Assets and Resolutions can scroll.
 
 ## [0.1.163] - 2026-12-25
 

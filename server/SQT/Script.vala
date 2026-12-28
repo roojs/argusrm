@@ -130,6 +130,7 @@ namespace Argus.Server.SQT
 				"list", "i",
 				"search", "sss",
 				"resolutions", "si",
+				"offered", "si",
 				"enable", "ii",
 				"disable", "ii",
 				"agents", "i"
@@ -527,6 +528,89 @@ namespace Argus.Server.SQT
 					script.script_repository_id ASC, script.id ASC
 				""");
 			stmt.bind_int(stmt.bind_parameter_index("$check_id"), check_id);
+			stmt.bind_text(stmt.bind_parameter_index("$check_name"), check_name);
+			query.selectExecute(stmt, rows);
+			var response = new OLLMrpc.Response() {
+				msg = "ok"
+			};
+			if (rows.size > 0) {
+				response.retval = OLLMrpc.val("o", rows);
+			}
+			request.reply(response);
+		}
+
+		/**
+		 * List the live scripts offered as resolutions for one check.
+		 *
+		 * A positive ''check_id'' reads that machine's rows. When that
+		 * machine has no live resolution rows, the global rows for
+		 * ''check_name'' are used. ''check_id'' zero reads those global rows.
+		 *
+		 * @param request inbound RPC from the controller
+		 * @param check_name global check name
+		 * @param check_id ''monitor_check.id'', or zero for the global rows
+		 */
+		public void offered(OLLMrpc.Request request, string check_name, int check_id)
+		{
+			if (!Argus.Shared.Agent.is_a_controller(request)) {
+				return;
+			}
+			if (check_name == "") {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_PARAMS("check name is required")
+				});
+				return;
+			}
+			var scope_id = check_id;
+			if (check_id > 0) {
+				var machine_rows = new Gee.ArrayList<Argus.Shared.SQT.MonitorResolution>();
+				Argus.Shared.SQT.MonitorResolution.query(this.app.db).select(@"
+					WHERE
+						deleted_dt = 0 AND
+						check_id = $(check_id) AND
+						check_name = ''
+					", machine_rows);
+				if (machine_rows.size == 0) {
+					scope_id = 0;
+				}
+			}
+			var rows = new Gee.ArrayList<Argus.Shared.SQT.Script>();
+			var query = Argus.Shared.SQT.Script.query(this.app.db);
+			var stmt = query.selectPrepare("""
+				SELECT
+					script.id,
+					script.script_repository_id,
+					script.path,
+					script.platform,
+					script.app,
+					script.action,
+					script.body,
+					script.description,
+					script.allow_all,
+					script.added_dt,
+					script.updated_dt,
+					script.deleted_dt,
+					1 AS resolution_is_selected,
+					monitor_resolution.is_automatic AS resolution_is_automatic
+				FROM
+					script
+				INNER JOIN
+					monitor_resolution
+				ON
+					monitor_resolution.script_id = script.id AND
+					monitor_resolution.deleted_dt = 0 AND
+					(($check_id > 0 AND
+						monitor_resolution.check_id = $check_id AND
+						monitor_resolution.check_name = '') OR
+					($check_id = 0 AND
+						monitor_resolution.check_id = 0 AND
+						monitor_resolution.check_name = $check_name))
+				WHERE
+					script.deleted_dt = 0
+				ORDER BY
+					script.script_repository_id ASC, script.id ASC
+				""");
+			stmt.bind_int(stmt.bind_parameter_index("$check_id"), scope_id);
 			stmt.bind_text(stmt.bind_parameter_index("$check_name"), check_name);
 			query.selectExecute(stmt, rows);
 			var response = new OLLMrpc.Response() {
