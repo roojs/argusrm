@@ -248,6 +248,7 @@ if host_machine.system() == 'android'
 		'android/Application.vala',
 		'android/Window.vala',
 		'android/android-gio-tls.c',
+		'android/back.c',
 	)
 else
 	sources += files(

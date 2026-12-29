@@ -37,6 +37,7 @@ install_argus_java() {
   local app_src="$ROOT_DIR/shared/android/ArgusApplication.java"
   local browse_src="$ROOT_DIR/shared/android/PairBrowse.java"
   local orientation_src="$ROOT_DIR/shared/android/Orientation.java"
+  local activity_src="$ROOT_DIR/shared/android/ControllerActivity.java"
 
   if [ ! -f "$app_src" ]; then
     echo "ArgusApplication.java missing: $app_src" >&2
@@ -50,10 +51,15 @@ install_argus_java() {
     echo "Orientation.java missing: $orientation_src" >&2
     exit 1
   fi
+  if [ ! -f "$activity_src" ]; then
+    echo "ControllerActivity.java missing: $activity_src" >&2
+    exit 1
+  fi
   mkdir -p "$dest_dir"
   cp -a "$app_src" "$dest_dir/ArgusApplication.java"
   cp -a "$browse_src" "$dest_dir/PairBrowse.java"
   cp -a "$orientation_src" "$dest_dir/Orientation.java"
+  cp -a "$activity_src" "$dest_dir/ControllerActivity.java"
 }
 
 install_argus_icons() {
@@ -103,6 +109,7 @@ patch_argus_manifest() {
     exit 1
   fi
   sed -i 's/android:name="org.gtk.android.RuntimeApplication"/android:name="org.roojs.argus.ArgusApplication"/' "$manifest"
+  sed -i 's/android:name="org.gtk.android.ToplevelActivity"/android:name="org.roojs.argus.ControllerActivity"/' "$manifest"
   if ! grep -q 'android.permission.ACCESS_NETWORK_STATE' "$manifest"; then
     sed -i '/android.permission.INTERNET/a\  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>' "$manifest"
   fi

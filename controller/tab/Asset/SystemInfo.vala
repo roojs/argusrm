@@ -46,6 +46,10 @@ namespace Argus.Controller.Tab.Asset
 		 * Controller window this page belongs to.
 		 */
 		public Argus.Controller.Window window;
+		/**
+		 * Per-machine tabs under the grid.
+		 */
+		public Machine.Detail detail;
 		private Argus.Controller.Store.SystemInfo store;
 		private Argus.Controller.Filters.SystemInfo filter;
 		private Gtk.FilterListModel listed;
@@ -267,7 +271,7 @@ namespace Argus.Controller.Tab.Asset
 					this.store.load();
 				}
 			});
-			var detail = new Machine.Detail(window) {
+			this.detail = new Machine.Detail(window) {
 				visible = false,
 				hexpand = true,
 				vexpand = true
@@ -282,11 +286,11 @@ namespace Argus.Controller.Tab.Asset
 			};
 			paned.append(this.overlay);
 			paned.append(sep);
-			paned.append(detail);
+			paned.append(this.detail);
 #else
 			var paned = new Gtk.Paned(Gtk.Orientation.VERTICAL) {
 				start_child = this.overlay,
-				end_child = detail,
+				end_child = this.detail,
 				resize_start_child = true,
 				resize_end_child = true,
 				hexpand = true,
@@ -297,39 +301,41 @@ namespace Argus.Controller.Tab.Asset
 			selection.selection_changed.connect((position, n_items) => {
 				var selected = selection.get_selection();
 				if (selected.get_size() != 1) {
-					detail.visible = false;
+					this.detail.visible = false;
 #if ANDROID
 					sep.visible = false;
 					this.overlay.height_request = -1;
 					this.overlay.vexpand = true;
 #endif
-					detail.show_machine(new Argus.Shared.OSQuery.SystemInfo());
+					this.detail.show_machine(new Argus.Shared.OSQuery.SystemInfo());
 					return;
-				}
-				if (!detail.visible) {
-					detail.visible = true;
-#if ANDROID
-					sep.visible = true;
-					this.overlay.vexpand = false;
-					this.overlay.height_request = paned.get_height() * 6 / 10;
-					if (this.overlay.height_request < 1) {
-						this.add_tick_callback(() => {
-							if (paned.get_height() < 1) {
-								return true;
-							}
-							this.overlay.height_request = paned.get_height() * 6 / 10;
-							return false;
-						});
-					}
-#else
-					paned.position = paned.get_height() / 2;
-#endif
 				}
 				var picked = selection.get_item(selected.get_minimum());
 				if (picked is Gtk.TreeListRow) {
 					picked = ((Gtk.TreeListRow) picked).item;
 				}
-				detail.show_machine((Argus.Shared.OSQuery.SystemInfo) picked);
+				this.detail.show_machine((Argus.Shared.OSQuery.SystemInfo) picked);
+				if (this.detail.visible) {
+					return;
+				}
+				this.detail.visible = true;
+#if ANDROID
+				sep.visible = true;
+				this.overlay.vexpand = false;
+				this.overlay.height_request = paned.get_height() * 6 / 10;
+				if (this.overlay.height_request >= 1) {
+					return;
+				}
+				this.add_tick_callback(() => {
+					if (paned.get_height() < 1) {
+						return true;
+					}
+					this.overlay.height_request = paned.get_height() * 6 / 10;
+					return false;
+				});
+#else
+				paned.position = paned.get_height() / 2;
+#endif
 			});
 			this.content.append(bar);
 			if (this.window.is_narrow) {

@@ -40,6 +40,14 @@ namespace Argus.Controller.Tab.Monitoring
 		private Gtk.ToggleButton warning_dot;
 		private Gtk.ToggleButton critical_dot;
 		private Argus.Controller.Widget.MachineDrop machine_drop;
+		/**
+		 * Output and History pages.
+		 */
+		public Adw.ViewStack pages;
+		/**
+		 * Switcher for {@link pages}.
+		 */
+		public Adw.ToggleGroup tabs;
 
 		/**
 		 * Build the Active Issues grid, the Output page, and History.
@@ -207,29 +215,29 @@ namespace Argus.Controller.Tab.Monitoring
 				this.content.append(search_bar);
 			}
 
-			var pages = new Adw.ViewStack() { vexpand = true };
+			this.pages = new Adw.ViewStack() { vexpand = true };
 			var output = new Output();
-			pages.add_titled(output, "output", "Output");
-			pages.add_titled(new Gtk.Box(Gtk.Orientation.VERTICAL, 0), "history", "History");
-			var tabs = new Adw.ToggleGroup() {
+			this.pages.add_titled(output, "output", "Output");
+			this.pages.add_titled(new Gtk.Box(Gtk.Orientation.VERTICAL, 0), "history", "History");
+			this.tabs = new Adw.ToggleGroup() {
 				orientation = Gtk.Orientation.HORIZONTAL,
 				valign = Gtk.Align.CENTER
 			};
-			tabs.add(new Adw.Toggle() {
+			this.tabs.add(new Adw.Toggle() {
 				name = "output",
 				label = "Output"
 			});
-			tabs.add(new Adw.Toggle() {
+			this.tabs.add(new Adw.Toggle() {
 				name = "history",
 				label = "History"
 			});
-			tabs.active_name = "output";
-			tabs.notify["active-name"].connect(() => {
-				var name = tabs.active_name;
+			this.tabs.active_name = "output";
+			this.tabs.notify["active-name"].connect(() => {
+				var name = this.tabs.active_name;
 				if (name == null || name == "") {
 					return;
 				}
-				pages.visible_child_name = name;
+				this.pages.visible_child_name = name;
 			});
 			var tab_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
 				margin_top = 6,
@@ -237,7 +245,7 @@ namespace Argus.Controller.Tab.Monitoring
 				margin_start = 12,
 				margin_end = 12
 			};
-			tab_row.append(tabs);
+			tab_row.append(this.tabs);
 			tab_row.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 				hexpand = true
 			});
@@ -304,7 +312,7 @@ namespace Argus.Controller.Tab.Monitoring
 				vexpand = true
 			};
 			details.append(tab_row);
-			details.append(pages);
+			details.append(this.pages);
 #if ANDROID
 			var sep = new Gtk.Separator(Gtk.Orientation.HORIZONTAL) {
 				visible = false

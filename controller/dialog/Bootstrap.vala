@@ -192,6 +192,9 @@ namespace Argus.Controller.Dialog
 			this.set_child(content);
 #if ANDROID
 			this.can_close = false;
+			this.close_attempt.connect(() => {
+				this.request_close();
+			});
 #endif
 			this.closed.connect(() => {
 				this.on_screen = false;

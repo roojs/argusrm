@@ -8,15 +8,16 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.164] - Unreleased
+## [0.1.165] - Unreleased
 
 ### Fixed
 
+- On Android, Back stays in the controller. An open dialog is asked to close. An open side menu closes. Otherwise Back restores the previous place, including inner tabs. With no history left, Back goes to Dashboard. A further Back on Dashboard stays there.
+- A dirty Edit Monitor still toasts that changes will be lost and that a hold is required when Back asks it to close.
+- On Assets → Software, a narrow window shows Debian and RPM. A wide window shows Debian packages and RPM packages.
 - The server replies `certificate not registered` when the management certificate is not in `agent`. The controller tests `connect_error.code` and reads the stored hello daemon for a version refusal.
 - Hello and resume use the client version the caller sent. A missing version is no longer treated as `0.0.0`.
 - The server gives `/var/lib/argusrm` and `argus.sqlite` to `argusrm` before the worker opens the database. A root `--help` or `--foreground` run no longer leaves the live file owned by root.
-- A management `disconnect` keeps the resume name tables so the next `RPC-Daemon.resume` can restore them. Temporary until `libocrpc` does the same.
-- After a management hello, the controller window continues at once. Boot and reconnect no longer sit on Connecting while that hop waits.
 - On Android, Assets → Machines and Monitoring → Active Issues keep the top list at 60% of the height after a row is selected. The pane under it takes 40%.
 - When the window is narrow, machine Monitors drop the Status header, keep a narrower status glyph, and ellipsize status output.
 - Edit Monitor → Assets shows Status, Machine, and the enable tick on a narrow window. Enable All and Disable All appear only when that action can apply, and they fire on hold on desktop and mobile.
@@ -29,6 +30,13 @@ package changelogs.
 - When the window is narrow, the Monitors Check column shrinks so the list fits. A long press on a Monitors row opens Edit Monitor.
 - Edit Monitor → Assets has Resolve for the selected machine. The server returns that machine's offered scripts, or the global offers when the machine has no resolution rows.
 - Demo Mode lists 27 machines on `check_disk`, 15 checks on `npb-office`, and 30 scripts, so Edit Monitor Assets and Resolutions can scroll.
+
+## [0.1.164] - 2026-12-25
+
+### Fixed
+
+- A management `disconnect` keeps the resume name tables so the next `RPC-Daemon.resume` can restore them. Temporary until `libocrpc` does the same.
+- After a management hello, the controller window continues at once. Boot and reconnect no longer sit on Connecting while that hop waits.
 
 ## [0.1.163] - 2026-12-25
 

@@ -1,7 +1,22 @@
-argusrm (0.1.163-1) unstable; urgency=medium
+argusrm (0.1.165-1) unstable; urgency=medium
 
-  * The controller management session runs the TLS wait on a Dex pool. Selecting a machine on Assets, or an Active Issue, leaves the window able to redraw while that load is in flight.
-  * Android builds take `libdex` and `libucontext` from Pixie. The controller uses the same Dex pool on Android.
-  * After the Dex session opens a remote server, later management calls send. Hello is no longer the last `id=` on that link.
+  * On Android, Back stays in the controller. An open dialog is asked to close. An open side menu closes. Otherwise Back restores the previous place, including inner tabs. With no history left, Back goes to Dashboard. A further Back on Dashboard stays there.
+  * A dirty Edit Monitor still toasts that changes will be lost and that a hold is required when Back asks it to close.
+  * On Assets → Software, a narrow window shows Debian and RPM. A wide window shows Debian packages and RPM packages.
+  * The server replies `certificate not registered` when the management certificate is not in `agent`. The controller tests `connect_error.code` and reads the stored hello daemon for a version refusal.
+  * Hello and resume use the client version the caller sent. A missing version is no longer treated as `0.0.0`.
+  * The server gives `/var/lib/argusrm` and `argus.sqlite` to `argusrm` before the worker opens the database. A root `--help` or `--foreground` run no longer leaves the live file owned by root.
+  * On Android, Assets → Machines and Monitoring → Active Issues keep the top list at 60% of the height after a row is selected. The pane under it takes 40%.
+  * When the window is narrow, machine Monitors drop the Status header, keep a narrower status glyph, and ellipsize status output.
+  * Edit Monitor → Assets shows Status, Machine, and the enable tick on a narrow window. Enable All and Disable All appear only when that action can apply, and they fire on hold on desktop and mobile.
+  * A tap on an Edit Monitor Resolutions tick toggles that tick. Row selection does not take the tap.
+  * When the window is narrow, Active Issues has no Status header, and Refresh sits beside Edit.
+  * Edit Monitor Assets sits in a scrolled window so a swipe moves the machine list.
+  * Edit Monitor stays a bottom sheet on a small window. `can_close` stays false so a swipe on Assets scrolls the machine list. A clean header close still closes the dialog.
+  * When the window is narrow, Active Issues search sits behind a button to the left of the machine filter. The filter expands to fill the rest of the bar.
+  * When the window is narrow, the Monitors machine filter sits beside the search button and expands to fill the remaining bar.
+  * When the window is narrow, the Monitors Check column shrinks so the list fits. A long press on a Monitors row opens Edit Monitor.
+  * Edit Monitor → Assets has Resolve for the selected machine. The server returns that machine's offered scripts, or the global offers when the machine has no resolution rows.
+  * Demo Mode lists 27 machines on `check_disk`, 15 checks on `npb-office`, and 30 scripts, so Edit Monitor Assets and Resolutions can scroll.
 
- -- Alan Knowles <alan@roojs.com>  Thu, 24 Dec 2026 16:15:12 +0000
+ -- Alan Knowles <alan@roojs.com>  Tue, 29 Dec 2026 02:06:05 +0000

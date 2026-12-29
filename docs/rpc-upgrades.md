@@ -19,13 +19,13 @@ Each entry names:
 
 ### Changes
 
-#### `RPC-Daemon.hello` / `RPC-Daemon.resume` require the client version — 0.1.164
+#### `RPC-Daemon.hello` / `RPC-Daemon.resume` require the client version — 0.1.165
 
 Hello and resume compare the client version the caller sent. A missing hello version is no longer treated as `0.0.0`. Arguments stay `iss` and `isss`. A client that already sends `Argus.VERSION` is unchanged.
 
-#### `RPC-Daemon.hello` / `RPC-Daemon.resume` unknown certificate — 0.1.164
+#### `RPC-Daemon.hello` / `RPC-Daemon.resume` unknown certificate — 0.1.165
 
-An unknown certificate on the app socket used to close with no reply. The server now replies `certificate not registered` with `OLLMrpc.RpcErrorCode.CERT_NOT_REGISTERED`, then closes. Arguments stay the same. A client older than **0.1.164** already reads a hello error message. An agent already treats `CERT_NOT_REGISTERED` as not registered.
+An unknown certificate on the app socket used to close with no reply. The server now replies `certificate not registered` with `OLLMrpc.RpcErrorCode.CERT_NOT_REGISTERED`, then closes. Arguments stay the same. A client older than **0.1.165** already reads a hello error message. An agent already treats `CERT_NOT_REGISTERED` as not registered.
 
 #### `RPC-Daemon.resume` stores the controller version — 0.1.162
 

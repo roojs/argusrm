@@ -38,7 +38,10 @@ namespace Argus.Controller.Tab.Asset.Machine
 	 */
 	public class Detail : Gtk.Box
 	{
-		private Adw.ToggleGroup group;
+		/**
+		 * Detail tab names. A marker reads and restores ''active-name''.
+		 */
+		public Adw.ToggleGroup group;
 		private Adw.ViewStack stack;
 		private Gtk.Box bar;
 		private Adw.Toggle general_toggle;

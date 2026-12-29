@@ -4,7 +4,7 @@
 
 ### User decisions required
 
-None.
+- 💩 Review **Proposed fix → Phase 15** keyboard fences in this report.
 
 ### User reported
 
@@ -95,6 +95,7 @@ None.
 - 🔷 Clear up what Phase 15 is really about.
 - 🔷 Reproduce Phase 15 on the emulator.
 - 🔷 Emulator work is allowed when the user says so.
+- 🔷 Keyboard is a valid issue and needs addressing.
 
 ### Success scenario
 
@@ -140,6 +141,7 @@ None.
   - Removing floating presentation is not a solution. The scrolling issue with that dialog is still there.
   - Is `can_close` a constructor argument.
   - Edit Monitor still opens as a dialog. It is not the bottom sheet.
+  - Keyboard is a valid issue and needs addressing.
 - Observable outcome
   - Assets → machine → Monitors is one list. It has no second pane under it.
   - Assets → Machines, after a machine is selected, keeps the machine list on top and the machine page under it.
@@ -152,6 +154,9 @@ None.
   - Desktop controller **0.1.159**, Active Issues Machine for `check_apache` reads **bee**. There is no jigsaw in that cell.
   - Edit Monitor → Assets for `check_apt` on desktop **0.1.159**: Status dots are black. Machine cells read **bee** or **jp3**.
   - Active Issues behind that dialog shows yellow and green `check_apt` on **bee**, and **Resolve** on the issue bar.
+  - Fresh process on `emulator-5554`: Monitoring → Monitors search IME keeps the header. The GTK surface shrinks to `412x554`.
+  - Same process, after a machine is selected on Assets: Monitoring → Monitors search IME moves the header off screen. The surface still shrinks to `412x554` at `(0|0)`.
+  - Assets → machine → Monitors search IME moves the header off screen. The machines list starts under the status bar.
 
 ### Codebase observed behavior
 
@@ -177,6 +182,11 @@ None.
 - Enable All and Disable All on Edit Monitor → Assets and on the machine Monitors tab show only when a listed row can use that action. Those controls are `HoldButton`s on desktop and mobile. A short click toasts that the button needs a hold.
 - [`controller/tab/Monitoring/EditResolutions.vala`](../../controller/tab/Monitoring/EditResolutions.vala) replaces the default `Gtk.SingleSelection` with `Gtk.NoSelection` after `column_grid`. Offer and Auto are `check` columns.
 - [`controller/tab/Base.vala`](../../controller/tab/Base.vala) long-press activate skips a `Gtk.CheckButton` child. The default factory writes `argus-grid-row`. A replacement factory that omits that data cannot be picked.
+- [`controller/android/Window.vala`](../../controller/android/Window.vala) puts every place on one `Gtk.Stack`. `vhomogeneous` stays at the default `TRUE`, so the stack keeps the height of the tallest page, including a hidden page.
+- [`controller/tab/Assets.vala`](../../controller/tab/Assets.vala), [`controller/tab/Monitoring/Page.vala`](../../controller/tab/Monitoring/Page.vala), and [`controller/tab/Asset/Machine/Detail.vala`](../../controller/tab/Asset/Machine/Detail.vala) use `Adw.ViewStack` with the same default `vhomogeneous` `TRUE`.
+- [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala) on Android sets the Machines list `height_request` to 60% of the split height when a machine is selected. That value is a minimum. It is written once. It is not rewritten when the split later shrinks.
+- [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala) does the same 60% `height_request` pin on the Active Issues list. The Output / History stack is `Adw.ViewStack` with default `vhomogeneous` `TRUE`.
+- [`controller/android/Window.vala`](../../controller/android/Window.vala) keeps the window header on `Adw.ToolbarView`. The page stack is the toolbar content. No controller Vala reads IME insets. GTK Android `ToplevelView` already shrinks the surface when IME insets arrive.
 
 ### Debugging
 
@@ -208,6 +218,19 @@ None.
 - `/tmp/argus-review/emu-15-edit-careful-1.png` through `emu-15-edit-careful-6.png`: Assets → `npb-shelf-08` → Monitors, Disk space selected, Edit opened Edit Monitor `check_disk` six times.
 - `/tmp/argus-review/emu-15-edit-other-row.png`: Edit on Load average opened Edit Monitor `check_load` while Disk space was selected.
 - `/tmp/argus-review/emu-15-edit-load-selected.png`: after selecting Load average, Edit opened Edit Monitor `check_load`.
+- `emulator-5554` pid 12590, 2026-12-28 15:41, Monitoring → Monitors, first IME of that process, before Assets was opened
+  ```
+  15:41:04.449 12590 12590 D VRI[ToplevelActivity]: WindowInsets changed: ime:[0,0,0,883]
+  15:41:04.473 12590 12607 D Gdk     : New surface bounds: 412x554 at (0|0)
+  ```
+  - `/tmp/argus-review/emu-15-fresh-ime2.png`: header `Argus RM Controller - Monitoring` stayed on screen. The GTK surface shrank from `412x867` to `412x554`.
+- Same process, after Assets → `npb-shelf-05` was selected, then Monitoring → Monitors search IME
+  ```
+  15:41:36.079 12590 12590 D VRI[ToplevelActivity]: WindowInsets changed: ime:[0,0,0,883]
+  15:41:36.139 12590 12607 D Gdk     : New surface bounds: 412x554 at (0|0)
+  ```
+  - `/tmp/argus-review/emu-15-after-assets-ime.png`: header and Active Issues / Monitors left the screen. Search sat under the status bar. SurfaceFlinger still placed the GTK `SurfaceView` at `ty=63` with bottom `1517`.
+- `/tmp/argus-review/emu-15-machine-ime-now.png`: Assets → machine → Monitors search IME. Header and Machines / Software left the screen. The machines list started under the status bar.
 
 #### Debug code added (remove when complete)
 
@@ -811,19 +834,242 @@ Settings already uses that wrapper. After this change, check that the inner Asse
 
 ### Phase 15 — keyboard chrome and machine Monitors Edit
 
-- Why: two leftover reports from the 23–24 December review. Neither has a current emulator result, and neither has a fence.
-- Where: still open.
-- Depends on: a current look on `emulator-5554`.
+- Why
+  - Focusing search moves the window header off screen when the keyboard opens.
+  - Machine Monitors Edit is the other leftover in this heading.
+- Where
+  - [`controller/android/Window.vala`](../../controller/android/Window.vala)
+  - [`controller/tab/Assets.vala`](../../controller/tab/Assets.vala)
+  - [`controller/tab/Monitoring/Page.vala`](../../controller/tab/Monitoring/Page.vala)
+  - [`controller/tab/Asset/Machine/Detail.vala`](../../controller/tab/Asset/Machine/Detail.vala)
+  - [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala)
+  - [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala)
+- Depends on: GTK Android already shrinking the surface when IME insets arrive.
 
-This phase is two separate reports that were parked together after the column and selection phases.
+- Keyboard
+  - GTK already shrinks the surface from `412x867` to `412x554` when the IME opens.
+  - On a fresh process, Monitoring → Monitors search keeps the header.
+  - After Assets has a machine selected, the same Monitoring search IME moves the header off screen.
+  - `Gtk.Stack` and `Adw.ViewStack` default `vhomogeneous` to `TRUE`.
+  - A hidden Assets page whose Machines list has a 60% `height_request` minimum keeps the window stack tall.
+  - That `height_request` is also left at the pre-keyboard split height.
+  - The visible Assets page then cannot shrink with the surface.
+  - The drawn page shifts up to keep the focused search on screen, and the header goes with it.
+- Wanted
+  - The window header stays on `Adw.ToolbarView`.
+  - Hidden stack pages stop setting the stack height.
+  - The 60% pins follow the current split height while the lower pane is visible.
+- Machine Monitors Edit
+  - Stays in this heading.
+  - The 2026-12-28 emulator run opened Edit on every selected-row tap.
+  - No Edit fence.
 
-**Keyboard.** Focusing Monitors search shifted the whole app up and scrolled the header off screen. The wanted result is that, with search toggled on, only the content height shrinks when the keyboard opens. The header and window chrome stay fixed. Phase 6 already put Active Issues search behind a button so opening that page does not raise the keyboard. Phase 7 left Monitors search behind the same kind of button. [`controller/tab/Monitoring/Services.vala`](../../controller/tab/Monitoring/Services.vala) and [`controller/tab/Asset/Machine/Monitors.vala`](../../controller/tab/Asset/Machine/Monitors.vala) call `search.grab_focus()` when that button turns on. No controller Vala in this review handles IME insets.
+#### [`controller/android/Window.vala`](../../controller/android/Window.vala)
 
-**Machine Monitors Edit.** On Assets → a machine → Monitors, a tap on Edit was intermittent when the row was selected. The wanted result is that Edit still opens when that row is selected. [`controller/tab/Asset/Machine/Monitors.vala`](../../controller/tab/Asset/Machine/Monitors.vala) opens Edit Monitor from `action_confirmed`. [`controller/tab/Base.vala`](../../controller/tab/Base.vala) uses `Gtk.SingleSelection` and an Edit `Gtk.Button` whose click emits `action_confirmed`. Phase 11 turned Resolutions ticks off row selection. Machine Monitors still uses that single selection.
+- Why: the window place stack currently keeps the height of a hidden page.
+- Where: `Window` constructor, `this.pages` initializer.
 
-The same 24 December desired line also asked that a long press on machine Debian packages still work when a row is selected. That Debian hold is not named in this phase heading.
+##### Remove
 
-No fence yet. 2026-12-28 emulator **0.1.164**: Monitoring → Monitors search opened the keyboard and moved the header off screen. Machine Monitors Edit opened on every tap in this run, including when the row was selected.
+```vala
+			this.pages = new Gtk.Stack() {
+				hexpand = true,
+				vexpand = true,
+				transition_type = Gtk.StackTransitionType.CROSSFADE
+			};
+```
+
+##### Replace with
+
+The window place stack takes the height of the visible page only.
+
+```vala
+			this.pages = new Gtk.Stack() {
+				hexpand = true,
+				vexpand = true,
+				vhomogeneous = false,
+				transition_type = Gtk.StackTransitionType.CROSSFADE
+			};
+```
+
+#### [`controller/tab/Assets.vala`](../../controller/tab/Assets.vala)
+
+- Why: Machines and Software currently share one minimum height.
+- Where: `Assets` constructor, `this.pages` initializer.
+
+##### Remove
+
+```vala
+			this.pages = new Adw.ViewStack() {
+				hexpand = true,
+				vexpand = true
+			};
+```
+
+##### Replace with
+
+Machines and Software no longer share one minimum height.
+
+```vala
+			this.pages = new Adw.ViewStack() {
+				hexpand = true,
+				vexpand = true,
+				vhomogeneous = false
+			};
+```
+
+#### [`controller/tab/Monitoring/Page.vala`](../../controller/tab/Monitoring/Page.vala)
+
+- Why: Active Issues and Monitors currently share one minimum height.
+- Where: `Page` constructor, `this.stack` initializer.
+
+##### Remove
+
+```vala
+			this.stack = new Adw.ViewStack() { hexpand = true, vexpand = true };
+```
+
+##### Replace with
+
+Active Issues and Monitors no longer share one minimum height.
+
+```vala
+			this.stack = new Adw.ViewStack() { hexpand = true, vexpand = true, vhomogeneous = false };
+```
+
+#### [`controller/tab/Asset/Machine/Detail.vala`](../../controller/tab/Asset/Machine/Detail.vala)
+
+- Why: the machine detail tabs currently share one minimum height.
+- Where: `Detail` constructor, `this.stack` initializer.
+
+##### Remove
+
+```vala
+			this.stack = new Adw.ViewStack() {
+				hexpand = true,
+				vexpand = true
+			};
+```
+
+##### Replace with
+
+The machine detail tabs no longer share one minimum height.
+
+```vala
+			this.stack = new Adw.ViewStack() {
+				hexpand = true,
+				vexpand = true,
+				vhomogeneous = false
+			};
+```
+
+#### [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala)
+
+- Why: the Machines list 60% pin is a minimum written once from the split height at selection time.
+- Where: Android branch of the selection handler, then the constructor after `this.content.append(paned);`.
+
+##### Remove
+
+```vala
+					this.overlay.height_request = paned.get_height() * 6 / 10;
+					if (this.overlay.height_request < 1) {
+						this.add_tick_callback(() => {
+							if (paned.get_height() < 1) {
+								return true;
+							}
+							this.overlay.height_request = paned.get_height() * 6 / 10;
+							return false;
+						});
+					}
+```
+
+##### Replace with
+
+The selection handler writes the current 60% pin. The constructor tick below keeps that pin current.
+
+```vala
+					this.overlay.height_request = paned.get_height() * 6 / 10;
+```
+
+##### Add — after `this.content.append(paned);` in the `SystemInfo` constructor
+
+Keep the Machines list pin at 60% of the current split height while the machine page is visible, including after the keyboard shrinks that split.
+
+```vala
+#if ANDROID
+			this.add_tick_callback(() => {
+				if (!detail.visible || paned.get_height() < 1) {
+					return true;
+				}
+				var pin = paned.get_height() * 6 / 10;
+				if (this.overlay.height_request != pin) {
+					this.overlay.height_request = pin;
+				}
+				return true;
+			});
+#endif
+```
+
+#### [`controller/tab/Monitoring/Issues.vala`](../../controller/tab/Monitoring/Issues.vala)
+
+- Why: the Active Issues 60% pin is a minimum written once. Output and History currently share one minimum height.
+- Where: Android branch of `show_issue`, the Output / History `pages` initializer, then the constructor after `this.content.append(this.split);`.
+
+##### Remove
+
+```vala
+				this.overlay.height_request = this.split.get_height() * 6 / 10;
+				if (this.overlay.height_request < 1) {
+					this.add_tick_callback(() => {
+						if (this.split.get_height() < 1) {
+							return true;
+						}
+						this.overlay.height_request = this.split.get_height() * 6 / 10;
+						return false;
+					});
+				}
+```
+
+##### Replace with
+
+`show_issue` writes the current 60% pin. The constructor tick below keeps that pin current.
+
+```vala
+				this.overlay.height_request = this.split.get_height() * 6 / 10;
+```
+
+##### Remove
+
+```vala
+			var pages = new Adw.ViewStack() { vexpand = true };
+```
+
+##### Replace with
+
+Output and History no longer share one minimum height.
+
+```vala
+			var pages = new Adw.ViewStack() { vexpand = true, vhomogeneous = false };
+```
+
+##### Add — after `this.content.append(this.split);` in the `Issues` constructor
+
+Keep the Active Issues list pin at 60% of the current split height while one issue is selected.
+
+```vala
+#if ANDROID
+			this.add_tick_callback(() => {
+				if (!details.visible || this.split.get_height() < 1) {
+					return true;
+				}
+				var pin = this.split.get_height() * 6 / 10;
+				if (this.overlay.height_request != pin) {
+					this.overlay.height_request = pin;
+				}
+				return true;
+			});
+#endif
+```
 
 ### ✔️ Phase 16 — pad the demo company for Edit Monitor scroll
 
@@ -1452,3 +1698,10 @@ Remove the floating presentation. Default `AUTO` puts this emulator back on the 
 - ✔️ Keyboard: Monitoring → Monitors, search opened, keyboard shown. Header `Argus RM Controller - Monitoring` left the screen. After Back the header returned. Screenshot `/tmp/argus-review/emu-15-monitors-ime-shown.png`.
 - ✔️ Machine Monitors Edit: on `npb-shelf-08`, six selected-row Edit taps opened Edit Monitor. Edit on Load average also opened, both while Disk space was selected and after Load average was selected. The intermittent miss did not show in this run.
 - ⏳ Phase 15 keyboard chrome is reproduced. Machine Monitors Edit did not fail in this run. No fence yet.
+- ℹ️ 2026-12-28: user said keyboard is a valid issue and needs addressing.
+- ✔️ Fresh process pid 12590: Monitoring → Monitors IME kept the header. Surface shrank to `412x554`. Screenshot `/tmp/argus-review/emu-15-fresh-ime2.png`.
+- ✔️ Same process, after selecting `npb-shelf-05` on Assets: Monitoring → Monitors IME moved the header off screen. Surface still shrank to `412x554` at `(0|0)`. Screenshot `/tmp/argus-review/emu-15-after-assets-ime.png`.
+- ✔️ Assets → machine → Monitors search IME moved the header off screen. Screenshot `/tmp/argus-review/emu-15-machine-ime-now.png`.
+- ℹ️ `Gtk.Stack:vhomogeneous` and `Adw.ViewStack:vhomogeneous` default to `TRUE`. A hidden page still sets the stack minimum height.
+- ℹ️ Android `height_request` is a minimum. The 60% pin is written once from the split height at selection time.
+- ⏳ Phase 15 keyboard fences are in **Proposed fix**. Machine Monitors Edit stays open with no fence.

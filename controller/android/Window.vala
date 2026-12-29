@@ -19,6 +19,12 @@
 [CCode (cheader_filename = "orientation.h")]
 private extern bool argus_android_portrait ();
 
+[CCode (cheader_filename = "back.h", has_target = true)]
+private extern void argus_android_back_bind (ArgusAndroidBack handler);
+
+[CCode (has_target = true)]
+private delegate void ArgusAndroidBack ();
+
 namespace Argus.Controller
 {
 	/**
@@ -149,6 +155,13 @@ namespace Argus.Controller
 		private Gtk.Label wait_label;
 		private Adw.Spinner wait_spin;
 		private Gtk.ToggleButton menu_button;
+		private Gee.ArrayList<string> marks {
+			get; set; default = new Gee.ArrayList<string>();
+		}
+		private bool restoring = false;
+		private Adw.OverlaySplitView split {
+			get; set; default = new Adw.OverlaySplitView();
+		}
 
 		/**
 		 * Create the single Android controller window with its startup backdrop.
@@ -172,6 +185,47 @@ namespace Argus.Controller
 				}
 				this.app.quit();
 				return false;
+			});
+			argus_android_back_bind(() => {
+				var dialog = this.get_visible_dialog();
+				if (dialog != null) {
+					dialog.close();
+					return;
+				}
+				if (this.split.show_sidebar) {
+					this.split.show_sidebar = false;
+					return;
+				}
+				if (this.pages == null) {
+					return;
+				}
+				if (this.marks.size < 1) {
+					return;
+				}
+				if (this.marks.size < 2) {
+					if (this.pages.visible_child_name == "dashboard") {
+						return;
+					}
+					this.tabs.select_key("dashboard");
+					return;
+				}
+				this.marks.remove_at(this.marks.size - 1);
+				var parts = this.marks.get(this.marks.size - 1).split("|");
+				this.restoring = true;
+				this.tabs.select_key(parts[0]);
+				this.assets_page.pages.visible_child_name = parts[1];
+				this.assets_page.software.group.active_name = parts[2];
+				if (parts[3] == "") {
+					this.assets_page.machines.detail.visible = false;
+				}
+				if (parts[3] != "") {
+					this.assets_page.machines.detail.visible = true;
+					this.assets_page.machines.detail.group.active_name = parts[3];
+				}
+				this.monitoring_page.stack.visible_child_name = parts[4];
+				this.monitoring_page.issues.tabs.active_name = parts[5];
+				this.register_page.pages.visible_child_name = parts[6];
+				this.restoring = false;
 			});
 		}
 
@@ -452,7 +506,7 @@ namespace Argus.Controller
 			this.rdp = new Tab.Rdp(this);
 			pages.add_named(this.rdp, "rdp");
 			pages.visible_child_name = tabs.keys[0];
-			var split = new Adw.OverlaySplitView() {
+			this.split = new Adw.OverlaySplitView() {
 				sidebar = sidebar_bar,
 				content = this.content_bar,
 				collapsed = true,
@@ -462,7 +516,7 @@ namespace Argus.Controller
 				hexpand = true,
 				vexpand = true
 			};
-			split.bind_property("show-sidebar", this.menu_button, "active",
+			this.split.bind_property("show-sidebar", this.menu_button, "active",
 				GLib.BindingFlags.BIDIRECTIONAL | GLib.BindingFlags.SYNC_CREATE);
 			var ready = false;
 			tabs.chosen.connect((key, title) => {
@@ -473,13 +527,14 @@ namespace Argus.Controller
 					this.register_page.focus_current();
 					this.check_bulk_open.begin();
 				}
+				this.add_mark();
 				if (!ready) {
 					ready = true;
 					return;
 				}
-				split.show_sidebar = false;
+				this.split.show_sidebar = false;
 			});
-			this.content = split;
+			this.content = this.split;
 			if (this.session != null) {
 				this.session.watching = false;
 				this.session = null;
@@ -497,6 +552,59 @@ namespace Argus.Controller
 			}
 			this.app.rpc.notification.connect(this.on_osquery_notification);
 			this.check_bulk_open.begin();
+			this.assets_page.pages.notify["visible-child-name"].connect(() => {
+				this.add_mark();
+			});
+			this.assets_page.software.pages.notify["visible-child-name"].connect(() => {
+				this.add_mark();
+			});
+			this.assets_page.machines.detail.notify["visible"].connect(() => {
+				this.add_mark();
+			});
+			this.assets_page.machines.detail.group.notify["active-name"].connect(() => {
+				this.add_mark();
+			});
+			this.monitoring_page.stack.notify["visible-child-name"].connect(() => {
+				this.add_mark();
+			});
+			this.monitoring_page.issues.pages.notify["visible-child-name"].connect(() => {
+				this.add_mark();
+			});
+			this.register_page.pages.notify["visible-child-name"].connect(() => {
+				this.add_mark();
+			});
+			this.add_mark();
+		}
+
+		/**
+		 * Push the current place and inner tabs onto {@link marks}.
+		 *
+		 * {@link tabs.chosen} and the inner-tab notifies call this.
+		 * A restore skips the write. The same marker is not stored
+		 * twice in a row.
+		 */
+		private void add_mark()
+		{
+			if (this.restoring) {
+				return;
+			}
+			var detail_tab = "";
+			if (this.assets_page.machines.detail.visible) {
+				detail_tab = this.assets_page.machines.detail.group.active_name != null ?
+					this.assets_page.machines.detail.group.active_name : "";
+			}
+			var mark = this.pages.visible_child_name + "|" +
+				this.assets_page.pages.visible_child_name + "|" +
+				this.assets_page.software.pages.visible_child_name + "|" +
+				detail_tab + "|" +
+				this.monitoring_page.stack.visible_child_name + "|" +
+				this.monitoring_page.issues.pages.visible_child_name + "|" +
+				this.register_page.pages.visible_child_name;
+			if (this.marks.size > 0 &&
+				this.marks.get(this.marks.size - 1) == mark) {
+				return;
+			}
+			this.marks.add(mark);
 		}
 
 		/**

@@ -21,8 +21,14 @@ namespace Argus.Controller.Tab.Monitoring
 	 */
 	public class Page : Gtk.Box
 	{
-		private Adw.ViewStack stack;
-		private Issues issues;
+		/**
+		 * Active Issues and Monitors.
+		 */
+		public Adw.ViewStack stack;
+		/**
+		 * Active Issues page, including Output and History.
+		 */
+		public Issues issues;
 
 		/**
 		 * Put the tab switcher above the page content.

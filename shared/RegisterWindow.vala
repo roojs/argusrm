@@ -264,6 +264,9 @@ namespace Argus.Shared
 		{
 			Object ();
 			this.can_close = false;
+			this.close_attempt.connect(() => {
+				this.request_close();
+			});
 			this.state = new RegisterState(this, new Register());
 			this.title = "Connect to management server " + Argus.VERSION;
 			this.set_content_height(480);

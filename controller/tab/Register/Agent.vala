@@ -51,7 +51,10 @@ namespace Argus.Controller.Tab.Register
 		 * Waiting for accept or reject.
 		 */
 		public Pending pending { get; private set; }
-		private Adw.ViewStack pages;
+		/**
+		 * Current and Bulk Registration pages.
+		 */
+		public Adw.ViewStack pages;
 		private Adw.ViewStackPage pending_stack_page;
 		private Gtk.ToggleButton current_tab;
 		private Gtk.ToggleButton bulk_tab;

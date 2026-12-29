@@ -40,6 +40,15 @@ namespace Argus.Controller.Tab.Asset
 	public class Software : Gtk.Box
 	{
 		/**
+		 * Debian, RPM, and Windows pages.
+		 */
+		public Adw.ViewStack pages;
+		/**
+		 * Switcher for {@link pages}.
+		 */
+		public Adw.ToggleGroup group;
+
+		/**
 		 * Build the three package grids.
 		 *
 		 * @param window the controller window this page belongs to
@@ -49,18 +58,18 @@ namespace Argus.Controller.Tab.Asset
 			Object(orientation: Gtk.Orientation.VERTICAL, spacing: 0);
 			this.hexpand = true;
 			this.vexpand = true;
-			var pages = new Adw.ViewStack() {
+			this.pages = new Adw.ViewStack() {
 				hexpand = true,
 				vexpand = true
 			};
-			var group = new Adw.ToggleGroup() {
+			this.group = new Adw.ToggleGroup() {
 				orientation = Gtk.Orientation.HORIZONTAL,
 				homogeneous = true,
 				hexpand = true
 			};
-			group.add_css_class("both");
+			this.group.add_css_class("both");
 			var debian = new DebPackages(window);
-			pages.add_titled_with_icon(debian, "debian", "Debian packages", "emblem-debian-symbolic");
+			this.pages.add_titled_with_icon(debian, "debian", "Debian packages", "emblem-debian-symbolic");
 			var debian_spin = new Adw.Spinner() {
 				visible = false,
 				halign = Gtk.Align.END,
@@ -71,12 +80,8 @@ namespace Argus.Controller.Tab.Asset
 				valign = Gtk.Align.CENTER
 			};
 			debian_row.append(new Gtk.Image.from_icon_name("emblem-debian-symbolic"));
-#if ANDROID
-			debian_row.append(new Gtk.Label("Debian"));
-#else
-			debian_row.append(new Gtk.Label("Debian packages"));
-#endif
-			group.add(new Adw.Toggle() {
+			debian_row.append(new Gtk.Label(window.is_narrow ? "Debian" : "Debian packages"));
+			this.group.add(new Adw.Toggle() {
 				name = "debian",
 				child = new Gtk.CenterBox() {
 					center_widget = debian_row,
@@ -86,7 +91,7 @@ namespace Argus.Controller.Tab.Asset
 			});
 			debian.bind_property("refreshing", debian_spin, "visible", GLib.BindingFlags.SYNC_CREATE);
 			var rpm = new RpmPackages(window);
-			pages.add_titled_with_icon(rpm, "rpm", "RPM packages", "application-x-rpm-symbolic");
+			this.pages.add_titled_with_icon(rpm, "rpm", "RPM packages", "application-x-rpm-symbolic");
 			var rpm_spin = new Adw.Spinner() {
 				visible = false,
 				halign = Gtk.Align.END,
@@ -97,12 +102,8 @@ namespace Argus.Controller.Tab.Asset
 				valign = Gtk.Align.CENTER
 			};
 			rpm_row.append(new Gtk.Image.from_icon_name("application-x-rpm-symbolic"));
-#if ANDROID
-			rpm_row.append(new Gtk.Label("RPM"));
-#else
-			rpm_row.append(new Gtk.Label("RPM packages"));
-#endif
-			group.add(new Adw.Toggle() {
+			rpm_row.append(new Gtk.Label(window.is_narrow ? "RPM" : "RPM packages"));
+			this.group.add(new Adw.Toggle() {
 				name = "rpm",
 				child = new Gtk.CenterBox() {
 					center_widget = rpm_row,
@@ -112,7 +113,7 @@ namespace Argus.Controller.Tab.Asset
 			});
 			rpm.bind_property("refreshing", rpm_spin, "visible", GLib.BindingFlags.SYNC_CREATE);
 			var windows = new Programs(window);
-			pages.add_titled_with_icon(windows, "windows", "Windows", "windows-symbolic");
+			this.pages.add_titled_with_icon(windows, "windows", "Windows", "windows-symbolic");
 			var windows_spin = new Adw.Spinner() {
 				visible = false,
 				halign = Gtk.Align.END,
@@ -124,7 +125,7 @@ namespace Argus.Controller.Tab.Asset
 			};
 			windows_row.append(new Gtk.Image.from_icon_name("windows-symbolic"));
 			windows_row.append(new Gtk.Label("Windows"));
-			group.add(new Adw.Toggle() {
+			this.group.add(new Adw.Toggle() {
 				name = "windows",
 				child = new Gtk.CenterBox() {
 					center_widget = windows_row,
@@ -133,24 +134,24 @@ namespace Argus.Controller.Tab.Asset
 				}
 			});
 			windows.bind_property("refreshing", windows_spin, "visible", GLib.BindingFlags.SYNC_CREATE);
-			group.notify["active-name"].connect(() => {
-				var name = group.active_name;
+			this.group.notify["active-name"].connect(() => {
+				var name = this.group.active_name;
 				if (name == null || name == "") {
 					return;
 				}
-				pages.visible_child_name = name;
+				this.pages.visible_child_name = name;
 			});
-			group.active_name = "debian";
+			this.group.active_name = "debian";
 			var bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0);
 			/* Vala set_css_name renames the Gtk.Box class, so later
 			 * pages lose Adwaita row padding. */
-			bar.append(group);
+			bar.append(this.group);
 			bar.margin_start = 12;
 			bar.margin_end = 12;
 			bar.margin_top = 0;
 			bar.margin_bottom = 4;
 			this.append(bar);
-			this.append(pages);
+			this.append(this.pages);
 		}
 	}
 }
