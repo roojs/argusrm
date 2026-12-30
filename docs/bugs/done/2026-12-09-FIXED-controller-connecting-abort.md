@@ -1,6 +1,6 @@
 # Controller aborts on Connecting after the server answers
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

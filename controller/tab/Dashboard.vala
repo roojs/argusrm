@@ -26,10 +26,9 @@ namespace Argus.Controller.Tab
 	 * sits first and names how many machines are waiting
 	 * to be approved. A narrow window wraps that extra square
 	 * onto a third row. A short window scrolls this page. The
-	 * header stays put. While the server connection is down,
-	 * {@link reconnect} sits at the bottom.
-	 * {@link Argus.Controller.Window} switches the right-hand page
-	 * here so that button is the way back on.
+	 * header stays put. After give-up, {@link reconnect} is
+	 * the way back on. {@link Argus.Controller.Window} switches
+	 * the right-hand page here for that.
 	 *
 	 * == Example ==
 	 *
@@ -47,8 +46,8 @@ namespace Argus.Controller.Tab
 		/**
 		 * Opens the server connection again.
 		 *
-		 * Hidden while the connection is up. The window shows it
-		 * when the connection drops and starts the retry on click.
+		 * Collapsed while the connection is up. Expanded at the
+		 * top of this page after give-up. Click starts the retry.
 		 */
 		public Gtk.Button reconnect;
 		/**
@@ -98,18 +97,15 @@ namespace Argus.Controller.Tab
 		public Gtk.Expander hint_row;
 		public Adw.ToastOverlay toasts;
 		/**
-		 * Tile grid; hidden while offline on a narrow layout.
+		 * Tile grid of counts and links to Assets and Monitoring.
 		 */
 		public Gtk.FlowBox flow;
 		/**
-		 * Links below the tiles; hidden while offline on a narrow layout.
+		 * Links below the tiles to the other places.
 		 */
 		public Gtk.Box places;
 		/**
-		 * Tiles and place links.
-		 *
-		 * Opacity 0 while the link is down on this page after
-		 * reconnect has given up.
+		 * Tiles and place links under the company heading.
 		 */
 		public Gtk.Box body;
 
@@ -146,6 +142,14 @@ namespace Argus.Controller.Tab
 				vexpand = true
 			};
 			this.append(this.toasts);
+			this.reconnect = new Gtk.Button.with_label("Reconnect") {
+				halign = Gtk.Align.CENTER,
+				margin_top = 24,
+				margin_bottom = 12,
+				visible = false,
+				css_classes = { "suggested-action" }
+			};
+			page.append(this.reconnect);
 			var logo = new Gtk.Image.from_icon_name("org.roojs.ArgusController") {
 				pixel_size = 96,
 				halign = Gtk.Align.CENTER,
@@ -500,14 +504,6 @@ namespace Argus.Controller.Tab
 			this.body.append(this.flow);
 			this.body.append(this.places);
 			page.append(this.body);
-			this.reconnect = new Gtk.Button.with_label("Reconnect") {
-				halign = Gtk.Align.CENTER,
-				margin_top = 24,
-				margin_bottom = 48,
-				visible = false,
-				css_classes = { "suggested-action" }
-			};
-			page.append(this.reconnect);
 			this.map.connect(() => {
 				this.fill.begin();
 			});
@@ -592,11 +588,10 @@ namespace Argus.Controller.Tab
 		 * Attach this page to the controller session.
 		 *
 		 * The window calls this when it attaches the session.
-		 * The first watch paints reconnect and the tile block
-		 * from {@link Session.link}. ''DOWN'' shows
-		 * {@link reconnect} and sets {@link body} opacity 0.
-		 * Any other link restores opacity 1 and hides
-		 * {@link reconnect}. After the watch is attached,
+		 * The first watch paints {@link reconnect} from
+		 * {@link Session.link}. ''DOWN'' expands
+		 * {@link reconnect} at the top. Any other link
+		 * collapses it. After the watch is attached,
 		 * {@link GLib.Object.notify_property} fires the current
 		 * link once. Later watches can sit here too.
 		 *
@@ -607,21 +602,15 @@ namespace Argus.Controller.Tab
 			session.notify["link"].connect(() => {
 				switch (session.link) {
 					case Argus.Controller.Session.Link.UP:
-						this.remove_css_class("dashboard-offline");
-						this.body.opacity = 1;
 						this.reconnect.visible = false;
 						break;
 
 					case Argus.Controller.Session.Link.DIALING:
 					case Argus.Controller.Session.Link.WAITING:
-						this.add_css_class("dashboard-offline");
-						this.body.opacity = 1;
 						this.reconnect.visible = false;
 						break;
 
 					case Argus.Controller.Session.Link.DOWN:
-						this.add_css_class("dashboard-offline");
-						this.body.opacity = 0;
 						this.reconnect.visible = true;
 						this.reconnect.sensitive = true;
 						this.reconnect.label = "Reconnect";

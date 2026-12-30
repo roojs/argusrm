@@ -1,6 +1,6 @@
 # The phone back key leaves the app instead of going back
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

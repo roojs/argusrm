@@ -1,6 +1,6 @@
 # Use OLLMchat session hello for RPC version gates
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

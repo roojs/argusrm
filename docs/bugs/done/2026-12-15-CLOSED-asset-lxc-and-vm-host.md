@@ -1,6 +1,6 @@
 # The asset list does not show which machine an LXC container or a virtual machine runs on
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 

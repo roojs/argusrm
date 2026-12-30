@@ -1,6 +1,6 @@
 # Narrow Monitoring layout and Edit Monitor Assets are wrong
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 

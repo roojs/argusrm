@@ -1,6 +1,6 @@
 # Assets Software — Windows categories and installation status
 
-**Status:** ✅ Applied in tree; `ninja -C build` passed 2026-12-18.
+**Status:** ✅
 
 Spun out of easy-wins Phase 10 (`2026-12-16-ISSUE-android-review-easy-wins.md`). **One bug** for all Assets → Software work below (category footer, Versions differ on narrow, pending System hide, Status dialog, fleet columns). Implementation is in parts 1–5 under Debugging.
 

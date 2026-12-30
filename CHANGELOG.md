@@ -20,7 +20,9 @@ package changelogs.
 
 ### Changed
 
+- The Debian package catalog refresh runs on a Dex pool instead of a detached thread, same pattern as the controller TLS wait.
 - When the window is narrow, Repositories uses a shorter Name column and ellipsizes the URL.
+- After reconnect gives up, Dashboard shows Reconnect at the top. The tiles and place links stay visible. While the link is up, that button is collapsed.
 
 ### Removed
 
@@ -28,6 +30,7 @@ package changelogs.
 
 ### Fixed
 
+- On Assets → Machines, the S/W and OS circles follow a later list update while the page stays open. The status cell binds the row property and paints through `sync_value`.
 - On Assets → Machines, a host the operator expanded stays expanded after the list updates. A later `SystemInfo.list` reply copies onto the rows already held.
 - On a narrow Agent / Controller registration list, the Kind letter is a circle: dark grey while the machine is offline, blue while it is online. This controller's row stays the green circle.
 - The General tab Connected row follows `connected` when `MachineGeneral.detail` omitted `connection_status`. A server that does not report connection shows `?` instead of a red cross.

@@ -32,6 +32,16 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			ColumnRenderer.types.set("update-status", typeof(Status));
 		}
 
+		/**
+		 * Live status binding for each recycled cell widget.
+		 *
+		 * The key is ''item.child''. ''on_bind'' stores the binding.
+		 * ''on_unbind'' drops it.
+		 */
+		private Gee.HashMap<Gtk.Widget, GLib.Binding> bindings {
+			get; set; default = new Gee.HashMap<Gtk.Widget, GLib.Binding>();
+		}
+
 		protected override void on_setup(Gtk.ListItem item)
 		{
 			var dot = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
@@ -50,6 +60,14 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			item.child.set_data("argus-grid-row", item);
 		}
 
+		/**
+		 * Bind this status cell to the row property.
+		 *
+		 * A later change of that int repaints the circle.
+		 * Any binding already held for this cell is dropped first.
+		 *
+		 * @param item the list item being bound
+		 */
 		protected override void on_bind(Gtk.ListItem item)
 		{
 			var row = (GLib.Object) item.item;
@@ -63,28 +81,61 @@ namespace Argus.Controller.Tab.ColumnRenderer
 				}
 				row = listed;
 			}
-			var name = this.column.name;
-			var prop = row.get_class().find_property(name);
+			var prop = row.get_class().find_property(this.column.name);
 			if (prop == null || prop.value_type != GLib.Type.INT) {
 				return;
 			}
-			var value = GLib.Value(GLib.Type.INT);
-			((GLib.Object) row).get_property(prop.name, ref value);
-			var flag = value.get_int();
+			if (this.bindings.has_key(item.child)) {
+				this.bindings.get(item.child).unbind();
+				this.bindings.unset(item.child);
+			}
 			var cell = (Gtk.Box) item.child;
+			this.bindings.set(item.child, ((GLib.Object) row).bind_property(
+				prop.name, cell.get_first_child(), "visible", GLib.BindingFlags.SYNC_CREATE,
+				(link, from_value, ref to_value) => {
+					to_value.set_boolean(this.sync_value(row, cell, from_value.get_int()));
+					return true;
+				}));
+		}
+
+		/**
+		 * Drop the binding held for this recycled cell.
+		 *
+		 * @param item the list item being unbound
+		 */
+		protected override void on_unbind(Gtk.ListItem item)
+		{
+			if (item.child != null && this.bindings.has_key(item.child)) {
+				this.bindings.get(item.child).unbind();
+				this.bindings.unset(item.child);
+			}
+			base.on_unbind(item);
+		}
+
+		/**
+		 * Paint the status circle from the bound int.
+		 *
+		 * Format ''update-status'' shows the circle when ''flag'' is
+		 * greater than zero. Other formats use the ok, warn, and bad flags.
+		 *
+		 * @param row the bound row
+		 * @param cell the status cell
+		 * @param flag the current status int
+		 * @return true when the circle is shown
+		 */
+		private bool sync_value(GLib.Object row, Gtk.Box cell, int flag)
+		{
 			var dot = (Gtk.Box) cell.get_first_child();
 			dot.remove_css_class("status-ok");
 			dot.remove_css_class("status-warn");
 			dot.remove_css_class("status-bad");
 			if (this.column.format == "update-status") {
-				dot.visible = flag > 0;
 				if (flag > 0) {
 					dot.add_css_class("status-bad");
 				}
 				cell.tooltip_text = null;
-				return;
+				return flag > 0;
 			}
-			dot.visible = flag == 0 || flag == 1 || flag == 2;
 			switch (flag) {
 				case 1:
 					dot.add_css_class("status-ok");
@@ -102,9 +153,9 @@ namespace Argus.Controller.Tab.ColumnRenderer
 					break;
 			}
 			cell.tooltip_text = null;
-			var tip_prop = row.get_class().find_property("tooltip-" + name);
+			var tip_prop = row.get_class().find_property("tooltip-" + this.column.name);
 			if (tip_prop == null || tip_prop.value_type != GLib.Type.STRING) {
-				return;
+				return flag == 0 || flag == 1 || flag == 2;
 			}
 			var tip_val = GLib.Value(GLib.Type.STRING);
 			((GLib.Object) row).get_property(tip_prop.name, ref tip_val);
@@ -112,6 +163,7 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			if (tip != null && tip != "") {
 				cell.tooltip_text = tip;
 			}
+			return flag == 0 || flag == 1 || flag == 2;
 		}
 	}
 }

@@ -13,6 +13,7 @@ deps = [
 	dependency('glib-2.0'),
 	dependency('gobject-2.0'),
 	dependency('gio-2.0'),
+	dependency('libdex-1'),
 	dependency('gee-0.8'),
 	dependency('json-glib-1.0'),
 	dependency('libsoup-3.0'),
@@ -32,6 +33,7 @@ endif
 deps += [libnl, nl_route]
 server_vala_args = [
 	'--vapidir', meson.current_source_dir() / 'vapi',
+	'--pkg', 'libdex-1',
 	'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'libsoup-3.0', '--pkg', 'ocrpc',
 	'--pkg', 'gnutls', '--pkg', 'sqlite3', '--pkg', 'ocsqlite',
 	'--pkg', 'libgit2-glib-1.0', '--pkg', 'posix', '--pkg', 'linux',

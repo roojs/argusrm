@@ -1,6 +1,6 @@
 # Controller aborts on Agent.list RPC timeout under debug-critical
 
-**Status:** 🔷 open (controller refresh coalescing in progress)
+**Status:** ✅
 
 ### User decisions required
 

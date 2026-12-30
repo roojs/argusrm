@@ -1,6 +1,6 @@
 # Scripts, Distributables, and Repositories are hard to use on a narrow window
 
-**Status:** ⏳
+**Status:** ✅
 
 Split from Phase 14 of 2026-12-20-ISSUE-android-review-easy-wins.md. Layout below maps to **`is_narrow`**. Phone is not a test target.
 

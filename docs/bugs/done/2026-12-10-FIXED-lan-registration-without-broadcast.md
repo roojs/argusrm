@@ -1,5 +1,5 @@
 # Windows bulk-enrolls as soon as argusrm-server.lan resolves
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 

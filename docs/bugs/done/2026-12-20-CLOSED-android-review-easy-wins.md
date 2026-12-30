@@ -1,6 +1,6 @@
 # The Android review's small layout mistakes
 
-**Status:** ⏳
+**Status:** ✅
 
 Continuation of [`done/2026-12-16-CLOSED-android-review-easy-wins.md`](done/2026-12-16-CLOSED-android-review-easy-wins.md). **Proposal fences and codebase notes for phases 1–16 live in that closed report** (and in linked spin-out reports). This file is the review checklist only.
 

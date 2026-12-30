@@ -1,6 +1,6 @@
 # Windows bulk registration tray stays on listening
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
