@@ -8,11 +8,19 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.165] - Unreleased
+## [0.1.166] - Unreleased
 
 ### Added
 
 - The dashboard company name ends with the server version, for example `office - 0.1.161`.
+- Scripts and Distributables have an application or platform pull-down. On a narrow window, search sits behind a button and the pull-down stays on the bar beside it.
+- When the window is narrow, Scripts shows application / script and description. A selected script opens a 60/40 pane with Details, View, and Run.
+- On a wide window, Scripts opens a lower pane with the script body and Run.
+- When the window is narrow, Distributables shows name and version. A selected row opens a 60/40 pane with details, Install, and Archive.
+
+### Changed
+
+- When the window is narrow, Repositories uses a shorter Name column and ellipsizes the URL.
 
 ### Removed
 
@@ -23,6 +31,12 @@ package changelogs.
 - On Assets → Machines, a host the operator expanded stays expanded after the list updates. A later `SystemInfo.list` reply copies onto the rows already held.
 - On a narrow Agent / Controller registration list, the Kind letter is a circle: dark grey while the machine is offline, blue while it is online. This controller's row stays the green circle.
 - The General tab Connected row follows `connected` when `MachineGeneral.detail` omitted `connection_status`. A server that does not report connection shows `?` instead of a red cross.
+- An empty Scripts page uses a generic file icon. Distributables Archive uses the trash icon, and Install and Archive draw on Android.
+
+## [0.1.165] - 2026-12-29
+
+### Fixed
+
 - On Android, Back stays in the controller. An open dialog is asked to close. An open side menu closes. Otherwise Back restores the previous place, including inner tabs. With no history left, Back goes to Dashboard. A further Back on Dashboard stays there.
 - A dirty Edit Monitor still toasts that changes will be lost and that a hold is required when Back asks it to close.
 - On Assets → Software, a narrow window shows Debian and RPM. A wide window shows Debian packages and RPM packages.
