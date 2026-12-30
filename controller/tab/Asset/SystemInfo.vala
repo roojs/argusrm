@@ -94,7 +94,7 @@ namespace Argus.Controller.Tab.Asset
 				incremental = true
 			};
 			var live_roots = new Gtk.FilterListModel(this.store.roots, this.store.live) {
-				incremental = true
+				incremental = false
 			};
 			var tree = new Gtk.TreeListModel(live_roots, false, false, (item) => {
 				var row = (Argus.Shared.OSQuery.SystemInfo) item;
@@ -103,7 +103,7 @@ namespace Argus.Controller.Tab.Asset
 					return null;
 				}
 				return new Gtk.FilterListModel(this.store.children.get(id), this.store.live) {
-					incremental = true
+					incremental = false
 				};
 			});
 			var group = this.column_grid(tree, true);

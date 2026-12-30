@@ -194,7 +194,7 @@ Plain **desired** outcomes for **⏳** phases only. Applied phases: closed repor
 - **Android build:** Take Control icon draws.
 - When `is_narrow`, fleet software: readable category selection; flag + name columns; Microsoft + Status lists expected machines.
 - Double-click or long-press on a software row opens **Details** then **Machines**, at every width.
-- **Android build:** empty scripts page uses an icon that draws.
+- Phase 14 is 2026-12-29-ISSUE-narrow-scripts-distributables-repositories.md.
 
 ### Current behavior
 
@@ -270,7 +270,7 @@ None.
 | ✔️ Assets | **2.3**, **2.4** |
 | ✅ Assets | **10.1** |
 | ⏳ Monitoring | **3.1** |
-| ⏳ About / connection | **14** |
+| ⏳ About / connection | **14** — 2026-12-29-ISSUE-narrow-scripts-distributables-repositories.md |
 | ✅ About / connection | **15** |
 
 ---
@@ -504,15 +504,9 @@ None.
 
 - ℹ️ Closed report — Phase 13.
 
-#### ⏳ Phase 14 — Scripts empty icon (**Android build**)
+#### ⏳ Phase 14 — Scripts, Distributables, and Repositories on a narrow window
 
-**Wrong**
-
-- **Android build:** empty scripts page uses `text-x-script-symbolic`, which the Android icon theme does not ship; icon is broken.
-
-**Desired**
-
-- **Android build:** empty scripts page uses `text-x-generic-symbolic` (or another icon that draws).
+- 2026-12-29-ISSUE-narrow-scripts-distributables-repositories.md
 
 #### ✅ Phase 15 — No list-error spam while offline
 
@@ -536,7 +530,9 @@ None.
 - ℹ️ 2026-12-23: **Wrong** / **Desired** labels on all agent-written phase bullets; **User reported** split the same way.
 - ℹ️ **Narrow vs Android build:** default layout scope is **`window.is_narrow`**; exceptions called out (**Phase 3** applied as `#if ANDROID`, **7.1**, **13**–**14**, Take Control).
 - ℹ️ Thinned report — no proposal fences here; closed archive holds detail.
-- ℹ️ Reopen map: **17**, **2.3–2.4**, **14**. Phase **3.1** is 2026-12-24-ISSUE-narrow-monitoring-and-edit-monitor.md. Phase **3.2** is 2026-12-23-CLOSED-monitoring-ok-filter-and-machine-state.md.
+- ℹ️ Reopen map: **17**, **2.3–2.4**, **14**. Phase **3.1** is 2026-12-24-ISSUE-narrow-monitoring-and-edit-monitor.md. Phase **3.2** is 2026-12-23-CLOSED-monitoring-ok-filter-and-machine-state.md. Phase **14** is 2026-12-29-ISSUE-narrow-scripts-distributables-repositories.md.
+- ℹ️ 2026-12-29: user asked to split Phase **14** and cover Scripts empty icon, narrow Scripts and Distributables layout, and Repositories name and URL.
+- 🚫 2026-12-29: user said continue meant finish the split report. Product code was applied by mistake and reverted.
 - ℹ️ 2026-12-21: Phase **17** is all **`is_narrow`** dashboard work — half tiles plus hide below Switch company while offline (`show_link` on shared Dashboard).
 - ✔️ 2026-12-21: Phase **17** applied — [`controller/tab/Dashboard.vala`](../../controller/tab/Dashboard.vala) `refresh_layout` / `set_link_connected`; [`controller/resources/style.css`](../../controller/resources/style.css) `dashboard-tile-half`; wired from desktop and Android `show_link`.
 - ✔️ Phase 2.2 shipped **0.1.158**.

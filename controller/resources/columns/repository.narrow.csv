@@ -1,0 +1,4 @@
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+Name,display-name,ON,96,text,ON
+URL,url,ON,200,dim-text,ON

@@ -19,6 +19,10 @@ Each entry names:
 
 ### Changes
 
+#### `MachineGeneral.detail` `connection_status` — 0.1.165
+
+`detail.agent` now sets `connection_status` from the same live app-socket state as `Agent.list`, and `connected` follows that enum. A server older than **0.1.165** still sets only `connected`. A controller at **0.1.165** or newer maps `connected` onto `connection_status` when `connected` is true and the enum still reads offline, so the General tab Connected row is not stuck on offline. A missing hello version shows `?` on that row.
+
 #### `RPC-Daemon.hello` / `RPC-Daemon.resume` require the client version — 0.1.165
 
 Hello and resume compare the client version the caller sent. A missing hello version is no longer treated as `0.0.0`. Arguments stay `iss` and `isss`. A client that already sends `Argus.VERSION` is unchanged.
@@ -77,7 +81,7 @@ List rows gain optional `connection_status` and `agent_id_connection_status` (`A
 
 #### `MachineGeneral.detail` — 0.1.157
 
-A new controller call. Arguments `i` (`agent_id`). Reply `retval` `o`: `Argus.MachineGeneralDetail` with `system_info`, `agent`, `os_version`, `os_releases`, `uptime`, and `cpus` (every `cpu_info` row for that host). `Agent.connected` is set from the open app sockets on the server. A server older than 0.1.157 has no handler. A controller at 0.1.157 or newer still talks to that server and keeps the six separate list calls when its hello version is below 0.1.157. Agents do not call this.
+A new controller call. Arguments `i` (`agent_id`). Reply `retval` `o`: `Argus.MachineGeneralDetail` with `system_info`, `agent`, `os_version`, `os_releases`, `uptime`, and `cpus` (every `cpu_info` row for that host). `Agent.connected` is set from the open app sockets on the server. A server older than 0.1.157 has no handler and is no longer supported by `MachineGeneral` (the six-list-call fallback was dropped). Agents do not call this.
 Later servers join `os_status`, `os_eol`, and `os_latest` onto `detail.os_version` for the General tab OS status row. `OsVersion.list` is unchanged. Older controllers ignore extra `OsVersion` properties on the detail reply.
 
 #### `agent.task.run` `args` — 0.1.154

@@ -61,6 +61,18 @@ namespace Argus.Shared.SQT
 			}
 		}
 		/**
+		 * Application and file name for the narrow script column.
+		 */
+		public string view_app_file {
+			owned get {
+				var name = this.view_file;
+				if (this.app == "") {
+					return name;
+				}
+				return this.app + " / " + name;
+			}
+		}
+		/**
 		 * Mouseover for the script name. The stored description.
 		 */
 		public string tooltip_view_file {

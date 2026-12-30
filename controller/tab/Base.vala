@@ -121,6 +121,10 @@ namespace Argus.Controller.Tab
 		 * True when {@link load} should fetch for the current machine.
 		 */
 		public bool dirty { get; set; default = false; }
+		/**
+		 * Scrolled container whose child is replaced by {@link fill_detail}.
+		 */
+		protected Gtk.ScrolledWindow detail_scroll;
 
 		/**
 		 * Emitted when a hold button in a ''bin'' or ''remove'' cell is
@@ -173,6 +177,11 @@ namespace Argus.Controller.Tab
 				vexpand = true
 			};
 			this.child = this.toasts;
+			this.detail_scroll = new Gtk.ScrolledWindow() {
+				hexpand = true,
+				vexpand = true,
+				hscrollbar_policy = Gtk.PolicyType.NEVER
+			};
 		}
 
 		/**
@@ -905,7 +914,7 @@ namespace Argus.Controller.Tab
 							visible = false
 						};
 						if (format == "archive") {
-							hold_button.icon_name = "archive-symbolic";
+							hold_button.icon_name = "user-trash-symbolic";
 						}
 						hold_button.short_click.connect(() => {
 							var verb = format == "archive" ? "archive" : "remove";
@@ -1486,7 +1495,7 @@ namespace Argus.Controller.Tab
 					case "archive":
 						var archive_button = (Argus.Controller.Widget.HoldButton) item.child;
 						archive_button.reset();
-						archive_button.icon_name = "archive-symbolic";
+						archive_button.icon_name = "user-trash-symbolic";
 						archive_button.visible = true;
 						archive_button.tooltip_text = "Archive";
 						break;
@@ -1564,6 +1573,113 @@ namespace Argus.Controller.Tab
 				label.tooltip_text = "Explicitly installed";
 			}
 			label.attributes = attrs;
+		}
+
+		/**
+		 * Render {@link Argus.Controller.Store.KeyValue.items} into
+		 * {@link detail_scroll}.
+		 *
+		 * Replaces {@link detail_scroll}'s child with a fresh ''.vertical-list''
+		 * box. Renders collapsible {@link Gtk.Expander} sections when expander
+		 * rows are present, otherwise one flat {@link Gtk.ListBox}.
+		 *
+		 * @param store key-value store backing this detail view
+		 */
+		public virtual void fill_detail(Argus.Controller.Store.KeyValue store)
+		{
+			var list = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
+				css_classes = { "vertical-list" },
+				hexpand = true,
+				valign = Gtk.Align.START
+			};
+			this.detail_scroll.child = list;
+			if (store.items.size == 0) {
+				return;
+			}
+			var key_group = new Gtk.SizeGroup(Gtk.SizeGroupMode.HORIZONTAL);
+			var section = new Gtk.ListBox() {
+				selection_mode = Gtk.SelectionMode.NONE,
+				show_separators = true,
+				css_classes = { "vertical-list-rows" },
+				hexpand = true
+			};
+			var in_expander = false;
+			if (!store.items.get(0).expander) {
+				list.append(section);
+			}
+			foreach (var entry in store.items) {
+				if (entry.expander) {
+					section = new Gtk.ListBox() {
+						selection_mode = Gtk.SelectionMode.NONE,
+						show_separators = true,
+						css_classes = { "vertical-list-rows" },
+						hexpand = true
+					};
+					list.append(new Gtk.Expander(entry.key) {
+						expanded = entry.expanded,
+						css_classes = { "vertical-list-expander" },
+						child = section
+					});
+					in_expander = true;
+					continue;
+				}
+				if (in_expander && entry.indent == 0) {
+					section = new Gtk.ListBox() {
+						selection_mode = Gtk.SelectionMode.NONE,
+						show_separators = true,
+						css_classes = { "vertical-list-rows" },
+						hexpand = true
+					};
+					list.append(section);
+					in_expander = false;
+				}
+				var line = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
+					css_classes = { "vertical-list-row" },
+					margin_start = entry.indent > 1 ? (entry.indent - 1) * 16 : 0,
+					hexpand = true
+				};
+				var key_label = new Gtk.Label(entry.key) {
+					xalign = 0,
+					yalign = 0,
+					css_classes = { "dim-label", "vertical-list-key" }
+				};
+				key_group.add_widget(key_label);
+				line.append(key_label);
+				section.append(line);
+				var val_label = new Gtk.Label(entry.val) {
+					xalign = 0,
+					yalign = 0,
+					hexpand = true,
+					wrap = true,
+					wrap_mode = Pango.WrapMode.WORD_CHAR,
+					selectable = true,
+					valign = Gtk.Align.START,
+					css_classes = { "vertical-list-value" }
+				};
+				if (!entry.css_class.has_prefix("status-")) {
+					if (entry.css_class != "") {
+						val_label.add_css_class(entry.css_class);
+					}
+					if (entry.tooltip != "") {
+						val_label.tooltip_text = entry.tooltip;
+					}
+					line.append(val_label);
+					continue;
+				}
+				var status_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+					hexpand = true
+				};
+				status_box.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					css_classes = { "status-dot", entry.css_class },
+					halign = Gtk.Align.START,
+					valign = Gtk.Align.CENTER
+				});
+				status_box.append(val_label);
+				if (entry.tooltip != "") {
+					status_box.tooltip_text = entry.tooltip;
+				}
+				line.append(status_box);
+			}
 		}
 
 		/**

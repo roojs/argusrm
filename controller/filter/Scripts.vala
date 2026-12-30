@@ -37,6 +37,10 @@ namespace Argus.Controller.Filters
 		 * Text in the search entry.
 		 */
 		public string search { get; set; default = ""; }
+		/**
+		 * Selected application, or empty for any.
+		 */
+		public string app { get; set; default = ""; }
 
 		/**
 		 * Refilter when the search text changes.
@@ -57,6 +61,9 @@ namespace Argus.Controller.Filters
 		public override bool match(GLib.Object? item)
 		{
 			var row = (Argus.Shared.SQT.Script) item;
+			if (this.app != "" && row.app.strip() != this.app) {
+				return false;
+			}
 			var needle = this.search.strip().down();
 			if (needle == "") {
 				return true;

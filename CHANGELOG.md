@@ -10,8 +10,19 @@ package changelogs.
 
 ## [0.1.165] - Unreleased
 
+### Added
+
+- The dashboard company name ends with the server version, for example `office - 0.1.161`.
+
+### Removed
+
+- The controller no longer patches Assets → Machines from `Agent.list` when the server is older than 0.1.152.
+
 ### Fixed
 
+- On Assets → Machines, a host the operator expanded stays expanded after the list updates. A later `SystemInfo.list` reply copies onto the rows already held.
+- On a narrow Agent / Controller registration list, the Kind letter is a circle: dark grey while the machine is offline, blue while it is online. This controller's row stays the green circle.
+- The General tab Connected row follows `connected` when `MachineGeneral.detail` omitted `connection_status`. A server that does not report connection shows `?` instead of a red cross.
 - On Android, Back stays in the controller. An open dialog is asked to close. An open side menu closes. Otherwise Back restores the previous place, including inner tabs. With no history left, Back goes to Dashboard. A further Back on Dashboard stays there.
 - A dirty Edit Monitor still toasts that changes will be lost and that a hold is required when Back asks it to close.
 - On Assets → Software, a narrow window shows Debian and RPM. A wide window shows Debian packages and RPM packages.

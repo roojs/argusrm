@@ -184,6 +184,8 @@ namespace Argus.Controller.Demo
 			}
 			foreach (var row in rows) {
 				row.connected = row.id == 1 || row.id == 2;
+				row.connection_status = Argus.Shared.ConnectionStatus.from_bool(
+					row.connected, false);
 			}
 			return this.ok(rows.size, rows);
 		}
@@ -1290,6 +1292,36 @@ AND
 		}
 
 		/**
+		 * ''Script.read''.
+		 *
+		 * @param request argument ''i'' is ''script.id''
+		 * @return the demo script body
+		 */
+		public OLLMrpc.Response script_read(OLLMrpc.Request request)
+		{
+			var id = request.args.get(0).get_int();
+			var rows = new Gee.ArrayList<Argus.Shared.SQT.Script>();
+			Argus.Shared.SQT.Script.query(this.database).select(@"
+
+WHERE
+	id = $(id)
+	AND deleted_dt = 0
+
+LIMIT 1
+
+", rows);
+			if (rows.size == 0) {
+				return new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_REQUEST("unknown script")
+				};
+			}
+			return new OLLMrpc.Response() {
+				msg = "ok",
+				retval = OLLMrpc.val("s", rows.get(0).body)
+			};
+		}
+
+		/**
 		 * ''Users.list''.
 		 *
 		 * @param request argument ''i'' is the agent id
@@ -1774,6 +1806,8 @@ ORDER BY
 			if (detail.agent.id == 1 || detail.agent.id == 2) {
 				detail.agent.connected = true;
 			}
+			detail.agent.connection_status = Argus.Shared.ConnectionStatus.from_bool(
+				detail.agent.connected, false);
 			return new OLLMrpc.Response() {
 				msg = "ok",
 				retval = OLLMrpc.val("o", detail)

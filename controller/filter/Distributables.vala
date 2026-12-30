@@ -36,6 +36,10 @@ namespace Argus.Controller.Filters
 		 * Text in the search entry.
 		 */
 		public string search { get; set; default = ""; }
+		/**
+		 * Selected platform, or empty for any.
+		 */
+		public string platform { get; set; default = ""; }
 
 		/**
 		 * Refilter when the search text changes.
@@ -56,6 +60,9 @@ namespace Argus.Controller.Filters
 		public override bool match(GLib.Object? item)
 		{
 			var row = (Argus.Shared.SQT.Distributable) item;
+			if (this.platform != "" && row.platform.strip() != this.platform) {
+				return false;
+			}
 			var needle = this.search.strip().down();
 			if (needle == "") {
 				return true;

@@ -16,6 +16,24 @@ columnview > listview > row:nth-child(even):not(:selected) {
 	padding: 0;
 }
 
+.argus-kind-letter {
+	border-radius: 50%;
+	min-width: 24px;
+	min-height: 24px;
+	padding: 0;
+	color: #ffffff;
+}
+
+.argus-kind-offline {
+	background-color: #5e5c64;
+	color: #ffffff;
+}
+
+.argus-kind-online {
+	background-color: #1c71d8;
+	color: #ffffff;
+}
+
 .server-current {
 	color: #2ec27e;
 }
@@ -360,6 +378,11 @@ popover.menu.column-menu checkbutton check:dir(rtl) {
 	font-size: 8pt;
 	background-color: #000000;
 	color: #ffffff;
+}
+
+.script-preview,
+.script-preview text {
+	font-family: "Droid Sans Mono", monospace;
 }
 
 .tool-output-header {

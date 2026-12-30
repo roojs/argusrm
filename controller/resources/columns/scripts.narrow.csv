@@ -1,0 +1,4 @@
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+Script,view-app-file,ON,160,text,ON
+Description,description,ON,180,text,ON

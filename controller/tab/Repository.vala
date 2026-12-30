@@ -52,6 +52,10 @@ namespace Argus.Controller.Tab
 		public Repository(Argus.Controller.Window window)
 		{
 			base("repository", "display-name");
+			if (window.is_narrow) {
+				this.expand_column = "url";
+				this.core_columns = { "display-name", "url" };
+			}
 			this.window = window;
 			this.store = new Argus.Controller.Store.Repository(window.app);
 			this.dialog = new Argus.Controller.Dialog.Repository(this.store);

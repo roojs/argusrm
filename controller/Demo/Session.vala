@@ -136,6 +136,9 @@ namespace Argus.Controller.Demo
 				case "Script.resolutions":
 					return rows.resolutions(request);
 
+				case "Script.read":
+					return rows.script_read(request);
+
 				case "Users.list":
 					return rows.users(request);
 

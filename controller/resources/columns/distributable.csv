@@ -1,0 +1,7 @@
+Column header | Database name [JSON] | Visible | Width | Format | Sort
+
+Name,name,ON,0,text,off
+Platform,platform,ON,0,text,off
+Version,version,ON,0,text,off
+Size,size,ON,0,bytes,off
+File,filename,ON,0,text,off

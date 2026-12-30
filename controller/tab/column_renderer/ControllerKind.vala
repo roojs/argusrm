@@ -25,6 +25,8 @@ namespace Argus.Controller.Tab.ColumnRenderer
 	 * This window's row uses ''argus-this-controller'': a pill with the
 	 * full kind on a wide window, or ''argus-this-controller-letter''
 	 * for a fixed circle on a narrow window.
+	 * Other rows on a narrow window use a circle as well: dark grey
+	 * while the machine is offline, blue while it is online.
 	 */
 	public class ControllerKind : ColumnRenderer
 	{
@@ -77,6 +79,9 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			var window = this.page.get_root() as Argus.Controller.Window;
 			kind_label.remove_css_class("argus-this-controller");
 			kind_label.remove_css_class("argus-this-controller-letter");
+			kind_label.remove_css_class("argus-kind-letter");
+			kind_label.remove_css_class("argus-kind-offline");
+			kind_label.remove_css_class("argus-kind-online");
 			kind_label.tooltip_text = shown != "" ? shown : null;
 			var letter = "";
 			if (shown == "Controller") {
@@ -120,10 +125,23 @@ namespace Argus.Controller.Tab.ColumnRenderer
 				kind_label.valign = Gtk.Align.CENTER;
 				return;
 			}
+			var online = false;
+			var status_prop = row.get_class().find_property("connection-status");
+			if (status_prop != null) {
+				var status_val = GLib.Value(status_prop.value_type);
+				row.get_property("connection-status", ref status_val);
+				online = ((Argus.Shared.ConnectionStatus) status_val.get_enum()).is_connected();
+			}
 			kind_label.label = letter;
+			kind_label.hexpand = false;
 			kind_label.xalign = (float) 0.5;
+			kind_label.yalign = (float) 0.5;
 			kind_label.halign = Gtk.Align.CENTER;
 			kind_label.valign = Gtk.Align.CENTER;
+			kind_label.width_request = 24;
+			kind_label.height_request = 24;
+			kind_label.add_css_class("argus-kind-letter");
+			kind_label.add_css_class(online ? "argus-kind-online" : "argus-kind-offline");
 		}
 	}
 }

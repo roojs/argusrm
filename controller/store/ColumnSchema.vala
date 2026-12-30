@@ -82,14 +82,14 @@ namespace Argus.Controller.Store
 		public string source { get; set; default = ""; }
 
 		/**
-		 * Format ''row'' for this schema entry into a {@link KeyValue}.
+		 * Format ''row'' for this schema entry into a {@link KeyValueData}.
 		 *
 		 * @param row source row object
 		 * @return formatted key-value entry
 		 */
-		public KeyValue display_value(GLib.Object row)
+		public KeyValueData display_value(GLib.Object row)
 		{
-			var ret = new KeyValue() {
+			var ret = new KeyValueData() {
 				key = this.title,
 				indent = this.indent,
 				expander = this.format == "expander",

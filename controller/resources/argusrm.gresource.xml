@@ -24,8 +24,13 @@
     <file>columns/agent.csv</file>
     <file>columns/agent.narrow.csv</file>
     <file>columns/repository.csv</file>
+    <file>columns/repository.narrow.csv</file>
     <file>columns/scripts.csv</file>
+    <file>columns/scripts.narrow.csv</file>
+    <file>columns/script.csv</file>
     <file>columns/distributables.csv</file>
+    <file>columns/distributables.narrow.csv</file>
+    <file>columns/distributable.csv</file>
     <file>columns/monitor_services.csv</file>
     <file>columns/monitor_services.narrow.csv</file>
     <file>columns/monitor_issues.csv</file>

@@ -19,60 +19,117 @@
 namespace Argus.Controller.Store
 {
 	/**
-	 * One key-value entry or expander header in {@link MachineGeneral}.
+	 * Generic {@link GLib.ListModel} of {@link KeyValueData} rows backed by
+	 * a column CSV.
+	 *
+	 * Loads ''<table>.csv'' once via {@link Base.read_columns}.
+	 * {@link load} replaces {@link items} and emits ''items_changed''.
+	 * {@link load_object} formats each visible column of a single
+	 * {@link GLib.Object} row and passes the result to {@link load};
+	 * {@link clear} empties the list. Subclasses such as
+	 * {@link MachineGeneral} populate rows from RPC calls and pass them
+	 * to {@link load}.
 	 *
 	 * == Example ==
 	 *
 	 * {{{
-	 * var header = new Argus.Controller.Store.KeyValue() {
-	 *     key = "System info",
-	 *     val = "web-01",
-	 *     expander = true,
-	 *     indent = 0
-	 * };
-	 * var row = new Argus.Controller.Store.KeyValue() {
-	 *     key = "Hostname",
-	 *     val = "web-01",
-	 *     indent = 1
-	 * };
+	 * var store = new Argus.Controller.Store.KeyValue("script");
+	 * store.load_object(row);
 	 * }}}
 	 */
-	public class KeyValue : GLib.Object
+	public class KeyValue : GLib.Object, GLib.ListModel, Base
 	{
-		/**
-		 * Section heading or field label.
-		 */
-		public string key { get; set; default = ""; }
+		protected Gee.ArrayList<ColumnSchema> cols {
+			get; set; default = new Gee.ArrayList<ColumnSchema>();
+		}
 
 		/**
-		 * Formatted field value or expander summary.
+		 * Current rows.
 		 */
-		public string val { get; set; default = ""; }
+		public Gee.ArrayList<KeyValueData> items {
+			get; private set; default = new Gee.ArrayList<KeyValueData>();
+		}
 
 		/**
-		 * Indentation level from the layout CSV.
+		 * Read ''<table>.csv'' for later {@link load_object} or subclass loads.
+		 *
+		 * @param table file name under columns without ''.csv''
+		 * @param has_indent true when column 0 is indent
 		 */
-		public int indent { get; set; default = 0; }
+		public KeyValue(string table, bool has_indent = false)
+		{
+			Object();
+			this.cols = this.read_columns(table, has_indent);
+		}
 
 		/**
-		 * True when this entry opens a collapsible group.
+		 * Item type for {@link GLib.ListModel}.
 		 */
-		public bool expander { get; set; default = false; }
+		public GLib.Type get_item_type()
+		{
+			return typeof(KeyValueData);
+		}
 
 		/**
-		 * Initial expanded state when {@link expander} is true.
+		 * Number of entries in this list.
 		 */
-		public bool expanded { get; set; default = true; }
+		public uint get_n_items()
+		{
+			return (uint) this.items.size;
+		}
 
 		/**
-		 * Optional CSS class applied by the renderer (such as
-		 * ''status-ok'', ''status-warn'', or ''status-bad'').
+		 * Entry at ''position''.
+		 *
+		 * @param position zero-based index
+		 * @return the entry, or null when ''position'' is past the end
 		 */
-		public string css_class { get; set; default = ""; }
+		public GLib.Object? get_item(uint position)
+		{
+			if (position >= (uint) this.items.size) {
+				return null;
+			}
+			return this.items.get((int) position);
+		}
 
 		/**
-		 * Optional tooltip text.
+		 * Replace {@link items} with ''rows'' and emit ''items_changed''.
+		 *
+		 * @param rows replacement key-value rows
 		 */
-		public string tooltip { get; set; default = ""; }
+		public void load(Gee.ArrayList<KeyValueData> rows)
+		{
+			var removed = (uint) this.items.size;
+			this.items = rows;
+			this.items_changed(0, removed, (uint) rows.size);
+		}
+
+		/**
+		 * Replace {@link items} with the visible fields of ''row''.
+		 *
+		 * @param row selected row object
+		 */
+		public void load_object(GLib.Object row)
+		{
+			var built = new Gee.ArrayList<KeyValueData>();
+			foreach (var col in this.cols) {
+				if (!col.visible) {
+					continue;
+				}
+				built.add(col.display_value(row));
+			}
+			this.load(built);
+		}
+
+		/**
+		 * Drop every row.
+		 */
+		public void clear()
+		{
+			if (this.items.size == 0) {
+				return;
+			}
+			this.load(new Gee.ArrayList<KeyValueData>());
+		}
 	}
 }

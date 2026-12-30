@@ -418,10 +418,10 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: the Unix socket, or a controller TLS connection.
 - Direction: controller calls the server.
 - Arguments `i`: `agent_id`.
-- Reply `retval` `o`: one `Argus.MachineGeneralDetail` object. It carries the same slices as the six General tab list calls: `SystemInfo` (no join), `Argus.Agent` (with `connected` set on the server), `OsVersion`, `OsReleases`, `Uptime`, and every `CpuInfo` row for that host ordered by `device_id`. An `agent_id` less than one returns empty defaults.
+- Reply `retval` `o`: one `Argus.MachineGeneralDetail` object. It carries the same slices as the six General tab list calls: `SystemInfo` (no join), `Argus.Agent` (with `connected` and `connection_status` set on the server), `OsVersion`, `OsReleases`, `Uptime`, and every `CpuInfo` row for that host ordered by `device_id`. An `agent_id` less than one returns empty defaults.
 - `detail.os_version` also carries joined `os_status`, `os_eol`, and `os_latest` (same rules as `SystemInfo.list` with `join` true). `OsVersion.list` does not.
 - A caller that is not a controller is `controller only`. Servers before 0.1.157 do not register this call.
-- The method is `shared/SQV/MachineGeneral.vala`. The server handler is `server/SQV/MachineGeneral.vala`, which sets `connected`. `Store.MachineGeneral` calls it when the hello version is 0.1.157 or newer; otherwise it keeps the separate list calls.
+- The method is `shared/SQV/MachineGeneral.vala`. The server handler is `server/SQV/MachineGeneral.vala`, which sets `connected` and `connection_status`. `Store.MachineGeneral` calls it when the hello version is 0.1.157 or newer; otherwise it keeps the separate list calls. A server older than 0.1.165 sets only `connected`; the controller maps that bool onto `connection_status`.
 
 ### `MachineSheet.sheet`
 

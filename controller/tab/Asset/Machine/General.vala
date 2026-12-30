@@ -39,7 +39,6 @@ namespace Argus.Controller.Tab.Asset.Machine
 		 * Store backing this view.
 		 */
 		public Argus.Controller.Store.MachineGeneral store { get; private set; }
-		private Gtk.Box list;
 
 		/**
 		 * Build the per-machine General vertical key-value view.
@@ -51,13 +50,8 @@ namespace Argus.Controller.Tab.Asset.Machine
 			base("", "");
 			this.window = window;
 			this.store = new Argus.Controller.Store.MachineGeneral(window.app);
-			this.list = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
-				css_classes = { "vertical-list" },
-				hexpand = true,
-				valign = Gtk.Align.START
-			};
 			this.store.items_changed.connect(() => {
-				this.on_items_changed();
+				this.fill_detail(this.store);
 			});
 			this.store.failed.connect((heading, message) => {
 				this.toasts.add_toast(new Adw.Toast(heading + ": " + message));
@@ -70,13 +64,8 @@ namespace Argus.Controller.Tab.Asset.Machine
 				visible = false,
 				css_classes = { "package-wait" }
 			};
-			var scroll = new Gtk.ScrolledWindow() {
-				child = this.list,
-				hexpand = true,
-				vexpand = true
-			};
 			var overlay = new Gtk.Overlay() {
-				child = scroll,
+				child = this.detail_scroll,
 				hexpand = true,
 				vexpand = true
 			};
@@ -131,95 +120,6 @@ namespace Argus.Controller.Tab.Asset.Machine
 			this.content.append(overlay);
 		}
 
-		/**
-		 * Rebuild the expander sections and key-value rows from
-		 * {@link store}.
-		 */
-		private void on_items_changed()
-		{
-			var child = this.list.get_first_child();
-			while (child != null) {
-				var next = child.get_next_sibling();
-				this.list.remove(child);
-				child = next;
-			}
-			var key_group = new Gtk.SizeGroup(Gtk.SizeGroupMode.HORIZONTAL);
-			var section = new Gtk.ListBox();
-			var has_section = false;
-			foreach (var entry in this.store.items) {
-				if (entry.expander) {
-					section = new Gtk.ListBox() {
-						selection_mode = Gtk.SelectionMode.NONE,
-						show_separators = true,
-						css_classes = { "vertical-list-rows" },
-						hexpand = true
-					};
-					var expander = new Gtk.Expander(entry.key) {
-						expanded = entry.expanded,
-						css_classes = { "vertical-list-expander" },
-						child = section
-					};
-					this.list.append(expander);
-					has_section = true;
-					continue;
-				}
-				var row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
-					css_classes = { "vertical-list-row" },
-					margin_start = entry.indent > 1 ? (entry.indent - 1) * 16 : 0,
-					hexpand = true
-				};
-				var key_label = new Gtk.Label(entry.key) {
-					xalign = 0,
-					yalign = 0,
-					css_classes = { "dim-label", "vertical-list-key" }
-				};
-				key_group.add_widget(key_label);
-				row.append(key_label);
-				if (entry.css_class.has_prefix("status-")) {
-					var status_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
-						hexpand = true
-					};
-					status_box.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
-						css_classes = { "status-dot", entry.css_class },
-						halign = Gtk.Align.START,
-						valign = Gtk.Align.CENTER
-					});
-					status_box.append(new Gtk.Label(entry.val) {
-						xalign = 0,
-						hexpand = true,
-						selectable = true,
-						css_classes = { "vertical-list-value" }
-					});
-					if (entry.tooltip != "") {
-						status_box.tooltip_text = entry.tooltip;
-					}
-					row.append(status_box);
-				}
-				if (!entry.css_class.has_prefix("status-")) {
-					var val_label = new Gtk.Label(entry.val) {
-						xalign = 0,
-						hexpand = true,
-						wrap = true,
-						wrap_mode = Pango.WrapMode.WORD_CHAR,
-						selectable = true,
-						css_classes = { "vertical-list-value" }
-					};
-					if (entry.css_class != "") {
-						val_label.add_css_class(entry.css_class);
-					}
-					if (entry.tooltip != "") {
-						val_label.tooltip_text = entry.tooltip;
-					}
-					row.append(val_label);
-				}
-				if (entry.indent > 0 && has_section) {
-					section.append(row);
-					continue;
-				}
-				this.list.append(row);
-			}
-		}
-
 		public override void load(int agent_id, bool force = false)
 		{
 			if (!force && !this.dirty) {
@@ -227,7 +127,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			}
 			this.dirty = false;
 			this.agent_id = agent_id;
-			this.store.load.begin(agent_id);
+			this.store.load_agent.begin(agent_id);
 		}
 	}
 }

@@ -42,8 +42,17 @@ namespace Argus.Server.SQV
 			}
 			var detail = this.load(agent_id);
 			if (detail.agent.id > 0) {
-				var open = this.app.ssl_listen.by_id.get((int) detail.agent.id);
-				detail.agent.connected = open != null && open.running;
+				var tracked = this.app.connected_agents.get((int) detail.agent.id);
+				if (tracked != null) {
+					detail.agent.connection_status =
+						tracked.connection_status.wire_status();
+				} else {
+					var open = this.app.ssl_listen.by_id.get((int) detail.agent.id);
+					var live = open != null && open.running;
+					detail.agent.connection_status =
+						Argus.Shared.ConnectionStatus.from_bool(live, false);
+				}
+				detail.agent.connected = detail.agent.connection_status.is_connected();
 			}
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok",

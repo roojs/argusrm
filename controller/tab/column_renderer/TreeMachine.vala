@@ -81,7 +81,6 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			var machine = (Argus.Shared.OSQuery.SystemInfo) row;
 			var shown_name = machine.view_computer_name;
 			var kind_text = machine.kind;
-			this.delete_me_when_no_server_older_than_0_1_152(ref kind_text, machine);
 			var guest_kind = kind_text == "LXC" || kind_text == "virtual machine";
 			if (guest_kind) {
 #if ANDROID
@@ -98,30 +97,6 @@ namespace Argus.Controller.Tab.ColumnRenderer
 			}
 			name_label.label = shown_name;
 			name_label.tooltip_text = shown_name != "" ? shown_name : null;
-		}
-
-		/*
-		 * DELETE ME when no deployed server is older than 0.1.152.
-		 *
-		 * Old ''SystemInfo.list'' omits ''kind'' on the wire. The store
-		 * patches from ''Agent.list''. Infer LXC for display when kind
-		 * is still empty after that patch.
-		 */
-		private void delete_me_when_no_server_older_than_0_1_152(
-			ref string kind_text,
-			Argus.Shared.OSQuery.SystemInfo machine
-		) {
-			var app = GLib.Application.get_default() as Argus.Controller.Application;
-			if (app == null) {
-				return;
-			}
-			var live = app.rpc as Argus.Controller.Session;
-			if (live == null || live.hello.compare("0.1.152", 3) >= 0) {
-				return;
-			}
-			if (kind_text == "" && machine.parent_id != 0) {
-				kind_text = "LXC";
-			}
 		}
 	}
 }

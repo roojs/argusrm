@@ -418,7 +418,7 @@ namespace Argus.Controller.Tab.Monitoring
 #endif
 			}
 			var issue = (Argus.Shared.SQT.MonitorState) selection.get_item(picked.get_nth(0));
-			output.store.show(issue);
+			output.store.load_object(issue);
 
 			// Snapshot values because refreshes can update the issue in place.
 			var check_name = issue.view_check_name;

@@ -634,7 +634,8 @@ namespace Argus.Controller.Tab
 		/**
 		 * Show the open company and load the four counts.
 		 *
-		 * The company comes from the window. A hint that was
+		 * The company comes from the window, then the server
+		 * hello version. A hint that was
 		 * hidden opens. Collapsing it stays collapsed until
 		 * the hint goes away and comes back. Each call follows
 		 * {@link Store.Monitoring.Issues.load}. A transport
@@ -646,7 +647,13 @@ namespace Argus.Controller.Tab
 		 */
 		private async void fill()
 		{
-			this.company_name.label = this.window.server.title;
+			var company = this.window.server.title;
+			var live = this.window.app.rpc as Argus.Controller.Session;
+			if (company != "" && live != null && live.hello != null &&
+				live.hello.version != null && live.hello.version != "") {
+				company = company + " - " + live.hello.version;
+			}
+			this.company_name.label = company;
 			this.company_name.visible = this.window.server.title != "";
 			var show = this.window.server.hint != "";
 			if (show && !this.hint_row.visible) {

@@ -190,13 +190,20 @@ namespace Argus.Shared
 
 		/**
 		 * ''✔️'' while {@link connected} is true. ''❌'' otherwise.
+		 *
+		 * {@link connection_status} is the list state. {@link connected}
+		 * still counts, because ''MachineGeneral.detail'' sets that
+		 * bool and older servers omit the enum.
 		 */
 		public string display_connected {
 			owned get {
 				if (this.connection_status.is_flapping()) {
 					return "";
 				}
-				return this.connection_status.is_connected() ? "✔️" : "❌";
+				if (this.connection_status.is_connected() || this.connected) {
+					return "✔️";
+				}
+				return "❌";
 			}
 		}
 

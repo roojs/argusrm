@@ -249,5 +249,29 @@ namespace Argus.Controller.Store
 			this.items = kept;
 			this.busy = false;
 		}
+
+		/**
+		 * Fetch one script's file body with ''Script.read''.
+		 *
+		 * @param id ''script.id''
+		 * @return the file contents
+		 */
+		public async string read(int id) throws GLib.Error
+		{
+			var response = yield this.app.rpc.call(new OLLMrpc.Request() {
+				method = "Script.read",
+				args = OLLMrpc.args("i", id)
+			});
+			if (response.error != null) {
+				throw new GLib.IOError.FAILED(response.error.message);
+			}
+			if (response.retval.type() == GLib.Type.INVALID) {
+				return "";
+			}
+			if (!response.retval.type().is_a(typeof(string))) {
+				throw new GLib.IOError.FAILED("invalid reply");
+			}
+			return response.retval.get_string();
+		}
 	}
 }
