@@ -1,6 +1,6 @@
 # Machines tree search, nesting, and computer-name sort (controller)
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
@@ -38,7 +38,7 @@ None.
 
 ### Codebase observed behavior
 
-- [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala)
+- [`controller/tab/Asset/SystemInfo.vala`](../../../controller/tab/Asset/SystemInfo.vala)
   - `listed` wraps `this.store` with `this.filter`.
   - Tree roots and children wrap `store.live` only; `incremental = false` on both (`2026-12-29-FIXED-machines-tree-collapses-on-reload.md`).
 
@@ -58,11 +58,11 @@ None.
 			});
 ```
 
-- [`controller/filter/SystemInfo.vala`](../../controller/filter/SystemInfo.vala) — flat row `match()` for search/OS/status; used by `listed`, not by the tree today.
-- Draft proposals wrongly put tree `match()` logic and per-row guest filters in [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala); tree visibility belongs in `controller/filter/`.
-- [`controller/store/SystemInfo.vala`](../../controller/store/SystemInfo.vala) — `load` files guests under `children[parent_id]` when the parent is in the reply.
-- [`controller/tab/column_renderer/TreeMachine.vala`](../../controller/tab/column_renderer/TreeMachine.vala) — label `view_computer_name`.
-- [`controller/tab/Base.vala`](../../controller/tab/Base.vala) — `column_sorter()` uses CSV name `computer-name` → stored field.
+- [`controller/filter/SystemInfo.vala`](../../../controller/filter/SystemInfo.vala) — flat row `match()` for search/OS/status; used by `listed`, not by the tree today.
+- Draft proposals wrongly put tree `match()` logic and per-row guest filters in [`controller/tab/Asset/SystemInfo.vala`](../../../controller/tab/Asset/SystemInfo.vala); tree visibility belongs in `controller/filter/`.
+- [`controller/store/SystemInfo.vala`](../../../controller/store/SystemInfo.vala) — `load` files guests under `children[parent_id]` when the parent is in the reply.
+- [`controller/tab/column_renderer/TreeMachine.vala`](../../../controller/tab/column_renderer/TreeMachine.vala) — label `view_computer_name`.
+- [`controller/tab/Base.vala`](../../../controller/tab/Base.vala) — `column_sorter()` uses CSV name `computer-name` → stored field.
 
 ### Debugging
 
@@ -79,13 +79,13 @@ None.
 Edits are **Remove** / **Replace with** / **Add** from the tree; verify surrounding context before applying. Proposed Vala follows **`docs/coding-standards.md`**. Implement phases in order.
 
 - **Split**
-  - [`controller/filter/SystemInfo.vala`](../../controller/filter/SystemInfo.vala) — one row, flat `match()` (search/OS/status, export `listed`).
-  - [`controller/filter/SystemInfoTree.vala`](../../controller/filter/SystemInfoTree.vala) — nested grid: rebuild id sets when the grid filter changes; `match()` reads sets only (RooTerm `search_uuids` pattern).
-  - [`controller/tab/Asset/SystemInfo.vala`](../../controller/tab/Asset/SystemInfo.vala) — wire models and apply `branch_expand_ids` to `Gtk.TreeListRow.expanded`; no filtering logic.
+  - [`controller/filter/SystemInfo.vala`](../../../controller/filter/SystemInfo.vala) — one row, flat `match()` (search/OS/status, export `listed`).
+  - [`controller/filter/SystemInfoTree.vala`](../../../controller/filter/SystemInfoTree.vala) — nested grid: rebuild id sets when the grid filter changes; `match()` reads sets only (RooTerm `search_uuids` pattern).
+  - [`controller/tab/Asset/SystemInfo.vala`](../../../controller/tab/Asset/SystemInfo.vala) — wire models and apply `branch_expand_ids` to `Gtk.TreeListRow.expanded`; no filtering logic.
 
 ---
 
-### Phase 1 — `controller/filter/SystemInfoTree.vala` — index + tree `match()`
+### ✔️ Phase 1 — `controller/filter/SystemInfoTree.vala` — index + tree `match()`
 
 **Why:** Tree visibility must not scan `children` on every `match()` call. Rebuild `Gee.HashSet<int>` once per filter change, like RooTerm `app.RooTerm/src/Host/Tree.vala` `search_uuids` (sibling repo).
 
@@ -227,7 +227,7 @@ namespace Argus.Controller.Filters
 
 ---
 
-### Phase 2 — `controller/meson.build` — compile `SystemInfoTree`
+### ✔️ Phase 2 — `controller/meson.build` — compile `SystemInfoTree`
 
 **Why:** New filter source must link into the controller.
 
@@ -243,11 +243,11 @@ namespace Argus.Controller.Filters
 
 ---
 
-### Phase 3 — `controller/tab/Asset/SystemInfo.vala` — wire only
+### ✔️ Phase 3 — `controller/tab/Asset/SystemInfo.vala` — wire only
 
 **Why:** The tab builds models. All visibility rules stay in `Filters.SystemInfoTree`.
 
-**Where:** class field, constructor tree block, one `tree_filter.changed` handler for expand.
+**Where:** class field, constructor tree block. Expand walks the local `tree` (`Gtk.TreeListModel`); this page already knows that model. Do not unwrap `this.grid.model`.
 
 **Depends on:** Phases 1–2.
 
@@ -304,23 +304,9 @@ Same `tree_filter` on roots and every child list (RooTerm reuses one `open_filte
 					if (this.filter.get_strictness() == Gtk.FilterMatch.ALL) {
 						return false;
 					}
-					var model = (GLib.ListModel) this.grid.model;
-					if (model is Gtk.MultiSelection) {
-						model = ((Gtk.MultiSelection) model).model;
-					}
-					if (model is Gtk.SortListModel) {
-						model = ((Gtk.SortListModel) model).model;
-					}
-					var n = model.get_n_items();
+					var n = tree.get_n_items();
 					for (uint i = 0; i < n; i++) {
-						var grid_item = model.get_item(i);
-						if (!(grid_item is Gtk.TreeListRow)) {
-							continue;
-						}
-						var list_row = (Gtk.TreeListRow) grid_item;
-						if (list_row.item == null) {
-							continue;
-						}
+						var list_row = (Gtk.TreeListRow) tree.get_item(i);
 						var host = (Argus.Shared.OSQuery.SystemInfo) list_row.item;
 						list_row.expanded = this.tree_filter.branch_expand_ids.contains(
 							(int) host.agent_id);
@@ -332,7 +318,7 @@ Same `tree_filter` on roots and every child list (RooTerm reuses one `open_filte
 
 ---
 
-### Phase 4 — `controller/filter/SystemInfo.vala` — search `view_computer_name`
+### ✔️ Phase 4 — `controller/filter/SystemInfo.vala` — search `view_computer_name`
 
 **Why:** Search must use the same string as the tree column.
 
@@ -372,7 +358,7 @@ Same `tree_filter` on roots and every child list (RooTerm reuses one `open_filte
 
 ---
 
-### Phase 5 — `controller/tab/Base.vala` — sort painted computer name
+### ✔️ Phase 5 — `controller/tab/Base.vala` — sort painted computer name
 
 **Why:** `tree-machine` column sorts must match `view_computer_name`.
 
@@ -399,7 +385,7 @@ Same `tree_filter` on roots and every child list (RooTerm reuses one `open_filte
 
 ---
 
-### Phase 6 — Verify (user, desktop controller)
+### ✅ Phase 6 — Verify (user, desktop controller)
 
 **Why:** Confirm Router contract and sort; agent does not start the UI.
 
@@ -418,7 +404,11 @@ Same `tree_filter` on roots and every child list (RooTerm reuses one `open_filte
 - ℹ️ Parent_id DB closed: `docs/bugs/done/2026-12-30-CLOSED-agent-parent-id-wrong-not-db-issue.md`.
 - 🔷 User 2026-12-30: tree filtering in `controller/filter/`, not in Asset `SystemInfo` (no guest `CustomFilter`, no `filter.match` loops in the tab).
 - 🔷 User 2026-12-30: RooTerm-style hash sets on filter init/change, not per-`match()` child iteration.
+- 🔷 User 2026-12-31: expand handler must not type-walk `this.grid.model`. The constructor already holds `tree`. `TreeListModel` items are `Gtk.TreeListRow`. This page already casts `this.grid.model` to `Gtk.MultiSelection` for selection.
 - 🚫 Rebuild tree from filtered flat list on search (`2026-12-15-CLOSED-asset-lxc-and-vm-host.md`).
 - 🚫 `FilterListModel` `incremental = true` on Machines tree (`2026-12-29-FIXED-machines-tree-collapses-on-reload.md`).
 - 🚫 Agent-started controller for verify (`ask-before-debug-logs`).
-- ⏳ Build not run: `build/` ninja deps log permission denied.
+- ✔️ 2026-12-31: Phases 1–5 applied. `SystemInfoTree` constructor added so the tab call in Phase 3 compiles. `docs/meson.build` lists the new filter.
+- ✔️ 2026-12-31: `matching_ids` and `visible_ids` use `get; set; default`.
+- ⏳ Build: `meson compile -C build argusrm-controller` stopped: `ninja: build stopped: Error writing to deps log: Permission denied.` Vala of the controller target had started; no Vala error from the new filter was printed. Did not retry.
+- ✅ 2026-12-31: User confirmed the whole report. It works reasonably well.

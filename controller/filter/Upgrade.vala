@@ -21,9 +21,11 @@ namespace Argus.Controller.Filters
 	/**
 	 * Local filter for the package management grid.
 	 *
-	 * {@link kind} and {@link search} are filter properties on one
-	 * list. The Debian and RPM buttons write {@link kind}. Search
-	 * matches the machine name or a logged-in user.
+	 * {@link kind}, {@link search}, and {@link show_all} are filter
+	 * properties on one list. The Debian and RPM buttons write
+	 * {@link kind}. Search matches the machine name or a logged-in
+	 * user. The list starts with machines that have a software
+	 * update waiting. Show all keeps every machine of this kind.
 	 *
 	 * == Example ==
 	 *
@@ -42,9 +44,15 @@ namespace Argus.Controller.Filters
 		 * Package kind to keep. ''deb'' or ''rpm''.
 		 */
 		public string kind { get; set; default = "deb"; }
+		/**
+		 * True when every machine of this kind stays on the list.
+		 *
+		 * False keeps only machines with ''pkgs_status'' ''0''.
+		 */
+		public bool show_all { get; set; default = false; }
 
 		/**
-		 * Refilter when the search text or the kind changes.
+		 * Refilter when the search text, the kind, or Show all changes.
 		 */
 		construct
 		{
@@ -57,8 +65,9 @@ namespace Argus.Controller.Filters
 		 * Whether this machine stays on the filtered list.
 		 *
 		 * @param item an {@link Argus.Shared.OSQuery.SystemInfo}
-		 * @return true when the kind matches and search is empty or
-		 * matches the machine name or a logged-in user
+		 * @return true when the kind matches, the row is upgradable
+		 * or {@link show_all} is set, and search is empty or matches
+		 * the machine name or a logged-in user
 		 */
 		public override bool match(GLib.Object? item)
 		{
@@ -78,6 +87,9 @@ namespace Argus.Controller.Filters
 
 				default:
 					return false;
+			}
+			if (!this.show_all && row.pkgs_status != 0) {
+				return false;
 			}
 			var needle = this.search.strip().down();
 			if (needle == "") {

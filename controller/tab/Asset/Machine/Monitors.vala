@@ -259,32 +259,7 @@ namespace Argus.Controller.Tab.Asset.Machine
 			}
 			this.content.append(this.overlay);
 			this.action_confirmed.connect((row) => {
-				var check = (Argus.Shared.SQT.MonitorState) row;
-				var summary = new Argus.Shared.SQV.MonitorSummary() {
-					check_name = check.view_check_name,
-					service_description = check.view_service_description
-				};
-				summary.settings = new Argus.Shared.SQT.MonitorService() {
-					check_name = check.view_check_name,
-					service_description = check.view_service_description,
-					enabled = check.view_global_enabled ? 1 : 0,
-					check_interval_sec = check.view_interval,
-					timeout_sec = check.view_timeout,
-					retry_interval_sec = check.view_retry,
-					max_check_attempts = check.view_attempts
-				};
-				Argus.Shared.SQT.MonitorService? machine_settings = null;
-				if (check.view_overriding) {
-					machine_settings = new Argus.Shared.SQT.MonitorService() {
-						check_id = check.check_id,
-						service_description = check.view_override_description,
-						check_interval_sec = check.view_override_interval,
-						timeout_sec = check.view_override_timeout,
-						retry_interval_sec = check.view_override_retry,
-						max_check_attempts = check.view_override_attempts
-					};
-				}
-				this.dialog.open(this, summary, check.view_machine, check.check_id, machine_settings);
+				this.dialog.open(this, row);
 			});
 		}
 

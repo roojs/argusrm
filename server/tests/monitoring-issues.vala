@@ -159,6 +159,7 @@ namespace Argus.Server
 				var row = rows.get(0);
 				assert(row.id > 0 && row.check_id == check.id && row.agent_id == machine.id);
 				assert(row.view_machine == "office" && row.view_check_name == "check_disk");
+				assert(row.view_enabled && row.view_global_enabled && !row.view_forced_off);
 				assert(row.view_check_label == "Disk space");
 				assert(row.current_state == current_states[pass] && row.hard_state == hard_states[pass]);
 				assert(row.tooltip_current_state == names[current_states[pass]]);

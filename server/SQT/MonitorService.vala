@@ -195,12 +195,13 @@ namespace Argus.Server.SQT
 		}
 
 		/**
-		 * Save one machine's description and timing.
+		 * Save one machine's description, timing, and enablement.
 		 *
 		 * An interval below 1 clears that override. A disable row
 		 * stays, with the column defaults. Any other call stores the
-		 * description and timing and keeps the current enabled value.
-		 * A new row is not a disable.
+		 * description and timing. ''enabled'' `-1` disables the check
+		 * on that machine. Any other value lets it follow the global
+		 * setting.
 		 *
 		 * @param request inbound RPC from a controller
 		 * @param data machine settings, with check_id set and an empty check name
@@ -229,6 +230,12 @@ namespace Argus.Server.SQT
 				return;
 			}
 			var clearing = settings.check_interval_sec < 1;
+			if (settings.enabled < -1 || settings.enabled > 1) {
+				request.reply(new OLLMrpc.Response() {
+					error = new OLLMrpc.Error.INVALID_PARAMS("Invalid monitor enabled settings.")
+				});
+				return;
+			}
 			if (!clearing && (settings.timeout_sec < 1 || settings.timeout_sec > uint.MAX ||
 					settings.retry_interval_sec < 1 || settings.max_check_attempts < 1)) {
 				request.reply(new OLLMrpc.Response() {
@@ -276,7 +283,7 @@ namespace Argus.Server.SQT
 					timeout_sec = settings.timeout_sec,
 					retry_interval_sec = settings.retry_interval_sec,
 					max_check_attempts = settings.max_check_attempts,
-					enabled = 0,
+					enabled = settings.enabled == -1 ? -1 : 0,
 					added_dt = now
 				});
 			} else {
@@ -285,6 +292,7 @@ namespace Argus.Server.SQT
 					"id", "enabled", "agent-group-id", "anchor-dow", "anchor-min",
 					"added-dt", "updated-dt", "deleted-dt"
 				});
+				row.enabled = settings.enabled == -1 ? -1 : 0;
 				row.deleted_dt = 0;
 				row.updated_dt = now;
 				query.updateById(row);

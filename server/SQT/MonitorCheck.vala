@@ -530,6 +530,15 @@ namespace Argus.Server.SQT
 						ELSE 0
 					END AS view_global_enabled,
 					CASE
+						WHEN override.id IS NOT NULL AND override.enabled = -1 THEN 1
+						ELSE 0
+					END AS view_forced_off,
+					CASE
+						WHEN monitor_service.enabled = 1 AND
+							(override.id IS NULL OR override.enabled != -1) THEN 1
+						ELSE 0
+					END AS view_enabled,
+					CASE
 						WHEN override.id IS NULL THEN 0
 						WHEN override.service_description = '' AND
 							override.check_interval_sec = 300 AND

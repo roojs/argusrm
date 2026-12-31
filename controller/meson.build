@@ -149,6 +149,7 @@ sources = files(
 	'store/Monitoring/AgentChecks.vala',
 	'filter/namespace.vala',
 	'filter/SystemInfo.vala',
+	'filter/SystemInfoTree.vala',
 	'filter/DebPackages.vala',
 	'filter/RpmPackages.vala',
 	'filter/Programs.vala',

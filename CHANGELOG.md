@@ -8,7 +8,25 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.166] - Unreleased
+## [0.1.167] - Unreleased
+
+### Added
+
+- Package management starts with machines that have a software update waiting. Show all, to the left of Select all, keeps every machine of the chosen kind. On a narrow window, search sits behind a button on that same bar.
+- Debian package rows can compare two Debian versions. Epoch is compared first. The rest uses a depth cut and filename collation.
+
+### Changed
+
+- After reconnect gives up, Dashboard shows Reconnect at the top. The tiles and place links stay visible. While the link is up, that button is collapsed.
+
+### Fixed
+
+- Catalog refresh runs on a detached thread again. A Dex pool worker that ran the Soup HEAD stayed at a full CPU after the request returned.
+- Saving a machine override with Enabled unticked disables that check on that machine. Active Issues then reloads in place, and the row leaves the list.
+- Ticking Override global settings keeps Enabled on unless that machine already has the check disabled. Save then reopens with Override ticked when that machine row is stored.
+- On Assets → Machines, the S/W and OS circles follow a later list update while the page stays open. The status cell binds the row property and paints through `sync_value`.
+
+## [0.1.166] - 2026-12-30
 
 ### Added
 
@@ -20,9 +38,7 @@ package changelogs.
 
 ### Changed
 
-- The Debian package catalog refresh runs on a Dex pool instead of a detached thread, same pattern as the controller TLS wait.
 - When the window is narrow, Repositories uses a shorter Name column and ellipsizes the URL.
-- After reconnect gives up, Dashboard shows Reconnect at the top. The tiles and place links stay visible. While the link is up, that button is collapsed.
 
 ### Removed
 
@@ -30,7 +46,6 @@ package changelogs.
 
 ### Fixed
 
-- On Assets → Machines, the S/W and OS circles follow a later list update while the page stays open. The status cell binds the row property and paints through `sync_value`.
 - On Assets → Machines, a host the operator expanded stays expanded after the list updates. A later `SystemInfo.list` reply copies onto the rows already held.
 - On a narrow Agent / Controller registration list, the Kind letter is a circle: dark grey while the machine is offline, blue while it is online. This controller's row stays the green circle.
 - The General tab Connected row follows `connected` when `MachineGeneral.detail` omitted `connection_status`. A server that does not report connection shows `?` instead of a red cross.

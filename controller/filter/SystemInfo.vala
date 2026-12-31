@@ -66,6 +66,7 @@ namespace Argus.Controller.Filters
 		 * Whether this row stays on the grid.
 		 *
 		 *  * Search looks in {@link visible_text}.
+	 *    The ''computer-name'' column uses {@link Argus.Shared.OSQuery.SystemInfo.view_computer_name}.
 		 *  * OS type is the operating-system name.
 		 *  * ''OS needs update'' keeps rows with ''os_status'' ''0'' or ''2''.
 		 *  * ''S/W needs update'' keeps rows with ''pkgs_status'' ''0''.
@@ -112,6 +113,12 @@ namespace Argus.Controller.Filters
 				return true;
 			}
 			foreach (var name in this.visible_text) {
+				if (name == "computer-name") {
+					if (row.view_computer_name.down().contains(query)) {
+						return true;
+					}
+					continue;
+				}
 				var value = GLib.Value(GLib.Type.STRING);
 				((GLib.Object) row).get_property(name, ref value);
 				if (value.get_string().down().contains(query)) {

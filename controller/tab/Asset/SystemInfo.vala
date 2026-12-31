@@ -53,6 +53,7 @@ namespace Argus.Controller.Tab.Asset
 		private Argus.Controller.Store.SystemInfo store;
 		private Argus.Controller.Filters.SystemInfo filter;
 		private Gtk.FilterListModel listed;
+		private Argus.Controller.Filters.SystemInfoTree tree_filter;
 		private bool filling = false;
 		/**
 		 * True while the save dialog or the spreadsheet write
@@ -93,20 +94,37 @@ namespace Argus.Controller.Tab.Asset
 			this.listed = new Gtk.FilterListModel(this.store, this.filter) {
 				incremental = true
 			};
-			var live_roots = new Gtk.FilterListModel(this.store.roots, this.store.live) {
+			this.tree_filter = new Argus.Controller.Filters.SystemInfoTree(
+				this.store, this.filter, this.store.live);
+			var live_roots = new Gtk.FilterListModel(
+				this.store.roots, this.tree_filter) {
 				incremental = false
 			};
 			var tree = new Gtk.TreeListModel(live_roots, false, false, (item) => {
-				var row = (Argus.Shared.OSQuery.SystemInfo) item;
-				var id = (int) row.agent_id;
+				var host = (Argus.Shared.OSQuery.SystemInfo) item;
+				var id = (int) host.agent_id;
 				if (!this.store.children.has_key(id)) {
 					return null;
 				}
-				return new Gtk.FilterListModel(this.store.children.get(id), this.store.live) {
+				return new Gtk.FilterListModel(
+					this.store.children.get(id), this.tree_filter) {
 					incremental = false
 				};
 			});
 			var group = this.column_grid(tree, true);
+			this.tree_filter.changed.connect(() => {
+				GLib.Idle.add(() => {
+					if (this.filter.get_strictness() == Gtk.FilterMatch.ALL) {
+						return false;
+					}
+					for (var i = 0; i < tree.get_n_items(); i++) {
+						var list_row = (Gtk.TreeListRow) tree.get_item(i);
+						list_row.expanded = this.tree_filter.branch_expand_ids.contains(
+							(int) ((Argus.Shared.OSQuery.SystemInfo) list_row.item).agent_id);
+					}
+					return false;
+				});
+			});
 			this.store.notify["busy"].connect(() => {
 				var busy = this.store.busy;
 				var count = this.store.get_n_items();

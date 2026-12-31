@@ -39,6 +39,26 @@ if host_machine.system() != 'android'
 		install: false,
 	)
 	test('agent-sync-lag', sync_lag_test, timeout: 15)
+	debpackages_compare_test = executable(
+		'argus-debpackages-compare',
+		files('debpackages-compare.vala'),
+		dependencies: [
+			dependency('glib-2.0'),
+			dependency('gobject-2.0'),
+			dependency('gio-2.0'),
+			dependency('gee-0.8'),
+			dependency('json-glib-1.0'),
+			shared_server_dep,
+			ocrpc_dep,
+		],
+		vala_args: ocrpc_vala_args + ocsqlite_vala_args + [
+			'--pkg', 'gee-0.8', '--pkg', 'json-glib-1.0', '--pkg', 'sqlite3',
+		],
+		c_args: ocsqlite_c_args,
+		build_by_default: false,
+		install: false,
+	)
+	test('debpackages-compare', debpackages_compare_test, timeout: 10)
 endif
 
 if host_machine.system() == 'linux'

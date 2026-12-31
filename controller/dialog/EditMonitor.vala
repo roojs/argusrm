@@ -31,7 +31,7 @@ namespace Argus.Controller.Dialog
 	 * {{{
 	 * var dialog = new Argus.Controller.Dialog.EditMonitor(app);
 	 * dialog.open(window, row);
-	 * dialog.open(window, row, "server-1");
+	 * dialog.open(window, check);
 	 * }}}
 	 */
 	public class EditMonitor : Adw.Dialog
@@ -732,53 +732,81 @@ namespace Argus.Controller.Dialog
 		/**
 		 * Load one check and show the dialog.
 		 *
-		 * An empty machine name hides the machine page. A name shows
-		 * that page, selects it, and renames Settings to Global
-		 * settings. A check id lets Save write that machine's row.
+		 * A {@link Argus.Shared.SQV.MonitorSummary} opens the global
+		 * pages. A {@link Argus.Shared.SQT.MonitorState} opens that
+		 * machine, selects the machine page, and renames Settings to
+		 * Global settings. Save then writes that machine's row.
 		 *
 		 * @param parent the page the dialog is shown over
-		 * @param row selected check and its current defaults
-		 * @param machine_name Assets Machine column, or empty
-		 * @param check_id monitor_check id, or zero for a global open
-		 * @param machine_settings stored override, or null to follow the global values
+		 * @param item global summary, or one machine's check
 		 */
-		public void open(
-			Gtk.Widget parent,
-			Argus.Shared.SQV.MonitorSummary row,
-			string machine_name = "",
-			int64 check_id = 0,
-			Argus.Shared.SQT.MonitorService? machine_settings = null
-		) {
+		public void open(Gtk.Widget parent, GLib.Object item) {
 			if (this.showing) {
 				return;
 			}
 			this.loading = true;
-			this.row = row;
-			this.from_global = machine_name == "";
 			this.check_id = 0;
-			this.settings.fill(row.settings);
-			this.machine.fill(row.settings);
-			if (machine_settings != null) {
-				this.machine_saved = machine_settings;
-				this.machine.show_override(row.settings, machine_settings);
+			this.machine_saved = new Argus.Shared.SQT.MonitorService();
+			this.machine_overridden = false;
+			var machine_name = "";
+			if (item is Argus.Shared.SQT.MonitorState) {
+				var check = (Argus.Shared.SQT.MonitorState) item;
+				this.row = new Argus.Shared.SQV.MonitorSummary() {
+					check_name = check.view_check_name,
+					service_description = check.view_service_description
+				};
+				this.row.settings = new Argus.Shared.SQT.MonitorService() {
+					check_name = check.view_check_name,
+					service_description = check.view_service_description,
+					enabled = check.view_global_enabled ? 1 : 0,
+					check_interval_sec = check.view_interval,
+					timeout_sec = check.view_timeout,
+					retry_interval_sec = check.view_retry,
+					max_check_attempts = check.view_attempts
+				};
+				machine_name = check.view_machine;
+				this.check_id = check.check_id;
+				this.settings.fill(this.row.settings);
+				this.machine.fill(this.row.settings);
+				this.machine.machine_on = check.view_enabled;
+				GLib.debug("check_id=%s view_enabled=%d view_override_interval=%s",
+					check.check_id.to_string(), check.view_enabled ? 1 : 0,
+					check.view_override_interval.to_string());
+				if (check.view_override_interval > 0) {
+					this.machine_saved = new Argus.Shared.SQT.MonitorService() {
+						check_id = check.check_id,
+						service_description = check.view_override_description,
+						enabled = check.view_enabled ? 1 : 0,
+						check_interval_sec = check.view_override_interval,
+						timeout_sec = check.view_override_timeout,
+						retry_interval_sec = check.view_override_retry,
+						max_check_attempts = check.view_override_attempts
+					};
+					this.machine_overridden = true;
+					this.machine.show_override(this.row.settings, this.machine_saved);
+				}
 			}
-			this.machine_overridden = machine_settings != null;
-			this.check_id = check_id;
-			this.assets.store.editing_check_id = check_id;
+			if (item is Argus.Shared.SQV.MonitorSummary) {
+				this.row = (Argus.Shared.SQV.MonitorSummary) item;
+				this.settings.fill(this.row.settings);
+				this.machine.fill(this.row.settings);
+			}
+			this.from_global = machine_name == "";
+			this.assets.store.editing_check_id = this.check_id;
 			this.error.visible = false;
 			this.toasts.sensitive = true;
-			this.content_title.subtitle = row.check_name;
+			this.content_title.subtitle = this.row.check_name;
 			this.list.unselect_all();
 			var opening_name = this.from_global ? "settings" : "machine";
 			this.machine_name = machine_name;
 			this.loading = false;
 			this.list.select_row(this.page_rows.get(opening_name));
-			if (check_id > 0) {
-				this.machine_resolutions.store.load.begin(row.check_name, check_id);
+			if (this.check_id > 0) {
+				this.machine_resolutions.store.load.begin(this.row.check_name, this.check_id);
 			}
 			this.update_dirty();
-			this.assets.store.load.begin(row.check_name);
-			this.resolutions.store.load.begin(row.check_name);
+			this.assets.store.load.begin(this.row.check_name);
+			this.resolutions.store.load.begin(this.row.check_name);
 			this.showing = true;
 			this.present(parent);
 		}
@@ -844,10 +872,12 @@ namespace Argus.Controller.Dialog
 			this.machine_overridden = false;
 			this.machine_name = asset.view_machine;
 			this.machine.fill(this.row.settings);
-			if (asset.overriding) {
+			this.machine.machine_on = asset.enabled != -1;
+			if (asset.override_interval > 0) {
 				var saved = new Argus.Shared.SQT.MonitorService() {
 					check_id = asset.check_id,
 					service_description = asset.override_description,
+					enabled = asset.enabled == -1 ? 0 : 1,
 					check_interval_sec = asset.override_interval,
 					timeout_sec = asset.override_timeout,
 					retry_interval_sec = asset.override_retry,
@@ -893,6 +923,23 @@ namespace Argus.Controller.Dialog
 			}
 			var wrote_machine = this.pending_machine.check_id > 0;
 			var machine_written = this.pending_machine;
+			var machine_rpc = new Argus.Shared.SQT.MonitorService() {
+				check_id = machine_written.check_id,
+				service_description = machine_written.service_description,
+				enabled = 0,
+				check_interval_sec = machine_written.check_interval_sec,
+				timeout_sec = machine_written.timeout_sec,
+				retry_interval_sec = machine_written.retry_interval_sec,
+				max_check_attempts = machine_written.max_check_attempts
+			};
+			if (this.check_id > 0 && this.machine.override_settings.active &&
+				machine_written.enabled != 1) {
+				machine_rpc.enabled = -1;
+			}
+			GLib.debug("check_id=%s override=%d collected=%d rpc=%d",
+				this.check_id.to_string(),
+				this.machine.override_settings.active ? 1 : 0,
+				machine_written.enabled, machine_rpc.enabled);
 			this.error.visible = false;
 			this.toasts.sensitive = false;
 			this.can_close = false;
@@ -925,7 +972,7 @@ namespace Argus.Controller.Dialog
 			try {
 				yield this.app.rpc.call(new OLLMrpc.Request() {
 					method = "MonitorService.machine",
-					args = OLLMrpc.args("o", machine_written)
+					args = OLLMrpc.args("o", machine_rpc)
 				});
 			} catch (GLib.Error e) {
 				this.toasts.sensitive = true;

@@ -252,6 +252,7 @@ valadoc_sources += files(
   '../controller/dialog/EditMonitor.vala',
   '../controller/filter/namespace.vala',
   '../controller/filter/SystemInfo.vala',
+  '../controller/filter/SystemInfoTree.vala',
   '../controller/filter/DebPackages.vala',
   '../controller/filter/RpmPackages.vala',
   '../controller/filter/Programs.vala',

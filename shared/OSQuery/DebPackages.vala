@@ -24,6 +24,8 @@ namespace Argus.Shared.OSQuery
 	public class DebPackages : Package
 	{
 		private static SQ.Database db;
+		private static GLib.Regex? epoch_head = null;
+		private static GLib.Regex? epoch_rest = null;
 
 		public override bool sync(SQ.Database db, int64 agent_id, Gee.ArrayList<AgentInfo> rows)
 		{
@@ -438,5 +440,44 @@ namespace Argus.Shared.OSQuery
 		 * is a leaf. Filled by ''list'' when ''since'' is zero. Not stored.
 		 */
 		public int leaf { get; set; default = 0; }
+
+		/**
+		 * Compare this Debian package version to ''version''.
+		 *
+		 * Epoch is compared first. The rest uses the same depth cut
+		 * and filename collation as {@link OLLMrpc.Daemon.compare}.
+		 *
+		 * @param version the other Debian package version
+		 * @param depth how many leading dot-separated parts to compare
+		 * @return 1 when this version is greater, -1 when it is smaller,
+		 *   0 when they match
+		 */
+		public int compare(string version, int depth)
+		{
+			var a = this.version.strip();
+			var b = version.strip();
+
+			if (DebPackages.epoch_head == null) {
+				DebPackages.epoch_head = new GLib.Regex("^[0-9]+:", GLib.RegexCompileFlags.OPTIMIZE);
+				DebPackages.epoch_rest = new GLib.Regex("^[^:]+:", GLib.RegexCompileFlags.OPTIMIZE);
+			}
+
+			var ea = DebPackages.epoch_head.match(a) ?
+				int.parse(a.split(":", 2)[0]) : 0;
+			var eb = DebPackages.epoch_head.match(b) ?
+				int.parse(b.split(":", 2)[0]) : 0;
+			if (ea != eb) {
+				return ea > eb ? 1 : -1;
+			}
+			var pa = DebPackages.epoch_rest.split(a);
+			var pb = DebPackages.epoch_rest.split(b);
+			a = pa.length > 1 ? pa[1] : a;
+			b = pb.length > 1 ? pb[1] : b;
+
+			var ours = string.joinv(".", (a + ".0.0.0.0.0.0.0.0").split(".")[0:depth]);
+			var theirs = string.joinv(".", (b + ".0.0.0.0.0.0.0.0").split(".")[0:depth]);
+			var order = GLib.strcmp(ours.collate_key_for_filename(), theirs.collate_key_for_filename());
+			return order > 0 ? 1 : order < 0 ? -1 : 0;
+		}
 	}
 }

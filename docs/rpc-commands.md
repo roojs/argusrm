@@ -295,6 +295,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
   - Controllers at **0.1.158** or newer receive factual machine fields (`view_computer_name`, `view_parent_id`, `view_host`, `view_hostname`, `view_requester`) and derive `view_name` and `view_machine` on the row. Older controllers still receive `view_machine` as a single string (hostname, otherwise requester, otherwise the agent id).
   - `view_interval`, `view_timeout`, `view_retry`, and `view_attempts` are the global timing. `view_global_enabled` is true when that global row is enabled.
   - `view_overriding` is true when this machine stores its own description or timing. A disable that still has the column defaults is not an override. The stored values are `view_override_description`, `view_override_interval`, `view_override_timeout`, `view_override_retry`, and `view_override_attempts`.
+  - `view_enabled` is true when the global default is on and this machine has no disable. `view_forced_off` is true when this machine has a saved disable.
 
 ### `MonitorCheck.check`
 
@@ -352,8 +353,8 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Socket: Unix socket or controller TLS connection. Agents cannot call it.
 - Argument `o`: one `Argus.MonitorService` for a machine. `check_id` is that machine's `monitor_check.id`. `check_name` is empty.
 - A `check_interval_sec` below 1 clears the description and timing override. A disable row stays, with the column defaults. No row replies `ok` and writes nothing.
-- Any other interval stores the description and timing and keeps the current `enabled` value. A new row uses `enabled` 0, so it is not a disable.
-- A missing check is `The machine check list has changed or contains invalid choices.` Invalid timing is `Use positive timing values and a timeout of at most 4294967295 seconds.`
+- Any other interval stores the description and timing. `enabled` `-1` disables the check on that machine. `0` or `1` lets it follow the global setting.
+- A missing check is `The machine check list has changed or contains invalid choices.` Invalid timing is `Use positive timing values and a timeout of at most 4294967295 seconds.` An `enabled` outside `-1` to `1` is `Invalid monitor enabled settings.`
 - Reply `msg`: `ok`. After a write, sends [`agent.monitor_refresh`](#agentmonitor_refresh) to that agent. The schedule uses this row's description and timing when it is not a plain disable.
 
 ### `MonitorResolution.save`

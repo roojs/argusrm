@@ -61,7 +61,7 @@ namespace Argus.Controller.Dialog
 				can_close: true
 			);
 			this.app = app;
-			this.page = new Argus.Controller.Tab.UpgradeMachines();
+			this.page = new Argus.Controller.Tab.UpgradeMachines(this.app.window);
 			this.tasks = new Argus.Controller.Store.TaskTarget(app);
 			this.update = new Gtk.Button.with_label("Update selected") {
 				sensitive = false
@@ -210,7 +210,9 @@ namespace Argus.Controller.Dialog
 		}
 
 		/**
-		 * Show every Debian and RPM machine from ''machines''.
+		 * Show Debian and RPM machines from ''machines'' that have a
+		 * software update waiting. Show all on the page keeps every
+		 * machine of the chosen kind.
 		 *
 		 * @param parent controller window the dialog is attached to
 		 * @param machines rows already loaded on the Machines list
@@ -249,12 +251,16 @@ namespace Argus.Controller.Dialog
 				this.page.bar.margin_top = 0;
 			}
 			this.page.search.text = "";
+			this.page.search_toggle.active = false;
+			this.page.search_bar.visible = false;
+			this.page.show_all.active = false;
 			this.page.select_all.label = "Select all";
 			this.page.filling = true;
 			this.page.platforms.active_name = first;
 			this.page.filling = false;
 			this.page.filter.search = "";
 			this.page.filter.kind = first;
+			this.page.filter.show_all = false;
 			this.showing = true;
 			this.present(parent);
 		}

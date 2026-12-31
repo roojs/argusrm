@@ -31,16 +31,11 @@ namespace Argus.Server.Apt
 
 		private uint source_id = 0;
 		private bool refreshing = false;
-		private Dex.ThreadPoolScheduler pool;
-		private GLib.MainContext ui_ctx;
 
 		public CatalogRefresh(Application app)
 		{
 			Object();
 			this.app = app;
-			Dex.init();
-			this.pool = new Dex.ThreadPoolScheduler();
-			this.ui_ctx = GLib.MainContext.ref_thread_default();
 		}
 
 		/**
@@ -62,10 +57,10 @@ namespace Argus.Server.Apt
 		}
 
 		/**
-		 * Start {@link CatalogImport.run_update} on the Dex pool.
+		 * Start {@link CatalogImport.run_update} when idle.
 		 *
-		 * The flag is cleared on the server main loop after the
-		 * update returns.
+		 * The worker is detached. The flag is cleared on
+		 * the main loop after the update returns.
 		 */
 		private void refresh()
 		{
@@ -73,11 +68,9 @@ namespace Argus.Server.Apt
 				return;
 			}
 			this.refreshing = true;
-			this.pool.push(() => {
-				this.pool.get_main_context().push_thread_default();
+			new GLib.Thread<void>("apt-catalog", () => {
 				CatalogImport.run_update(this.app.db);
-				this.pool.get_main_context().pop_thread_default();
-				this.ui_ctx.invoke(() => {
+				GLib.Idle.add(() => {
 					this.refreshing = false;
 					return false;
 				});

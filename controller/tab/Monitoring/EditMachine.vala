@@ -40,6 +40,11 @@ namespace Argus.Controller.Tab.Monitoring
 		public Gtk.CheckButton override_settings { get; private set; }
 
 		/**
+		 * True when this machine currently runs the check.
+		 */
+		public bool machine_on { get; set; default = true; }
+
+		/**
 		 * Show global values, read only, until a check is loaded.
 		 */
 		public EditMachine()
@@ -56,10 +61,21 @@ namespace Argus.Controller.Tab.Monitoring
 			this.append(this.fields);
 			this.override_settings.toggled.connect(() => {
 				this.fields.sensitive = this.override_settings.active;
-				if (this.override_settings.active) {
+				if (!this.override_settings.active) {
+					this.fields.fill(this.saved);
 					return;
 				}
-				this.fields.fill(this.saved);
+				if (this.machine_on) {
+					return;
+				}
+				this.fields.fill(new Argus.Shared.SQT.MonitorService() {
+					service_description = this.saved.service_description,
+					enabled = 0,
+					check_interval_sec = this.saved.check_interval_sec,
+					timeout_sec = this.saved.timeout_sec,
+					retry_interval_sec = this.saved.retry_interval_sec,
+					max_check_attempts = this.saved.max_check_attempts
+				});
 			});
 		}
 
@@ -71,6 +87,7 @@ namespace Argus.Controller.Tab.Monitoring
 		public void fill(Argus.Shared.SQT.MonitorService settings)
 		{
 			this.saved = settings;
+			this.machine_on = true;
 			this.fields.fill(settings);
 			this.fields.sensitive = false;
 			this.override_settings.active = false;
@@ -87,6 +104,7 @@ namespace Argus.Controller.Tab.Monitoring
 			Argus.Shared.SQT.MonitorService machine
 		) {
 			this.saved = global;
+			this.machine_on = machine.enabled == 1;
 			this.fields.fill(machine);
 			this.override_settings.active = true;
 			this.fields.sensitive = true;

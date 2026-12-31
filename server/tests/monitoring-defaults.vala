@@ -271,6 +271,49 @@ namespace Argus.Server
 			saved.clear();
 			services.select("WHERE check_id > 0", saved);
 			assert(saved.size == 0);
+			connection.cert_fingerprint = "";
+			var machine_disable = new OLLMrpc.Request() {
+				method = "MonitorService.machine",
+				args = OLLMrpc.args("o", new Argus.Shared.SQT.MonitorService() {
+					check_id = disk.id, service_description = "Disk space", enabled = -1,
+					check_interval_sec = 120, timeout_sec = 10, retry_interval_sec = 30,
+					max_check_attempts = 3
+				})
+			};
+			machine_disable.id = 100;
+			var machine_memory = new GLib.MemoryOutputStream.resizable();
+			new OLLMrpc.Bin.Stream(null, new GLib.DataOutputStream(machine_memory)).write(machine_disable);
+			machine_memory.close();
+			var machine_reader = new OLLMrpc.Bin.Stream(new GLib.DataInputStream(
+				new GLib.MemoryInputStream.from_bytes(machine_memory.steal_as_bytes())), null, true);
+			var machine_rpc = (OLLMrpc.Request) machine_reader.parse();
+			machine_rpc.connection = connection;
+			assert(machine_rpc.dispatch());
+			assert(connection.response.error == null && connection.response.msg == "ok");
+			saved.clear();
+			services.select("WHERE check_id = " + disk.id.to_string(), saved);
+			assert(saved.size == 1 && saved.get(0).enabled == -1);
+			var machine_follow = new OLLMrpc.Request() {
+				method = "MonitorService.machine",
+				args = OLLMrpc.args("o", new Argus.Shared.SQT.MonitorService() {
+					check_id = disk.id, service_description = "Disk space", enabled = 0,
+					check_interval_sec = 120, timeout_sec = 10, retry_interval_sec = 30,
+					max_check_attempts = 3
+				})
+			};
+			machine_follow.id = 101;
+			machine_memory = new GLib.MemoryOutputStream.resizable();
+			new OLLMrpc.Bin.Stream(null, new GLib.DataOutputStream(machine_memory)).write(machine_follow);
+			machine_memory.close();
+			machine_reader = new OLLMrpc.Bin.Stream(new GLib.DataInputStream(
+				new GLib.MemoryInputStream.from_bytes(machine_memory.steal_as_bytes())), null, true);
+			machine_rpc = (OLLMrpc.Request) machine_reader.parse();
+			machine_rpc.connection = connection;
+			assert(machine_rpc.dispatch());
+			assert(connection.response.error == null && connection.response.msg == "ok");
+			saved.clear();
+			services.select("WHERE check_id = " + disk.id.to_string(), saved);
+			assert(saved.size == 1 && saved.get(0).enabled == 0);
 		} catch (GLib.Error e) {
 			GLib.printerr("Monitoring defaults test: %s\n", e.message);
 			return 1;

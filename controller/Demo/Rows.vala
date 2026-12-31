@@ -2334,6 +2334,7 @@ AND
 				row.max_check_attempts = settings.max_check_attempts;
 				row.anchor_dow = settings.anchor_dow;
 				row.anchor_min = settings.anchor_min;
+				row.enabled = settings.enabled == -1 ? -1 : 0;
 			}
 			row.check_name = "";
 			row.updated_dt = now;

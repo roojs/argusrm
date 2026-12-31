@@ -641,6 +641,7 @@ namespace Argus.Controller.Tab
 		 *  * Enum properties return {@link Gtk.CustomSorter}
 		 *    on the enum value.
 		 *  * ''remove'' sorts by ''installed''.
+		 *  * ''tree-machine'' on ''computer-name'' sorts by ''view-computer-name''.
 		 *  * String properties return {@link Gtk.StringSorter}
 		 *    ignoring case.
 		 *  * Returns null when the property is not on the row class yet.
@@ -652,6 +653,9 @@ namespace Argus.Controller.Tab
 		private Gtk.Sorter? column_sorter(string name, string format)
 		{
 			var sort_name = format == "remove" ? "installed" : name;
+			if (format == "tree-machine" && name == "computer-name") {
+				sort_name = "view-computer-name";
+			}
 			var model = (GLib.ListModel) this.grid.model;
 			while (true) {
 				if (model is Gtk.SingleSelection) {

@@ -22,15 +22,17 @@ namespace Argus.Controller.Tab
 	 * Filtered machine list for package management.
 	 *
 	 * {@link Argus.Controller.Store.UpgradeMachines} is the list.
-	 * {@link Argus.Controller.Filters.Upgrade} keeps one kind and the
-	 * search text. A tick writes
+	 * {@link Argus.Controller.Filters.Upgrade} keeps one kind, the
+	 * search text, and whether every machine is shown. The list
+	 * starts with machines that have a software update waiting.
+	 * Show all keeps every machine of this kind. A tick writes
 	 * {@link Argus.Shared.OSQuery.SystemInfo.picked} and
 	 * {@link Argus.Controller.Store.UpgradeMachines.picked}.
 	 *
 	 * == Example ==
 	 *
 	 * {{{
-	 * var page = new Argus.Controller.Tab.UpgradeMachines();
+	 * var page = new Argus.Controller.Tab.UpgradeMachines(window);
 	 * page.store.fill(machines);
 	 * }}}
 	 */
@@ -40,14 +42,17 @@ namespace Argus.Controller.Tab
 		public Argus.Controller.Filters.Upgrade filter { get; private set; }
 		public Gtk.FilterListModel listed { get; private set; }
 		public Gtk.SearchEntry search;
+		public Gtk.ToggleButton show_all;
 		public Gtk.Button select_all;
+		public Gtk.ToggleButton search_toggle;
+		public Gtk.Box search_bar;
 		public Adw.ToggleGroup platforms;
 		/**
 		 * Debian and RPM buttons. Hidden when the list has only one kind.
 		 */
 		public Gtk.Box kinds;
 		/**
-		 * Search and Select all.
+		 * Search, Show all, and Select all.
 		 */
 		public Gtk.Box bar;
 		public bool filling = false;
@@ -55,11 +60,14 @@ namespace Argus.Controller.Tab
 		private Gtk.Stack body;
 
 		/**
-		 * Build the kind buttons, search, and the machine grid.
+		 * Build the kind buttons, search, Show all, and the machine grid.
+		 *
+		 * @param window the controller window this page belongs to
 		 */
-		public UpgradeMachines()
+		public UpgradeMachines(Argus.Controller.Window window)
 		{
 			base("upgrade_machine", "view-computer-name");
+			this.window = window;
 			this.store = new Argus.Controller.Store.UpgradeMachines();
 			this.filter = new Argus.Controller.Filters.Upgrade();
 			this.listed = new Gtk.FilterListModel(this.store, this.filter) {
@@ -109,10 +117,23 @@ namespace Argus.Controller.Tab
 				placeholder_text = "Search machines or users",
 				hexpand = true
 			};
+			this.show_all = new Gtk.ToggleButton.with_label("Show all") {
+				halign = Gtk.Align.END
+			};
 			this.select_all = new Gtk.Button.with_label("Select all") {
 				halign = Gtk.Align.END
 			};
-			this.empty_label = new Gtk.Label("No Debian machines") {
+			this.search_toggle = new Gtk.ToggleButton() {
+				icon_name = "system-search-symbolic",
+				tooltip_text = "Search"
+			};
+			this.search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				hexpand = true,
+				visible = false,
+				margin_start = 16,
+				margin_end = 16
+			};
+			this.empty_label = new Gtk.Label("No machines need updates") {
 				halign = Gtk.Align.CENTER,
 				valign = Gtk.Align.CENTER,
 				wrap = true
@@ -131,10 +152,24 @@ namespace Argus.Controller.Tab
 				margin_start = 16,
 				margin_end = 16
 			};
-			this.bar.append(this.search);
+			if (window.is_narrow) {
+				this.bar.spacing = 6;
+				this.search_bar.append(this.search);
+				this.bar.append(this.search_toggle);
+				this.bar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
+					hexpand = true
+				});
+			}
+			if (!window.is_narrow) {
+				this.bar.append(this.search);
+			}
+			this.bar.append(this.show_all);
 			this.bar.append(this.select_all);
 			this.content.append(this.kinds);
 			this.content.append(this.bar);
+			if (window.is_narrow) {
+				this.content.append(this.search_bar);
+			}
 			this.content.append(this.body);
 			this.toggle_changed.connect((row, column, active) => {
 				if (column != "picked") {
@@ -153,6 +188,15 @@ namespace Argus.Controller.Tab
 			});
 			this.search.search_changed.connect(() => {
 				this.filter.search = this.search.text;
+			});
+			this.search_toggle.toggled.connect(() => {
+				this.search_bar.visible = this.search_toggle.active;
+				if (this.search_toggle.active) {
+					this.search.grab_focus();
+				}
+			});
+			this.show_all.toggled.connect(() => {
+				this.filter.show_all = this.show_all.active;
 			});
 			this.platforms.notify["active-name"].connect(() => {
 				if (this.filling) {
@@ -188,6 +232,9 @@ namespace Argus.Controller.Tab
 				this.empty_label.label = "No Debian machines";
 				if (this.filter.kind == "rpm") {
 					this.empty_label.label = "No RPM machines";
+				}
+				if (!this.filter.show_all) {
+					this.empty_label.label = "No machines need updates";
 				}
 				if (this.filter.search.strip() != "") {
 					this.empty_label.label = "No machines";

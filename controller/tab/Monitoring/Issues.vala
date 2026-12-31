@@ -259,33 +259,7 @@ namespace Argus.Controller.Tab.Monitoring
 				if (picked.get_size() != 1) {
 					return;
 				}
-				var check = (Argus.Shared.SQT.MonitorState) selection.get_item(picked.get_nth(0));
-				var summary = new Argus.Shared.SQV.MonitorSummary() {
-					check_name = check.view_check_name,
-					service_description = check.view_service_description
-				};
-				summary.settings = new Argus.Shared.SQT.MonitorService() {
-					check_name = check.view_check_name,
-					service_description = check.view_service_description,
-					enabled = check.view_global_enabled ? 1 : 0,
-					check_interval_sec = check.view_interval,
-					timeout_sec = check.view_timeout,
-					retry_interval_sec = check.view_retry,
-					max_check_attempts = check.view_attempts
-				};
-				if (!check.view_overriding) {
-					this.dialog.open(this, summary, check.view_machine, check.check_id);
-					return;
-				}
-				this.dialog.open(this, summary, check.view_machine, check.check_id,
-					new Argus.Shared.SQT.MonitorService() {
-						check_id = check.check_id,
-						service_description = check.view_override_description,
-						check_interval_sec = check.view_override_interval,
-						timeout_sec = check.view_override_timeout,
-						retry_interval_sec = check.view_override_retry,
-						max_check_attempts = check.view_override_attempts
-					});
+				this.dialog.open(this, selection.get_item(picked.get_nth(0)));
 			});
 			tab_row.append(edit);
 			if (this.window.is_narrow) {
