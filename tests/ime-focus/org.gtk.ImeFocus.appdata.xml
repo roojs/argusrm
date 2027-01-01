@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component xmlns="https://specifications.freedesktop.org/metainfo/1.0" type="desktop">
+  <id>org.gtk.ImeFocus</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LGPL-2.1-or-later</project_license>
+  <name>IME focus</name>
+  <summary>Focus a GtkEntry and check the Android soft keyboard</summary>
+  <description>
+    <p>
+      Minimal GTK app. Focus entry calls grab_focus. The entry can also be tapped.
+    </p>
+  </description>
+  <releases>
+    <release version="1" date="2027-01-01"/>
+  </releases>
+</component>
