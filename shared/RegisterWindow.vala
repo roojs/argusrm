@@ -16,6 +16,11 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
+#if ANDROID
+[CCode (cheader_filename = "gtk/gtk.h")]
+extern void gtk_text_activate_osk(Gtk.Text self, Gdk.Event? event);
+#endif
+
 namespace Argus.Shared
 {
 	/**
@@ -407,6 +412,10 @@ namespace Argus.Shared
 				this.address_button.visible = false;
 				this.address_box.visible = true;
 				this.address_entry.grab_focus();
+#if ANDROID
+				var address_text = (Gtk.Text) this.address_entry.get_delegate();
+				gtk_text_activate_osk(address_text, null);
+#endif
 			});
 			connect_button.clicked.connect(() => {
 				var text = this.address_entry.text.strip();
@@ -443,6 +452,10 @@ namespace Argus.Shared
 				this.listen_label.label = error_message;
 				this.state.registering = false;
 				this.pin_entry.grab_focus();
+#if ANDROID
+				var pin_text = (Gtk.Text) this.pin_entry.get_delegate();
+				gtk_text_activate_osk(pin_text, null);
+#endif
 				GLib.warning("%s", error_message);
 			});
 			this.pin_entry.changed.connect(() => {
@@ -555,6 +568,10 @@ namespace Argus.Shared
 					this.listen_info.visible = false;
 					this.pin_box.visible = true;
 					this.pin_entry.grab_focus();
+#if ANDROID
+					var pin_text = (Gtk.Text) this.pin_entry.get_delegate();
+					gtk_text_activate_osk(pin_text, null);
+#endif
 				}
 				if (this.state.reg.phase == Register.Phase.FAILED) {
 					this.error_occurred(this.state.reg.detail);

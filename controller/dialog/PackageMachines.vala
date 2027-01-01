@@ -70,7 +70,7 @@ namespace Argus.Controller.Dialog
 		private Argus.Controller.Window parent_window;
 		private Argus.Controller.Widget.HoldButton remove_all_button;
 		private Gtk.Box machines_filter_bar;
-		private Gtk.Box? machines_search_row;
+		private Gtk.SearchBar? machines_search_row;
 		private Gtk.ToggleButton? search_toggle;
 		private Gtk.Label empty_label;
 		private Gtk.Stack body;
@@ -408,17 +408,13 @@ namespace Argus.Controller.Dialog
 					icon_name = "system-search-symbolic",
 					tooltip_text = "Search"
 				};
-				this.machines_search_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				this.machines_search_row = new Gtk.SearchBar() {
 					css_classes = { "machines-filter" },
-					hexpand = true,
-					visible = false
+					hexpand = true
 				};
-				this.machines_search_row.append(this.search);
+				this.machines_search_row.child = this.search;
 				this.search_toggle.toggled.connect(() => {
-					this.machines_search_row.visible = this.search_toggle.active;
-					if (this.search_toggle.active) {
-						this.search.grab_focus();
-					}
+					this.machines_search_row.search_mode_enabled = this.search_toggle.active;
 				});
 				this.machines_filter_bar.append(this.search_toggle);
 			}
@@ -783,7 +779,7 @@ namespace Argus.Controller.Dialog
 				this.search_toggle.active = false;
 			}
 			if (this.machines_search_row != null) {
-				this.machines_search_row.visible = false;
+				this.machines_search_row.search_mode_enabled = false;
 			}
 			this.search.text = "";
 			this.filter.search = "";

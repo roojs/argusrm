@@ -202,6 +202,22 @@ namespace Argus.Controller.Demo
 				case "MachineGeneral.detail":
 					return rows.machine_general_detail(request);
 
+				case "Company.load":
+					var loaded = rows.company();
+					var company = (Argus.Shared.SQV.CompanyDetail) loaded.retval.get_object();
+					company.bulk_on = this.bulk_open;
+					company.auto_accept = this.bulk_auto;
+					return loaded;
+
+				case "Company.assets":
+					return rows.company_assets();
+
+				case "Company.updates":
+					return rows.company_updates();
+
+				case "Company.issues":
+					return rows.company_issues();
+
 				case "ProgramClass.classify":
 					return rows.classify(request);
 
@@ -275,6 +291,10 @@ namespace Argus.Controller.Demo
 					}
 					this.bulk_open = true;
 					this.bulk_auto = false;
+					this.notification(new OLLMrpc.Notification() {
+						method = "event.pair",
+						action = "open"
+					});
 					GLib.Timeout.add(200, () => {
 						if (!this.bulk_open) {
 							return false;
@@ -348,6 +368,10 @@ namespace Argus.Controller.Demo
 					if (request.args.get(0).get_boolean()) {
 						this.bulk_open = false;
 						this.bulk_auto = false;
+						this.notification(new OLLMrpc.Notification() {
+							method = "event.pair",
+							action = "closed"
+						});
 					}
 					return rows.none();
 

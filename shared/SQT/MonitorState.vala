@@ -246,6 +246,63 @@ namespace Argus.Shared.SQT
 		}
 
 		/**
+		 * Duration column text from {@link view_issue_since_ts}.
+		 *
+		 * Empty when that stamp is unset. Same units as the
+		 * monitoring Duration renderer.
+		 */
+		public string view_elapsed {
+			owned get {
+				if (this.view_issue_since_ts < 1) {
+					return "";
+				}
+				var diff = new GLib.DateTime.now_local().to_unix() - this.view_issue_since_ts;
+				if (diff < 0) {
+					diff = 0;
+				}
+				if (diff < 60) {
+					return diff.to_string() + "s";
+				}
+				if (diff < 3600) {
+					return (diff / 60).to_string() + "m";
+				}
+				if (diff < 86400) {
+					var hours = (diff / 3600).to_string() + "h";
+					var rem_mins = (diff % 3600) / 60;
+					if (rem_mins > 0) {
+						return hours + " " + rem_mins.to_string() + "m";
+					}
+					return hours;
+				}
+				var days = (diff / 86400).to_string() + "d";
+				var rem_hours = (diff % 86400) / 3600;
+				if (rem_hours > 0) {
+					return days + " " + rem_hours.to_string() + "h";
+				}
+				return days;
+			}
+		}
+
+		/**
+		 * Dashboard issue line.
+		 *
+		 * Machine, check label, elapsed in brackets when set,
+		 * then the first output line.
+		 */
+		public string view_issue_line {
+			owned get {
+				var line = this.view_machine + " · " + this.view_check_label;
+				if (this.view_elapsed != "") {
+					line = line + " (" + this.view_elapsed + ")";
+				}
+				if (this.view_status_output != "") {
+					line = line + " " + this.view_status_output;
+				}
+				return line;
+			}
+		}
+
+		/**
 		 * Timestamp used by the Last Report column.
 		 */
 		public int64 view_received_ts {

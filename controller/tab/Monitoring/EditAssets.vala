@@ -192,10 +192,9 @@ namespace Argus.Controller.Tab.Monitoring
 			var toolbar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
 				margin_bottom = 8
 			};
-			var search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+			var search_bar = new Gtk.SearchBar() {
 				margin_bottom = 8,
-				hexpand = true,
-				visible = false
+				hexpand = true
 			};
 			if (app.window.is_narrow) {
 				toolbar.spacing = 6;
@@ -203,12 +202,9 @@ namespace Argus.Controller.Tab.Monitoring
 					icon_name = "system-search-symbolic",
 					tooltip_text = "Search"
 				};
-				search_bar.append(search);
+				search_bar.child = search;
 				search_toggle.toggled.connect(() => {
-					search_bar.visible = search_toggle.active;
-					if (search_toggle.active) {
-						search.grab_focus();
-					}
+					search_bar.search_mode_enabled = search_toggle.active;
 				});
 				toolbar.append(search_toggle);
 				toolbar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {

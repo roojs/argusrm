@@ -19,6 +19,10 @@ Each entry names:
 
 ### Changes
 
+#### `event.pair` action `open` — 0.1.168
+
+Bulk `Offering.open` now broadcasts `event.pair` action `open` with no arguments. A controller older than **0.1.168** ignores an action it does not handle. `Offering.open` arguments and reply stay the same.
+
 #### `MonitorService.machine` stores `enabled` — 0.1.167
 
 The call still takes one `Argus.MonitorService`. A controller at **0.1.167** sends `enabled` `-1` to disable that machine's check, or `0` to follow the global setting. A server at **0.1.167** writes that value. A controller older than **0.1.167** sends `0` or `1` from the Enabled tick and never sends `-1`. That older save still stores description and timing. `1` is stored as follow. `0` from that older controller is also stored as follow, so it still cannot disable from this dialog. `MonitorCheck.issues` now fills `view_enabled` and `view_forced_off`. Those properties were already on `Argus.MonitorState`.

@@ -79,6 +79,7 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - Opens the registration socket. PIN open publishes that port. Bulk open publishes that port only when `argusrm-server.lan` on the default gateway is an address this server would publish. The app socket stays as it is.
 - Reply `retval` `as` when `pending` is false: index 0 is the six digits. Index 1 is the public IPv4 address, or empty when that lookup fails. Middle indices, if any, are `interface address` lines from the server broadcast, same as today. The last four strings are always the office-rebroadcast tail: pairing UUID, registration port as decimal text, IPv4 to advertise in the office, then `1` or `0` for whether the initiator should publish that record on its LAN.
 - Reply `retval` `as` when `pending` is true: the four-string tail only, in the same order, plus `msg` `ok`.
+- Bulk open then broadcasts `event.pair` action `open`. No arguments. No delay.
 - The PIN lasts sixty seconds, until `Offering.enroll` accepts it, until `Offering.close`, or until this connection closes.
 - A caller that is not a controller is `controller only`.
 - The registration socket failing to bind is `registration socket did not bind`.
@@ -424,6 +425,44 @@ The server handler for `OSQuery.sync` is `server/OSQuery.vala`. The download soc
 - A caller that is not a controller is `controller only`. Servers before 0.1.157 do not register this call.
 - The method is `shared/SQV/MachineGeneral.vala`. The server handler is `server/SQV/MachineGeneral.vala`, which sets `connected` and `connection_status`. `Store.MachineGeneral` calls it when the hello version is 0.1.157 or newer; otherwise it keeps the separate list calls. A server older than 0.1.165 sets only `connected`; the controller maps that bool onto `connection_status`.
 
+### `Company.load`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments: none.
+- Reply `retval` `o`: one `Argus.CompanyDetail` object. It carries the registered non-controller asset count, the updates-waiting count, the critical and warning counts, nested `Argus.CompanyPlatform` rows, nested critical `Argus.MonitorState` rows, nested warning `Argus.MonitorState` rows, `bulk_on`, `auto_accept`, and `waiting`. Warning rows include Warning and Unknown. `bulk_on` is true while bulk registration is open. `waiting` is the `agent_pending` count.
+- Nested issue rows use the same order and machine fields as `MonitorCheck.issues`.
+- A caller that is not a controller is `controller only`. Older controllers never send this call.
+- The query is `Company.fill` in `shared/SQV/Company.vala`. The RPC handler is `load`. The server handler is `server/SQV/Company.vala`. `CompanyDashboard` calls `Company.load` for the first fill. Demo mode reads `fill`.
+
+### `Company.assets`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments: none.
+- Reply `retval` `o`: one `Argus.CompanyDetail` object. It carries the registered non-controller asset count and nested `Argus.CompanyPlatform` rows. Each platform row is the OS name and the machine count.
+- A caller that is not a controller is `controller only`. Older controllers never send this call.
+- The query is `Company.fill_assets` in `shared/SQV/Company.vala`. The RPC handler is `assets`. The server handler is `server/SQV/Company.vala`. `CompanyDashboard` calls `Company.assets` when assets are dirty after the first fill. Demo mode reads `fill_assets`.
+
+### `Company.updates`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments: none.
+- Reply `retval` `i`: how many machines have updates waiting.
+- A caller that is not a controller is `controller only`. Older controllers never send this call.
+- The query is `Company.fill_updates` in `shared/SQV/Company.vala`. The RPC handler is `updates`. The server handler is `server/SQV/Company.vala`. `CompanyDashboard` calls `Company.updates` when updates are dirty after the first fill. Demo mode reads `fill_updates`.
+
+### `Company.issues`
+
+- Socket: the Unix socket, or a controller TLS connection.
+- Direction: controller calls the server.
+- Arguments: none.
+- Reply `retval` `o`: one `Argus.CompanyDetail` object. It carries the critical and warning counts, nested critical `Argus.MonitorState` rows, and nested warning `Argus.MonitorState` rows. Warning rows include Warning and Unknown.
+- Nested issue rows use the same order and machine fields as `MonitorCheck.issues`.
+- A caller that is not a controller is `controller only`. Older controllers never send this call.
+- The query is `Company.fill_issues` in `shared/SQV/Company.vala`. The RPC handler is `issues`. The server handler is `server/SQV/Company.vala`. `CompanyDashboard` calls `Company.issues` when issues are dirty after the first fill. Demo mode reads `fill_issues`.
+
 ### `MachineSheet.sheet`
 
 - Socket: the Unix socket, or a controller TLS connection.
@@ -660,6 +699,7 @@ Broadcast. `Offering.enroll` sends it. No reply.
 - An already stored registration request is not enrolled again. The enroll reply is `This machine is already registered.`
 - Action `stalled` means the accepted agent did not connect. Argument `s`: the fingerprint.
 - Action `closed` means bulk registration stopped. No arguments. `Offering.close` with `pending` true sends it two seconds later, and only while that desk is still stopped. The controller that stopped it has already cleared its own screen and ignores this notice.
+- Action `open` means bulk registration opened. No arguments. `Offering.open` with `pending` true sends it.
 - Action `auto`: `Offering.auto_accept` changed the flag. Argument `b`: the flag now. No delay.
 - Action `completing`: a new enroll while auto accept is on. Same `isssb` arguments as `pending`. The server has accepted that row. It does not also send `pending` for that enroll.
 - The pairing dialog and `argusrm-controller --pin` listen for it. The agent page reloads on `done`.

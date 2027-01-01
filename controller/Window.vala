@@ -24,7 +24,7 @@ namespace Argus.Controller
 	 * The sidebar title is ''Argus RM Controller'' plus the version.
 	 * A drop locks the current page and shows a reconnect overlay.
 	 * After three failed dials the Dashboard offers
-	 * {@link Tab.Dashboard.reconnect} or Switch company.
+	 * {@link Tab.CompanyDashboard.reconnect} or Switch company.
 	 * A successful reconnect restores the held place.
 	 * The page on the right is
 	 * ''Argus RM Controller'', a dash, and the place in front.
@@ -85,7 +85,7 @@ namespace Argus.Controller
 		 * Public so the Pending page can set the bulk
 		 * registration caption.
 		 */
-		public Tab.Dashboard dashboard;
+		public Tab.CompanyDashboard company_dashboard;
 		/**
 		 * Remote desktop page for this window.
 		 */
@@ -306,8 +306,8 @@ namespace Argus.Controller
 			this.hold.add_overlay(this.wait);
 			this.content_bar.content = this.hold;
 			var repository = new Tab.Repository(this);
-			this.dashboard = new Tab.Dashboard(this);
-			this.dashboard.reconnect.clicked.connect(() => {
+			this.company_dashboard = new Tab.CompanyDashboard(this);
+			this.company_dashboard.reconnect.clicked.connect(() => {
 				if (this.session == null) {
 					return;
 				}
@@ -315,8 +315,8 @@ namespace Argus.Controller
 			});
 			for (var i = 0; i < tabs.keys.length; i++) {
 				var key = tabs.keys[i];
-				if (key == "dashboard") {
-					pages.add_named(this.dashboard, key);
+				if (key == "company-dashboard") {
+					pages.add_named(this.company_dashboard, key);
 					continue;
 				}
 				if (key == "repositories") {
@@ -352,7 +352,6 @@ namespace Argus.Controller
 				}, key);
 			}
 			this.register_page = new Tab.Register.Agent(this);
-			this.dashboard.watch_bulk(this.register_page);
 			pages.add_named(this.register_page, "registration");
 			this.settings_page = new Tab.Settings(this);
 			pages.add_named(this.settings_page, "settings");
@@ -402,11 +401,12 @@ namespace Argus.Controller
 				session.notify["link"].connect(() => {
 					this.show_link();
 				});
-				this.dashboard.connect(session);
 				session.pause = 30;
 				session.watching = true;
 				this.show_link();
 			}
+			this.company_dashboard.connect();
+			this.company_dashboard.load.begin();
 			this.app.rpc.notification.connect(this.on_osquery_notification);
 			this.check_bulk_open.begin();
 		}

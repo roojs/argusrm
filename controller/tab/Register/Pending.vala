@@ -368,7 +368,7 @@ namespace Argus.Controller.Tab.Register
 		}
 
 		/**
-		 * Copy auto accept onto the tick and the dashboard.
+		 * Copy auto accept onto the tick.
 		 *
 		 * Does not call the server. {@link on_auto_accept},
 		 * ''event.pair'' action ''auto'', and
@@ -381,12 +381,6 @@ namespace Argus.Controller.Tab.Register
 			this.painting_auto = true;
 			this.auto_accept.active = on;
 			this.painting_auto = false;
-			this.window.dashboard.bulk_label.label =
-				"Bulk registration active";
-			if (on) {
-				this.window.dashboard.bulk_label.label =
-					"Bulk registration open (auto accept on)";
-			}
 		}
 
 		/**

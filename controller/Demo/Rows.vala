@@ -1815,6 +1815,65 @@ ORDER BY
 		}
 
 		/**
+		 * ''Company.load''.
+		 *
+		 * @return company dashboard slices for the sample company
+		 */
+		public OLLMrpc.Response company()
+		{
+			Argus.Shared.SQV.Company.init_db(this.database);
+			var detail = new Argus.Shared.SQV.Company().fill();
+			return new OLLMrpc.Response() {
+				msg = "ok",
+				retval = OLLMrpc.val("o", detail)
+			};
+		}
+
+		/**
+		 * ''Company.assets''.
+		 *
+		 * @return asset count and platform rows for the sample company
+		 */
+		public OLLMrpc.Response company_assets()
+		{
+			Argus.Shared.SQV.Company.init_db(this.database);
+			var detail = new Argus.Shared.SQV.Company().fill_assets();
+			return new OLLMrpc.Response() {
+				msg = "ok",
+				retval = OLLMrpc.val("o", detail)
+			};
+		}
+
+		/**
+		 * ''Company.updates''.
+		 *
+		 * @return updates-waiting count for the sample company
+		 */
+		public OLLMrpc.Response company_updates()
+		{
+			Argus.Shared.SQV.Company.init_db(this.database);
+			return new OLLMrpc.Response() {
+				msg = "ok",
+				retval = OLLMrpc.val("i", new Argus.Shared.SQV.Company().fill_updates())
+			};
+		}
+
+		/**
+		 * ''Company.issues''.
+		 *
+		 * @return critical and warning rows for the sample company
+		 */
+		public OLLMrpc.Response company_issues()
+		{
+			Argus.Shared.SQV.Company.init_db(this.database);
+			var detail = new Argus.Shared.SQV.Company().fill_issues();
+			return new OLLMrpc.Response() {
+				msg = "ok",
+				retval = OLLMrpc.val("o", detail)
+			};
+		}
+
+		/**
 		 * ''ProgramMatrix.matrix''.
 		 *
 		 * @return one row per Windows program on each Windows machine

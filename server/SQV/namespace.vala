@@ -21,6 +21,7 @@ namespace Argus.Server.SQV
 		Argus.Shared.SQV.ProgramMatrix.rpc_register();
 		Argus.Shared.SQV.MachineSheet.rpc_register();
 		Argus.Shared.SQV.MachineGeneral.rpc_register();
+		Company.rpc_register();
 		AptDepends.rpc_register();
 		Argus.Shared.SQV.MonitorAsset.rpc_register();
 		MonitorSummary.rpc_register();
@@ -41,6 +42,8 @@ namespace Argus.Server.SQV
 		OLLMrpc.Request.register("MachineSheet", new MachineSheet.for_rpc(app));
 		Argus.Shared.SQV.MachineGeneral.init_db(app.db);
 		OLLMrpc.Request.register("MachineGeneral", new MachineGeneral.for_rpc(app));
+		Argus.Shared.SQV.Company.init_db(app.db);
+		OLLMrpc.Request.register("Company", new Company.for_rpc(app));
 		OLLMrpc.Request.register("AptDepends", new AptDepends.for_rpc(app));
 		OLLMrpc.Request.register("MonitorSummary", new MonitorSummary.for_rpc(app));
 	}

@@ -47,6 +47,7 @@ namespace Argus.Shared.SQV
 		ProgramMatrix.rpc_register();
 		MachineSheet.rpc_register();
 		MachineGeneral.rpc_register();
+		Company.rpc_register();
 		AptDepends.rpc_register();
 		MonitorAsset.rpc_register();
 		MonitorSummary.rpc_register();

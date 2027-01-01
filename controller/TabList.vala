@@ -46,7 +46,7 @@ namespace Argus.Controller
 		 * registration and Settings are pinned under these.
 		 */
 		public string[] keys = {
-			"dashboard",
+			"company-dashboard",
 			"assets",
 			"monitoring",
 			"tasks",
@@ -55,7 +55,7 @@ namespace Argus.Controller
 			"scripts"
 		};
 		/**
-		 * Place rows. The first row is Dashboard.
+		 * Place rows. The first row is Company Dashboard.
 		 */
 		internal Gtk.ListBox places;
 		internal Gtk.ListBoxRow tasks_row { get; private set; }
@@ -66,7 +66,7 @@ namespace Argus.Controller
 		 * Header text for {@link keys}, in the same order.
 		 */
 		public string[] titles = {
-			"Dashboard",
+			"Company Dashboard",
 			"Assets",
 			"Monitoring",
 			"Tasks",

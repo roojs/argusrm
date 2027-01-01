@@ -45,7 +45,7 @@ namespace Argus.Controller.Tab
 		public Gtk.ToggleButton show_all;
 		public Gtk.Button select_all;
 		public Gtk.ToggleButton search_toggle;
-		public Gtk.Box search_bar;
+		public Gtk.SearchBar search_bar;
 		public Adw.ToggleGroup platforms;
 		/**
 		 * Debian and RPM buttons. Hidden when the list has only one kind.
@@ -127,9 +127,8 @@ namespace Argus.Controller.Tab
 				icon_name = "system-search-symbolic",
 				tooltip_text = "Search"
 			};
-			this.search_bar = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+			this.search_bar = new Gtk.SearchBar() {
 				hexpand = true,
-				visible = false,
 				margin_start = 16,
 				margin_end = 16
 			};
@@ -154,7 +153,7 @@ namespace Argus.Controller.Tab
 			};
 			if (window.is_narrow) {
 				this.bar.spacing = 6;
-				this.search_bar.append(this.search);
+				this.search_bar.child = this.search;
 				this.bar.append(this.search_toggle);
 				this.bar.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0) {
 					hexpand = true
@@ -190,10 +189,7 @@ namespace Argus.Controller.Tab
 				this.filter.search = this.search.text;
 			});
 			this.search_toggle.toggled.connect(() => {
-				this.search_bar.visible = this.search_toggle.active;
-				if (this.search_toggle.active) {
-					this.search.grab_focus();
-				}
+				this.search_bar.search_mode_enabled = this.search_toggle.active;
 			});
 			this.show_all.toggled.connect(() => {
 				this.filter.show_all = this.show_all.active;

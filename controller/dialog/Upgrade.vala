@@ -252,7 +252,7 @@ namespace Argus.Controller.Dialog
 			}
 			this.page.search.text = "";
 			this.page.search_toggle.active = false;
-			this.page.search_bar.visible = false;
+			this.page.search_bar.search_mode_enabled = false;
 			this.page.show_all.active = false;
 			this.page.select_all.label = "Select all";
 			this.page.filling = true;

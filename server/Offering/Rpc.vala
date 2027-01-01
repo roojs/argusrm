@@ -320,6 +320,10 @@ namespace Argus.Server.Offering
 						this.rebroadcast_info(net, request, "").split("|")),
 					msg = "ok"
 				});
+				this.app.broadcast(new OLLMrpc.Notification() {
+					method = "event.pair",
+					action = "open"
+				});
 				return;
 			}
 			if (!net.update_pin(DeskState.OPEN)) {

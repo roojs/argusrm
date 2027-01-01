@@ -13,6 +13,8 @@ package changelogs.
 ### Fixed
 
 - On Android, tapping a text entry opens the soft keyboard. The controller builds against the GTK IME Pixie `4.25.2-20270101-pixie`.
+- On Android, opening a search bar focuses the entry and opens the soft keyboard.
+- On Android, showing the management-server IP entry or the registration PIN opens the soft keyboard.
 
 ## [0.1.167] - 2026-12-31
 

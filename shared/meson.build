@@ -68,6 +68,7 @@ shared_sqv_sources = files(
 	'SQV/ProgramMatrix.vala',
 	'SQV/MachineSheet.vala',
 	'SQV/MachineGeneral.vala',
+	'SQV/Company.vala',
 	'SQV/AptDepends.vala',
 	'SQV/MonitorAsset.vala',
 	'SQV/MonitorSummary.vala',

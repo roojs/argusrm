@@ -37,7 +37,7 @@ namespace Argus.Controller
 	 * {@link content_header} opens the slide-out menu from any
 	 * screen. A drop locks the current page and shows a
 	 * reconnect overlay. After three failed dials the
-	 * Dashboard offers {@link Tab.Dashboard.reconnect} or
+	 * Dashboard offers {@link Tab.CompanyDashboard.reconnect} or
 	 * Switch company. A successful reconnect restores the
 	 * held place.
 	 *
@@ -96,7 +96,7 @@ namespace Argus.Controller
 		 * Public so the Pending page can set the bulk
 		 * registration caption.
 		 */
-		public Tab.Dashboard dashboard;
+		public Tab.CompanyDashboard company_dashboard;
 		/**
 		 * Remote desktop page for this window.
 		 */
@@ -203,10 +203,10 @@ namespace Argus.Controller
 					return;
 				}
 				if (this.marks.size < 2) {
-					if (this.pages.visible_child_name == "dashboard") {
+					if (this.pages.visible_child_name == "company-dashboard") {
 						return;
 					}
-					this.tabs.select_key("dashboard");
+					this.tabs.select_key("company-dashboard");
 					return;
 				}
 				this.marks.remove_at(this.marks.size - 1);
@@ -449,8 +449,8 @@ namespace Argus.Controller
 			this.hold.add_overlay(this.wait);
 			this.content_bar.content = this.hold;
 			var repository = new Tab.Repository(this);
-			this.dashboard = new Tab.Dashboard(this);
-			this.dashboard.reconnect.clicked.connect(() => {
+			this.company_dashboard = new Tab.CompanyDashboard(this);
+			this.company_dashboard.reconnect.clicked.connect(() => {
 				if (this.session == null) {
 					return;
 				}
@@ -458,8 +458,8 @@ namespace Argus.Controller
 			});
 			for (var i = 0; i < tabs.keys.length; i++) {
 				var key = tabs.keys[i];
-				if (key == "dashboard") {
-					pages.add_named(this.dashboard, key);
+				if (key == "company-dashboard") {
+					pages.add_named(this.company_dashboard, key);
 					continue;
 				}
 				if (key == "repositories") {
@@ -495,7 +495,6 @@ namespace Argus.Controller
 				}, key);
 			}
 			this.register_page = new Tab.Register.Agent(this);
-			this.dashboard.watch_bulk(this.register_page);
 			pages.add_named(this.register_page, "registration");
 			this.settings_page = new Tab.Settings(this);
 			pages.add_named(this.settings_page, "settings");
@@ -545,11 +544,12 @@ namespace Argus.Controller
 				session.notify["link"].connect(() => {
 					this.show_link();
 				});
-				this.dashboard.connect(session);
 				session.pause = 5;
 				session.watching = true;
 				this.show_link();
 			}
+			this.company_dashboard.connect();
+			this.company_dashboard.load.begin();
 			this.app.rpc.notification.connect(this.on_osquery_notification);
 			this.check_bulk_open.begin();
 			this.assets_page.pages.notify["visible-child-name"].connect(() => {
