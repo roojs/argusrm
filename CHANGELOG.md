@@ -8,7 +8,13 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.167] - Unreleased
+## [0.1.168] - Unreleased
+
+### Fixed
+
+- On Android, tapping a text entry opens the soft keyboard. The controller builds against the GTK IME Pixie `4.25.2-20270101-pixie`.
+
+## [0.1.167] - 2026-12-31
 
 ### Added
 

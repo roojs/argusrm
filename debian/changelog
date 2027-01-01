@@ -1,11 +1,5 @@
-argusrm (0.1.167-1) unstable; urgency=medium
+argusrm (0.1.168-1) unstable; urgency=medium
 
-  * Package management starts with machines that have a software update waiting. Show all, to the left of Select all, keeps every machine of the chosen kind. On a narrow window, search sits behind a button on that same bar.
-  * Debian package rows can compare two Debian versions. Epoch is compared first. The rest uses a depth cut and filename collation.
-  * After reconnect gives up, Dashboard shows Reconnect at the top. The tiles and place links stay visible. While the link is up, that button is collapsed.
-  * Catalog refresh runs on a detached thread again. A Dex pool worker that ran the Soup HEAD stayed at a full CPU after the request returned.
-  * Saving a machine override with Enabled unticked disables that check on that machine. Active Issues then reloads in place, and the row leaves the list.
-  * Ticking Override global settings keeps Enabled on unless that machine already has the check disabled. Save then reopens with Override ticked when that machine row is stored.
-  * On Assets → Machines, the S/W and OS circles follow a later list update while the page stays open. The status cell binds the row property and paints through `sync_value`.
+  * On Android, tapping a text entry opens the soft keyboard. The controller builds against the GTK IME Pixie `4.25.2-20270101-pixie`.
 
- -- Alan Knowles <alan@roojs.com>  Thu, 31 Dec 2026 07:45:00 +0000
+ -- Alan Knowles <alan@roojs.com>  Fri, 01 Jan 2027 04:44:55 +0000
