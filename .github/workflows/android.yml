@@ -1,0 +1,16 @@
+name: X - Android APK build
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    uses: ./.github/workflows/x-android.yml
+    with:
+      non_blocking: false
