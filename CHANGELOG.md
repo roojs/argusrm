@@ -10,8 +10,6 @@ package changelogs.
 
 ## [0.1.169] - Unreleased
 
-## [0.1.168] - 2027-01-02
-
 ### Changed
 
 - Company dashboard follows the company mockup: compact company name, dotted count pills, a short issue line, and full-width place rows with a chevron. Demo Mode shows the controller version. Place-row subtext is regular weight.
@@ -21,12 +19,17 @@ package changelogs.
 
 ### Fixed
 
-- On Android, tapping a text entry opens the soft keyboard. The controller builds against the GTK IME Pixie `4.25.2-20270101-pixie`.
 - On Android, opening a search bar focuses the entry and opens the soft keyboard.
 - On Android, showing the management-server IP entry or the registration PIN opens the soft keyboard.
 - On Android, a long hold on the company dashboard name opens the soft keyboard.
 - Company dashboard toasts when the server does not have the company dashboard call.
 - Holding Deregister and disconnect on the company dashboard shows the hold countdown bar.
+
+## [0.1.168] - 2027-01-02
+
+### Fixed
+
+- On Android, tapping a text entry opens the soft keyboard. The controller builds against the GTK IME Pixie `4.25.2-20270101-pixie`.
 
 ## [0.1.167] - 2026-12-31
 

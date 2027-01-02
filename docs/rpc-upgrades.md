@@ -19,9 +19,9 @@ Each entry names:
 
 ### Changes
 
-#### `event.pair` action `open` — 0.1.168
+#### `event.pair` action `open` — 0.1.169
 
-Bulk `Offering.open` now broadcasts `event.pair` action `open` with no arguments. A controller older than **0.1.168** ignores an action it does not handle. `Offering.open` arguments and reply stay the same.
+Bulk `Offering.open` now broadcasts `event.pair` action `open` with no arguments. A controller older than **0.1.169** ignores an action it does not handle. `Offering.open` arguments and reply stay the same.
 
 #### `MonitorService.machine` stores `enabled` — 0.1.167
 
