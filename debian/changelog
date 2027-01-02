@@ -1,5 +1,3 @@
-argusrm (0.1.168-1) unstable; urgency=medium
+argusrm (0.1.169-1) unstable; urgency=medium
 
-  * On Android, tapping a text entry opens the soft keyboard. The controller builds against the GTK IME Pixie `4.25.2-20270101-pixie`.
-
- -- Alan Knowles <alan@roojs.com>  Fri, 01 Jan 2027 04:44:55 +0000
+ -- Alan Knowles <alan@roojs.com>  Sat, 02 Jan 2027 01:55:00 +0000

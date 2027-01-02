@@ -8,7 +8,9 @@ and release tags use [Semantic Versioning](https://semver.org/).
 `CHANGELOG.md` is the source of truth for release notes and Debian/RPM
 package changelogs.
 
-## [0.1.168] - Unreleased
+## [0.1.169] - Unreleased
+
+## [0.1.168] - 2027-01-02
 
 ### Changed
 
