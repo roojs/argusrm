@@ -98,6 +98,10 @@ namespace Argus.Controller
 		 */
 		public Tab.CompanyDashboard company_dashboard;
 		/**
+		 * Companies overview page.
+		 */
+		public Tab.Companies companies;
+		/**
 		 * Remote desktop page for this window.
 		 */
 		public Tab.Rdp rdp;
@@ -203,10 +207,10 @@ namespace Argus.Controller
 					return;
 				}
 				if (this.marks.size < 2) {
-					if (this.pages.visible_child_name == "company-dashboard") {
+					if (this.pages.visible_child_name == "companies") {
 						return;
 					}
-					this.tabs.select_key("company-dashboard");
+					this.tabs.select_key("companies");
 					return;
 				}
 				this.marks.remove_at(this.marks.size - 1);
@@ -403,7 +407,7 @@ namespace Argus.Controller
 			this.content_header.pack_start(this.menu_button);
 			this.place_title = tabs.titles[0];
 			this.content_title_label = new Gtk.Label(
-				"Argus RM Controller - " + this.place_title) {
+				"Argus RM Controller - Companies") {
 				css_classes = { "title" }
 			};
 			this.content_header.title_widget = this.content_title_label;
@@ -450,6 +454,7 @@ namespace Argus.Controller
 			this.content_bar.content = this.hold;
 			var repository = new Tab.Repository(this);
 			this.company_dashboard = new Tab.CompanyDashboard(this);
+			this.companies = new Tab.Companies(this);
 			this.company_dashboard.reconnect.clicked.connect(() => {
 				if (this.session == null) {
 					return;
@@ -458,6 +463,10 @@ namespace Argus.Controller
 			});
 			for (var i = 0; i < tabs.keys.length; i++) {
 				var key = tabs.keys[i];
+				if (key == "companies") {
+					pages.add_named(this.companies, key);
+					continue;
+				}
 				if (key == "company-dashboard") {
 					pages.add_named(this.company_dashboard, key);
 					continue;
@@ -522,6 +531,9 @@ namespace Argus.Controller
 				pages.visible_child_name = key;
 				this.place_title = title;
 				this.content_title_label.label = "Argus RM Controller - " + title;
+				if (key == "companies") {
+					this.content_title_label.label = "Argus RM Controller - Companies";
+				}
 				if (key == "registration") {
 					this.register_page.focus_current();
 					this.check_bulk_open.begin();

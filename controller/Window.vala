@@ -28,6 +28,7 @@ namespace Argus.Controller
 	 * A successful reconnect restores the held place.
 	 * The page on the right is
 	 * ''Argus RM Controller'', a dash, and the place in front.
+	 * Companies overview uses the title ''Companies overview''.
 	 * {@link TabList}
 	 * lists places. {@link Tab.Register.Agent} lists registered
 	 * machines and the pending queue.
@@ -86,6 +87,10 @@ namespace Argus.Controller
 		 * registration caption.
 		 */
 		public Tab.CompanyDashboard company_dashboard;
+		/**
+		 * Companies overview page.
+		 */
+		public Tab.Companies companies;
 		/**
 		 * Remote desktop page for this window.
 		 */
@@ -259,8 +264,7 @@ namespace Argus.Controller
 			sidebar_bar.content = tabs;
 			this.content_header = new Adw.HeaderBar();
 			this.place_title = tabs.titles[0];
-			this.content_title_label = new Gtk.Label(
-				"Argus RM Controller - " + this.place_title) {
+			this.content_title_label = new Gtk.Label("Companies overview") {
 				css_classes = { "title" }
 			};
 			this.content_header.title_widget = this.content_title_label;
@@ -307,6 +311,7 @@ namespace Argus.Controller
 			this.content_bar.content = this.hold;
 			var repository = new Tab.Repository(this);
 			this.company_dashboard = new Tab.CompanyDashboard(this);
+			this.companies = new Tab.Companies(this);
 			this.company_dashboard.reconnect.clicked.connect(() => {
 				if (this.session == null) {
 					return;
@@ -315,6 +320,10 @@ namespace Argus.Controller
 			});
 			for (var i = 0; i < tabs.keys.length; i++) {
 				var key = tabs.keys[i];
+				if (key == "companies") {
+					pages.add_named(this.companies, key);
+					continue;
+				}
 				if (key == "company-dashboard") {
 					pages.add_named(this.company_dashboard, key);
 					continue;
@@ -368,6 +377,9 @@ namespace Argus.Controller
 				pages.visible_child_name = key;
 				this.place_title = title;
 				this.content_title_label.label = "Argus RM Controller - " + title;
+				if (key == "companies") {
+					this.content_title_label.label = "Companies overview";
+				}
 				content_page.title = this.content_title_label.label;
 				if (key == "registration") {
 					this.register_page.focus_current();

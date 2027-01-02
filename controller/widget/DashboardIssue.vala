@@ -29,12 +29,12 @@ namespace Argus.Controller.Widget
 	 * == Example ==
 	 *
 	 * {{{
-	 * var box = new Argus.Controller.Widget.DashboardMonitor(
+	 * var box = new Argus.Controller.Widget.DashboardIssue(
 	 *     "company-dashboard-critical");
 	 * box.store.apply(detail.critical);
 	 * }}}
 	 */
-	public class DashboardMonitor : Gtk.Button
+	public class DashboardIssue : Gtk.Button
 	{
 		/**
 		 * Issue rows this box shows.
@@ -52,7 +52,7 @@ namespace Argus.Controller.Widget
 		 *
 		 * @param css_class critical or warning chrome
 		 */
-		public DashboardMonitor(string css_class)
+		public DashboardIssue(string css_class)
 		{
 			var pointer = new Gdk.Cursor.from_name("pointer", null);
 			var factory = new Gtk.SignalListItemFactory();

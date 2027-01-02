@@ -838,3 +838,43 @@ headerbar button.close.holding > image {
 	transition: background-color 2s linear;
 }
 
+.companies-registered {
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.companies-totals {
+	font-size: 13px;
+	color: #5c6168;
+}
+
+.companies-card {
+	border-radius: 12px;
+	border: 1px solid #e4e6eb;
+	background-color: #ffffff;
+}
+
+.companies-card-hot {
+	border-color: #f0c2c4;
+}
+
+button.companies-name {
+	font-size: 16px;
+	font-weight: 700;
+	padding: 0;
+}
+
+button.companies-bulk {
+	background-color: #c01c28;
+	color: #ffffff;
+	border: none;
+	border-radius: 8px;
+	padding: 4px 10px;
+	box-shadow: none;
+}
+
+button.companies-bulk label {
+	color: #ffffff;
+	font-weight: 700;
+}
+

@@ -47,6 +47,9 @@ namespace Argus.Shared.SQT
 	{
 		/**
 		 * Row id in ''server''.
+		 *
+		 * Below zero is the sample company. Zero is a row that
+		 * is not saved yet. A stored company is above zero.
 		 */
 		public int64 id { get; set; default = 0; }
 		/**

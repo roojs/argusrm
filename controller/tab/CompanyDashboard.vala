@@ -53,8 +53,8 @@ namespace Argus.Controller.Tab
 		public Argus.Controller.Store.CompanyPlatform platforms {
 			get; private set; default = new Argus.Controller.Store.CompanyPlatform();
 		}
-		public Argus.Controller.Widget.DashboardMonitor critical;
-		public Argus.Controller.Widget.DashboardMonitor warnings;
+		public Argus.Controller.Widget.DashboardIssue critical;
+		public Argus.Controller.Widget.DashboardIssue warnings;
 		public bool filled { get; private set; default = false; }
 		public bool dirty_assets { get; set; default = true; }
 		public bool dirty_updates { get; set; default = true; }
@@ -253,7 +253,7 @@ namespace Argus.Controller.Tab
 					this.window.server.hostname = text;
 					this.company_name.label = text;
 				}
-				if (text != "" && this.window.server.name != Argus.Controller.Demo.COMPANY) {
+				if (text != "" && this.window.server.id >= 0) {
 					try {
 						this.window.server.save(this.window.app.client_db);
 					} catch (GLib.Error e) {
@@ -346,7 +346,6 @@ namespace Argus.Controller.Tab
 				this.window.tabs.select_key("registration");
 				this.window.register_page.focus_pending();
 			});
-			page.append(this.bulk_row);
 			this.critical_count = new Gtk.Label("0 Critical") {
 				halign = Gtk.Align.CENTER
 			};
@@ -410,13 +409,13 @@ namespace Argus.Controller.Tab
 			this.failed.connect((message) => {
 				this.toasts.add_toast(new Adw.Toast("Could not load the company dashboard: " + message));
 			});
-			this.critical = new Argus.Controller.Widget.DashboardMonitor(
+			this.critical = new Argus.Controller.Widget.DashboardIssue(
 				"company-dashboard-critical");
 			this.critical.clicked.connect(() => {
 				this.window.tabs.select_key("monitoring");
 				this.window.monitoring_page.show_issues(Argus.Shared.Monitoring.CheckStatus.CRITICAL);
 			});
-			this.warnings = new Argus.Controller.Widget.DashboardMonitor(
+			this.warnings = new Argus.Controller.Widget.DashboardIssue(
 				"company-dashboard-warning");
 			this.warnings.clicked.connect(() => {
 				this.window.tabs.select_key("monitoring");
@@ -431,7 +430,32 @@ namespace Argus.Controller.Tab
 			};
 			issues.append(this.critical);
 			issues.append(this.warnings);
-			page.append(issues);
+			var lead = new Gtk.FlowBox() {
+				homogeneous = true,
+				selection_mode = Gtk.SelectionMode.NONE,
+				min_children_per_line = window.is_narrow ? 1 : 2,
+				max_children_per_line = window.is_narrow ? 1 : 2,
+				column_spacing = window.is_narrow ? 0 : 8,
+				row_spacing = window.is_narrow ? 0 : 6,
+				margin_top = 12,
+				margin_start = window.is_narrow ? 0 : 16,
+				margin_end = window.is_narrow ? 0 : 16,
+				css_classes = { "company-dashboard-places" }
+			};
+			var assets = new Argus.Controller.Widget.DashboardButton(
+				"Assets",
+				"Managed machines, software audits and upgrades");
+			assets.clicked.connect(() => {
+				this.window.tabs.select_key("assets");
+			});
+			lead.append(assets);
+			var monitoring = new Argus.Controller.Widget.DashboardButton(
+				"Monitoring",
+				"Process and application issue status");
+			monitoring.clicked.connect(() => {
+				this.window.tabs.select_key("monitoring");
+			});
+			lead.append(monitoring);
 			this.places = new Gtk.FlowBox() {
 				homogeneous = true,
 				selection_mode = Gtk.SelectionMode.NONE,
@@ -460,7 +484,7 @@ namespace Argus.Controller.Tab
 			this.places.append(tasks);
 			var repositories = new Argus.Controller.Widget.DashboardButton(
 				"Repositories",
-				"Repositories of scripts and configuration data checked out from Git");
+				"Scripts and configuration data checked out from Git");
 			repositories.clicked.connect(() => {
 				this.window.tabs.select_key("repositories");
 			});
@@ -506,7 +530,7 @@ namespace Argus.Controller.Tab
 				this.toasts.add_toast(new Adw.Toast("Hold down to disconnect from the server and deregister"));
 			});
 			this.remove_hold.confirmed.connect(() => {
-				if (this.window.server.name == Argus.Controller.Demo.COMPANY) {
+				if (this.window.server.id < 0) {
 					return;
 				}
 				this.window.activate_action("win.deregister", null);
@@ -523,7 +547,10 @@ namespace Argus.Controller.Tab
 			this.body = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
 				hexpand = true
 			};
+			this.body.append(lead);
+			this.body.append(issues);
 			this.body.append(this.places);
+			this.body.append(this.bulk_row);
 			this.body.append(this.remove_hold);
 			this.body.append(this.footer);
 			page.append(this.body);
@@ -874,16 +901,7 @@ namespace Argus.Controller.Tab
 			if (warnings > 0) {
 				this.warnings_pill.css_classes = { "company-dashboard-pill", "pill-warm" };
 			}
-			var summary = this.company_detail.assets.to_string() + " Assets";
-			if (this.platforms.get_n_items() > 0) {
-				string[] parts = {};
-				for (var i = 0; i < this.platforms.get_n_items(); i++) {
-					var platform = (Argus.Shared.SQV.CompanyPlatform)
-						this.platforms.get_item(i);
-					parts += platform.count.to_string() + " " + platform.name;
-				}
-				summary = summary + " (" + string.joinv(", ", parts) + ")";
-			}
+			var summary = this.platforms.summary();
 			if (this.version_label.label != "") {
 				summary = this.version_label.label + " · " + summary;
 			}

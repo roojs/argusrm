@@ -33,6 +33,18 @@ namespace Argus.Controller.Demo
 		 * Sample database, or null before {@link prepare}.
 		 */
 		public SQ.Database database { get; private set; }
+		/**
+		 * Tab key to open after Demo Mode opens the window.
+		 *
+		 * Empty leaves the first place.
+		 */
+		public string open_after = "";
+		/**
+		 * Monitoring status when {@link open_after} is ''monitoring''.
+		 */
+		public Argus.Shared.Monitoring.CheckStatus status {
+			get; set; default = Argus.Shared.Monitoring.CheckStatus.CRITICAL;
+		}
 
 		/**
 		 * @param app the controller process
@@ -112,6 +124,17 @@ namespace Argus.Controller.Demo
 				this.app.rpc = session;
 				this.app.running_window = true;
 				this.app.window.open(server, "");
+				if (this.open_after != "") {
+					this.app.window.tabs.select_key(this.open_after);
+					if (this.open_after == "monitoring") {
+						this.app.window.monitoring_page.show_issues(this.status);
+					}
+					if (this.open_after == "registration") {
+						this.app.window.tabs.select_registration();
+						this.app.window.register_page.focus_pending();
+					}
+					this.open_after = "";
+				}
 				if (bootstrap != null) {
 					bootstrap.request_close();
 				}

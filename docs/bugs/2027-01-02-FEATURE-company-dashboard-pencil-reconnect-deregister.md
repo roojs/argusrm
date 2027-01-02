@@ -37,6 +37,7 @@ None.
 - 🔷 The deregister row was not asked to sit at the bottom of the page. Pinning it there put the toaster on top of it.
 - 🔷 The hold and press on disconnect should show a red bar counting down on the bottom of that area. It is not appearing.
 - 🔷 After a live deregister, the controller should open Companies overview.
+- 🔷 There is a big gap between Deregister and disconnect and the Server IP addresses at the bottom. That gap can be removed.
 
 ### Success scenario
 
@@ -58,6 +59,7 @@ None.
 - The dashboard click that ends a name edit does not take the deregister hold.
 - A hold on the deregister row stays active long enough to show the countdown bar.
 - A short tap on that row does not deregister. A completed hold on a live company still deregisters. A completed hold in Demo Mode does nothing.
+- Server IP addresses sit directly under Deregister and disconnect. The extra gap between those two is gone.
 
 ### Current behavior
 
@@ -69,6 +71,7 @@ None.
   - Unfocusing should restore the label and the pencil.
   - When disconnected, a full-width orange reconnect button should sit under the subtext and above the pills.
   - Demo Mode should show a place-style long-press row: DEREGISTER AND DISCONNECT, hold this, no right arrow.
+  - The gap between Deregister and disconnect and Server IP addresses can be removed.
 - Tool calls
   - Read [`controller/tab/CompanyDashboard.vala`](../../controller/tab/CompanyDashboard.vala).
   - Read [`controller/widget/HoldButton.vala`](../../controller/widget/HoldButton.vala).
@@ -134,6 +137,17 @@ None.
 - [`controller/Demo/namespace.vala`](../../controller/Demo/namespace.vala) `company` is not written to the client database.
 - [`controller/tab/CompanyDashboard.vala`](../../controller/tab/CompanyDashboard.vala) `connect` watches `Session.link` only after a cast to `Argus.Controller.Session`. Demo `rpc` is `Argus.Controller.Demo.Session`, so that watch returns.
 - [`controller/android/Window.vala`](../../controller/android/Window.vala) `show_link` on `DOWN` selects the dashboard and leaves the page content in place. The reconnect control is the dashboard button.
+- [`controller/tab/CompanyDashboard.vala`](../../controller/tab/CompanyDashboard.vala) puts `remove_hold` above `footer`. `remove_hold` has `margin_bottom` 18. `footer` has `margin_top` 24.
+
+```vala
+			this.footer = new Gtk.Box(Gtk.Orientation.VERTICAL, 8) {
+				margin_top = 24,
+				margin_bottom = 8,
+				margin_start = 18,
+				margin_end = 18,
+				hexpand = true
+			};
+```
 
 ### Debugging
 
@@ -784,4 +798,37 @@ label.company-dashboard-sub {
 - ✔️ Desktop `ninja -C build` succeeded after Phase 10.
 - ✔️ Android Pixie APK installed on `emulator-5554`. `lastUpdateTime` 2027-01-02 09:35:08.
 - ✔️ Mid-hold `/tmp/argus-dashboard-mockup/emu-company-dashboard-22-holding.png`: the deregister row is red, with the countdown bar along the bottom.
-- ℹ️ After a live deregister, open Companies overview. Parked in [`docs/bugs/2027-01-02-FEATURE-deregister-opens-companies-overview.md`](2027-01-02-FEATURE-deregister-opens-companies-overview.md).
+- ℹ️ After a live deregister, open Companies overview. That landing is a separate report.
+- ℹ️ `remove_hold` still has `margin_bottom` 18. `footer` still has `margin_top` 24. Those two margins sit between Deregister and disconnect and Server IP addresses.
+
+#### Phase 11 — Drop the gap above Server IP addresses
+
+- Why
+  - Footer `margin_top` 24 was the space under the place rows when the addresses sat above the deregister row.
+  - The deregister row now sits above the addresses, and it already has `margin_bottom` 18.
+  - Together those margins leave a large empty band.
+- [`controller/tab/CompanyDashboard.vala`](../../controller/tab/CompanyDashboard.vala)
+
+#### Remove
+
+```vala
+				margin_bottom = 18,
+```
+
+#### Replace with
+
+```vala
+				margin_bottom = 0,
+```
+
+#### Remove
+
+```vala
+				margin_top = 24,
+```
+
+#### Replace with
+
+```vala
+				margin_top = 0,
+```

@@ -75,6 +75,20 @@ namespace Argus.Controller.Dialog
 		 */
 		public string prefer = "";
 		/**
+		 * Tab key to open after this dialog opens the window.
+		 *
+		 * Empty leaves the first place. A companies overview tap
+		 * sets ''company-dashboard'', ''monitoring'', or
+		 * ''registration''.
+		 */
+		public string open_after = "";
+		/**
+		 * Monitoring status when {@link open_after} is ''monitoring''.
+		 */
+		public Argus.Shared.Monitoring.CheckStatus status {
+			get; set; default = Argus.Shared.Monitoring.CheckStatus.CRITICAL;
+		}
+		/**
 		 * Saved company the current probe pass is trying.
 		 *
 		 * Set in {@link probe} for the row whose address is being dialed.
@@ -1091,6 +1105,17 @@ namespace Argus.Controller.Dialog
 #if ANDROID
 				app.running_window = true;
 				app.window.open(server, host);
+				if (this.open_after != "") {
+					app.window.tabs.select_key(this.open_after);
+					if (this.open_after == "monitoring") {
+						app.window.monitoring_page.show_issues(this.status);
+					}
+					if (this.open_after == "registration") {
+						app.window.tabs.select_registration();
+						app.window.register_page.focus_pending();
+					}
+					this.open_after = "";
+				}
 				this.request_close();
 #else
 				var previous = app.window;
@@ -1101,6 +1126,17 @@ namespace Argus.Controller.Dialog
 				app.running_window = true;
 				app.window = window;
 				window.present();
+				if (this.open_after != "") {
+					window.tabs.select_key(this.open_after);
+					if (this.open_after == "monitoring") {
+						window.monitoring_page.show_issues(this.status);
+					}
+					if (this.open_after == "registration") {
+						window.tabs.select_registration();
+						window.register_page.focus_pending();
+					}
+					this.open_after = "";
+				}
 				this.request_close();
 				if (replace) {
 					previous.close();

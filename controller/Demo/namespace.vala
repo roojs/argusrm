@@ -36,13 +36,6 @@
 namespace Argus.Controller.Demo
 {
 	/**
-	 * Saved-row name for the sample company.
-	 *
-	 * The Companies list shows {@link Argus.Shared.SQT.Server.hostname}.
-	 */
-	public const string COMPANY = "demo-mode";
-
-	/**
 	 * Sample company row. It is not written to the client database.
 	 *
 	 * @return a server whose title is Demo Mode
@@ -50,7 +43,8 @@ namespace Argus.Controller.Demo
 	public Argus.Controller.SQT.Server company()
 	{
 		return new Argus.Controller.SQT.Server() {
-			name = COMPANY,
+			id = -1,
+			name = "demo-mode",
 			hostname = "Demo Mode"
 		};
 	}

@@ -178,7 +178,7 @@ namespace Argus.Controller.Tab
 				server.add_row(actions);
 				servers.add(server);
 			}
-			var demo_open = live_name == Argus.Controller.Demo.COMPANY;
+			var demo_open = this.window.server.id < 0;
 			var demo = new Adw.ExpanderRow() {
 				title = "Demo Mode",
 				subtitle = "Sample company on this computer"

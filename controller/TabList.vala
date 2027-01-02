@@ -46,6 +46,7 @@ namespace Argus.Controller
 		 * registration and Settings are pinned under these.
 		 */
 		public string[] keys = {
+			"companies",
 			"company-dashboard",
 			"assets",
 			"monitoring",
@@ -55,7 +56,7 @@ namespace Argus.Controller
 			"scripts"
 		};
 		/**
-		 * Place rows. The first row is Company Dashboard.
+		 * Place rows. The first row is Companies overview.
 		 */
 		internal Gtk.ListBox places;
 		internal Gtk.ListBoxRow tasks_row { get; private set; }
@@ -66,6 +67,7 @@ namespace Argus.Controller
 		 * Header text for {@link keys}, in the same order.
 		 */
 		public string[] titles = {
+			"Companies overview",
 			"Company Dashboard",
 			"Assets",
 			"Monitoring",
@@ -261,7 +263,7 @@ namespace Argus.Controller
 				margin_end = 12
 			};
 			row.name = "rdp";
-			this.places.insert(row, 2);
+			this.places.insert(row, 3);
 			this.rdp_row = row;
 			this.places.select_row(row);
 		}
@@ -283,7 +285,7 @@ namespace Argus.Controller
 			if (!selected) {
 				return;
 			}
-			this.places.select_row(this.places.get_row_at_index(1));
+			this.places.select_row(this.places.get_row_at_index(2));
 		}
 
 		/**

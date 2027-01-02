@@ -115,5 +115,28 @@ namespace Argus.Controller.Store
 				this.items_changed((uint) i, 1, 0);
 			}
 		}
+
+		/**
+		 * Asset count and platform counts as one line.
+		 *
+		 * The asset count is the sum of the platform row counts.
+		 * An empty platform list returns ''0 Assets''.
+		 *
+		 * @return for example ''32 Assets (20 Debian, 12 Windows)''
+		 */
+		public string summary()
+		{
+			var assets = 0;
+			string[] parts = {};
+			foreach (var row in this.rows) {
+				assets += row.count;
+				parts += row.count.to_string() + " " + row.name;
+			}
+			var text = assets.to_string() + " Assets";
+			if (parts.length < 1) {
+				return text;
+			}
+			return text + " (" + string.joinv(", ", parts) + ")";
+		}
 	}
 }
