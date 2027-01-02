@@ -54,5 +54,6 @@
     <file alias="scalable/apps/argus-program-bad-symbolic.svg">icons/argus-program-bad-symbolic.svg</file>
     <file alias="scalable/mimetypes/application-x-addon-symbolic.svg">icons/application-x-addon-symbolic.svg</file>
     <file alias="scalable/devices/video-display-symbolic.svg">icons/video-display-symbolic.svg</file>
+    <file alias="scalable/actions/argus-chevron-symbolic.svg">icons/argus-chevron-symbolic.svg</file>
   </gresource>
 </gresources>

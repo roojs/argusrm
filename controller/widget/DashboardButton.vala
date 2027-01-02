@@ -40,29 +40,43 @@ namespace Argus.Controller.Widget
 		 *
 		 * @param title place name
 		 * @param subtitle sentence under the name
+		 * @param chevron true to show the right arrow
 		 */
-		public DashboardButton(string title, string subtitle)
+		public DashboardButton(string title, string subtitle, bool chevron = true)
 		{
 			var pointer = new Gdk.Cursor.from_name("pointer", null);
-			var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
-				hexpand = true
+			var text = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
+				hexpand = true,
+				valign = Gtk.Align.CENTER
 			};
-			box.append(new Gtk.Label(title) {
+			text.append(new Gtk.Label(title) {
 				halign = Gtk.Align.START,
 				xalign = 0,
 				css_classes = { "company-dashboard-place" },
 				cursor = pointer
 			});
-			box.append(new Gtk.Label(subtitle) {
+			text.append(new Gtk.Label(subtitle) {
 				halign = Gtk.Align.START,
 				xalign = 0,
-				wrap = true,
-				css_classes = { "dim-label" },
+				ellipsize = Pango.EllipsizeMode.END,
+				css_classes = { "company-dashboard-sub" },
 				cursor = pointer
 			});
+			var box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+				hexpand = true
+			};
+			box.append(text);
+			if (chevron) {
+				box.append(new Gtk.Image.from_icon_name("argus-chevron-symbolic") {
+					pixel_size = 13,
+					valign = Gtk.Align.CENTER,
+					css_classes = { "company-dashboard-chevron" },
+					cursor = pointer
+				});
+			}
 			this.child = box;
 			this.hexpand = true;
-			this.css_classes = { "company-dashboard-text" };
+			this.css_classes = { "company-dashboard-card" };
 			this.cursor = pointer;
 		}
 	}

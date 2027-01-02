@@ -16,6 +16,11 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
+#if ANDROID
+[CCode (cheader_filename = "gtk/gtk.h")]
+extern void gtk_text_activate_osk(Gtk.Text self, Gdk.Event? event);
+#endif
+
 namespace Argus.Controller.Tab
 {
 	/**
@@ -25,7 +30,7 @@ namespace Argus.Controller.Tab
 	 * to the other places. While bulk registration is open, a
 	 * row sits above the issue boxes. A short window scrolls
 	 * this page. The header stays put. After give-up,
-	 * {@link reconnect} is the way back on.
+	 * {@link reconnect} sits under the version line.
 	 * {@link Argus.Controller.Window} switches the right-hand
 	 * page here for that.
 	 *
@@ -66,8 +71,8 @@ namespace Argus.Controller.Tab
 		/**
 		 * Opens the server connection again.
 		 *
-		 * Collapsed while the connection is up. Expanded at the
-		 * top of this page after give-up. Click starts the retry.
+		 * Collapsed while the connection is up. Expanded under
+		 * the version line after give-up. Click starts the retry.
 		 */
 		public Gtk.Button reconnect;
 		/**
@@ -78,7 +83,21 @@ namespace Argus.Controller.Tab
 		 * so this label is company_name.
 		 */
 		public Gtk.Label company_name;
+		/**
+		 * Pencil to the right of {@link company_name}.
+		 *
+		 * A tap toasts that a hold is required. A one-second hold
+		 * on the name or this button opens {@link company_entry}.
+		 */
 		public Gtk.Button edit_company;
+		/**
+		 * Company name while it is being edited.
+		 *
+		 * Hidden until a one-second hold on the name or the pencil.
+		 * Unfocus restores {@link company_name} and {@link edit_company}.
+		 */
+		public Gtk.Entry company_entry;
+		private bool editing = false;
 		public Gtk.Label version_label;
 		public Gtk.Label assets_summary;
 		public Gtk.Button bulk_row;
@@ -110,6 +129,11 @@ namespace Argus.Controller.Tab
 		public Gtk.Box footer;
 		public Gtk.Label addresses_heading;
 		public Gtk.Label addresses_label;
+		/**
+		 * Hold row that deregisters this company.
+		 *
+		 * Demo Mode shows the row. A completed hold there does nothing.
+		 */
 		public Argus.Controller.Widget.HoldButton remove_hold;
 
 		/**
@@ -129,6 +153,7 @@ namespace Argus.Controller.Tab
 			if (window.is_narrow) {
 				this.add_css_class("is-narrow");
 			}
+			this.add_css_class("company-dashboard");
 			var page = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
 				hexpand = true,
 				valign = Gtk.Align.START
@@ -144,22 +169,23 @@ namespace Argus.Controller.Tab
 				hexpand = true,
 				vexpand = true
 			};
+			this.focusable = true;
 			this.append(this.toasts);
-			this.reconnect = new Gtk.Button.with_label("Reconnect") {
-				halign = Gtk.Align.CENTER,
-				margin_top = 24,
-				margin_bottom = 12,
+			this.reconnect = new Gtk.Button.with_label("Server disconnected. Reconnect") {
+				hexpand = true,
+				margin_top = 12,
+				margin_start = 16,
+				margin_end = 16,
 				visible = false,
-				css_classes = { "suggested-action" }
+				css_classes = { "company-dashboard-reconnect" }
 			};
-			page.append(this.reconnect);
 			var pointer = new Gdk.Cursor.from_name("pointer", null);
 			this.company_name = new Gtk.Label("") {
 				halign = Gtk.Align.START,
-				hexpand = true,
 				xalign = 0,
-				wrap = true,
-				css_classes = { "title-1" }
+				can_target = true,
+				focusable = true,
+				css_classes = { "company-dashboard-name" }
 			};
 			this.edit_company = new Gtk.Button.from_icon_name("document-edit-symbolic") {
 				valign = Gtk.Align.CENTER,
@@ -167,37 +193,131 @@ namespace Argus.Controller.Tab
 				cursor = pointer,
 				tooltip_text = "Edit company name"
 			};
+			this.company_entry = new Gtk.Entry() {
+				hexpand = true,
+				visible = false,
+				css_classes = { "company-dashboard-name" }
+			};
 			var bird = new Gtk.Image.from_icon_name("org.roojs.ArgusController") {
-				pixel_size = 48,
+				pixel_size = 52,
 				valign = Gtk.Align.CENTER
 			};
-			var company_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12) {
-				margin_top = 18,
-				margin_start = 18,
-				margin_end = 18,
+			var name_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
 				hexpand = true
 			};
-			company_row.append(this.company_name);
-			company_row.append(this.edit_company);
-			company_row.append(bird);
-			page.append(company_row);
+			name_row.append(this.company_name);
+			name_row.append(this.edit_company);
+			name_row.append(this.company_entry);
+			var name_held = false;
+			var name_click = new Gtk.GestureClick();
+			name_click.released.connect(() => {
+				if (name_held || this.editing) {
+					name_held = false;
+					return;
+				}
+				this.toasts.add_toast(new Adw.Toast("Long hold to edit"));
+			});
+			this.company_name.add_controller(name_click);
+			this.edit_company.clicked.connect(() => {
+				if (name_held || this.editing) {
+					name_held = false;
+					return;
+				}
+				this.toasts.add_toast(new Adw.Toast("Long hold to edit"));
+			});
+			var name_hold = new Gtk.GestureLongPress() {
+				propagation_phase = Gtk.PropagationPhase.CAPTURE
+			};
+			name_hold.set_delay_factor(2.0);
+			name_hold.pressed.connect(() => {
+				name_held = true;
+				this.editing = true;
+				this.company_entry.text = this.company_name.label;
+				this.company_name.visible = false;
+				this.edit_company.visible = false;
+				this.company_entry.visible = true;
+				this.company_entry.grab_focus();
+#if ANDROID
+				var name_text = (Gtk.Text) this.company_entry.get_delegate();
+				gtk_text_activate_osk(name_text, null);
+#endif
+			});
+			name_row.add_controller(name_hold);
+			var name_focus = new Gtk.EventControllerFocus();
+			name_focus.leave.connect(() => {
+				if (!this.editing) {
+					return;
+				}
+				var text = this.company_entry.text.strip();
+				if (text != "") {
+					this.window.server.hostname = text;
+					this.company_name.label = text;
+				}
+				if (text != "" && this.window.server.name != Argus.Controller.Demo.COMPANY) {
+					try {
+						this.window.server.save(this.window.app.client_db);
+					} catch (GLib.Error e) {
+						GLib.warning("%s", e.message);
+					}
+				}
+				if (text == "") {
+					this.company_name.label = this.window.server.title;
+				}
+				this.company_entry.visible = false;
+				this.company_name.visible = this.company_name.label != "";
+				this.edit_company.visible = true;
+				this.editing = false;
+			});
+			this.company_entry.add_controller(name_focus);
+			this.company_entry.activate.connect(() => {
+				this.grab_focus();
+			});
+			var page_click = new Gtk.GestureClick() {
+				exclusive = false
+			};
+			page_click.released.connect((n, x, y) => {
+				if (!this.editing) {
+					return;
+				}
+				if (name_held) {
+					name_held = false;
+					return;
+				}
+				var picked = this.pick(x, y, Gtk.PickFlags.DEFAULT);
+				if (picked == this.company_entry) {
+					return;
+				}
+				if (picked != null && picked.get_ancestor(typeof(Gtk.Entry)) == this.company_entry) {
+					return;
+				}
+				this.grab_focus();
+			});
+			this.add_controller(page_click);
 			this.version_label = new Gtk.Label("") {
 				halign = Gtk.Align.START,
-				margin_top = 4,
-				margin_start = 18,
-				margin_end = 18,
-				css_classes = { "dim-label" }
-			};
-			page.append(this.version_label);
-			this.assets_summary = new Gtk.Label("") {
-				halign = Gtk.Align.START,
-				margin_top = 4,
-				margin_start = 18,
-				margin_end = 18,
+				xalign = 0,
 				wrap = true,
-				css_classes = { "dim-label" }
+				css_classes = { "company-dashboard-meta" }
 			};
-			page.append(this.assets_summary);
+			var company_text = new Gtk.Box(Gtk.Orientation.VERTICAL, 2) {
+				hexpand = true,
+				valign = Gtk.Align.CENTER
+			};
+			company_text.append(name_row);
+			company_text.append(this.version_label);
+			var company_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+				margin_top = 16,
+				margin_start = 16,
+				margin_end = 14,
+				hexpand = true
+			};
+			company_row.append(company_text);
+			company_row.append(bird);
+			page.append(company_row);
+			page.append(this.reconnect);
+			this.assets_summary = new Gtk.Label("") {
+				visible = false
+			};
 			this.bulk_label = new Gtk.Label("Bulk registration active") {
 				halign = Gtk.Align.START,
 				hexpand = true,
@@ -216,9 +336,9 @@ namespace Argus.Controller.Tab
 			this.bulk_row = new Gtk.Button() {
 				child = bulk_box,
 				visible = false,
-				margin_top = 12,
-				margin_start = 18,
-				margin_end = 18,
+				margin_top = 10,
+				margin_start = 16,
+				margin_end = 16,
 				css_classes = { "company-dashboard-issue", "company-dashboard-bulk" },
 				cursor = pointer
 			};
@@ -236,8 +356,13 @@ namespace Argus.Controller.Tab
 			this.updates_count = new Gtk.Label("0 Updates") {
 				halign = Gtk.Align.CENTER
 			};
+			var critical_pill_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 4);
+			critical_pill_box.append(new Gtk.Label("●") {
+				css_classes = { "company-dashboard-dot" }
+			});
+			critical_pill_box.append(this.critical_count);
 			this.critical_pill = new Gtk.Button() {
-				child = this.critical_count,
+				child = critical_pill_box,
 				css_classes = { "company-dashboard-pill", "pill-zero" },
 				cursor = pointer
 			};
@@ -245,8 +370,13 @@ namespace Argus.Controller.Tab
 				this.window.tabs.select_key("monitoring");
 				this.window.monitoring_page.show_issues(Argus.Shared.Monitoring.CheckStatus.CRITICAL);
 			});
+			var warnings_pill_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 4);
+			warnings_pill_box.append(new Gtk.Label("●") {
+				css_classes = { "company-dashboard-dot" }
+			});
+			warnings_pill_box.append(this.warnings_count);
 			this.warnings_pill = new Gtk.Button() {
-				child = this.warnings_count,
+				child = warnings_pill_box,
 				css_classes = { "company-dashboard-pill", "pill-zero" },
 				cursor = pointer
 			};
@@ -254,8 +384,13 @@ namespace Argus.Controller.Tab
 				this.window.tabs.select_key("monitoring");
 				this.window.monitoring_page.show_issues(Argus.Shared.Monitoring.CheckStatus.WARNING);
 			});
+			var updates_pill_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 4);
+			updates_pill_box.append(new Gtk.Label("●") {
+				css_classes = { "company-dashboard-dot" }
+			});
+			updates_pill_box.append(this.updates_count);
 			this.updates_pill = new Gtk.Button() {
-				child = this.updates_count,
+				child = updates_pill_box,
 				css_classes = { "company-dashboard-pill", "pill-zero" },
 				cursor = pointer
 			};
@@ -264,9 +399,9 @@ namespace Argus.Controller.Tab
 				this.window.assets_page.pages.visible_child_name = "software";
 			});
 			var pills = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
-				margin_top = 12,
-				margin_start = 18,
-				margin_end = 18
+				margin_top = 10,
+				margin_start = 16,
+				margin_end = 16
 			};
 			pills.append(this.critical_pill);
 			pills.append(this.warnings_pill);
@@ -288,10 +423,10 @@ namespace Argus.Controller.Tab
 				this.window.monitoring_page.show_issues(Argus.Shared.Monitoring.CheckStatus.WARNING);
 			});
 			var issues = new Gtk.Box(
-				window.is_narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 12) {
+				window.is_narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 8) {
 				margin_top = 12,
-				margin_start = 18,
-				margin_end = 18,
+				margin_start = 14,
+				margin_end = 14,
 				hexpand = true
 			};
 			issues.append(this.critical);
@@ -302,11 +437,11 @@ namespace Argus.Controller.Tab
 				selection_mode = Gtk.SelectionMode.NONE,
 				min_children_per_line = window.is_narrow ? 1 : 2,
 				max_children_per_line = window.is_narrow ? 1 : 2,
-				column_spacing = 12,
-				row_spacing = 12,
-				margin_top = 18,
-				margin_start = 18,
-				margin_end = 18,
+				column_spacing = window.is_narrow ? 0 : 8,
+				row_spacing = window.is_narrow ? 0 : 6,
+				margin_top = 12,
+				margin_start = window.is_narrow ? 0 : 16,
+				margin_end = window.is_narrow ? 0 : 16,
 				css_classes = { "company-dashboard-places" }
 			};
 			var distributables = new Argus.Controller.Widget.DashboardButton(
@@ -357,31 +492,39 @@ namespace Argus.Controller.Tab
 				css_classes = { "dim-label" }
 			};
 			this.remove_hold = new Argus.Controller.Widget.HoldButton() {
-				icon_name = "user-trash-symbolic",
-				label = "Deregister and Disconnect company",
+				icon_name = "",
+				label = "Deregister and disconnect",
+				subtitle = "hold down to disconnect from the server and deregister",
 				hexpand = true,
-				css_classes = { "company-dashboard-remove" }
+				margin_top = 0,
+				margin_bottom = 18,
+				margin_start = window.is_narrow ? 0 : 16,
+				margin_end = window.is_narrow ? 0 : 16
 			};
+			this.remove_hold.add_css_class("company-dashboard-remove");
 			this.remove_hold.short_click.connect(() => {
-				this.toasts.add_toast(new Adw.Toast("Press and hold to deregister"));
+				this.toasts.add_toast(new Adw.Toast("Hold down to disconnect from the server and deregister"));
 			});
 			this.remove_hold.confirmed.connect(() => {
+				if (this.window.server.name == Argus.Controller.Demo.COMPANY) {
+					return;
+				}
 				this.window.activate_action("win.deregister", null);
 			});
 			this.footer = new Gtk.Box(Gtk.Orientation.VERTICAL, 8) {
 				margin_top = 24,
-				margin_bottom = 18,
+				margin_bottom = 8,
 				margin_start = 18,
 				margin_end = 18,
 				hexpand = true
 			};
 			this.footer.append(this.addresses_heading);
 			this.footer.append(this.addresses_label);
-			this.footer.append(this.remove_hold);
 			this.body = new Gtk.Box(Gtk.Orientation.VERTICAL, 0) {
 				hexpand = true
 			};
 			this.body.append(this.places);
+			this.body.append(this.remove_hold);
 			this.body.append(this.footer);
 			page.append(this.body);
 			this.fill();
@@ -494,6 +637,10 @@ namespace Argus.Controller.Tab
 					this.dirty_updates = true;
 					this.dirty_issues = true;
 					if (this.window.app.rpc.connected) {
+						if (e.code == (int) OLLMrpc.RpcErrorCode.METHOD_NOT_FOUND) {
+							this.failed("This server does not have the company dashboard");
+							return;
+						}
 						this.failed(e.message);
 					}
 					return;
@@ -607,7 +754,7 @@ namespace Argus.Controller.Tab
 		 * {@link company_detail}, including bulk status.
 		 * A live {@link Session} paints {@link reconnect}
 		 * from {@link Session.link}. ''DOWN'' expands
-		 * {@link reconnect} at the top. Any other link
+		 * {@link reconnect} under the version line. Any other link
 		 * collapses it. After the watch is attached,
 		 * {@link GLib.Object.notify_property} fires the
 		 * current link once.
@@ -660,7 +807,7 @@ namespace Argus.Controller.Tab
 				if (session.link == Argus.Controller.Session.Link.DOWN) {
 					this.reconnect.visible = true;
 					this.reconnect.sensitive = true;
-					this.reconnect.label = "Reconnect";
+					this.reconnect.label = "Server disconnected - Reconnect";
 					return;
 				}
 				this.reconnect.visible = false;
@@ -685,19 +832,18 @@ namespace Argus.Controller.Tab
 		 */
 		private void fill()
 		{
-			this.company_name.label = this.window.server.title;
-			this.company_name.visible = this.window.server.title != "";
-			var live = this.window.app.rpc as Argus.Controller.Session;
+			if (!this.editing) {
+				this.company_name.label = this.window.server.title;
+				this.company_name.visible = this.window.server.title != "";
+				this.edit_company.visible = true;
+			}
 			this.version_label.label = "";
 			this.version_label.visible = false;
-			if (live != null && live.hello != null &&
-				live.hello.version != null && live.hello.version != "") {
-				this.version_label.label = live.hello.version;
+			if (this.window.app.rpc.hello.version != "") {
+				this.version_label.label = this.window.app.rpc.hello.version;
 				this.version_label.visible = true;
 			}
-			var demo = this.window.server.name == Argus.Controller.Demo.COMPANY;
-			this.edit_company.visible = !demo;
-			this.footer.visible = !demo;
+			this.footer.visible = this.window.server.addresses_subtitle != "";
 			this.addresses_label.label = this.window.server.addresses_subtitle;
 			this.addresses_label.visible = this.window.server.addresses_subtitle != "";
 			this.addresses_heading.visible = this.window.server.addresses_subtitle != "";
@@ -728,18 +874,21 @@ namespace Argus.Controller.Tab
 			if (warnings > 0) {
 				this.warnings_pill.css_classes = { "company-dashboard-pill", "pill-warm" };
 			}
-			this.assets_summary.label = this.company_detail.assets.to_string() + " Assets";
-			if (this.platforms.get_n_items() < 1) {
-				return;
+			var summary = this.company_detail.assets.to_string() + " Assets";
+			if (this.platforms.get_n_items() > 0) {
+				string[] parts = {};
+				for (var i = 0; i < this.platforms.get_n_items(); i++) {
+					var platform = (Argus.Shared.SQV.CompanyPlatform)
+						this.platforms.get_item(i);
+					parts += platform.count.to_string() + " " + platform.name;
+				}
+				summary = summary + " (" + string.joinv(", ", parts) + ")";
 			}
-			string[] parts = {};
-			for (var i = 0; i < this.platforms.get_n_items(); i++) {
-				var platform = (Argus.Shared.SQV.CompanyPlatform)
-					this.platforms.get_item(i);
-				parts += platform.count.to_string() + " " + platform.name;
+			if (this.version_label.label != "") {
+				summary = this.version_label.label + " · " + summary;
 			}
-			this.assets_summary.label = this.assets_summary.label +
-				" (" + string.joinv(", ", parts) + ")";
+			this.version_label.label = summary;
+			this.version_label.visible = true;
 		}
 	}
 }

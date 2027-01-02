@@ -286,17 +286,13 @@ namespace Argus.Shared.SQT
 		/**
 		 * Dashboard issue line.
 		 *
-		 * Machine, check label, elapsed in brackets when set,
-		 * then the first output line.
+		 * Machine, check label, then elapsed in brackets when set.
 		 */
 		public string view_issue_line {
 			owned get {
 				var line = this.view_machine + " · " + this.view_check_label;
 				if (this.view_elapsed != "") {
 					line = line + " (" + this.view_elapsed + ")";
-				}
-				if (this.view_status_output != "") {
-					line = line + " " + this.view_status_output;
 				}
 				return line;
 			}

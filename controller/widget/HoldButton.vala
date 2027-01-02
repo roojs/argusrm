@@ -52,6 +52,13 @@ namespace Argus.Controller.Widget
 		public string label { get; set; default = ""; }
 
 		/**
+		 * Second line under {@link label}. Empty hides that line.
+		 *
+		 * A place-style hold row sets this to the hold hint.
+		 */
+		public string subtitle { get; set; default = ""; }
+
+		/**
 		 * Hold time in milliseconds before {@link confirmed} fires.
 		 */
 		public int duration { get; set; default = 2000; }
@@ -87,26 +94,58 @@ namespace Argus.Controller.Widget
 			this.overflow = Gtk.Overflow.HIDDEN;
 			this.add_css_class("hold-button");
 			var image = new Gtk.Image() {
-				icon_name = this.icon_name
+				icon_name = this.icon_name,
+				visible = this.icon_name != ""
 			};
 			var text = new Gtk.Label(this.label) {
 				visible = this.label != ""
 			};
-			var content = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
-				halign = Gtk.Align.CENTER,
+			var sub = new Gtk.Label(this.subtitle) {
+				halign = Gtk.Align.START,
+				xalign = 0,
+				visible = this.subtitle != "",
+				css_classes = { "company-dashboard-sub" }
+			};
+			var labels = new Gtk.Box(Gtk.Orientation.VERTICAL, 4) {
+				hexpand = true,
 				valign = Gtk.Align.CENTER
 			};
+			labels.append(text);
+			labels.append(sub);
+			var content = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
+				halign = Gtk.Align.CENTER,
+				valign = Gtk.Align.CENTER,
+				hexpand = true
+			};
 			content.append(image);
-			content.append(text);
+			content.append(labels);
 			this.button = new Gtk.Button() {
 				child = content,
 				focus_on_click = false,
+				hexpand = true,
 				css_classes = { "flat" }
 			};
 			this.bind_property("icon-name", image, "icon-name", GLib.BindingFlags.SYNC_CREATE);
 			this.bind_property("label", text, "label", GLib.BindingFlags.SYNC_CREATE);
+			this.bind_property("subtitle", sub, "label", GLib.BindingFlags.SYNC_CREATE);
 			this.notify["label"].connect(() => {
 				text.visible = this.label != "";
+			});
+			this.notify["icon-name"].connect(() => {
+				image.visible = this.icon_name != "";
+			});
+			this.notify["subtitle"].connect(() => {
+				sub.visible = this.subtitle != "";
+				if (this.subtitle == "") {
+					content.halign = Gtk.Align.CENTER;
+					text.halign = Gtk.Align.CENTER;
+					return;
+				}
+				content.halign = Gtk.Align.FILL;
+				text.halign = Gtk.Align.START;
+				text.xalign = 0;
+				text.add_css_class("company-dashboard-place");
+				this.button.add_css_class("company-dashboard-card");
 			});
 			this.bar = new Gtk.ProgressBar() {
 				valign = Gtk.Align.END,
@@ -117,7 +156,8 @@ namespace Argus.Controller.Widget
 				css_classes = { "hold-bar" }
 			};
 			var overlay = new Gtk.Overlay() {
-				child = this.button
+				child = this.button,
+				hexpand = true
 			};
 			overlay.add_overlay(this.bar);
 			this.append(overlay);

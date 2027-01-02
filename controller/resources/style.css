@@ -588,47 +588,142 @@ label.dashboard-place {
 	text-decoration: underline;
 }
 
+.company-dashboard,
+.company-dashboard scrolledwindow,
+.company-dashboard scrolledwindow > viewport {
+	background-color: #f9fafc;
+}
+
+label.company-dashboard-name,
+entry.company-dashboard-name {
+	font-size: 21px;
+	font-weight: 700;
+	color: #111111;
+}
+
+entry.company-dashboard-name {
+	padding: 6px 10px;
+	min-height: 0;
+}
+
+button.company-dashboard-reconnect {
+	background-color: #ff7800;
+	background-image: none;
+	color: #ffffff;
+	border: none;
+	box-shadow: none;
+	border-radius: 8px;
+	padding: 10px 16px;
+	font-weight: 700;
+}
+
+button.company-dashboard-reconnect:hover {
+	background-color: #e56d00;
+	color: #ffffff;
+}
+
+label.company-dashboard-meta {
+	font-size: 12px;
+	font-weight: 400;
+	color: #898d93;
+	margin-top: 4px;
+}
+
 button.company-dashboard-pill {
 	border-radius: 999px;
-	padding: 2px 10px;
-	min-height: 24px;
+	padding: 2px 8px;
+	min-height: 20px;
 	box-shadow: none;
+	border: none;
+	background-color: #eef0f5;
+	color: #8b9098;
+	font-size: 12px;
 	cursor: pointer;
+}
+
+button.company-dashboard-pill label {
+	font-size: 12px;
+	font-weight: 500;
 }
 
 .company-dashboard-pill.pill-hot {
-	background-color: #f8d7da;
-	color: #c01c28;
+	background-color: #fde8e6;
+	color: #c94a4a;
 }
 
 .company-dashboard-pill.pill-warm {
-	background-color: #fff3cd;
-	color: #9a7b00;
+	background-color: #eef0f5;
+	color: #8b9098;
 }
 
 .company-dashboard-pill.pill-zero {
-	background-color: #ececec;
-	color: #5e5c64;
+	background-color: #eef0f5;
+	color: #8b9098;
+}
+
+.company-dashboard-pill.pill-hot .company-dashboard-dot,
+button.company-dashboard-critical .company-dashboard-dot {
+	color: #e24b51;
+}
+
+.company-dashboard-pill.pill-warm .company-dashboard-dot {
+	color: #e5a50a;
+}
+
+.company-dashboard-pill.pill-zero .company-dashboard-dot {
+	color: #b7bcc6;
+}
+
+label.company-dashboard-dot {
+	font-size: 9px;
 }
 
 button.company-dashboard-issue {
-	border-radius: 12px;
-	padding: 10px 12px;
+	border-radius: 10px;
+	padding: 6px 12px;
+	min-height: 0;
 	box-shadow: none;
+	border: none;
 	cursor: pointer;
 }
 
+button.company-dashboard-issue listview,
+button.company-dashboard-issue listview > row,
+button.company-dashboard-issue listview > row > box {
+	background: transparent;
+	padding: 0;
+	margin: 0;
+	min-height: 0;
+	border: none;
+}
+
+label.company-dashboard-issue-line {
+	font-size: 13px;
+	font-weight: 500;
+	color: #b54a4a;
+}
+
 button.company-dashboard-critical {
-	background-color: #fdecee;
-	color: #1c1c1c;
-	border-left: 4px solid #c01c28;
+	background-color: #fef0f2;
+	color: #b54a4a;
+	border-left: 3px solid #e24b51;
 }
 
 button.company-dashboard-warning,
 button.company-dashboard-bulk {
 	background-color: #fff8e1;
-	color: #1c1c1c;
-	border-left: 4px solid #f5c211;
+	color: #8a6a12;
+	border-left: 3px solid #e5a50a;
+}
+
+button.company-dashboard-warning .company-dashboard-dot,
+button.company-dashboard-bulk .company-dashboard-dot {
+	color: #e5a50a;
+}
+
+button.company-dashboard-warning label.company-dashboard-issue-line,
+button.company-dashboard-bulk label {
+	color: #8a6a12;
 }
 
 .company-dashboard-demo {
@@ -637,32 +732,80 @@ button.company-dashboard-bulk {
 
 .company-dashboard-remove.hold-button,
 .company-dashboard-remove.hold-button button {
+	background-color: #ffffff;
+	background-image: none;
+	color: #111111;
+}
+
+.company-dashboard.is-narrow .company-dashboard-remove.hold-button button.company-dashboard-card {
+	border: none;
+	border-bottom: 1px solid #ececee;
+	border-radius: 0;
+	padding: 14px 20px;
+	min-height: 0;
+	background-color: #ffffff;
+}
+
+.company-dashboard-remove.hold-button.holding,
+.company-dashboard-remove.hold-button.holding button,
+.company-dashboard.is-narrow .company-dashboard-remove.hold-button.holding button.company-dashboard-card {
 	background-color: #c01c28;
 	background-image: none;
 	color: #ffffff;
 }
 
-.company-dashboard-remove.hold-button label,
-.company-dashboard-remove.hold-button image {
+.company-dashboard-remove.hold-button.holding label {
 	color: #ffffff;
 }
 
-button.company-dashboard-text {
-	background: none;
-	border: none;
+flowbox.company-dashboard-places > flowboxchild {
+	padding: 0;
+	margin: 0;
+	border-radius: 0;
+}
+
+button.company-dashboard-card {
+	background-color: #ffffff;
+	border: 1px solid #ececf0;
 	box-shadow: none;
-	border-radius: 8px;
-	padding: 4px 8px;
+	border-radius: 10px;
+	padding: 12px 16px;
+	min-height: 0;
 	cursor: pointer;
 }
 
-button.company-dashboard-text:hover {
-	background-color: alpha(#1c71d8, 0.08);
+.company-dashboard.is-narrow flowbox.company-dashboard-places {
+	background-color: #ffffff;
+}
+
+.company-dashboard.is-narrow button.company-dashboard-card {
+	border: none;
+	border-bottom: 1px solid #ececee;
+	border-radius: 0;
+	padding: 14px 20px;
+	min-height: 0;
+	background-color: #ffffff;
+}
+
+image.company-dashboard-chevron {
+	color: #4c5460;
+}
+
+button.company-dashboard-card:hover {
+	background-color: #f7f7f8;
 }
 
 label.company-dashboard-place {
-	color: #1c71d8;
-	text-decoration: underline;
+	color: #111111;
+	font-size: 15px;
+	font-weight: 700;
+	text-decoration: none;
+}
+
+label.company-dashboard-sub {
+	color: #8a8c93;
+	font-size: 12px;
+	font-weight: 400;
 }
 
 headerbar button.close {

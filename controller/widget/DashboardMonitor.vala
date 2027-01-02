@@ -58,17 +58,29 @@ namespace Argus.Controller.Widget
 			var factory = new Gtk.SignalListItemFactory();
 			factory.setup.connect((obj) => {
 				var item = (Gtk.ListItem) obj;
-				item.child = new Gtk.Label("") {
+				var line = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8) {
+					hexpand = true,
+					margin_top = 0,
+					margin_bottom = 0
+				};
+				line.append(new Gtk.Label("●") {
+					css_classes = { "company-dashboard-dot" },
+					valign = Gtk.Align.CENTER
+				});
+				line.append(new Gtk.Label("") {
 					halign = Gtk.Align.START,
 					xalign = 0,
 					hexpand = true,
-					ellipsize = Pango.EllipsizeMode.END
-				};
+					ellipsize = Pango.EllipsizeMode.END,
+					css_classes = { "company-dashboard-issue-line" }
+				});
+				item.child = line;
 			});
 			factory.bind.connect((obj) => {
 				var item = (Gtk.ListItem) obj;
 				var row = (Argus.Shared.SQT.MonitorState) item.item;
-				((Gtk.Label) item.child).label = row.view_issue_line;
+				var line = (Gtk.Box) item.child;
+				((Gtk.Label) line.get_last_child()).label = row.view_issue_line;
 			});
 			this.child = new Gtk.ListView(
 				new Gtk.NoSelection(new Gtk.SliceListModel(this.store, 0, 5)),
